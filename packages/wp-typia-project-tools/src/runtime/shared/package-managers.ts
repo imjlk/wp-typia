@@ -17,7 +17,7 @@ const PACKAGE_MANAGER_DATA: PackageManagerDefinition[] = [
   {
     id: 'bun',
     label: 'Bun',
-    packageManagerField: 'bun@1.3.11',
+    packageManagerField: 'bun@1.4.5',
     installCommand: 'bun install',
     frozenInstallCommand: 'bun install --frozen-lockfile',
   },

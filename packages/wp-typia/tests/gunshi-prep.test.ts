@@ -61,9 +61,9 @@ describe('wp-typia Gunshi runtime preparation', () => {
     expect(packageManifest.bin['wp-typia']).toBe('bin/wp-typia.js');
     expect(packageManifest.files).toContain('dist/');
     expect(packageManifest.files).not.toContain('dist-bunli/');
-    expect(packageManifest.dependencies.gunshi).toBe('0.32.0');
+    expect(packageManifest.dependencies.gunshi).toBe('0.37.3');
     expect(packageManifest.dependencies['@gunshi/plugin-completion']).toBe(
-      '0.32.0',
+      '0.37.3',
     );
     expect(packageManifest.dependencies['@bunli/core']).toBeUndefined();
     expect(packageManifest.devDependencies.bunli).toBeUndefined();
@@ -83,7 +83,7 @@ describe('wp-typia Gunshi runtime preparation', () => {
 
   test('routes completion plugin usage to Node runtimes only', () => {
     const nodeVersions = { ...process.versions, bun: undefined };
-    const bunVersions = { ...process.versions, bun: '1.3.11' };
+    const bunVersions = { ...process.versions, bun: '1.4.5' };
 
     expect(shouldUseGunshiCompletion(['complete', 'bash'], nodeVersions)).toBe(
       true,

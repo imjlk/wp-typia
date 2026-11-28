@@ -266,7 +266,7 @@ describe('wp-typia init', () => {
 		scaffoldRetrofitProject(projectDir, {
 			interfaceName: 'RetrofitExplicitNpmAttributes',
 			packageJson: {
-				packageManager: 'bun@1.3.11',
+				packageManager: 'bun@1.4.5',
 			},
 		});
 
@@ -285,7 +285,7 @@ describe('wp-typia init', () => {
 		expect(previewPlan.packageChanges.packageManagerField).toEqual(
 			expect.objectContaining({
 				action: 'update',
-				currentValue: 'bun@1.3.11',
+				currentValue: 'bun@1.4.5',
 				requiredValue: 'npm@11.6.1',
 			}),
 		);
@@ -629,7 +629,7 @@ describe('wp-typia init', () => {
 					],
 					packageManagerField: {
 						action: 'update',
-						currentValue: 'bun@1.3.11',
+						currentValue: 'bun@1.4.5',
 						requiredValue: 'npm@11.6.1',
 					},
 					scripts: [
@@ -791,7 +791,7 @@ describe('wp-typia init', () => {
 			`${JSON.stringify(
 				{
 					...packageJson,
-					packageManager: 'bun@1.3.11',
+					packageManager: 'bun@1.4.5',
 				},
 				null,
 				2,

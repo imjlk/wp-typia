@@ -58,7 +58,7 @@ function addGeneratedLintBoundary(
   packageJson.devDependencies = {
     ...packageJson.devDependencies,
     '@ttsc/lint': '0.30.4',
-    '@types/react': '^18.3.28',
+    '@types/react': '^18.3.32',
     '@types/react-dom': '^18.3.7',
     react: '^18.3.1',
     'react-dom': '^18.3.1',
@@ -565,7 +565,7 @@ test('workspace dependency rewrite seeds local runtime packages for linked Bun r
 	const rewrittenPackageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
 	const rewrittenPackageJsonSource = fs.readFileSync(packageJsonPath, 'utf8');
 
-	expect(rewrittenPackageJson.packageManager).toBe('bun@1.3.11');
+	expect(rewrittenPackageJson.packageManager).toBe('bun@1.4.5');
 	expect(rewrittenPackageJsonSource).toContain('\n\t"packageManager"');
 	expect(rewrittenPackageJson.devDependencies['@wp-typia/api-client']).toContain(
 		'packages/wp-typia-api-client',

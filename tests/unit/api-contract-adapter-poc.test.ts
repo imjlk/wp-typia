@@ -60,7 +60,7 @@ describe('REST contract adapter PoC', () => {
     expect(packageJson.scripts.lint).toBeUndefined();
     expect(packageJson.scripts['lint:js']).toBeUndefined();
     expect(packageJson.scripts.format).toContain('prettier --write');
-    expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+    expect(packageJson.devDependencies.prettier).toBe('3.10.1');
   });
 
 	test('mounts the same route table described by the shared endpoint manifest and OpenAPI document', () => {

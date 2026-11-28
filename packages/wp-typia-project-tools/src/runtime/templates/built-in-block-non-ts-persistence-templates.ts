@@ -133,7 +133,7 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		'data-wp-context'       => wp_json_encode( $context ),
 		'data-wp-interactive'   => '{{slugKebabCase}}',
 		'data-wp-init'          => 'callbacks.init',
-		'data-wp-run--mounted' => 'callbacks.mounted',
+		'data-wp-run' => 'callbacks.mounted',
 	)
 );
 ?>
@@ -336,7 +336,7 @@ if ( ! function_exists( '{{phpPrefix}}_{{slugSnakeCase}}_render_target' ) ) {
 						'data-wp-context'      => wp_json_encode( $target_context['webContext'] ),
 						'data-wp-interactive'  => '{{slugKebabCase}}',
 						'data-wp-init'         => 'callbacks.init',
-						'data-wp-run--mounted' => 'callbacks.mounted',
+						'data-wp-run' => 'callbacks.mounted',
 					)
 				);
 				ob_start();

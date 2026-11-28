@@ -13,11 +13,25 @@ It does not replace per-package `CHANGELOG.md` files.
 
 ## Recent upgrade checkpoints
 
-### WordPress 7.1 is a selectable scaffold target
+### WordPress 7.2 scaffold target and Interactivity API migration
 
-`wp-typia create --wp-version 7.1` writes WordPress 7.1 `Tested up to` plugin
-headers. The default target remains 7.0, and `--wp-version 6.9` still selects
-the legacy target. Choosing 7.1 does not raise `Requires at least`.
+New scaffolds write `Tested up to: 7.2`. Use `--wp-version` with `6.9`, `7.0`,
+or `7.1` to select an earlier target. The `Requires at least` header follows
+the minimum WordPress version of the selected features. The scheduled test matrix
+exercises the example plugins on the stable release and 7.2 RC3.
+[WordPress 7.2 RC3](https://wordpress.org/news/2026/11/wordpress-7-2-release-candidate-3/)
+
+Earlier persistence and compound scaffolds may emit `data-wp-run--mounted` in
+PHP render templates and their attribute allowlists. Use `data-wp-run` for a
+single callback, or `data-wp-run---mounted` when the element needs a unique
+directive ID. Apply the same three-hyphen ID syntax to other lifecycle and
+event directives with legacy IDs. For example, rename `data-wp-on--click--save`
+to `data-wp-on--click---save`. WordPress 7.2 also removes `data-wp-ignore` and
+negation of action or callback functions in directive values. Use derived state
+for a value that needs negating. Review existing render templates and run
+`wp-typia doctor --wp-version-check` to review compatibility headers before
+marking the workspace tested with 7.2.
+[Interactivity API changes in WordPress 7.2](https://make.wordpress.org/core/2026/11/17/changes-to-the-interactivity-api-in-wordpress-7-2/)
 
 Workspace `doctor` already includes always-iframed editor checks. Those
 iframe/API v3 warnings cover `block.json` `apiVersion` 3, registered block

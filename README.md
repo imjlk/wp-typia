@@ -58,12 +58,11 @@ package-runner convenience, not as a runtime requirement for `wp-typia`.
 `wp-typia <project-dir>` remains available as a backward-compatible alias to
 `create` when `<project-dir>` is the only positional argument.
 
-New scaffolds target WordPress 7.0 for generated `Tested up to` plugin headers
-by default. Use `--wp-version 6.9` when you need the legacy 6.9 target. The
-generated `Requires at least` header still follows the selected features' hard
-floor instead of being raised only because the target is 7.0. Run
-`wp-typia doctor --wp-version-check` in a workspace when you want an explicit
-header check against generated block, ability, and AI feature metadata.
+New scaffolds default to WordPress 7.2 in their `Tested up to` plugin headers.
+Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier target.
+The `Requires at least` header follows the minimum version of the selected
+features. Run `wp-typia doctor --wp-version-check` in a workspace to check its
+headers against generated block, ability, and AI feature metadata.
 
 For an install outside package runners, use the standalone installers published
 with each GitHub Release:
@@ -511,7 +510,7 @@ TypeScript and JavaScript through `ttsc check --noEmit`; their separate style
 gate remains powered by `@wordpress/scripts`.
 
 TypeScript/TSX uses the shared `ttsc` formatter contract. Repository-owned
-non-TypeScript docs/config/workflow files use a shared `Prettier 3.8.2`
+non-TypeScript docs/config/workflow files use a shared `Prettier 3.10.1`
 baseline. `bun run typecheck`, `bun run format:check`, and
 `bun run formatting-policy:validate` are part of both the maintainer preflight
 and the GitHub Actions lint gate. See the

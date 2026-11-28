@@ -323,7 +323,7 @@ test('migrate init fails with actionable guidance when no supported retrofit lay
 	const projectDir = path.join(tempRoot, 'init-unsupported-layout-project');
 	writeJson(path.join(projectDir, 'package.json'), {
 		name: 'unsupported-migration-layout',
-		packageManager: 'bun@1.3.11',
+		packageManager: 'bun@1.4.5',
 		private: true,
 		scripts: {},
 		type: 'module',

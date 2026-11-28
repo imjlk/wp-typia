@@ -21,13 +21,20 @@ env:
 
 jobs:
   test-matrix:
-    name: Bun / Node ${{ matrix.node }}
+    name: Bun / Node ${{ matrix.node }} / WordPress ${{ matrix.wordpress.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         node: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', github.event.inputs.node_version) || '["24"]') }}
+        wordpress:
+          - name: stable
+            core: ''
+          - name: 7.2-RC3
+            core: https://wordpress.org/wordpress-7.2-RC3.zip
+    env:
+      WP_ENV_CORE: ${{ matrix.wordpress.core }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,7 +43,7 @@ jobs:
         uses: ./.github/actions/setup-bun-workspace
         with:
           node-version: ${{ matrix.node }}
-          bun-version: '1.3.11'
+          bun-version: '1.4.5'
 
       - name: Cache wp-env home
         uses: actions/cache@v6
@@ -44,10 +51,9 @@ jobs:
           path: |
             ~/.wp-env
             ~/wp-env
-          key: wp-env-${{ runner.os }}-${{ matrix.node }}-${{ hashFiles('.wp-env.json', '.wp-env.test.json', 'examples/my-typia-block/package.json', 'examples/persistence-examples/package.json', 'examples/compound-patterns/package.json', 'bun.lock') }}
+          key: wp-env-${{ runner.os }}-${{ matrix.node }}-${{ matrix.wordpress.name }}-${{ hashFiles('.wp-env.json', '.wp-env.test.json', 'examples/my-typia-block/package.json', 'examples/persistence-examples/package.json', 'examples/compound-patterns/package.json', 'bun.lock') }}
           restore-keys: |
-            wp-env-${{ runner.os }}-${{ matrix.node }}-
-            wp-env-${{ runner.os }}-
+            wp-env-${{ runner.os }}-${{ matrix.node }}-${{ matrix.wordpress.name }}-
 
       - name: Build workspace packages
         run: bun run packages:build
@@ -61,7 +67,11 @@ jobs:
       - name: Setup example WordPress environment
         run: |
           bun run examples:wp-env:stop:test || true
-          bun run examples:wp-env:start:test
+          bun run examples:wp-env:start:test --update
+          if [[ -n "$WP_ENV_CORE" ]]; then
+            version="$(bun x wp-env run cli --config=.wp-env.test.json wp core version --quiet | tail -n 1)"
+            test "$version" = "${{ matrix.wordpress.name }}"
+          fi
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6

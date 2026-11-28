@@ -2,7 +2,7 @@
   "name": "@wp-typia/create-workspace-template",
   "version": "0.21.0",
   "description": "Official empty wp-typia workspace template package",
-  "packageManager": "bun@1.3.11",
+  "packageManager": "bun@1.4.5",
   "type": "module",
   "files": [
     "package.json.mustache",
@@ -45,6 +45,6 @@
   "engines": {
     "node": ">=24.0.0",
     "npm": ">=10.0.0",
-    "bun": ">=1.3.11"
+    "bun": ">=1.4.5"
   }
 }

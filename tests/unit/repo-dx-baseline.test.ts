@@ -694,7 +694,7 @@ describe('repository DX baseline', () => {
     expect(readme).toContain(
       '[Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)',
     );
-    expect(readme).toContain('Prettier 3.8.2');
+    expect(readme).toContain('Prettier 3.10.1');
     expect(readme).toContain('bun run maintenance-automation:validate');
     expect(readme).toContain('bun run formatting-policy:validate');
     expect(readme).toContain('## Who this is for');

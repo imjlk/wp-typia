@@ -746,7 +746,7 @@ test('doctor WordPress version checks stay opt-in and warn on target drift', asy
   expect(flaggedDoctorChecks.summary.warnings).toBeGreaterThan(0);
   expect(testedTargetCheck?.status).toBe('warn');
   expect(testedTargetCheck?.detail).toContain('Tested up to 6.9');
-  expect(testedTargetCheck?.detail).toContain('WordPress target 7.0');
+  expect(testedTargetCheck?.detail).toContain('WordPress target 7.2');
   expect(testedTargetCheck?.detail).toContain(
     'Update the plugin bootstrap `Tested up to` header',
   );

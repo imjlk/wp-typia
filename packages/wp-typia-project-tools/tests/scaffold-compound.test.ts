@@ -198,7 +198,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
           'utf8',
         ),
       );
-      expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+      expect(packageJson.devDependencies.prettier).toBe('3.10.1');
       const childBlockJson = JSON.parse(
         fs.readFileSync(
           path.join(
@@ -802,7 +802,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       expect(packageJson.devDependencies['@wp-typia/rest']).toBe(
         restPackageVersion,
       );
-      expect(packageJson.dependencies['@wordpress/data']).toBe('~10.46.0');
+      expect(packageJson.dependencies['@wordpress/data']).toBe('~10.57.0');
       expect(packageJson.scripts.dev).toBe(
         'npm run sync && concurrently -k -n sync-types,sync-rest,editor -c yellow,magenta,blue "npm run watch:sync-types" "npm run watch:sync-rest" "npm run start:editor"',
       );
@@ -833,7 +833,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       expect(pluginBootstrap).toContain(
         "current_user_can( 'read_post', $post->ID )",
       );
-      expect(pluginBootstrap).toContain('Tested up to:      7.0');
+      expect(pluginBootstrap).toContain('Tested up to:      7.2');
       expect(pluginBootstrap).toContain('Domain Path:       /languages');
       expect(pluginBootstrap).toContain('load_plugin_textdomain(');
       expect(pluginBootstrap).toContain(
@@ -1990,7 +1990,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     expect(pluginBootstrap).toContain(
       "permission_callback' => 'demo_compound_public_can_write_publicly'",
     );
-    expect(pluginBootstrap).toContain('Tested up to:      7.0');
+    expect(pluginBootstrap).toContain('Tested up to:      7.2');
     expect(pluginBootstrap).toContain('Domain Path:       /languages');
     expect(pluginBootstrap).toContain('load_plugin_textdomain(');
     expect(pluginBootstrap).toContain(

@@ -1066,7 +1066,7 @@ export default [{ files: typedFiles, plugins: { "@typescript-eslint": tseslint }
 
     writeText(
       templateManifestPath,
-      `{\n  "scripts": {\n    "check:code": "${FORMATTING_TOOLCHAIN_POLICY.generatedCodeCheckScript}"\n  },\n  "dependencies": {\n    "prettier": "3.8.2"\n  },\n  "devDependencies": {}\n}\n`,
+      `{\n  "scripts": {\n    "check:code": "${FORMATTING_TOOLCHAIN_POLICY.generatedCodeCheckScript}"\n  },\n  "dependencies": {\n    "prettier": "3.10.1"\n  },\n  "devDependencies": {}\n}\n`,
     );
 
     const result = validateFormattingToolchainPolicy(repoRoot);

@@ -1071,7 +1071,7 @@ test('runScaffoldFlow applies the plugin-qa profile to the official workspace te
       ),
     ),
   ).toBe(true);
-  expect(packageJson.devDependencies['@wordpress/env']).toBe('^11.2.0');
+  expect(packageJson.devDependencies['@wordpress/env']).toBe('^12.2.0');
   expect(packageJson.scripts['wp-env:start']).toBe('wp-env start');
   expect(packageJson.scripts['smoke:local-smoke']).toBe(
     'node scripts/integration-smoke/local-smoke.mjs',
@@ -1246,7 +1246,7 @@ test('formatHelpText keeps migration UI flags out of external template usage', (
   expect(helpText).toContain('--inner-blocks-preset');
   expect(helpText).toContain('--template workspace');
   expect(helpText).toContain('--profile <plugin-qa>');
-  expect(helpText).toContain('--wp-version <6.9|7.0|7.1>');
+  expect(helpText).toContain('--wp-version <6.9|7.0|7.1|7.2>');
   expect(helpText).toContain('--external-layer-source');
   expect(helpText).toContain('--external-layer-id');
   expect(helpText).toContain('@wp-typia/create-workspace-template');
@@ -1599,7 +1599,7 @@ test(
       'utf8',
     );
 
-    expect(packageJson.packageManager).toBe('bun@1.3.11');
+    expect(packageJson.packageManager).toBe('bun@1.4.5');
     expect(blockJson.name).toBe('experiments/demo-bun-entry');
     expect(blockJson.textdomain).toBe('demo-bun-entry-text');
     expect(pluginBootstrap).toContain('Text Domain:       demo-bun-entry-text');

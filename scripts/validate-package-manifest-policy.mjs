@@ -14,11 +14,11 @@ import {
 import { DEPENDENCY_FIELDS, readJson } from "./publish-package-utils.mjs";
 
 export const ENGINE_BASELINE = Object.freeze({
-	bun: ">=1.3.11",
+	bun: ">=1.4.5",
 	node: ">=24.0.0",
 	npm: ">=10.0.0",
 });
-export const PACKAGE_MANAGER_BASELINE = "bun@1.3.11";
+export const PACKAGE_MANAGER_BASELINE = "bun@1.4.5";
 export const UNUSED_DEV_DEPENDENCIES = Object.freeze({
 	"@wp-typia/project-tools": ["react-devtools-core", "ws"],
 });

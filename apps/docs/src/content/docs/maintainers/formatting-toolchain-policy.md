@@ -11,8 +11,8 @@ allowing each package to assemble a different lint stack.
 - the repository root owns `ttsc`, `@ttsc/lint`, and `@ttsc/unplugin` at
   `0.30.4`
 - packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.2.0`
-- the repository root owns ESLint `9.39.4` for repo JavaScript and Prettier
-  `3.8.2` for selected non-TypeScript files
+- the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
+  `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate
 - `bun run formatting-policy:validate` checks package manifests, generated
   templates, patches, examples, and CI against this policy

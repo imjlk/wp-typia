@@ -4,9 +4,9 @@ export interface FormattingToolchainPolicyResult {
 }
 
 export declare const FORMATTING_TOOLCHAIN_POLICY: Readonly<{
-  eslintJsVersion: '9.39.4';
-  eslintVersion: '9.39.4';
-  eslintConfigPrettierVersion: '10.1.8';
+  eslintJsVersion: '10.0.1';
+  eslintVersion: '10.16.0';
+  eslintConfigPrettierVersion: '10.1.9';
   exampleCodeCheckScript: 'bun run sync --check && ttsc check --noEmit';
   exampleCheckScript: 'bun run check:code && bun run check:style && bun run check:format';
   exampleStyleCheckScript: 'wp-scripts lint-style';
@@ -23,10 +23,10 @@ export declare const FORMATTING_TOOLCHAIN_POLICY: Readonly<{
   generatedTtscLintCompatTemplatePath: 'scripts/apply-ttsc-lint-compat.mjs.mustache';
   generatedReactDomTypesVersion: '^18.3.7';
   generatedReactDomVersion: '^18.3.1';
-  generatedReactTypesVersion: '^18.3.28';
+  generatedReactTypesVersion: '^18.3.32';
   generatedReactVersion: '^18.3.1';
   typescript6Version: '6.0.2';
-  prettierVersion: '3.8.2';
+  prettierVersion: '3.10.1';
   generatedPrettierConfigPath: 'prettier.config.mjs';
   generatedPrettierIgnorePath: '.prettierignore';
   generatedPrettierIgnorePatterns: readonly string[];

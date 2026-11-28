@@ -96,7 +96,7 @@ if ( ! function_exists( '{{phpPrefix}}_{{slugSnakeCase}}_build_render_context' )
 			$allowed_attributes['data-wp-on--click'] = true;
 			$allowed_attributes['data-wp-on--mouseenter'] = true;
 			$allowed_attributes['data-wp-on--mouseleave'] = true;
-			$allowed_attributes['data-wp-run--mounted'] = true;
+			$allowed_attributes['data-wp-run'] = true;
 			$allowed_attributes['data-wp-style--width'] = true;
 			$allowed_attributes['data-wp-text'] = true;
 		}
@@ -191,7 +191,7 @@ if ( ! function_exists( '{{phpPrefix}}_{{slugSnakeCase}}_render_target' ) ) {
 						'data-wp-context'      => wp_json_encode( $target_context['webContext'] ),
 						'data-wp-init'         => 'callbacks.init',
 						'data-wp-interactive'  => '{{slugKebabCase}}',
-						'data-wp-run--mounted' => 'callbacks.mounted',
+						'data-wp-run' => 'callbacks.mounted',
 					)
 				);
 				ob_start();
@@ -392,7 +392,7 @@ foreach ( $allowed_inner_html as &$allowed_attributes ) {
 	$allowed_attributes['data-wp-on--click'] = true;
 	$allowed_attributes['data-wp-on--mouseenter'] = true;
 	$allowed_attributes['data-wp-on--mouseleave'] = true;
-	$allowed_attributes['data-wp-run--mounted'] = true;
+	$allowed_attributes['data-wp-run'] = true;
 	$allowed_attributes['data-wp-style--width'] = true;
 	$allowed_attributes['data-wp-text'] = true;
 }
@@ -407,7 +407,7 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		'data-wp-context'      => wp_json_encode( $context ),
 		'data-wp-init'         => 'callbacks.init',
 		'data-wp-interactive'  => '{{slugKebabCase}}',
-		'data-wp-run--mounted' => 'callbacks.mounted',
+		'data-wp-run' => 'callbacks.mounted',
 	)
 );
 ?>

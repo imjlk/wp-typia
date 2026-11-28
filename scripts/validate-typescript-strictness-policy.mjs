@@ -104,7 +104,7 @@ function readJsonFile(filePath) {
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		throw new Error(`Failed to read/parse JSON file ${filePath}: ${message}`, {
-			cause: error instanceof Error ? error : undefined,
+			cause: error,
 		});
 	}
 }

@@ -2047,7 +2047,7 @@ test('official workspace template scaffolds through the local npm template resol
   expect(packageJson.devDependencies['wp-typia']).toBe(
     `^${wpTypiaPackageManifest.version}`,
   );
-  expect(packageJson.dependencies['@wordpress/data']).toBe('~10.46.0');
+  expect(packageJson.dependencies['@wordpress/data']).toBe('~10.57.0');
   expect(readmeSource).toContain('npm run wp-typia:doctor');
   expect(readmeSource).toContain('npm run wp-typia:sync -- --check');
   expect(readmeSource).toContain('npm run sync-rest:package:check');
@@ -2123,7 +2123,7 @@ test('official workspace template scaffolds through the local npm template resol
   expect(workspaceSyncProjectSource).not.toContain('getLocalTtsxBinary');
 });
 
-test.each(['7.1', '7.0', '6.9'] as const)(
+test.each(['7.2', '7.1', '7.0', '6.9'] as const)(
   'official workspace templates accept local path references with WordPress %s compatibility',
   async (wpVersion) => {
     const targetDir = path.join(

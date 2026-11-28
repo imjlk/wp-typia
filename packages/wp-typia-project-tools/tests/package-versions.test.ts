@@ -384,12 +384,12 @@ describe('package version cache invalidation', () => {
     );
     expect(DEFAULT_WORDPRESS_ABILITIES_VERSION).toBe('^0.10.0');
     expect(DEFAULT_WORDPRESS_BLOCKS_TYPES_VERSION).toBe('^12.5.18');
-    expect(DEFAULT_WORDPRESS_BLOCKS_VERSION).toBe('~15.19.0');
+    expect(DEFAULT_WORDPRESS_BLOCKS_VERSION).toBe('~15.27.0');
     expect(DEFAULT_WORDPRESS_CORE_ABILITIES_VERSION).toBe('^0.9.0');
-    expect(DEFAULT_WORDPRESS_CORE_DATA_VERSION).toBe('~7.46.0');
-    expect(DEFAULT_WORDPRESS_DATA_VERSION).toBe('~10.46.0');
+    expect(DEFAULT_WORDPRESS_CORE_DATA_VERSION).toBe('~7.54.0');
+    expect(DEFAULT_WORDPRESS_DATA_VERSION).toBe('~10.57.0');
     expect(DEFAULT_WORDPRESS_DATAVIEWS_VERSION).toBe('~14.3.0');
-    expect(DEFAULT_WORDPRESS_ENV_VERSION).toBe('^11.2.0');
+    expect(DEFAULT_WORDPRESS_ENV_VERSION).toBe('^12.2.0');
     expect(DEFAULT_WP_TYPIA_DATAVIEWS_VERSION).toBe('^0.2.0');
     expect(abilityScaffoldSource).not.toContain(
       'const WP_ABILITIES_PACKAGE_VERSION',
@@ -420,7 +420,7 @@ describe('package version cache invalidation', () => {
     );
     expect(localDevPresetsSource).toContain('DEFAULT_WORDPRESS_ENV_VERSION');
     expect(localDevPresetsSource).not.toContain(
-      '["@wordpress/env"] = "^11.2.0"',
+      '["@wordpress/env"] = "^12.2.0"',
     );
     expect(abilityRuntimeSource).not.toContain('../shared/package-versions.js');
     expect(abilityScaffoldSource).not.toContain(
