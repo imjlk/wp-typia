@@ -1,5 +1,16 @@
 # @wp-typia/dataviews
 
+## 0.2.3 — 2026-11-28
+
+### Patch changes
+
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Refresh the build tooling and runtime dependencies across the monorepo. Use the
+  WordPress 7.2 release's wp-scripts line for generated projects and update the
+  local WordPress development environment. — Thanks @imjlk!
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Adopt Typia 15.5 and the ttsc 0.38 toolchain in the workspace and generated
+  projects. Retain Webpack compatibility for the supported Typia 14 toolchains
+  and migrate the managed lint repair during retrofit. — Thanks @imjlk!
+
 ## 0.2.2 — 2026-11-12
 
 ### Patch changes

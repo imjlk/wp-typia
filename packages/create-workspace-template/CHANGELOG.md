@@ -1,5 +1,16 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.1 — 2026-11-28
+
+### Patch changes
+
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Default new scaffolds to WordPress 7.2 and update generated Interactivity API
+  directives to the standard `data-wp-run` syntax. Earlier WordPress targets
+  remain selectable through `--wp-version`. — Thanks @imjlk!
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Adopt Typia 15.5 and the ttsc 0.38 toolchain in the workspace and generated
+  projects. Retain Webpack compatibility for the supported Typia 14 toolchains
+  and migrate the managed lint repair during retrofit. — Thanks @imjlk!
+
 ## 0.21.0 — 2026-11-12
 
 ### Minor changes
