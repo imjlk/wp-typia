@@ -4,6 +4,7 @@ import * as path from 'node:path';
 
 import { scaffoldProject } from '../src/runtime/index.js';
 import { getPackageManager } from '../src/runtime/package-managers.js';
+import type { GeneratedPackageJson } from '../src/runtime/shared/package-json-types.js';
 import {
   apiClientPackageVersion,
   blockTypesPackageVersion,
@@ -101,4 +102,69 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
 		expect(packageJson.devDependencies['@wp-typia/api-client']).toMatch(/^\^/);
 		expect(packageJson.devDependencies['@wp-typia/rest']).toMatch(/^\^/);
 	});
+
+  const workspaceRoot = path.resolve(import.meta.dir, '../../..');
+  const workspaceManifest = JSON.parse(
+    fs.readFileSync(path.join(workspaceRoot, 'package.json'), 'utf8'),
+  );
+  const answers = {
+    author: 'Test Runner',
+    description: 'Scaffold dependency test',
+    namespace: 'demo-space',
+    slug: 'audit-fixture',
+    title: 'Audit fixture',
+  };
+
+  test.each(['bun', 'npm', 'pnpm', 'yarn'] as const)(
+    '%s scaffolds apply the WordPress tool fixes in the native manifest field',
+    async (manager) => {
+      const projectDir = path.join(tempRoot, `audit-${manager}`);
+      await scaffoldProject({
+        projectDir,
+        templateId: manager === 'yarn'
+          ? path.join(workspaceRoot, 'packages/create-workspace-template')
+          : 'basic',
+        packageManager: manager,
+        noInstall: true,
+        answers,
+      });
+
+      const manifest: GeneratedPackageJson = JSON.parse(
+        fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
+      );
+      expect(manifest.devDependencies?.['@wordpress/scripts']).toBe('^35.0.0');
+      for (const [parent, version, child] of [
+        ['@wordpress/scripts', '35.0.0', 'markdownlint-cli'],
+        ['copy-webpack-plugin', '10.2.4', 'serialize-javascript'],
+        ['@wp-playground/storage', '3.1.66', 'isomorphic-git'],
+      ] as const) {
+        const selector = `${parent}@${version}`;
+        const replacement = workspaceManifest.overrides[selector][child];
+        if (manager === 'yarn') {
+          expect(manifest.resolutions?.[`${parent}@npm:${version}/${child}`]).toBe(replacement);
+        } else if (manager === 'pnpm') {
+          expect(manifest.pnpm?.overrides?.[`${selector}>${child}`]).toBe(replacement);
+        } else {
+          const direct = manager === 'npm' && manifest.devDependencies?.[parent];
+          expect(manifest.overrides?.[direct ? `${parent}@${direct}` : selector]).toEqual({
+            [child]: replacement,
+          });
+        }
+      }
+    },
+  );
+
+  test('external templates retain their dependency resolutions', async () => {
+    const template = path.join(tempRoot, 'external-source');
+    const projectDir = path.join(tempRoot, 'external-project');
+    const overrides = { 'custom-parent': { dependency: '2.0.0' } };
+    fs.mkdirSync(template);
+    fs.writeFileSync(
+      path.join(template, 'package.json.mustache'),
+      JSON.stringify({ name: '{{slug}}', devDependencies: { '@wordpress/scripts': '^35.0.0' }, overrides }),
+    );
+    await scaffoldProject({ projectDir, templateId: template, packageManager: 'npm', noInstall: true, answers });
+    const manifest = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'));
+    expect(manifest.overrides).toEqual(overrides);
+  });
 });

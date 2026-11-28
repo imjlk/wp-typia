@@ -159,11 +159,11 @@ Generated project Webpack defaults are currently regression-covered against:
 - `typia` 15.x
 - TypeScript 7.x with `ttsc` 0.38.x
 - `@ttsc/unplugin` 0.38.x
-- `@wordpress/scripts` 33.x with Webpack 5
+- `@wordpress/scripts` 35.x with Webpack 5
 
 The compatibility guard supports existing projects with typia 14 and matching
 ttsc/unplugin 0.23.x, 0.26.x, or 0.30.x. The guard also supports
-`@wordpress/scripts` 30.x. Generated PHP validators count Unicode code points,
+`@wordpress/scripts` 30.x and 33.x. Generated PHP validators count Unicode code points,
 which typia supports beginning in 14.x.
 
 The generated Webpack helpers now fail fast outside that matrix so broken

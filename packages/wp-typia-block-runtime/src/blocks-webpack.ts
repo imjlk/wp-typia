@@ -276,10 +276,14 @@ export async function assertTypiaWebpackCompatibility({
       matchesMajorMinor(versionMatrix['@ttsc/unplugin'], 0, minor),
   );
   const wpScriptsMajor = parseMajorVersion(versionMatrix['@wordpress/scripts']);
+  const hasSupportedWpScripts =
+    wpScriptsMajor === 30 ||
+    wpScriptsMajor === 33 ||
+    (wpScriptsMajor === 35 && typiaMajor === 15);
   const isSupported =
     hasSupportedTtscPair &&
     parseMajorVersion(versionMatrix.typescript) === 7 &&
-    (wpScriptsMajor === 30 || wpScriptsMajor === 33) &&
+    hasSupportedWpScripts &&
     parseMajorVersion(versionMatrix.webpack) === 5;
 
   if (isSupported) {
@@ -290,7 +294,7 @@ export async function assertTypiaWebpackCompatibility({
     [
       'Unsupported Typia/Webpack toolchain for generated wp-typia projects.',
       `Installed versions: ${formatInstalledMatrix(versionMatrix)}.`,
-      'Supported matrix: typia 15.x with matching ttsc and @ttsc/unplugin 0.38.x, or typia 14.x with matching 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and @wordpress/scripts 30.x or 33.x with webpack 5.x are required.',
+      'Supported matrix: typia 15.x with matching ttsc and @ttsc/unplugin 0.38.x, or typia 14.x with matching 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and webpack 5.x are required. Use @wordpress/scripts 30.x or 33.x, or 35.x with typia 15.x.',
       'Generated project defaults were tested against this matrix.',
     ].join(' '),
   );

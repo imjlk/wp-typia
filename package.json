@@ -170,6 +170,17 @@
     "npm": ">=10.0.0",
     "bun": ">=1.4.5"
   },
+  "overrides": {
+    "@wordpress/scripts@35.0.0": {
+      "markdownlint-cli": "0.49.1"
+    },
+    "@wp-playground/storage@3.1.66": {
+      "isomorphic-git": "1.38.6"
+    },
+    "copy-webpack-plugin@10.2.4": {
+      "serialize-javascript": "^7.1.4"
+    }
+  },
   "patchedDependencies": {
     "@ttsc/lint@0.38.1": "patches/@ttsc%2Flint@0.38.1.patch",
     "@wordpress/env@12.2.0": "patches/@wordpress%2Fenv@12.2.0.patch"

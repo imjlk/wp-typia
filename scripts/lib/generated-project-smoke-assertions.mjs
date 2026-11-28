@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 import {
   hasPhpBinary,
@@ -516,6 +517,23 @@ export function assertGeneratedProjectScaffold({
   projectName,
   template,
 }) {
+  if (
+    ['basic', 'interactivity', 'persistence', 'compound', 'query-loop'].includes(
+      template,
+    ) ||
+    isOfficialWorkspaceTemplatePackage(packageJson)
+  ) {
+    const requireFromProject = createRequire(
+      path.join(projectDir, 'package.json'),
+    );
+    const declared = packageJson.devDependencies?.['@wordpress/scripts'];
+    const installed = requireFromProject('@wordpress/scripts/package.json').version;
+    if (declared !== '^35.0.0' || !installed.startsWith('35.')) {
+      throw new Error(
+        `Expected the generated build to use @wordpress/scripts 35.x. Manifest requested ${declared}, build used ${installed}.`,
+      );
+    }
+  }
   if (isWorkspaceTemplateRequest(template, packageJson)) {
     assertWorkspaceTemplateScaffold(projectDir);
     assertWorkspaceBlockArtifacts(

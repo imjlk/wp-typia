@@ -482,7 +482,7 @@ export async function applyBuiltInScaffoldProjectFiles({
     mergeTextLines(gitignoreContent ?? buildGitignore(), existingGitignore),
     'utf8',
   );
-  await normalizePackageJson(projectDir, packageManager);
+  await normalizePackageJson(projectDir, packageManager, true);
   await applyGeneratedProjectDxPackageJson({
     compoundPersistenceEnabled: isCompoundPersistenceEnabled(variables),
     packageManager,

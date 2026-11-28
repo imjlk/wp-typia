@@ -310,7 +310,7 @@ describe('@wp-typia/block-runtime', () => {
 		);
 	});
 
-	test('Typia/Webpack compatibility preflight accepts the supported matrix', async () => {
+	test.each(['33.0.0', '35.0.0'])('Typia/Webpack compatibility preflight accepts WordPress Scripts %s', async (scriptsVersion) => {
 		const blocksModule = await import('@wp-typia/block-runtime/blocks');
 		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-ok-'));
 
@@ -324,7 +324,7 @@ describe('@wp-typia/block-runtime', () => {
 			writeMockPackage(projectRoot, 'ttsc', '0.38.1');
 			writeMockPackage(projectRoot, 'typescript', '7.0.2');
 			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.38.1');
-			writeMockPackage(projectRoot, '@wordpress/scripts', '33.0.0');
+			writeMockPackage(projectRoot, '@wordpress/scripts', scriptsVersion);
 			writeMockPackage(projectRoot, 'webpack', '5.106.0');
 
 			await expect(
@@ -332,7 +332,7 @@ describe('@wp-typia/block-runtime', () => {
 			).resolves.toEqual(
 				expect.objectContaining({
 					'@ttsc/unplugin': '0.38.1',
-					'@wordpress/scripts': '33.0.0',
+					'@wordpress/scripts': scriptsVersion,
 					ttsc: '0.38.1',
 					typescript: '7.0.2',
 					typia: '15.5.0',
