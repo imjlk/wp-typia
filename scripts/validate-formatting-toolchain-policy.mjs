@@ -168,10 +168,13 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   typiaVersion: TYPIA_VERSION,
   compatibilityPatches: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]: `patches/@ttsc%2Flint@${TTSC_LINT_VERSION}.patch`,
+    '@wordpress/env@12.2.0': 'patches/@wordpress%2Fenv@12.2.0.patch',
   }),
   compatibilityPatchSha256: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]:
       'b4b44cc9bb00e733ba428b98e1c27af49754a09ff021195a3d2ee15f0738ca5e',
+    '@wordpress/env@12.2.0':
+      '1e13dd5ec99d5e22e6913ef518a88103d5de20760b54d6e48ba39fc20be43df1',
   }),
   generatedPackageManifestPaths: GENERATED_PACKAGE_MANIFEST_PATHS,
   generatedWpScriptsStyleLintManifestPaths:

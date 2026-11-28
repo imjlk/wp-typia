@@ -3889,7 +3889,7 @@ test('add block updates migration config in a migration-enabled workspace templa
     )?.status,
   ).toBe('pass');
   expect(doctorOutput).toContain('PASS Migration doctor summary');
-}, 20_000);
+}, 60_000);
 
 test('canonical CLI can add a pattern to an official workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-pattern');

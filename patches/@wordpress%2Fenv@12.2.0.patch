@@ -1,0 +1,8 @@
+--- a/lib/runtime/docker/docker-config.js
++++ b/lib/runtime/docker/docker-config.js
+@@ -236,4 +236 @@
+-RUN curl -sS https://getcomposer.org/installer -o /tmp/composer-setup.php
+-RUN export COMPOSER_HASH=\`curl -sS https://composer.github.io/installer.sig\` && php -r "if (hash_file('SHA384', '/tmp/composer-setup.php') === '$COMPOSER_HASH') { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('/tmp/composer-setup.php'); } echo PHP_EOL;"
+-RUN php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+-RUN rm /tmp/composer-setup.php`;
++COPY --from=composer/composer:2.11.3-bin@sha256:2990de2e55e336422625cdac47b76dcf66a19e5b624d9c8b2f2c30a016242a58 /composer /usr/local/bin/composer`;

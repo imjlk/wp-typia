@@ -302,6 +302,7 @@
     },
   },
   "patchedDependencies": {
+    "@wordpress/env@12.2.0": "patches/@wordpress%2Fenv@12.2.0.patch",
     "@ttsc/lint@0.38.1": "patches/@ttsc%2Flint@0.38.1.patch",
   },
   "packages": {

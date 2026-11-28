@@ -67,7 +67,7 @@ jobs:
       - name: Setup example WordPress environment
         run: |
           bun run examples:wp-env:stop:test || true
-          bun run examples:wp-env:start:test --update
+          bash scripts/start-wp-env-for-ci.sh --update
           if [[ -n "$WP_ENV_CORE" ]]; then
             version="$(bun x wp-env run cli --config=.wp-env.test.json wp core version --quiet | tail -n 1)"
             test "$version" = "${{ matrix.wordpress.name }}"

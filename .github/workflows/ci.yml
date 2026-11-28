@@ -594,8 +594,7 @@ jobs:
             wp-env-${{ runner.os }}-
 
       - name: Setup example WordPress environment
-        run: |
-          bun run examples:wp-env:start:test
+        run: bash scripts/start-wp-env-for-ci.sh
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6

@@ -118,6 +118,12 @@ annotations let executable lint configs compile with Node 24 typings in the
 TypeScript source, distributed loader, and embedded TypeScript sidecar. Typia
 15.5 forwards compiler CLI arguments through its native backend.
 
+The root workspace also patches `@wordpress/env@12.2.0`. Its WordPress and
+CLI Dockerfiles copy Composer from the official `composer/composer:2.11.3-bin`
+image pinned by digest. Both images use the same PHAR. When changing the
+pin, compare the PHAR with Composer's published release checksum and run the
+WordPress E2E workflow.
+
 The documentation site uses Astro 7 and Starlight 0.43. It uses
 `starlight-typedoc` 0.22.0 to support the nested API routes.
 
