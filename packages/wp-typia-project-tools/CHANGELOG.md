@@ -1,5 +1,27 @@
 # @wp-typia/project-tools
 
+## 0.30.0 — 2026-11-28
+
+### Minor changes
+
+- [70d31585](https://github.com/imjlk/wp-typia/commit/70d31585041374c394fac3d90bebc81fcc60a5fe) Declare configurable required capabilities for generated workflow abilities on
+  WordPress 7.2. Enforce the capabilities through the permission callback on
+  WordPress 7.0 and 7.1. Preserve input-specific permission callbacks and report
+  malformed capability lists in `wp-typia doctor`. — Thanks @imjlk!
+
+### Patch changes
+
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Refresh the build tooling and runtime dependencies across the monorepo. Use the
+  WordPress 7.2 release's wp-scripts line for generated projects and update the
+  local WordPress development environment. — Thanks @imjlk!
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Default new scaffolds to WordPress 7.2 and update generated Interactivity API
+  directives to the standard `data-wp-run` syntax. Earlier WordPress targets
+  remain selectable through `--wp-version`. — Thanks @imjlk!
+- [44fec67b](https://github.com/imjlk/wp-typia/commit/44fec67b8d12aca010088bd88e8a21457211f2a5) Adopt Typia 15.5 and the ttsc 0.38 toolchain in the workspace and generated
+  projects. Retain Webpack compatibility for the supported Typia 14 toolchains
+  and migrate the managed lint repair during retrofit. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.3, block-runtime (npm)@0.11.1, block-types (npm)@0.5.4, rest (npm)@0.4.3
+
 ## 0.29.0 — 2026-11-12
 
 ### Minor changes

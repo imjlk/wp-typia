@@ -1,6 +1,6 @@
 {
   "name": "@wp-typia/api-client",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Transport-neutral API client helpers powered by Typia validation",
   "type": "module",
   "main": "dist/index.js",
