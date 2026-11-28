@@ -800,7 +800,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	);
 	for (const expectedHeader of [
 		"Requires at least: 6.7",
-		"Tested up to:      7.0",
+		"Tested up to:      7.2",
 		"Requires PHP:      8.0",
 	]) {
 		if (!adminViewPluginBootstrap.includes(expectedHeader)) {

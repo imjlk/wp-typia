@@ -106,6 +106,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   generatedPrettierIgnorePath: '.prettierignore',
   generatedPrettierIgnorePatterns: Object.freeze([
     '**/.ttsc-cache/**',
+    '**/.ttsc/records/**',
     '**/build/**',
     '**/coverage/**',
     '**/dist/**',
