@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -19,6 +26,9 @@ import { scaffoldProject } from '../src/runtime/index.js';
 
 const GENERATED_PERSISTENCE_TYPECHECK_TIMEOUT_MS = 300_000;
 const GENERATED_PERSISTENCE_SYNC_TIMEOUT_MS = 300_000;
+
+// The transport tests generate a complete persistence project before each probe.
+setDefaultTimeout(30_000);
 
 describe('@wp-typia/project-tools scaffold persistence', () => {
   const tempRoot = createScaffoldTempRoot('wp-typia-scaffold-persistence-');
