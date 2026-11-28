@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 
 import type { ILlmFunction, ILlmStructuredOutput } from 'typia';
 import { BLOCKS } from '../../persistence-examples/scripts/block-config';
-import type { EndpointManifestDefinition } from '../../../packages/wp-typia-block-runtime/src/metadata-core';
+import type { EndpointManifestDefinition } from '@wp-typia/block-runtime/metadata-core';
 import type { OpenApiDocument } from '@wp-typia/project-tools/schema-core';
 import {
   buildTypiaLlmEndpointMethodDescriptors,

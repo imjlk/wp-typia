@@ -403,7 +403,7 @@ return new class {
 	{
 		$constraints = $attribute['typia']['constraints'] ?? [];
 
-		// Typia 14 and JSON Schema count Unicode code points, not UTF-8 bytes.
+		// Typia and JSON Schema measure string length in Unicode code points.
 		$length = preg_match_all('/./us', $value);
 		if ($length === false) {
 			$errors[] = sprintf('%s must be valid UTF-8', $path);
