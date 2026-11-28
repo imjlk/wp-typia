@@ -72,6 +72,7 @@ export declare const FORMATTING_TOOLCHAIN_POLICY: Readonly<{
   typiaVersion: '15.5.0';
   compatibilityPatches: Readonly<{
     '@ttsc/lint@0.38.1': 'patches/@ttsc%2Flint@0.38.1.patch';
+    '@wordpress/env@12.2.0': 'patches/@wordpress%2Fenv@12.2.0.patch';
   }>;
   generatedPackageManifestPaths: readonly string[];
   generatedWpScriptsStyleLintManifestPaths: readonly string[];
