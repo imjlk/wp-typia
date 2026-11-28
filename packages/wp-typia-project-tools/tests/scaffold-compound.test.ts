@@ -1112,7 +1112,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         ),
       ).toBe(false);
     },
-    { timeout: 30_000 },
+    { timeout: GENERATED_PROJECT_SCRIPT_TIMEOUT_MS },
   );
 
   test('compound persistence sync-rest fails fast when block metadata is stale', async () => {
