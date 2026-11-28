@@ -68,7 +68,7 @@ async function main() {
 			const body = await response.text();
 
 			if (response.ok && looksReady(body)) {
-				console.log(`✅ wp-env ready at ${loginUrl}`);
+				process.stdout.write(`✅ wp-env ready at ${loginUrl}\n`);
 				return;
 			}
 

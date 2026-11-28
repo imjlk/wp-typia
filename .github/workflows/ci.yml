@@ -393,6 +393,7 @@ jobs:
             template: basic
             package_manager: bun
             project_name: smoke-basic-bun
+            with_local_presets: true
           - runtime: node
             template: interactivity
             package_manager: pnpm
@@ -501,6 +502,9 @@ jobs:
           fi
           if [ -n "${{ matrix.persistence_policy || '' }}" ]; then
             args+=(--persistence-policy "${{ matrix.persistence_policy }}")
+          fi
+          if [ "${{ matrix.with_local_presets || false }}" = "true" ]; then
+            args+=(--with-wp-env --with-test-preset)
           fi
           if [ "${{ matrix.with_migration_ui || false }}" = "true" ]; then
             args+=(--with-migration-ui)
