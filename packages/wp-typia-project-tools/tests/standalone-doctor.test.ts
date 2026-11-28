@@ -4823,7 +4823,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
   test('runs freshness checks through the project-local metadata runtime', async () => {
     const targetDir = path.join(tempRoot, 'project-local-sync-runtime');
     await scaffoldBasic(targetDir);
-    runGeneratedScript(targetDir, 'scripts/sync-types-to-block-json.ts');
+    linkWorkspaceNodeModules(targetDir);
     const runtimeDir = path.join(
       targetDir,
       'node_modules',
@@ -4894,7 +4894,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
   test('requires defineEndpointManifest from the project-local REST runtime', async () => {
     const targetDir = path.join(tempRoot, 'missing-rest-manifest-runtime');
     await scaffoldPersistence(targetDir);
-    runGeneratedScript(targetDir, 'scripts/sync-project.ts');
+    linkWorkspaceNodeModules(targetDir);
     const runtimeDir = path.join(
       targetDir,
       'node_modules',
