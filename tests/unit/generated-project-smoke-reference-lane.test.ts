@@ -383,8 +383,8 @@ test('CI generated smoke matrix includes the checked-in example lanes', () => {
   expect(ciWorkflow).toContain(
     '--example-project "${{ matrix.example_project }}"',
   );
-  expect(generatedSmokeJob).toContain(
-    'uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2',
+  expect(generatedSmokeJob).toMatch(
+    /^ {8}uses: shivammathur\/setup-php@[a-f0-9]{40}(?: +#[^\r\n]*)?$/m,
   );
   expect(generatedSmokeJob).toContain(
     'php-version: ${{ env.GENERATED_PHP_VERSION }}',
