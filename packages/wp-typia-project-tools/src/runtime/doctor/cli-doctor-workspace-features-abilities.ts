@@ -55,6 +55,7 @@ function checkWorkspaceAbilityConfig(
     const config = readJsonFileSync<{
 			abilityId?: unknown;
 			category?: { slug?: unknown };
+			requiredCapabilities?: unknown;
 		}>(configPath, {
       context: 'workspace ability config',
     });
@@ -66,6 +67,19 @@ function checkWorkspaceAbilityConfig(
         : '';
     const hasValidAbilityId = /^[a-z0-9-]+\/[a-z0-9-]+$/u.test(abilityId);
     const hasValidCategorySlug = /^[a-z0-9-]+$/u.test(categorySlug);
+    const capabilities = config.requiredCapabilities;
+    if (
+      capabilities !== undefined &&
+      (!Array.isArray(capabilities) ||
+        capabilities.length === 0 ||
+        !capabilities.every((cap) => typeof cap === 'string' && cap.trim().length > 0))
+    ) {
+      return createDoctorCheck(
+        `Ability config ${ability.slug}`,
+        'fail',
+        `${ability.configFile} must define requiredCapabilities as a non-empty array of non-empty strings when supplied.`,
+      );
+    }
 
     return createDoctorCheck(
       `Ability config ${ability.slug}`,

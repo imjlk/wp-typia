@@ -839,6 +839,19 @@ Workflow abilities are generated under `src/abilities/*/` plus
 `inc/abilities/*.php` and scaffold typed input/output contracts, JSON Schema
 sync, server-side Abilities API registration, and a lightweight admin/editor
 client helper that expects the WordPress abilities client to be available.
+Set `requiredCapabilities` in the generated `ability.config.json` to a
+non-empty list of capabilities that every caller must have. The default is
+`["edit_posts"]`. WordPress 7.2 enforces the list at execution and exposes it
+through REST discovery. WordPress 7.0 and 7.1 enforce the list through a
+permission callback. Run `wp-typia doctor` to check this setting.
+
+For input-specific access, define the ability's
+`<php_prefix>_<ability_slug>_can_execute_ability` function before registration
+(use underscores in the slug). For example, a callback can check
+`current_user_can( 'edit_post', $input['contextId'] )` before updating a post.
+On all three versions the caller must pass the declared capabilities before
+the callback runs. Its return value can be a boolean or a `WP_Error`.
+
 AI features are generated under `src/ai-features/*/` plus `inc/ai-features/*.php`
 and scaffold a server-owned REST endpoint, AI-safe response schema projection,
 typed endpoint client wrapper, WordPress AI Client feature-detection seam, and
