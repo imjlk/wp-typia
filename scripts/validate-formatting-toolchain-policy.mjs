@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from '@typescript/typescript6';
 
-const TTSC_LINT_VERSION = '0.30.4';
-const TYPIA_VERSION = '14.0.6';
+const TTSC_LINT_VERSION = '0.38.1';
+const TYPIA_VERSION = '15.5.0';
 const TTSC_LINT_FORMAT = Object.freeze({
   severity: 'error',
   printWidth: 80,
@@ -71,9 +71,9 @@ const GENERATED_WORDPRESS_TTSC_LINT_CONFIG_PATHS = Object.freeze([
 ]);
 
 export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
-  eslintJsVersion: '9.39.4',
-  eslintVersion: '9.39.4',
-  eslintConfigPrettierVersion: '10.1.8',
+  eslintJsVersion: '10.0.1',
+  eslintVersion: '10.16.0',
+  eslintConfigPrettierVersion: '10.1.9',
   exampleCodeCheckScript: 'bun run sync --check && ttsc check --noEmit',
   exampleCheckScript:
     'bun run check:code && bun run check:style && bun run check:format',
@@ -98,14 +98,15 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
     'scripts/apply-ttsc-lint-compat.mjs.mustache',
   generatedReactDomTypesVersion: '^18.3.7',
   generatedReactDomVersion: '^18.3.1',
-  generatedReactTypesVersion: '^18.3.28',
+  generatedReactTypesVersion: '^18.3.32',
   generatedReactVersion: '^18.3.1',
   typescript6Version: '6.0.2',
-  prettierVersion: '3.8.2',
+  prettierVersion: '3.10.1',
   generatedPrettierConfigPath: 'prettier.config.mjs',
   generatedPrettierIgnorePath: '.prettierignore',
   generatedPrettierIgnorePatterns: Object.freeze([
     '**/.ttsc-cache/**',
+    '**/.ttsc/records/**',
     '**/build/**',
     '**/coverage/**',
     '**/dist/**',
@@ -163,17 +164,14 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   rootTtscLintCompatSyncScript:
     'node scripts/sync-generated-ttsc-lint-compat.mjs --write',
   ttscLintVersion: TTSC_LINT_VERSION,
-  ttscVersion: '0.30.4',
+  ttscVersion: '0.38.1',
   typiaVersion: TYPIA_VERSION,
   compatibilityPatches: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]: `patches/@ttsc%2Flint@${TTSC_LINT_VERSION}.patch`,
-    [`typia@${TYPIA_VERSION}`]: `patches/typia@${TYPIA_VERSION}.patch`,
   }),
   compatibilityPatchSha256: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]:
-      '69bc9cf9f34dbdd11a0680ba2b4ec3b14824d34f2f8d1f5bb83df8bb60f5d383',
-    [`typia@${TYPIA_VERSION}`]:
-      '545b153b7dfc5d0c2964c831899b4930f216674ca8af810951028b2bbc2db2b6',
+      'b4b44cc9bb00e733ba428b98e1c27af49754a09ff021195a3d2ee15f0738ca5e',
   }),
   generatedPackageManifestPaths: GENERATED_PACKAGE_MANIFEST_PATHS,
   generatedWpScriptsStyleLintManifestPaths:
@@ -761,12 +759,12 @@ function validateGeneratedTtscLintCompatSource(
     {
       description: 'the @ttsc/lint TypeScript loader source path',
       pattern:
-        /const lintIndexPath = path\.join\(packageRoot, ['"]src['"], ['"]index\.ts['"]\);/u,
+        /const lintIndexPath = path\.join\(packageRoot, ['"]src['"], ['"]createTtscPlugin\.ts['"]\);/u,
     },
     {
       description: 'the distributed @ttsc/lint loader runtime path',
       pattern:
-        /const lintRuntimePath = path\.join\(packageRoot, ['"]lib['"], ['"]index\.js['"]\);/u,
+        /const lintRuntimePath = path\.join\(packageRoot, ['"]lib['"], ['"]createTtscPlugin\.js['"]\);/u,
     },
     {
       description: 'the native @ttsc/lint sidecar config path',

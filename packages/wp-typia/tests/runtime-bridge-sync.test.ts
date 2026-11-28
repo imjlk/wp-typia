@@ -554,7 +554,7 @@ test('captured sync output keeps the child stdin inherited', async () => {
     },
   });
 
-  // Bun 1.3.11 and Node 24 can expose different unsigned `dev_t` values for
+  // Bun 1.4.5 and Node 24 can expose different unsigned `dev_t` values for
   // the same inherited macOS pipe, while its inode, mode, and device id agree.
   const { ino, mode, rdev } = fs.fstatSync(0);
   expect(

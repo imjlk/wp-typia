@@ -239,12 +239,20 @@ describe('Project Tools test shard manifest', () => {
     expect(
       resolveProjectToolsShardStatus(
         'compound',
+        { error: timeoutError, signal: 'SIGTERM', status: null },
+        logError,
+      ),
+    ).toBe(1);
+    expect(
+      resolveProjectToolsShardStatus(
+        'compound',
         { signal: 'SIGTERM', status: null },
         logError,
       ),
     ).toBe(1);
     expect(messages).toEqual([
-      'bun test for Project Tools shard "workspace" exceeded the 30-minute timeout.',
+      'bun test for Project Tools shard "workspace" exceeded the 45-minute timeout.',
+      'bun test for Project Tools shard "compound" exceeded the 30-minute timeout.',
       'bun test for Project Tools shard "compound" was terminated by signal SIGTERM.',
     ]);
   });

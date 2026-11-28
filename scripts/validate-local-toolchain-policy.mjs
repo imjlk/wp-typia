@@ -21,15 +21,15 @@ export const LOCAL_TOOLCHAIN_POLICY = Object.freeze({
       'mise exec -- bun install --frozen-lockfile',
     ]),
   }),
-  packageManager: 'bun@1.3.11',
+  packageManager: 'bun@1.4.5',
   validateScript: 'bun scripts/validate-local-toolchain-policy.mjs',
   ciVersions: Object.freeze({
-    bun: '1.3.11',
+    bun: '1.4.5',
     node: '24',
     php: '8.1',
   }),
   miseVersions: Object.freeze({
-    bun: '1.3.11',
+    bun: '1.4.5',
     node: '24',
   }),
 });

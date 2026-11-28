@@ -44,7 +44,7 @@ const expected = [
   false,
 ];
 
-test('typia 14, PHP without mbstring, and migration checks count Unicode code points', () => {
+test('typia, PHP without mbstring, and migration checks count Unicode code points', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-unicode-'));
   try {
     fs.symlinkSync(
@@ -54,7 +54,7 @@ test('typia 14, PHP without mbstring, and migration checks count Unicode code po
     );
     fs.writeFileSync(
       path.join(root, 'package.json'),
-      JSON.stringify({ type: 'module', dependencies: { typia: '14.0.6' } }),
+      JSON.stringify({ type: 'module', dependencies: { typia: '15.5.0' } }),
     );
     fs.writeFileSync(
       path.join(root, 'tsconfig.json'),

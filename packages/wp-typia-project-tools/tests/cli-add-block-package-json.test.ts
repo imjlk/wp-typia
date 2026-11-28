@@ -32,7 +32,7 @@ describe('add-block package dependencies', () => {
 	test('adds the managed WordPress data range for persistence blocks', async () => {
 		const projectDir = writePackageJson('missing', {
 			dependencies: {
-				'@wordpress/blocks': '~15.19.0',
+				'@wordpress/blocks': '~15.27.0',
 			},
 			name: 'legacy-workspace',
 		});

@@ -11,7 +11,7 @@ const entryPath = path.resolve(repoRoot, "packages/wp-typia/bin/wp-typia.js");
 
 export const PACKAGE_MANAGERS = {
 	bun: {
-		packageManagerField: "bun@1.3.11",
+		packageManagerField: "bun@1.4.5",
 	},
 	npm: {
 		packageManagerField: "npm@11.6.1",

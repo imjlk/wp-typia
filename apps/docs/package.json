@@ -9,11 +9,11 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.42.2",
-    "astro": "7.3.3",
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.13",
     "starlight-typedoc": "0.22.0",
     "typedoc": "0.28.20",
-    "typedoc-plugin-markdown": "4.12.0",
+    "typedoc-plugin-markdown": "4.14.1",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }

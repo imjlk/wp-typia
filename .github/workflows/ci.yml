@@ -15,7 +15,7 @@ on:
 
 env:
   NODE_VERSION: '24'
-  BUN_VERSION: '1.3.11'
+  BUN_VERSION: '1.4.5'
   PHP_VERSION: '8.1'
   GENERATED_PHP_VERSION: '8.0'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -135,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ttsc-version: ['0.23.0', '0.30.4']
+        ttsc-version: ['0.23.0', '0.30.4', '0.38.1']
     steps:
       - name: Checkout
         uses: actions/checkout@v7

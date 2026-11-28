@@ -468,13 +468,15 @@ export function getTtscLintCompatSource(): string {
   return source;
 }
 
-/** Read the exact helper emitted by the preceding managed release. */
-export function getPreviousTtscLintCompatSource(): string {
+/** Read the exact helper emitted by a previous managed release. */
+export function getPreviousTtscLintCompatSource(
+  version: '0.23.0' | '0.30.4' = '0.23.0',
+): string {
   return fs.readFileSync(
     path.join(
       SHARED_TEMPLATE_ROOT,
       'history',
-      'apply-ttsc-lint-compat.0.23.0.mjs',
+      `apply-ttsc-lint-compat.${version}.mjs`,
     ),
     'utf8',
   );
@@ -542,8 +544,11 @@ export function inspectTtscLintCompatFile(
     if (current) {
       return { conflictPath: null, current: true };
     }
-    const precedingManaged =
-      source === normalizeLineEndings(getPreviousTtscLintCompatSource());
+    const previousVersions = ['0.23.0', '0.30.4'] as const;
+    const precedingManaged = previousVersions.some(
+      (version) =>
+        source === normalizeLineEndings(getPreviousTtscLintCompatSource(version)),
+    );
     return {
       conflictPath: precedingManaged ? null : compatPath,
       current: false,

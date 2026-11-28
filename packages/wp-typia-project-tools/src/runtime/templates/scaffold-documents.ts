@@ -223,6 +223,7 @@ node_modules/
 # Build
 build/
 dist/
+**/.ttsc/records/
 
 # Editor
 .vscode/

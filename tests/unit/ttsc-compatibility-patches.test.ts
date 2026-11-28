@@ -36,9 +36,7 @@ const PATCHED_TTSC_LINT_PARENT_GUARD = `    switch node.Parent.Kind {
       // These declaration kinds own an actual type-parameter list.
     default:
       if node.Parent.FunctionLikeData() == nil {
-        // Type parameters used by mapped and infer types are represented by
-        // the same node kind, but their parents do not expose
-        // TypeParameterList and the TypeScript-Go shim panics when asked.
+        // Mapped and infer type parameters do not expose TypeParameterList.
         return
       }
     }
@@ -145,7 +143,7 @@ describe('ttsc compatibility patches', () => {
     const projectDir = createTtscFixture('wp-typia-ttsc-typia-patch-');
     writeJson(path.join(projectDir, 'package.json'), {
       dependencies: {
-        typia: '14.0.6',
+        typia: '15.5.0',
       },
       private: true,
       type: 'module',
@@ -219,7 +217,7 @@ export function acceptsImplicitAny(value) {
     const projectDir = createTtscFixture('wp-typia-ttsc-lint-patch-');
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.30.4',
+        '@ttsc/lint': '0.38.1',
       },
       private: true,
       type: 'module',
@@ -303,7 +301,7 @@ export type Inferred<Value> =
       lintRulePath,
       patchedRuleSource.replace(PATCHED_TTSC_LINT_PARENT_GUARD, ''),
     );
-    const lintIndexPath = path.join(scopedTtscDir, 'lint', 'src', 'index.ts');
+    const lintIndexPath = path.join(scopedTtscDir, 'lint', 'src', 'createTtscPlugin.ts');
     const patchedIndexSource = fs.readFileSync(lintIndexPath, 'utf8');
     const cachedPatchedIndexSource = rewriteTtscLintBufferTargets(
       patchedIndexSource,
@@ -314,7 +312,7 @@ export type Inferred<Value> =
       scopedTtscDir,
       'lint',
       'lib',
-      'index.js',
+      'createTtscPlugin.js',
     );
     const patchedRuntimeSource = fs.readFileSync(lintRuntimePath, 'utf8');
     expect(
@@ -356,8 +354,8 @@ export type Inferred<Value> =
     );
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.30.4',
-        ttsc: '0.30.4',
+        '@ttsc/lint': '0.38.1',
+        ttsc: '0.38.1',
         typescript: '7.0.2',
       },
       private: true,
@@ -563,7 +561,7 @@ export type Inferred<Value> =
       compatScriptPath,
       fs.readFileSync(GENERATED_TTSC_LINT_COMPAT_TEMPLATE, 'utf8'),
     );
-    const lintIndexPath = path.join(lintPackageRoot, 'src', 'index.ts');
+    const lintIndexPath = path.join(lintPackageRoot, 'src', 'createTtscPlugin.ts');
     const originalIndexSource = fs.readFileSync(lintIndexPath, 'utf8');
     const presentTarget = [
       'let target: Buffer<ArrayBufferLike<ArrayBuffer>> = Buffer.alloc(0);',
@@ -572,7 +570,7 @@ export type Inferred<Value> =
     ].find((candidate) => originalIndexSource.includes(candidate));
     expect(
       presentTarget,
-      'expected a recognized Buffer target declaration in @ttsc/lint src/index.ts',
+      'expected a recognized Buffer target declaration in @ttsc/lint src/createTtscPlugin.ts',
     ).toBeDefined();
     const unexpectedIndexSource = originalIndexSource.replace(
       presentTarget!,
@@ -582,7 +580,7 @@ export type Inferred<Value> =
     writeText(lintIndexPath, unexpectedIndexSource);
     const unchangedRepairSources = [
       path.join(lintPackageRoot, 'linthost', 'rules_format_trailing_comma.go'),
-      path.join(lintPackageRoot, 'lib', 'index.js'),
+      path.join(lintPackageRoot, 'lib', 'createTtscPlugin.js'),
       path.join(lintPackageRoot, 'linthost', 'config.go'),
     ].map((sourcePath) => ({
       source: fs.readFileSync(sourcePath, 'utf8'),

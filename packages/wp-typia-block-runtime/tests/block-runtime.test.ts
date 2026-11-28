@@ -320,25 +320,29 @@ describe('@wp-typia/block-runtime', () => {
 				JSON.stringify({ name: 'compat-ok', private: true }, null, 2),
 				'utf8',
 			);
-			writeMockPackage(projectRoot, 'typia', '14.0.6');
-			writeMockPackage(projectRoot, 'ttsc', '0.30.4');
+			writeMockPackage(projectRoot, 'typia', '15.5.0');
+			writeMockPackage(projectRoot, 'ttsc', '0.38.1');
 			writeMockPackage(projectRoot, 'typescript', '7.0.2');
-			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.30.4');
-			writeMockPackage(projectRoot, '@wordpress/scripts', '30.23.0');
+			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.38.1');
+			writeMockPackage(projectRoot, '@wordpress/scripts', '33.0.0');
 			writeMockPackage(projectRoot, 'webpack', '5.106.0');
 
 			await expect(
 				blocksModule.assertTypiaWebpackCompatibility({ projectRoot }),
 			).resolves.toEqual(
 				expect.objectContaining({
-					'@ttsc/unplugin': '0.30.4',
-					'@wordpress/scripts': '30.23.0',
-					ttsc: '0.30.4',
+					'@ttsc/unplugin': '0.38.1',
+					'@wordpress/scripts': '33.0.0',
+					ttsc: '0.38.1',
 					typescript: '7.0.2',
-					typia: '14.0.6',
+					typia: '15.5.0',
 					webpack: '5.106.0',
 				}),
 			);
+			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.30.4');
+			await expect(
+				blocksModule.assertTypiaWebpackCompatibility({ projectRoot }),
+			).rejects.toThrow(/matching ttsc and @ttsc\/unplugin/u);
 		} finally {
 			rmSync(projectRoot, { force: true, recursive: true });
 		}
@@ -373,7 +377,7 @@ describe('@wp-typia/block-runtime', () => {
 			writeMockPackage(projectRoot, 'typia', '13.3.0');
 			await expect(
 				blocksModule.assertTypiaWebpackCompatibility({ projectRoot }),
-			).rejects.toThrow(/Supported matrix: typia 14\.x/u);
+			).rejects.toThrow(/Supported matrix: typia 15\.x/u);
 			writeMockPackage(projectRoot, 'typia', '14.0.6');
 			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.30.4');
 			await expect(
@@ -404,7 +408,7 @@ describe('@wp-typia/block-runtime', () => {
 			await expect(
 				blocksModule.assertTypiaWebpackCompatibility({ projectRoot }),
 			).rejects.toThrow(
-				/Installed versions: typia=11\.0\.0, ttsc=0\.30\.4, typescript=7\.0\.2, @ttsc\/unplugin=0\.30\.4, @wordpress\/scripts=30\.23\.0, webpack=5\.106\.0\..*Supported matrix: typia 14\.x, matching ttsc and @ttsc\/unplugin 0\.23\.x, 0\.26\.x or 0\.30\.x, TypeScript 7\.x, @wordpress\/scripts 30\.x with webpack 5\.x\./s,
+				/Installed versions: typia=11\.0\.0, ttsc=0\.30\.4, typescript=7\.0\.2, @ttsc\/unplugin=0\.30\.4, @wordpress\/scripts=30\.23\.0, webpack=5\.106\.0\..*Supported matrix: typia 15\.x with matching ttsc and @ttsc\/unplugin 0\.38\.x/s,
 			);
 		} finally {
 			rmSync(projectRoot, { force: true, recursive: true });

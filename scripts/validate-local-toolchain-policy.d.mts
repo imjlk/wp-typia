@@ -5,7 +5,7 @@ export interface LocalToolchainPolicyResult {
 
 export declare const LOCAL_TOOLCHAIN_POLICY: Readonly<{
   ciVersions: Readonly<{
-    bun: '1.3.11';
+    bun: '1.4.5';
     node: '24';
     php: '8.1';
   }>;
@@ -14,10 +14,10 @@ export declare const LOCAL_TOOLCHAIN_POLICY: Readonly<{
   docs: Readonly<Record<string, readonly string[]>>;
   minimumNodeMajor: 24;
   miseVersions: Readonly<{
-    bun: '1.3.11';
+    bun: '1.4.5';
     node: '24';
   }>;
-  packageManager: 'bun@1.3.11';
+  packageManager: 'bun@1.4.5';
   setupActionFile: '.github/actions/setup-bun-workspace/action.yml';
   validateScript: 'bun scripts/validate-local-toolchain-policy.mjs';
   workflowDirectory: '.github/workflows';

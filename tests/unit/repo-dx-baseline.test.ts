@@ -694,7 +694,7 @@ describe('repository DX baseline', () => {
     expect(readme).toContain(
       '[Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)',
     );
-    expect(readme).toContain('Prettier 3.8.2');
+    expect(readme).toContain('Prettier 3.10.1');
     expect(readme).toContain('bun run maintenance-automation:validate');
     expect(readme).toContain('bun run formatting-policy:validate');
     expect(readme).toContain('## Who this is for');
@@ -742,10 +742,10 @@ describe('repository DX baseline', () => {
     expect(contributing).toContain(
       '`@wp-typia/project-tools` keeps `@typescript/typescript6` in `dependencies`',
     );
-    expect(contributing).toContain('`typia` 14.x');
-    expect(contributing).toContain('`ttsc` 0.30.x');
-    expect(contributing).toContain('`@ttsc/unplugin` 0.30.x');
-    expect(contributing).toContain('`@wordpress/scripts` 30.x');
+    expect(contributing).toContain('`typia` 15.x');
+    expect(contributing).toContain('`ttsc` 0.38.x');
+    expect(contributing).toContain('`@ttsc/unplugin` 0.38.x');
+    expect(contributing).toContain('`@wordpress/scripts` 33.x');
     expect(cliReadme).toMatch(
       /https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^/]+\/UPGRADE\.md/,
     );

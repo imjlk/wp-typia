@@ -23,6 +23,8 @@ const result = await Bun.build({
   packages: 'external',
   sourcemap: 'external',
   target: 'node',
+  // Let Node resolve workspace dependencies through their package exports.
+  tsconfig: path.resolve(packageRoot, '../../tsconfig.base.json'),
 });
 
 if (!result.success) {

@@ -120,7 +120,7 @@ export function getInvalidWorkspaceProjectReason(startDir: string): string | nul
 /**
  * Parse a package-manager identifier from a `packageManager` field.
  *
- * @param packageManagerField Raw package-manager field such as `bun@1.3.11`.
+ * @param packageManagerField Raw package-manager field such as `bun@1.4.5`.
  * @returns A normalized `PackageManagerId`, defaulting to `"npm"` when the
  * field is missing or unsupported.
  */

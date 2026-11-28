@@ -81,12 +81,12 @@ test('writes WordPress target plugin headers through the portable CLI bin', () =
   );
 
   try {
-    const wp70Result = runCapturedCommand(
+    const wp72Result = runCapturedCommand(
       process.execPath,
       [
         entryPath,
         'create',
-        'demo-wp70',
+        'demo-wp72',
         '--template',
         'basic',
         '--package-manager',
@@ -139,8 +139,8 @@ test('writes WordPress target plugin headers through the portable CLI bin', () =
         env: withoutLocalBunEnv(),
       },
     );
-    const wp70Bootstrap = fs.readFileSync(
-      path.join(tempRoot, 'demo-wp70', 'demo-wp70.php'),
+    const wp72Bootstrap = fs.readFileSync(
+      path.join(tempRoot, 'demo-wp72', 'demo-wp72.php'),
       'utf8',
     );
     const wp69Bootstrap = fs.readFileSync(
@@ -152,10 +152,10 @@ test('writes WordPress target plugin headers through the portable CLI bin', () =
       'utf8',
     );
 
-    expect(wp70Result.status).toBe(0);
-    expect(wp70Result.stderr).toBe('');
-    expect(wp70Bootstrap).toContain('Requires at least: 6.7');
-    expect(wp70Bootstrap).toMatch(/Tested up to:\s+7\.0/);
+    expect(wp72Result.status).toBe(0);
+    expect(wp72Result.stderr).toBe('');
+    expect(wp72Bootstrap).toContain('Requires at least: 6.7');
+    expect(wp72Bootstrap).toMatch(/Tested up to:\s+7\.2/);
     expect(wp69Result.status).toBe(0);
     expect(wp69Result.stderr).toBe('');
     expect(wp69Bootstrap).toContain('Requires at least: 6.7');
@@ -439,7 +439,7 @@ test('emits a machine-readable invalid-argument error code for unsupported WordP
         '--template',
         'basic',
         '--wp-version',
-        '7.2',
+        '7.3',
         '--yes',
         '--no-install',
         '--format',
@@ -460,7 +460,7 @@ test('emits a machine-readable invalid-argument error code for unsupported WordP
     expect(parsed.error?.command).toBe('create');
     expect(parsed.error?.code).toBe('invalid-argument');
     expect(parsed.error?.message).toContain(
-      'Unsupported --wp-version "7.2". Expected one of: 6.9, 7.0, 7.1.',
+      'Unsupported --wp-version "7.3". Expected one of: 6.9, 7.0, 7.1, 7.2.',
     );
   } finally {
     fs.rmSync(targetDir, { force: true, recursive: true });

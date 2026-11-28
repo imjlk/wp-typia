@@ -315,7 +315,7 @@ export function assertGeneratedPackageBoundary(projectDir) {
     }
   }
   for (const [dependencyName, expectedVersion] of [
-    ['@types/react', '^18.3.28'],
+    ['@types/react', '^18.3.32'],
     ['@types/react-dom', '^18.3.7'],
     ['react', '^18.3.1'],
     ['react-dom', '^18.3.1'],
@@ -425,7 +425,7 @@ function lintPhpArtifact(filePath) {
           : error instanceof Error
             ? error.message
             : String(error);
-    throw new Error(`PHP lint failed for ${filePath}:\n${detail}`);
+    throw new Error(`PHP lint failed for ${filePath}:\n${detail}`, { cause: error });
   }
 }
 

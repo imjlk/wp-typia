@@ -46,7 +46,7 @@ afterAll(() => {
 
 describe('package manager inference', () => {
 	test('parses supported packageManager fields', () => {
-		expect(parsePackageManagerField('bun@1.3.11')).toBe('bun');
+		expect(parsePackageManagerField('bun@1.4.5')).toBe('bun');
 		expect(parsePackageManagerField('npm@11.6.1')).toBe('npm');
 		expect(parsePackageManagerField('pnpm@8.3.1')).toBe('pnpm');
 		expect(parsePackageManagerField('yarn@3.2.4')).toBe('yarn');
@@ -58,7 +58,7 @@ describe('package manager inference', () => {
 		const projectDir = writeProjectFixture({
 			files: ['pnpm-lock.yaml'],
 			name: 'field-wins',
-			packageManager: 'bun@1.3.11',
+			packageManager: 'bun@1.4.5',
 		});
 
 		expect(inferPackageManagerId(projectDir)).toBe('bun');

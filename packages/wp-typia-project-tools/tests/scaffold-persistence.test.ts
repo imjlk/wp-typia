@@ -135,14 +135,14 @@ test(
     );
 
     expect(packageJson.name).toBe('demo-persistence-public');
-    expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+    expect(packageJson.devDependencies.prettier).toBe('3.10.1');
     expect(packageJson.devDependencies['@wp-typia/api-client']).toBe(
       apiClientPackageVersion,
     );
     expect(packageJson.devDependencies['@wp-typia/rest']).toBe(
       restPackageVersion,
     );
-    expect(packageJson.dependencies['@wordpress/data']).toBe('~10.46.0');
+    expect(packageJson.dependencies['@wordpress/data']).toBe('~10.57.0');
     expect(packageJson.devDependencies['chokidar-cli']).toBe('^3.0.0');
     expect(packageJson.devDependencies.concurrently).toBe('^9.0.1');
     expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
@@ -188,7 +188,7 @@ test(
     expect(pluginBootstrap).toContain(
       'Text Domain:       demo-persistence-public',
     );
-    expect(pluginBootstrap).toContain('Tested up to:      7.0');
+    expect(pluginBootstrap).toContain('Tested up to:      7.2');
     expect(pluginBootstrap).toContain('Domain Path:       /languages');
     expect(pluginBootstrap).toContain('load_plugin_textdomain(');
     expect(pluginBootstrap).toContain("Pragma', 'no-cache'");
@@ -390,6 +390,8 @@ test(
     );
     expect(generatedSyncProject).toContain("spawnSync('ttsx', args");
     expect(generatedSyncProject).not.toContain('getLocalTtsxBinary');
+    expect(generatedRender).toContain("'data-wp-run' => 'callbacks.mounted'");
+    expect(generatedRender).not.toContain('data-wp-run--mounted');
     expect(generatedRender).not.toContain('publicWriteToken');
     expect(generatedRender).toContain(
       'demo_persistence_public_record_rendered_block_instance',
@@ -598,7 +600,7 @@ test(
   );
 
   expect(packageJson.name).toBe('demo-persistence-authenticated');
-  expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+  expect(packageJson.devDependencies.prettier).toBe('3.10.1');
   expect(packageJson.scripts.dev).toBe(
     'npm run sync && concurrently -k -n sync-types,sync-rest,editor -c yellow,magenta,blue "npm run watch:sync-types" "npm run watch:sync-rest" "npm run start:editor"',
   );
@@ -619,7 +621,7 @@ test(
   expect(pluginBootstrap).toContain(
     'Text Domain:       demo-persistence-authenticated',
   );
-  expect(pluginBootstrap).toContain('Tested up to:      7.0');
+  expect(pluginBootstrap).toContain('Tested up to:      7.2');
   expect(pluginBootstrap).toContain('Domain Path:       /languages');
   expect(pluginBootstrap).toContain('load_plugin_textdomain(');
   expect(pluginBootstrap).toContain(

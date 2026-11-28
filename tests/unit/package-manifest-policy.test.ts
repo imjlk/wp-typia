@@ -29,19 +29,19 @@ function createManifestRepo() {
       '@wp-typia/api-client': 'workspace:*',
     },
     engines: {
-      bun: '>=1.3.11',
+      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
     name: '@wp-typia/repo',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     private: true,
     version: '1.0.0',
   });
   writeJson(path.join(repoRoot, 'packages/wp-typia-api-client/package.json'), {
     dependencies: {},
     engines: {
-      bun: '>=1.3.11',
+      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -51,7 +51,7 @@ function createManifestRepo() {
   writeJson(path.join(repoRoot, 'packages/wp-typia-block-types/package.json'), {
     dependencies: {},
     engines: {
-      bun: '>=1.3.11',
+      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -77,7 +77,7 @@ function createManifestRepo() {
         '@wp-typia/api-client': '^0.4.3',
       },
       engines: {
-        bun: '>=1.3.11',
+        bun: '>=1.4.5',
         node: '>=24.0.0',
         npm: '>=10.0.0',
       },
@@ -90,7 +90,7 @@ function createManifestRepo() {
       '@wp-typia/api-client': 'workspace:*',
     },
     engines: {
-      bun: '>=1.3.11',
+      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -114,7 +114,7 @@ function createManifestRepo() {
         react: '^19.2.0',
       },
       engines: {
-        bun: '>=1.3.11',
+        bun: '>=1.4.5',
         node: '>=24.0.0',
         npm: '>=10.0.0',
       },
@@ -132,12 +132,12 @@ function createManifestRepo() {
       '@wp-typia/project-tools': '0.16.6',
     },
     engines: {
-      bun: '>=1.3.11',
+      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
     name: 'wp-typia',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     version: '0.16.7',
   });
 

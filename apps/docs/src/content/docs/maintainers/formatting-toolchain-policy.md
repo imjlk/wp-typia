@@ -9,10 +9,10 @@ allowing each package to assemble a different lint stack.
 
 - the repository root owns TypeScript `7.0.2`
 - the repository root owns `ttsc`, `@ttsc/lint`, and `@ttsc/unplugin` at
-  `0.30.4`
+  `0.38.1`
 - packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.2.0`
-- the repository root owns ESLint `9.39.4` for repo JavaScript and Prettier
-  `3.8.2` for selected non-TypeScript files
+- the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
+  `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate
 - `bun run formatting-policy:validate` checks package manifests, generated
   templates, patches, examples, and CI against this policy
@@ -97,12 +97,12 @@ and built workspace packages are shared with downstream project-tool and
 generated-project jobs. Large Go build caches are runner-local and are not
 uploaded for every matrix entry.
 
-`ttsc` 0.30.4 resolves its launcher and native TypeScript compiler from the
+`ttsc` 0.38.1 resolves its launcher and native TypeScript compiler from the
 project that owns the lint config. CI therefore exercises normal project
 resolution and does not inject `TTSC_TSGO_BINARY`; environment overrides would
 hide regressions in the same resolution path generated projects use. Contributor
-parity runs against both the minimum supported ttsc release and the repository's
-installed release. A local parity run defaults to the installed release rather
+parity runs against the minimum supported ttsc release, the previous 0.30 baseline,
+and the repository's installed release. A local parity run defaults to the installed release rather
 than silently falling back to the minimum compatibility lane.
 
 Generated smoke coverage is intentionally representative rather than a full
@@ -112,28 +112,16 @@ boundary, and workspace add workflow at least once.
 
 ## Compatibility patches
 
-The ttsc 0.30.4 update rebuilds the lint patch against the registry source:
-source offsets and embedded loader locations changed from 0.26.2, so copying
-the previous patch can corrupt the config evaluator. The generated hook keeps
-its scope checks and the standalone-consumer regression remains required.
+The root Bun workspace patches `@ttsc/lint@0.38.1`. The formatter skips the
+declaration-list lookup for mapped and `infer` type parameters. Explicit Buffer
+annotations let executable lint configs compile with Node 24 typings in the
+TypeScript source, distributed loader, and embedded TypeScript sidecar. Typia
+15.5 forwards compiler CLI arguments through its native backend.
 
-The documentation site uses Astro 7 and Starlight 0.42 with
-`starlight-typedoc` 0.22.0. This version supports the updated sidebar schema
-while preserving the existing nested API routes; 0.23 rejects overlapping
-output directories and requires a separate route migration.
+The documentation site uses Astro 7 and Starlight 0.43. It uses
+`starlight-typedoc` 0.22.0 to support the nested API routes.
 
-The root Bun workspace carries two exact-version development-tool patches:
-
-- `typia@14.0.6` forwards the JSON `--tsgo-args` envelope so CLI flags such as
-  `--strict` reach the tsgo program used by typia transforms
-- `@ttsc/lint@0.30.4` guards mapped and `infer` type parameters while formatting
-  trailing commas, preventing a TypeScript-Go declaration lookup panic, and
-  widens the affected symlink-target buffers in the TypeScript source, the
-  distributed JavaScript runtime, and the native sidecar's embedded TypeScript
-  config loader so executable lint configs compile across the supported Node 24
-  type-definition range
-
-Registry `@ttsc/lint@0.30.4` still reproduces both lint-host failures. Generated
+Registry `@ttsc/lint@0.38.1` still reproduces both lint-host failures. Generated
 and retrofitted projects therefore exact-pin that version and run
 `scripts/apply-ttsc-lint-compat.mjs` from `postinstall`. The helper verifies the
 package version and expected source/runtime/sidecar files, applies the same narrow
@@ -155,8 +143,8 @@ The generated helper is a development compiler repair, not a WordPress runtime
 dependency. It does not inherit Bun's root `patchedDependencies`; publish and
 generated-install smoke independently prove the consumer path.
 
-The formatting policy validator pins each patch path and SHA-256 digest to the
-exact package version. To upgrade either dependency:
+The formatting policy validator pins the patch path and SHA-256 digest to the
+exact package version. Before upgrading the compiler packages, run these checks.
 
 1. install the unpatched release and run the compatibility regressions;
 2. remove the patch and generated helper only when CLI option forwarding,

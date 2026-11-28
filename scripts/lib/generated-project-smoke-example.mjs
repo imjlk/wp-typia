@@ -111,7 +111,7 @@ export function ensureCopiedExampleSupportDependencies(projectDir) {
 
 	if (!devDependencies["bun-types"]) {
 		devDependencies["bun-types"] =
-			repoPackageJson.devDependencies?.["bun-types"] ?? "^1.3.11";
+			repoPackageJson.devDependencies?.["bun-types"] ?? "^1.4.5";
 	}
 	if (!devDependencies["@types/node"]) {
 		devDependencies["@types/node"] =
