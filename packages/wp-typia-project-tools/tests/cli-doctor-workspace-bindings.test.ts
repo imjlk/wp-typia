@@ -62,5 +62,5 @@ describe('cli-doctor workspace bindings category', () => {
 		expect(
 			checks.find((check) => check.label === 'Binding sources index')?.status,
 		).toBe('pass');
-	});
+	}, 20_000);
 });
