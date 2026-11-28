@@ -9,6 +9,7 @@ import {
   getCommandErrorMessage,
   linkWorkspaceNodeModules,
   parseJsonObjectFromOutput,
+  runCapturedCli,
   runCli,
   runGeneratedScript,
   scaffoldOfficialWorkspace,
@@ -222,6 +223,7 @@ function demo_space_enqueue_workflow_abilities() {
 		) as {
 			abilityId?: string;
 			category?: { slug?: string };
+			requiredCapabilities?: string[];
 		};
 		const phpSource = fs.readFileSync(
 			path.join(targetDir, 'inc', 'abilities', 'review-workflow.php'),
@@ -295,8 +297,16 @@ function demo_space_enqueue_workflow_abilities() {
 		expect(dataSource).not.toContain('globalThis');
 		expect(abilityConfig.abilityId).toBe('demo-space/review-workflow');
 		expect(abilityConfig.category?.slug).toBe('demo-space-workflows');
+		expect(abilityConfig.requiredCapabilities).toEqual(['edit_posts']);
 		expect(phpSource).toContain('wp_register_ability_category');
 		expect(phpSource).toContain('wp_register_ability(');
+		expect(phpSource).toContain(
+			"method_exists( 'WP_Ability', 'get_required_capabilities' )",
+		);
+		expect(phpSource).toContain(
+			"$args['required_capabilities'] = $required_capabilities;",
+		);
+		expect(phpSource).toContain('current_user_can( $capability )');
 		expect(phpSource).toContain('input.schema.json');
 		expect(phpSource).toContain('output.schema.json');
 		expect(abilityEntry).toEqual({
@@ -416,6 +426,35 @@ function demo_space_enqueue_workflow_abilities() {
 		runGeneratedScript(targetDir, 'scripts/sync-abilities.ts', ['--check']);
 		typecheckGeneratedProject(targetDir);
 	}, 30_000);
+
+	test('doctor checks capability lists and accepts older ability configs', async () => {
+		const slug = 'ability-permissions';
+		const targetDir = path.join(tempRoot, slug);
+		await scaffoldAbilityWorkspace(targetDir, slug, 'Ability Permissions', 'Ability doctor check');
+		runCli('node', [entryPath, 'add', 'ability', 'review-workflow'], { cwd: targetDir });
+
+		const configPath = path.join(targetDir, 'src/abilities/review-workflow/ability.config.json');
+		const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>;
+		for (const [capabilities, valid] of [
+			[undefined, true],
+			[['edit_posts', 'publish_posts'], true],
+			[[], false],
+			[['edit_posts', ' '], false],
+			[[7], false],
+			[{ 0: 'edit_posts' }, false],
+			[null, false],
+		] as const) {
+			fs.writeFileSync(configPath, JSON.stringify({ ...config, requiredCapabilities: capabilities }));
+			const result = runCapturedCli('node', [entryPath, 'doctor', '--workspace-only', '--format', 'json'], { cwd: targetDir });
+			const { checks } = parseJsonObjectFromOutput<{
+				checks: Array<{ label: string; status: string; detail: string }>;
+			}>(result.stdout);
+			const check = checks.find((row) => row.label === 'Ability config review-workflow');
+			expect(result.status).toBe(valid ? 0 : 1);
+			expect(check?.status).toBe(valid ? 'pass' : 'fail');
+			if (!valid) expect(check?.detail).toContain('requiredCapabilities');
+		}
+	}, 20_000);
 
 	test('ability add preserves custom shared build and webpack entries', async () => {
 		const targetDir = path.join(tempRoot, 'demo-workspace-add-ability-custom-entries');

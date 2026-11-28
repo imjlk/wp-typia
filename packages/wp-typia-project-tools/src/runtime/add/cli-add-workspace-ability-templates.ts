@@ -9,6 +9,8 @@ import { quotePhpString } from '../shared/php-utils.js';
 import { toPascalCase, toTitleCase } from '../shared/string-case.js';
 import type { WorkspaceProject } from '../workspace/workspace-project.js';
 
+const DEFAULT_ABILITY_CAPABILITY = 'edit_posts';
+
 function renderNamedTypeClause(
   prefix: string,
   typeNames: readonly string[],
@@ -95,6 +97,7 @@ export function buildAbilityConfigSource(
 				},
 				showInRest: true,
 			},
+			requiredCapabilities: [DEFAULT_ABILITY_CAPABILITY],
 		},
 		null,
 		2,
@@ -394,7 +397,12 @@ if ( ! function_exists( '${configLoaderFunctionName}' ) ) {
 \t\t\treturn null;
 \t\t}
 
-\t\t$decoded = json_decode( file_get_contents( $config_path ), true );
+\t\t$json    = file_get_contents( $config_path );
+\t\t$decoded = json_decode( $json, true );
+\t\t// Associative decoding also turns JSON objects with numeric keys into PHP lists.
+\t\tif ( is_array( $decoded['requiredCapabilities'] ?? null ) && ! is_array( json_decode( $json )->requiredCapabilities ) ) {
+\t\t\treturn null;
+\t\t}
 \t\treturn is_array( $decoded ) ? $decoded : null;
 \t}
 }
@@ -432,14 +440,6 @@ if ( ! function_exists( '${metaFactoryFunctionName}' ) ) {
 \t\t}
 
 \t\treturn $meta;
-\t}
-}
-
-if ( ! function_exists( '${permissionFunctionName}' ) ) {
-\tfunction ${permissionFunctionName}( $input = array() ) {
-\t\tunset( $input );
-
-\t\treturn current_user_can( 'edit_posts' );
 \t}
 }
 
@@ -515,6 +515,22 @@ if ( ! function_exists( '${abilityRegisterFunctionName}' ) ) {
 \t\t\treturn;
 \t\t}
 
+\t\t$required_capabilities = array_key_exists( 'requiredCapabilities', $config )
+\t\t\t? $config['requiredCapabilities']
+\t\t\t: array( ${quotePhpString(DEFAULT_ABILITY_CAPABILITY)} );
+\t\tif (
+\t\t\t! is_array( $required_capabilities ) ||
+\t\t\tempty( $required_capabilities ) ||
+\t\t\tarray_values( $required_capabilities ) !== $required_capabilities
+\t\t) {
+\t\t\treturn;
+\t\t}
+\t\tforeach ( $required_capabilities as $capability ) {
+\t\t\tif ( ! is_string( $capability ) || '' === trim( $capability ) ) {
+\t\t\t\treturn;
+\t\t\t}
+\t\t}
+
 \t\t$input_schema  = ${schemaLoaderFunctionName}( 'input.schema.json' );
 \t\t$output_schema = ${schemaLoaderFunctionName}( 'output.schema.json' );
 \t\tif ( ! is_array( $output_schema ) ) {
@@ -522,14 +538,31 @@ if ( ! function_exists( '${abilityRegisterFunctionName}' ) ) {
 \t\t}
 
 \t\t$args = array(
-\t\t\t'category'            => (string) $config['category']['slug'],
-\t\t\t'description'         => (string) $config['description'],
-\t\t\t'execute_callback'    => ${quotePhpString(executeFunctionName)},
-\t\t\t'label'               => (string) $config['label'],
-\t\t\t'meta'                => ${metaFactoryFunctionName}( $config ),
-\t\t\t'output_schema'       => $output_schema,
-\t\t\t'permission_callback' => ${quotePhpString(permissionFunctionName)},
+\t\t\t'category'         => (string) $config['category']['slug'],
+\t\t\t'description'      => (string) $config['description'],
+\t\t\t'execute_callback' => ${quotePhpString(executeFunctionName)},
+\t\t\t'label'            => (string) $config['label'],
+\t\t\t'meta'             => ${metaFactoryFunctionName}( $config ),
+\t\t\t'output_schema'    => $output_schema,
 \t\t);
+
+\t\t$permission_callback = function_exists( '${permissionFunctionName}' ) ? '${permissionFunctionName}' : null;
+\t\tif ( method_exists( 'WP_Ability', 'get_required_capabilities' ) ) {
+\t\t\t$args['required_capabilities'] = $required_capabilities;
+\t\t\tif ( null !== $permission_callback ) {
+\t\t\t\t$args['permission_callback'] = $permission_callback;
+\t\t\t}
+\t\t} else {
+\t\t\t$args['permission_callback'] = static function ( ...$args ) use ( $required_capabilities, $permission_callback ) {
+\t\t\t\tforeach ( $required_capabilities as $capability ) {
+\t\t\t\t\tif ( ! current_user_can( $capability ) ) {
+\t\t\t\t\t\treturn false;
+\t\t\t\t\t}
+\t\t\t\t}
+
+\t\t\t\treturn null === $permission_callback ? true : $permission_callback( ...$args );
+\t\t\t};
+\t\t}
 
 \t\tif ( is_array( $input_schema ) ) {
 \t\t\t$args['input_schema'] = $input_schema;

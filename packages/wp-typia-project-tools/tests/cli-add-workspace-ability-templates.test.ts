@@ -1,4 +1,12 @@
 import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import path from 'node:path';
+
+import {
+  createTempFixture,
+  hasPhpBinary,
+} from '../../../tests/helpers/file-fixtures.js';
 
 import {
   buildAbilityConfigEntry,
@@ -74,6 +82,47 @@ test('ability config accepts an explicit category and public MCP metadata', () =
   expect(configSource).toContain('"slug": "editorial"');
   expect(configSource).toContain('"label": "Editorial"');
   expect(configSource).toContain('"public": true');
+});
+
+const testWithPhp = test.skipIf(!hasPhpBinary());
+
+testWithPhp('preserves input-specific ability permissions', () => {
+  const config = JSON.parse(
+    buildAbilityConfigSource('review-workflow', 'demo-space'),
+  );
+  const workspace = createTempFixture({
+    'inc/abilities/review-workflow.php': buildAbilityPhpSource(
+      'review-workflow',
+      MOCK_WORKSPACE,
+    ),
+    'src/abilities/review-workflow/ability.config.json': JSON.stringify({
+      ...config,
+      requiredCapabilities: ['edit_posts', 'publish_posts'],
+    }),
+    'src/abilities/review-workflow/output.schema.json': '{"type":"object"}',
+  });
+  try {
+    for (const mode of ['legacy', 'native']) {
+      const result = execFileSync(
+        'php',
+        [
+          path.join(import.meta.dir, 'fixtures/ability-permissions.php'),
+          mode,
+          workspace,
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(JSON.parse(result)).toEqual({
+        required: mode === 'native' ? ['edit_posts', 'publish_posts'] : null,
+        missingCapability: mode === 'native' ? null : false,
+        deniedByCallback: 'blocked',
+        allowed: true,
+        inputs: [17, 42],
+      });
+    }
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });
 
 test('ability type clauses wrap when generated names exceed print width', () => {
