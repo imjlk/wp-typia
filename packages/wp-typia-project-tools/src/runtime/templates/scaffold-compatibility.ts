@@ -46,10 +46,11 @@ export const SCAFFOLD_WORDPRESS_TARGET_VERSIONS = [
   '6.9',
   '7.0',
   '7.1',
+  '7.2',
 ] as const;
 
 /**
- * String literal union for scaffold WordPress targets, currently `6.9`, `7.0`, or `7.1`.
+ * String literal union for scaffold WordPress targets.
  */
 export type ScaffoldWordPressTargetVersion =
   (typeof SCAFFOLD_WORDPRESS_TARGET_VERSIONS)[number];
@@ -58,7 +59,7 @@ export type ScaffoldWordPressTargetVersion =
  * Default WordPress target version used when create callers omit `--wp-version`.
  */
 export const DEFAULT_SCAFFOLD_WORDPRESS_TARGET_VERSION: ScaffoldWordPressTargetVersion =
-  '7.0';
+  '7.2';
 
 /**
  * Serializable compatibility metadata stored in generated workspace inventory.
@@ -108,7 +109,7 @@ export function isScaffoldWordPressTargetVersion(
 /**
  * Resolve CLI input into a supported scaffold WordPress target version.
  *
- * Empty input falls back to the default `7.0` target.
+ * Empty input falls back to the default scaffold target.
  */
 export function resolveScaffoldWordPressTargetVersion(
   value?: string,

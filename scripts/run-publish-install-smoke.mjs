@@ -168,7 +168,7 @@ function parseJsonOutput(label, output) {
 		return JSON.parse(output);
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		throw new Error(`${label} did not return valid JSON (${reason}): ${output}`);
+		throw new Error(`${label} did not return valid JSON (${reason}): ${output}`, { cause: error });
 	}
 }
 
@@ -528,7 +528,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"@types/wordpress__blocks": "^12.5.18",
 	});
 	assertScaffoldDependencyRanges(defaultBasicDir, "dependencies", {
-		"@wordpress/blocks": "~15.19.0",
+		"@wordpress/blocks": "~15.27.0",
 	});
 
 	fs.mkdirSync(projectDir, { recursive: true });
@@ -552,7 +552,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 			"@wordpress/private-apis": "1.55.0",
 		},
 		private: true,
-		packageManager: "bun@1.3.11",
+		packageManager: "bun@1.4.5",
 	});
 
 	phaseTimer.measureSync("install packed workspace consumer", () => {
@@ -767,7 +767,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"@types/wordpress__blocks": "^12.5.18",
 	});
 	assertScaffoldDependencyRanges(basicDir, "dependencies", {
-		"@wordpress/blocks": "~15.19.0",
+		"@wordpress/blocks": "~15.27.0",
 	});
 	assertFilesExist(basicDir, [
 		"src/block-metadata.ts",
@@ -800,7 +800,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	);
 	for (const expectedHeader of [
 		"Requires at least: 6.7",
-		"Tested up to:      7.0",
+		"Tested up to:      7.2",
 		"Requires PHP:      8.0",
 	]) {
 		if (!adminViewPluginBootstrap.includes(expectedHeader)) {

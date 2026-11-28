@@ -163,7 +163,7 @@ Common flags:
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--template <id \| path \| github:... \| npm-package>` | Template id or external template source. Built-ins include `basic`, `interactivity`, `persistence`, `compound`, `query-loop`, and the `workspace` alias. |
 | `--package-manager <bun \| npm \| pnpm \| yarn>`       | Package manager for generated install and script commands.                                                                                               |
-| `--wp-version <6.9 \| 7.0 \| 7.1>`                     | WordPress target for generated `Tested up to` plugin headers. Defaults to `7.0`; use `6.9` for legacy scaffold output or `7.1` for the newer target.     |
+| `--wp-version <6.9 \| 7.0 \| 7.1 \| 7.2>`              | WordPress target for generated `Tested up to` plugin headers. Defaults to `7.2`.                                                                         |
 | `--yes`                                                | Accept non-interactive defaults.                                                                                                                         |
 | `--no-install`                                         | Skip dependency installation.                                                                                                                            |
 | `--dry-run`                                            | Preview generated files without writing the target directory.                                                                                            |
@@ -186,12 +186,10 @@ Common flags:
 The positional alias `wp-typia <project-dir>` remains available only for
 unambiguous create invocations with a single local project directory.
 
-`wp-typia create` defaults generated plugin `Tested up to` headers to WordPress
-7.0. This target does not by itself raise `Requires at least`; the minimum
-header stays at the selected scaffold feature floor, such as the baseline 6.7
-for a basic scaffold. Pass `--wp-version 6.9` to reproduce legacy 6.9 target
-headers, or `--wp-version 7.1` to select the WordPress 7.1 target. The default
-remains 7.0.
+`wp-typia create` defaults to WordPress 7.2 in generated `Tested up to` plugin
+headers. Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier
+target. The `Requires at least` header follows the selected feature floor,
+such as 6.7 for the basic scaffold.
 
 ### Generated slug casing and acronyms
 

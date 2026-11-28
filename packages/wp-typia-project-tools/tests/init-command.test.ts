@@ -266,7 +266,7 @@ describe('wp-typia init', () => {
 		scaffoldRetrofitProject(projectDir, {
 			interfaceName: 'RetrofitExplicitNpmAttributes',
 			packageJson: {
-				packageManager: 'bun@1.3.11',
+				packageManager: 'bun@1.4.5',
 			},
 		});
 
@@ -285,7 +285,7 @@ describe('wp-typia init', () => {
 		expect(previewPlan.packageChanges.packageManagerField).toEqual(
 			expect.objectContaining({
 				action: 'update',
-				currentValue: 'bun@1.3.11',
+				currentValue: 'bun@1.4.5',
 				requiredValue: 'npm@11.6.1',
 			}),
 		);
@@ -577,19 +577,19 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '0.22.0',
 					name: '@ttsc/lint',
-					requiredValue: '0.30.4',
+					requiredValue: '0.38.1',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: '@ttsc/unplugin',
-					requiredValue: '^0.30.4',
+					requiredValue: '^0.38.1',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: 'ttsc',
-					requiredValue: '^0.30.4',
+					requiredValue: '^0.38.1',
 				},
 				{
 					action: 'update',
@@ -601,17 +601,17 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '^12.2.0',
 					name: 'typia',
-					requiredValue: '^14.0.6',
+					requiredValue: '^15.5.0',
 				},
 			]),
 		);
 		expect(applied.status).toBe('applied');
 		expect(packageJson.devDependencies).toMatchObject({
-			'@ttsc/lint': '0.30.4',
-			'@ttsc/unplugin': '^0.30.4',
-			ttsc: '^0.30.4',
+			'@ttsc/lint': '0.38.1',
+			'@ttsc/unplugin': '^0.38.1',
+			ttsc: '^0.38.1',
 			typescript: '^7.0.2',
-			typia: '^14.0.6',
+			typia: '^15.5.0',
 		});
 	});
 
@@ -629,7 +629,7 @@ describe('wp-typia init', () => {
 					],
 					packageManagerField: {
 						action: 'update',
-						currentValue: 'bun@1.3.11',
+						currentValue: 'bun@1.4.5',
 						requiredValue: 'npm@11.6.1',
 					},
 					scripts: [
@@ -791,7 +791,7 @@ describe('wp-typia init', () => {
 			`${JSON.stringify(
 				{
 					...packageJson,
-					packageManager: 'bun@1.3.11',
+					packageManager: 'bun@1.4.5',
 				},
 				null,
 				2,
@@ -4352,37 +4352,43 @@ let exports;
 		expect(fs.existsSync(sharedCompatPath)).toBe(false);
 	});
 
-	test('upgrades the exact preceding managed ttsc compatibility helper', async () => {
-		const projectDir = path.join(tempRoot, 'workspace-previous-ttsc-helper');
-		await scaffoldOfficialWorkspace(projectDir);
-		const compatPath = path.join(
-			projectDir,
-			'scripts',
-			'apply-ttsc-lint-compat.mjs',
-		);
-		fs.mkdirSync(path.dirname(compatPath), { recursive: true });
-		fs.writeFileSync(
-			compatPath,
-			getPreviousTtscLintCompatSource(),
-			'utf8',
-		);
+	test.each(['0.23.0', '0.30.4'] as const)(
+		'upgrades the exact managed ttsc compatibility helper from %s',
+		async (version) => {
+			const projectDir = path.join(
+				tempRoot,
+				`workspace-previous-ttsc-helper-${version}`,
+			);
+			await scaffoldOfficialWorkspace(projectDir);
+			const compatPath = path.join(
+				projectDir,
+				'scripts',
+				'apply-ttsc-lint-compat.mjs',
+			);
+			fs.mkdirSync(path.dirname(compatPath), { recursive: true });
+			fs.writeFileSync(
+				compatPath,
+				getPreviousTtscLintCompatSource(version),
+				'utf8',
+			);
 
-		const preview = getInitPlan(projectDir);
+			const preview = getInitPlan(projectDir);
 
-		expect(preview.notes.join('\n')).not.toContain(
-			'apply-ttsc-lint-compat.mjs is project-owned',
-		);
-		expect(preview.plannedFiles).toContainEqual(
-			expect.objectContaining({
-				action: 'update',
-				path: 'scripts/apply-ttsc-lint-compat.mjs',
-			}),
-		);
-		await applyInitPlan(projectDir);
-		expect(fs.readFileSync(compatPath, 'utf8')).toBe(
-			getTtscLintCompatSource(),
-		);
-	});
+			expect(preview.notes.join('\n')).not.toContain(
+				'apply-ttsc-lint-compat.mjs is project-owned',
+			);
+			expect(preview.plannedFiles).toContainEqual(
+				expect.objectContaining({
+					action: 'update',
+					path: 'scripts/apply-ttsc-lint-compat.mjs',
+				}),
+			);
+			await applyInitPlan(projectDir);
+			expect(fs.readFileSync(compatPath, 'utf8')).toBe(
+				getTtscLintCompatSource(),
+			);
+		},
+	);
 
 	test('rejects ESM-style TypeScript lint configs in CommonJS workspaces', async () => {
 		const projectDir = path.join(tempRoot, 'workspace-commonjs-ts-lint-config');

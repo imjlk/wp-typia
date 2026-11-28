@@ -248,7 +248,7 @@ function demo_space_enqueue_workflow_abilities() {
 		expect(blockConfigSource).toContain('WordPress Abilities API');
 		expect(blockConfigSource).toContain('@wordpress/core-abilities');
 		expect(bootstrapSource).toContain('Requires at least: 7.0');
-		expect(bootstrapSource).toContain('Tested up to:      7.0');
+		expect(bootstrapSource).toContain('Tested up to:      7.2');
 		expect(bootstrapSource).toContain(
 			"require_once __DIR__ . '/inc/abilities/wp-typia-modules.php';",
 		);
@@ -411,7 +411,7 @@ function demo_space_enqueue_workflow_abilities() {
 			'Ability review-workflow compatibility metadata',
 		);
 		expect(testedTargetCheck?.status).toBe('pass');
-		expect(testedTargetCheck?.detail).toContain('Tested up to 7.0');
+		expect(testedTargetCheck?.detail).toContain('Tested up to 7.2');
 
 		runGeneratedScript(targetDir, 'scripts/sync-abilities.ts', ['--check']);
 		typecheckGeneratedProject(targetDir);

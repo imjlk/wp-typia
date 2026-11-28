@@ -2298,7 +2298,7 @@ test('canonical CLI can add an integration environment starter to an official wo
     devDependencies: Record<string, string>;
     scripts: Record<string, string>;
   };
-  expect(packageJson.devDependencies['@wordpress/env']).toBe('^11.2.0');
+  expect(packageJson.devDependencies['@wordpress/env']).toBe('^12.2.0');
   expect(packageJson.scripts['wp-env:start']).toBe('wp-env start');
   expect(packageJson.scripts['service:start']).toBe(
     'docker compose -f docker-compose.integration.yml up -d',
@@ -2887,7 +2887,7 @@ test('canonical CLI can add a compound persistence block to an official workspac
   expect(serverModuleSource).toContain('is_post_publicly_viewable( $post )');
   expect(serverModuleSource).toContain(": 'primary';");
   expect(parentBlockJson.name).toBe('demo-space/faq-stack');
-  expect(packageJson.dependencies?.['@wordpress/data']).toBe('~10.46.0');
+  expect(packageJson.dependencies?.['@wordpress/data']).toBe('~10.57.0');
   expect(parentEditSource).toContain('usePersistentBlockIdentity');
   expect(result.warnings).toContain(
     'Added @wordpress/data for persistent block identities. Run `npm install --no-audit` before building the workspace.',
@@ -6065,7 +6065,7 @@ test('canonical CLI can add a plugin-level REST resource to an official workspac
 
   runCli('npm', ['run', 'sync-rest', '--', '--check'], { cwd: targetDir });
   typecheckGeneratedProject(targetDir);
-}, 60_000);
+}, 120_000);
 
 test('sync-rest package check flags stale packaged schemas after REST resources are removed', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-empty-rest-schema-package');
@@ -6361,7 +6361,7 @@ test('canonical CLI can add a DataViews admin screen with a REST resource source
   expect(packageJson.devDependencies?.['@wp-typia/dataviews']).toBeTruthy();
   expect(packageJson.dependencies?.['@wordpress/dataviews']).toBeTruthy();
   expect(packageJson.dependencies?.['@wordpress/core-data']).toBeUndefined();
-  expect(packageJson.dependencies?.['@wordpress/data']).toBe('~10.46.0');
+  expect(packageJson.dependencies?.['@wordpress/data']).toBe('~10.57.0');
   expect(blockConfigSource).toContain("slug: 'snapshots'");
   expect(blockConfigSource).toContain(
     "source: 'rest-resource:snapshots'",

@@ -19,10 +19,10 @@ matrix separately provisions PHP 8.0 and runs `php -l` over every emitted PHP
 file. A missing or mismatched PHP runtime fails that compatibility gate instead
 of skipping it.
 
-`wp-typia create` targets WordPress 7.0 for generated `Tested up to` plugin
-headers by default. Use `--wp-version 6.9` to restore the legacy 6.9 target.
-Changing the target does not by itself raise `Requires at least`; required
-scaffold capabilities still own the hard floor.
+`wp-typia create` defaults to WordPress 7.2 in generated `Tested up to` plugin
+headers. Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier
+target. The `Requires at least` header follows the minimum version of the
+required scaffold capabilities.
 
 The baseline also applies to optional AI features. Optional features must use
 runtime gates and graceful degradation instead of raising the plugin header

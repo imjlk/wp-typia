@@ -111,7 +111,7 @@ export const CLI_DIAGNOSTIC_CODE_METADATA = {
 	[CLI_DIAGNOSTIC_CODES.UNSUPPORTED_COMMAND]: {
 		cause: 'The requested command exists conceptually but is not supported by the current runtime surface.',
 		recovery:
-			'Install Bun 1.3.11+ or use the standalone wp-typia binary when the detail lines say the Bun-powered runtime is required.',
+			'Install Bun 1.4.5+ or use the standalone wp-typia binary when the detail lines say the Bun-powered runtime is required.',
 	},
 } satisfies Record<CliDiagnosticCode, CliDiagnosticCodeMetadata>;
 

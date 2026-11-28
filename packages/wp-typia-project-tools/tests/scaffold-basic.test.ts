@@ -138,7 +138,7 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(packageJson.devDependencies['@wp-typia/block-types']).toBe(
         blockTypesPackageVersion,
       );
-      expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+      expect(packageJson.devDependencies.prettier).toBe('3.10.1');
       expect(
         packageJson.devDependencies['@wp-typia/ttsc-lint-plugin-wp'],
       ).toBe(getPackageVersions().ttscLintPluginWpPackageVersion);
@@ -292,7 +292,7 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(generatedValidatorToolkit).not.toContain('typia.createValidate');
       expect(generatedPluginBootstrap).toContain('Plugin Name:       Demo Npm');
       expect(generatedPluginBootstrap).toContain('Requires at least: 6.7');
-      expect(generatedPluginBootstrap).toContain('Tested up to:      7.0');
+      expect(generatedPluginBootstrap).toContain('Tested up to:      7.2');
       expect(generatedPluginBootstrap).toContain('Text Domain:       demo-npm');
       expect(generatedPluginBootstrap).toContain('load_plugin_textdomain(');
       expect(generatedPluginBootstrap).toContain(
@@ -797,7 +797,7 @@ describe('@wp-typia/project-tools scaffold core', () => {
       );
 
       expect(packageJson.name).toBe('demo-interactivity');
-      expect(packageJson.devDependencies.prettier).toBe('3.8.2');
+      expect(packageJson.devDependencies.prettier).toBe('3.10.1');
       expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
       expect(packageJson.scripts.dev).toBe(
         'npm run sync && concurrently -k -n sync-types,editor -c yellow,blue "npm run watch:sync-types" "npm run start:editor"',
@@ -1215,7 +1215,7 @@ demoInteractivityStore.createContext({
       'utf8',
     );
 
-    expect(packageJson.devDependencies['@wordpress/env']).toBe('^11.2.0');
+    expect(packageJson.devDependencies['@wordpress/env']).toBe('^12.2.0');
     expect(packageJson.scripts['wp-env:start']).toBe('wp-env start');
     expect(packageJson.scripts['wp-env:stop']).toBe('wp-env stop');
     expect(packageJson.scripts['wp-env:reset']).toBe(
@@ -1265,7 +1265,7 @@ demoInteractivityStore.createContext({
       fs.readFileSync(path.join(targetDir, '.wp-env.test.json'), 'utf8'),
     );
 
-    expect(packageJson.devDependencies['@wordpress/env']).toBe('^11.2.0');
+    expect(packageJson.devDependencies['@wordpress/env']).toBe('^12.2.0');
     expect(packageJson.devDependencies['@playwright/test']).toBe('^1.54.2');
     expect(packageJson.scripts['wp-env:start:test']).toBe(
       'wp-env start --config=.wp-env.test.json',

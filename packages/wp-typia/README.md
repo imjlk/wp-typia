@@ -15,9 +15,10 @@ The published package executes through the Node-first CLI runtime. `bunx` is a
 supported package-runner invocation, not a requirement for npm-installed
 commands.
 
-Generated scaffolds target WordPress 7.0 for `Tested up to` plugin headers by
-default. Pass `--wp-version 6.9` to restore the legacy 6.9 scaffold target; the
-`Requires at least` header remains tied to the selected feature hard floor. Use
+Generated scaffolds default to WordPress 7.2 in their `Tested up to` plugin
+headers. Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier
+target. The `Requires at least` header follows the minimum version of the
+selected features. Use
 `wp-typia doctor --wp-version-check` to validate workspace headers against
 generated block, ability, and AI feature metadata.
 

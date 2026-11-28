@@ -150,7 +150,7 @@ export function createMultiBlockMigrationProject(
 ) {
   writeJson(path.join(projectDir, 'package.json'), {
     name: 'multi-block-migration-smoke',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     private: true,
     scripts: {},
     type: 'module',
@@ -249,7 +249,7 @@ export const PATTERNS: WorkspacePatternConfig[] = [];
 export function createRetrofitMultiBlockProject(projectDir: string) {
   writeJson(path.join(projectDir, 'package.json'), {
     name: 'retrofit-multi-block',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     private: true,
     scripts: {},
     type: 'module',
@@ -305,7 +305,7 @@ export function createSingleBlockProjectWithBrokenMultiBlockCandidate(projectDir
 export function createBrokenOnlyMultiBlockProject(projectDir: string) {
   writeJson(path.join(projectDir, 'package.json'), {
     name: 'broken-only-multi-block',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     private: true,
     scripts: {},
     type: 'module',

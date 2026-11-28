@@ -556,7 +556,7 @@ import fs from 'node:fs';
 
 const args = process.argv.slice(2);
 if (args.length === 1 && args[0] === '--version') {
-  console.log('1.3.11');
+  console.log('1.4.5');
   process.exit(0);
 }
 

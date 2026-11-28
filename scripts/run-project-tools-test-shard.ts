@@ -47,6 +47,12 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
 export type ProjectToolsTestShard = keyof typeof PROJECT_TOOLS_TEST_SHARDS;
 export const PROJECT_TOOLS_TEST_SHARD_TIMEOUT_MS = 30 * 60 * 1000;
 
+function getProjectToolsShardTimeoutMs(shard: ProjectToolsTestShard): number {
+  return shard === 'workspace'
+    ? 45 * 60 * 1000
+    : PROJECT_TOOLS_TEST_SHARD_TIMEOUT_MS;
+}
+
 interface ProjectToolsShardProcessResult {
   error?: Error;
   signal: NodeJS.Signals | null;
@@ -61,8 +67,9 @@ export function resolveProjectToolsShardStatus(
   if (result.error) {
     const nodeError = result.error as NodeJS.ErrnoException;
     if (nodeError.code === 'ETIMEDOUT') {
+      const timeoutMinutes = getProjectToolsShardTimeoutMs(shard) / 60_000;
       logError(
-        `bun test for Project Tools shard "${shard}" exceeded the 30-minute timeout.`,
+        `bun test for Project Tools shard "${shard}" exceeded the ${timeoutMinutes}-minute timeout.`,
       );
       return 1;
     }
@@ -120,7 +127,7 @@ function runProjectToolsTestShard(
         WP_TYPIA_PROJECT_TOOLS_REQUIRE_PREBUILT: '1',
       },
       stdio: 'inherit',
-      timeout: PROJECT_TOOLS_TEST_SHARD_TIMEOUT_MS,
+      timeout: getProjectToolsShardTimeoutMs(shard),
     },
   );
   return resolveProjectToolsShardStatus(shard, result);

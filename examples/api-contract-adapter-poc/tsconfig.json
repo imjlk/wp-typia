@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"noEmit": true,
 		"paths": {},
-		"rootDir": "."
+		"rootDir": ".."
 	},
 	"include": [ "src/**/*", "scripts/**/*" ]
 }

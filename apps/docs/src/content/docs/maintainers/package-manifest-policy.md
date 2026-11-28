@@ -13,9 +13,9 @@ The repository baseline is:
 
 - `engines.node`: `>=24.0.0`
 - `engines.npm`: `>=10.0.0`
-- `engines.bun`: `>=1.3.11`
+- `engines.bun`: `>=1.4.5`
 
-If a manifest already declares `packageManager`, it must use `bun@1.3.11`.
+If a manifest already declares `packageManager`, it must use `bun@1.4.5`.
 
 Intentional engine divergence should be treated as an exception and documented in the same PR that introduces it.
 

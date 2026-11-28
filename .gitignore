@@ -36,6 +36,7 @@ test-results/
 .cache/
 .ttsc-cache/
 .ttsc-go-cache/
+**/.ttsc/records/
 .parcel-cache/
 
 # IDE

@@ -34,7 +34,7 @@ export function resolveSamchonGraphBinary(repoRoot = SAMCHON_GRAPH_REPO_ROOT) {
     manifest = JSON.parse(manifestSource);
   } catch (error) {
     const detail = error instanceof Error ? `: ${error.message}` : '';
-    throw new Error(`Failed to parse ${manifestPath}${detail}`);
+    throw new Error(`Failed to parse ${manifestPath}${detail}`, { cause: error });
   }
   const binary =
     typeof manifest.bin === 'string'

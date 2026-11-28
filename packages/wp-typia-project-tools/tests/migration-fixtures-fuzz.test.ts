@@ -97,7 +97,7 @@ test('snapshot surfaces sync-types recovery guidance when the preflight script f
 		path.join(projectDir, 'package.json'),
 		{
 			name: 'migration-smoke',
-			packageManager: 'bun@1.3.11',
+			packageManager: 'bun@1.4.5',
 			private: true,
 			scripts: {
 				'sync-types': `node -e "process.stderr.write('sync-types failed'); process.exit(1)"`,

@@ -39,11 +39,11 @@ function createPolicyRepo() {
       'toolchain-policy:validate': LOCAL_TOOLCHAIN_POLICY.validateScript,
     },
   });
-  writeFile(repoRoot, 'mise.toml', `[tools]\nbun = "1.3.11"\nnode = "24"\n`);
+  writeFile(repoRoot, 'mise.toml', `[tools]\nbun = "1.4.5"\nnode = "24"\n`);
   writeFile(
     repoRoot,
     '.github/workflows/ci.yml',
-    `env:\n  NODE_VERSION: '24'\n  BUN_VERSION: '1.3.11'\n  PHP_VERSION: '8.1'\nsteps:\n  - run: bun run toolchain-policy:validate\n`,
+    `env:\n  NODE_VERSION: '24'\n  BUN_VERSION: '1.4.5'\n  PHP_VERSION: '8.1'\nsteps:\n  - run: bun run toolchain-policy:validate\n`,
   );
   writeFile(
     repoRoot,
@@ -86,10 +86,10 @@ describe('validateLocalToolchainPolicy', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain(
-      'package.json must declare packageManager="bun@1.3.11", found "bun@1.3.13".',
+      'package.json must declare packageManager="bun@1.4.5", found "bun@1.3.13".',
     );
     expect(result.errors).toContain(
-      'mise.toml must declare tools.bun="1.3.11", found "1.3.13".',
+      'mise.toml must declare tools.bun="1.4.5", found "1.3.13".',
     );
   });
 
@@ -98,7 +98,7 @@ describe('validateLocalToolchainPolicy', () => {
     writeFile(
       repoRoot,
       '.github/workflows/ci.yml',
-      `env:\n  NODE_VERSION: '22'\n  BUN_VERSION: '1.3.11'\n  PHP_VERSION: '8.1'\nsteps: []\n`,
+      `env:\n  NODE_VERSION: '22'\n  BUN_VERSION: '1.4.5'\n  PHP_VERSION: '8.1'\nsteps: []\n`,
     );
     writeFile(repoRoot, 'CONTRIBUTING.md', 'bun install\n');
 

@@ -65,7 +65,7 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		),
 		'data-wp-interactive' => 'my-typia-block',
 		'data-wp-init' => 'callbacks.init',
-		'data-wp-run--mounted' => 'callbacks.mounted',
+		'data-wp-run' => 'callbacks.mounted',
 	)
 );
 

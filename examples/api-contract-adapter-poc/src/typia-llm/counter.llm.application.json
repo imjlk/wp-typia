@@ -37,6 +37,7 @@
           "storage"
         ],
         "additionalProperties": false,
+        "description": "Current Type: {@link PersistenceCounterResponse}",
         "$defs": {}
       },
       "parameters": {
@@ -57,6 +58,7 @@
           "resourceKey"
         ],
         "additionalProperties": false,
+        "description": "Current Type: {@link PersistenceCounterQuery}",
         "$defs": {}
       },
       "tags": [
@@ -100,6 +102,7 @@
           "storage"
         ],
         "additionalProperties": false,
+        "description": "Current Type: {@link PersistenceCounterResponse}",
         "$defs": {}
       },
       "parameters": {
@@ -140,6 +143,7 @@
           "resourceKey"
         ],
         "additionalProperties": false,
+        "description": "Current Type: {@link PersistenceCounterIncrementRequest}",
         "$defs": {}
       },
       "tags": [

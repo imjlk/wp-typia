@@ -166,7 +166,7 @@ export function resolveCliEntryPath() {
 export function createProjectShell(projectDir: string) {
   writeJson(path.join(projectDir, 'package.json'), {
     name: 'migration-smoke',
-    packageManager: 'bun@1.3.11',
+    packageManager: 'bun@1.4.5',
     private: true,
     scripts: {},
     type: 'module',
