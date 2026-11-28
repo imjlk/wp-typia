@@ -74,6 +74,8 @@ The weekly and manual runs check the full workspace, including example build too
 
 The examples and first-party scaffolds use `@wordpress/scripts` 35 to support Node 24.0. Their package manifests select patched Markdown linting and webpack serialization dependencies. The Playground storage override updates the separately installed Git library. Playground 3.1.66 also bundles `indexPack` and `readObject` from isomorphic-git 1.37.6. Its bundled pack reader still predates the [delta size fix](https://github.com/advisories/GHSA-9x82-4j54-863h). Review the published storage bundle when updating `@wordpress/env`. Remove a scoped override once its parent ships the fix, then repeat the audit and build the examples.
 
+Check optional peers when applying Bun's suggested fixes. For example, `@wordpress/theme` 0.17.0 declares `esbuild ^0.27.2`. The [Windows development server fix](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr) starts at 0.28.1, outside that range.
+
 ### Scheduled deeper coverage
 
 `.github/workflows/test-matrix.yml` keeps the scheduled/manual longer-running baseline:
