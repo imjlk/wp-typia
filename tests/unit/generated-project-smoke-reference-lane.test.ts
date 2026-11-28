@@ -57,7 +57,7 @@ function addGeneratedLintBoundary(
 ): GeneratedPackageFixture {
   packageJson.devDependencies = {
     ...packageJson.devDependencies,
-    '@ttsc/lint': '0.30.4',
+    '@ttsc/lint': '0.38.1',
     '@types/react': '^18.3.32',
     '@types/react-dom': '^18.3.7',
     react: '^18.3.1',
@@ -214,7 +214,7 @@ test('reference example copies pin and apply the standalone lint repair', async 
     join(projectDir, 'package.json'),
     `${JSON.stringify(
       {
-        devDependencies: { '@ttsc/lint': '^0.30.4' },
+        devDependencies: { '@ttsc/lint': '^0.38.1' },
         scripts: {
           postinstall:
             'echo node scripts/apply-ttsc-lint-compat.mjs || true',

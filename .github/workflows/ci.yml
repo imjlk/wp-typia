@@ -135,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ttsc-version: ['0.23.0', '0.30.4']
+        ttsc-version: ['0.23.0', '0.30.4', '0.38.1']
     steps:
       - name: Checkout
         uses: actions/checkout@v7

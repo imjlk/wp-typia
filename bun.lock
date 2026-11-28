@@ -5,14 +5,14 @@
     "": {
       "name": "@wp-typia/repo",
       "dependencies": {
-        "typia": "14.0.6",
+        "typia": "15.5.0",
       },
       "devDependencies": {
         "@eslint/js": "10.0.1",
         "@playwright/test": "^1.65.1",
         "@samchon/graph": "0.1.0",
-        "@ttsc/lint": "0.30.4",
-        "@ttsc/unplugin": "0.30.4",
+        "@ttsc/lint": "0.38.1",
+        "@ttsc/unplugin": "0.38.1",
         "@types/node": "^24.19.4",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
@@ -36,7 +36,7 @@
         "prettier": "3.10.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "ttsc": "0.30.4",
+        "ttsc": "0.38.1",
         "typescript": "7.0.2",
       },
     },
@@ -55,15 +55,15 @@
       "name": "api-contract-adapter-poc",
       "version": "0.1.0",
       "devDependencies": {
-        "@ttsc/lint": "^0.30.4",
+        "@ttsc/lint": "^0.38.1",
         "@types/node": "^24.19.4",
         "@wp-typia/api-client": "workspace:*",
         "@wp-typia/block-runtime": "workspace:*",
         "@wp-typia/project-tools": "workspace:*",
         "prettier": "3.10.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
       },
     },
     "examples/compound-patterns": {
@@ -77,8 +77,8 @@
         "@wordpress/i18n": "^6.30.0",
       },
       "devDependencies": {
-        "@ttsc/lint": "^0.30.4",
-        "@ttsc/unplugin": "^0.30.4",
+        "@ttsc/lint": "^0.38.1",
+        "@ttsc/unplugin": "^0.38.1",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@types/wordpress__block-editor": "^11.5.17",
@@ -89,9 +89,9 @@
         "@wp-typia/block-types": "workspace:*",
         "@wp-typia/ttsc-lint-plugin-wp": "workspace:*",
         "prettier": "3.10.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
       },
     },
     "examples/my-typia-block": {
@@ -107,8 +107,8 @@
         "@wordpress/interactivity": "^6.56.0",
       },
       "devDependencies": {
-        "@ttsc/lint": "^0.30.4",
-        "@ttsc/unplugin": "^0.30.4",
+        "@ttsc/lint": "^0.38.1",
+        "@ttsc/unplugin": "^0.38.1",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@types/wordpress__block-editor": "^11.5.17",
@@ -120,9 +120,9 @@
         "@wp-typia/rest": "workspace:*",
         "@wp-typia/ttsc-lint-plugin-wp": "workspace:*",
         "prettier": "3.10.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
         "wp-typia": "workspace:*",
       },
     },
@@ -139,8 +139,8 @@
         "@wordpress/interactivity": "^6.56.0",
       },
       "devDependencies": {
-        "@ttsc/lint": "^0.30.4",
-        "@ttsc/unplugin": "^0.30.4",
+        "@ttsc/lint": "^0.38.1",
+        "@ttsc/unplugin": "^0.38.1",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@types/wordpress__block-editor": "^11.5.17",
@@ -154,9 +154,9 @@
         "@wp-typia/rest": "workspace:*",
         "@wp-typia/ttsc-lint-plugin-wp": "workspace:*",
         "prettier": "3.10.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
       },
     },
     "packages/create-workspace-template": {
@@ -167,16 +167,16 @@
       "name": "@wp-typia/ttsc-lint-plugin-wp",
       "version": "0.6.1",
       "devDependencies": {
-        "@ttsc/lint": "^0.30.4",
+        "@ttsc/lint": "^0.38.1",
         "@ttsc/lint-baseline": "npm:@ttsc/lint@0.23.0",
         "eslint": "10.16.0",
         "prettier": "3.10.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
-        "@ttsc/lint": ">=0.23.0 <0.31.0",
-        "ttsc": ">=0.23.0 <0.31.0",
+        "@ttsc/lint": ">=0.23.0 <0.31.0 || ^0.38.1",
+        "ttsc": ">=0.23.0 <0.31.0 || ^0.38.1",
       },
     },
     "packages/wp-typia": {
@@ -193,7 +193,7 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
     },
@@ -201,10 +201,10 @@
       "name": "@wp-typia/api-client",
       "version": "0.5.2",
       "dependencies": {
-        "@typia/interface": "^14.0.6",
+        "@typia/interface": "^15.5.0",
       },
       "devDependencies": {
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
     },
@@ -218,9 +218,9 @@
       },
       "devDependencies": {
         "react": "^19.3.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
       },
       "peerDependencies": {
         "react": "^18.0.0 || ^19.0.0",
@@ -237,7 +237,7 @@
         "@types/wordpress__block-editor": "^11.5.17",
         "@types/wordpress__blocks": "^12.5.18",
         "@wordpress/blocks": "^15.27.0",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
@@ -253,7 +253,7 @@
       "name": "@wp-typia/dataviews",
       "version": "0.2.2",
       "devDependencies": {
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
     },
@@ -270,12 +270,12 @@
         "npm-package-arg": "^13.0.2",
         "semver": "^7.8.6",
         "tar": "^8.0.2",
-        "typia": "^14.0.6",
+        "typia": "^15.5.0",
         "yaml": "^2.9.1",
       },
       "devDependencies": {
         "react": "^19.3.1",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
     },
@@ -283,14 +283,14 @@
       "name": "@wp-typia/rest",
       "version": "0.4.2",
       "dependencies": {
-        "@typia/interface": "^14.0.6",
+        "@typia/interface": "^15.5.0",
         "@wordpress/api-fetch": "^7.57.0",
         "@wp-typia/api-client": "workspace:*",
       },
       "devDependencies": {
         "@wordpress/element": "^6.46.0",
         "happy-dom": "^21.0.4",
-        "ttsc": "^0.30.4",
+        "ttsc": "^0.38.1",
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
@@ -302,8 +302,7 @@
     },
   },
   "patchedDependencies": {
-    "@ttsc/lint@0.30.4": "patches/@ttsc%2Flint@0.30.4.patch",
-    "typia@14.0.6": "patches/typia@14.0.6.patch",
+    "@ttsc/lint@0.38.1": "patches/@ttsc%2Flint@0.38.1.patch",
   },
   "packages": {
     "@ampproject/remapping": ["@ampproject/remapping@2.3.0", "", { "dependencies": { "@jridgewell/gen-mapping": "^0.3.5", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw=="],
@@ -1436,25 +1435,25 @@
 
     "@tootallnate/quickjs-emscripten": ["@tootallnate/quickjs-emscripten@0.23.0", "", {}, "sha512-C5Mc6rdnsaJDjO3UpGW/CQTHtCKaYlScZTly4JIu97Jxo/odCiH0ITnDXSJPTOrEKk/ycSZ0AOgTmkDtkOsvIA=="],
 
-    "@ttsc/darwin-arm64": ["@ttsc/darwin-arm64@0.30.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-+x5qOR5kTTjVJKUYqZtkIs33dS3MnNflJfu4Lg1XRvipqjqzIb6RtUlYJ0uTJcGF1ZZ6N1s+ddGocpFqxD9Zpw=="],
+    "@ttsc/darwin-arm64": ["@ttsc/darwin-arm64@0.38.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-usyiM7zaanL/I+nKB1tb9xV4rAQ/qFsvBNsLOX1h0C03kV1aOg0wSkMYrSEqPS+zzxwsp6R6CkmkKgehCNSJAA=="],
 
-    "@ttsc/darwin-x64": ["@ttsc/darwin-x64@0.30.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-thPKMLZhpqaV/HgeEEKvGq8pUrY+cV/8dLT/gF5lbBHvz3kRn5xN9CzPnommQj0dwtcpHEdn/JOSbIW16NPsCA=="],
+    "@ttsc/darwin-x64": ["@ttsc/darwin-x64@0.38.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-F0Y25413CWKZuV5y1POEyU/HaOOhURWAuo5CY2LzZSU5J0FYlVUex+Sh7PUFAHTZOqdm4IshaN6rH6Pm/giuPg=="],
 
-    "@ttsc/lint": ["@ttsc/lint@0.30.4", "", {}, "sha512-UB8Akjtrcc8iiXL6iuy/jfaXtoFx65VXkbT6gPSsFR/9+rvK7SBozhp09beKrjR1Bcmmvlr8apzdjhwbMo0UWA=="],
+    "@ttsc/lint": ["@ttsc/lint@0.38.1", "", { "peerDependencies": { "ttsc": "^0.38.1" } }, "sha512-Ca2Uv/gjJ+dDCCPZL7rqTXk758Ck+fbjSUieGuCpcCixSv1YAkAQ9qkiUy4jYmGwf/LKOjDtPkZzCDqYtE6/cg=="],
 
     "@ttsc/lint-baseline": ["@ttsc/lint@0.23.0", "", {}, "sha512-9cJWMoW/VIJc3Ct+yA0/IEwsrGinelPesYLUfvnyclov5brctqFQF8Kl3zEgyVPRsyNWrxIVRW99hayjOfFHNw=="],
 
-    "@ttsc/linux-arm": ["@ttsc/linux-arm@0.30.4", "", { "os": "linux", "cpu": "arm" }, "sha512-qNh2qlSnJoZXdYhsejsUXfA8nbOJEyR611S30p6Meqc2Sg6TVlsQT2XaLEDF2CrEcDALCi3pOQAhfWGjwyCa+A=="],
+    "@ttsc/linux-arm": ["@ttsc/linux-arm@0.38.1", "", { "os": "linux", "cpu": "arm" }, "sha512-BP1diOEipgsC8UsiYcBQr7v1aeorHNXcgZJkk3kkiFTMLfCSXz45rY5UST9eSmxpvoAHQ3AURi6+xc+xxaSpZQ=="],
 
-    "@ttsc/linux-arm64": ["@ttsc/linux-arm64@0.30.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-05Qtl4KOHiAuQIa/qRfwvp0vU7bVWjHQcOjJe0r9R9FdUsBAm51WQe18BnJTxV6cfE0xNaV/Ja/HWm7Qsq5vGQ=="],
+    "@ttsc/linux-arm64": ["@ttsc/linux-arm64@0.38.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-i5+l2pIPc4TWlA2gAemn2+TmhyXm86cGp8Apsnb7JD0pbC26m8+nbcTyaj1Cyb0OlZ/JJcU18GpZqsaBR4FYDg=="],
 
-    "@ttsc/linux-x64": ["@ttsc/linux-x64@0.30.4", "", { "os": "linux", "cpu": "x64" }, "sha512-JZrx4sXeQVAJeyGpA8phlffrvbeyIjwme8ZVoBG8gvyT+BswfVgKQhskBaEGDodi6VyM3k53i53e+QcywFN+xQ=="],
+    "@ttsc/linux-x64": ["@ttsc/linux-x64@0.38.1", "", { "os": "linux", "cpu": "x64" }, "sha512-tTngeBaQKKkxZ+I/wV4IFxQtRfCQLc386qJ3UifaVA+mN77uLgO99gyeHQUp94bFkMxLvO6SF3A2APQx02OFSg=="],
 
-    "@ttsc/unplugin": ["@ttsc/unplugin@0.30.4", "", { "dependencies": { "unplugin": "^2.3.11" }, "peerDependencies": { "ttsc": "^0.30.4" } }, "sha512-YzAtIzbgzLlUUMsgmoPQ2oYkYzAA+KsrpMq0BjLRa/pEve6NIOOQ1VRzS/nLrUt+VKtvGjHy4P/5w/oRLdbfUw=="],
+    "@ttsc/unplugin": ["@ttsc/unplugin@0.38.1", "", { "dependencies": { "unplugin": "^2.3.11" }, "optionalDependencies": { "fsevents": "^2.3.3" }, "peerDependencies": { "ttsc": "^0.38.1" } }, "sha512-d928tgJveRErmm8ga7IOtpZISuvX+Qgl0v4T9S1j2GjpUVQqFNFdfdRZRsKCaYWA1hBleZJzhVVuftmUnONBHQ=="],
 
-    "@ttsc/win32-arm64": ["@ttsc/win32-arm64@0.30.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-8B9uOwajWhuklP1wvu7ynLddvsLpDygRHtp8zATnIGpipPDqUImcFmsQ7alwI40aEeIvfbI5COFBUd5aDOfbeQ=="],
+    "@ttsc/win32-arm64": ["@ttsc/win32-arm64@0.38.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-ezleWFGEhcUcExARobykkSz+oovh9ua+Jco/O8hh6A9BZRkvNE289VO5QIngmXATXpRwBMHr6GJGef46PSAzUA=="],
 
-    "@ttsc/win32-x64": ["@ttsc/win32-x64@0.30.4", "", { "os": "win32", "cpu": "x64" }, "sha512-DDdWzQWrmzljRkoHnVxRACO8ikiM3rjuC/QRkPMmyzina0AimihHnOfOOWKdNttfkU9sAdCe3MIkg4ktpL38mQ=="],
+    "@ttsc/win32-x64": ["@ttsc/win32-x64@0.38.1", "", { "os": "win32", "cpu": "x64" }, "sha512-eRdW8XNmAJcTfGE5URF2loL/tBo/P+tvzkr3LuUCa6QLWdXHV89MWTgY1LToT6FS/yYHSAtRcx2nZwu2OdZlzw=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.4", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A=="],
 
@@ -1664,11 +1663,11 @@
 
     "@typescript/typescript6": ["@typescript/typescript6@6.0.2", "", { "dependencies": { "@typescript/old": "npm:typescript@^6" }, "bin": { "tsc6": "bin/tsc6" } }, "sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w=="],
 
-    "@typia/interface": ["@typia/interface@14.0.6", "", {}, "sha512-Ct4cW8vt1OfZNFlRBrVFeWZZrM/KvNUg4bmeIU4amXgYYp1sZkY71h+6GdrL+ApdF0KNnRxZ92hrrlbDodsjNg=="],
+    "@typia/interface": ["@typia/interface@15.5.0", "", {}, "sha512-MT8Y1DXD2OqB9wXAQLyXnMxfi/KIavW0p0/vHLh/YxTdz7g9LOBoy+jboWvq+TDSxMNAtdEBMumxwhJV9kajow=="],
 
     "@typia/mcp": ["@typia/mcp@13.3.0", "", { "dependencies": { "@typia/interface": "^13.3.0", "@typia/utils": "^13.3.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": ">=1.12.0" } }, "sha512-txRwI98c/AxA5YIEpavLMWmfX+T5HL8m0uqjIV+Bp7qEzyuCGGFG9r+opR4upa/SQ/gYL2Kh+iHVoMFUUrU89w=="],
 
-    "@typia/utils": ["@typia/utils@14.0.6", "", { "dependencies": { "@typia/interface": "^14.0.6" } }, "sha512-g1LLQiOdPNyFR6dEQKsaa8HQnpZAAW+XAG0tVQ3/fVCARR5n4Yn59jBSI1UcNEv4F9DaM7vzHZi0b4iS+liajw=="],
+    "@typia/utils": ["@typia/utils@15.5.0", "", { "dependencies": { "@typia/interface": "^15.5.0" } }, "sha512-xMOnM991jjKmhZd/3carQGDWAX4ORyERgovbLhqp51nHr8Yt3AGlsKO6tO3WvShmiw6xB+0Df4eiX/Ot2qT+qw=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
@@ -4206,7 +4205,7 @@
 
     "tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
-    "ttsc": ["ttsc@0.30.4", "", { "dependencies": { "acorn": "8.16.0", "cjs-module-lexer": "2.2.1" }, "optionalDependencies": { "@ttsc/darwin-arm64": "0.30.4", "@ttsc/darwin-x64": "0.30.4", "@ttsc/linux-arm": "0.30.4", "@ttsc/linux-arm64": "0.30.4", "@ttsc/linux-x64": "0.30.4", "@ttsc/win32-arm64": "0.30.4", "@ttsc/win32-x64": "0.30.4" }, "bin": { "ttsc": "lib/launcher/ttsc.js", "ttsx": "lib/launcher/ttsx.js", "ttscserver": "lib/launcher/ttscserver.js" } }, "sha512-JDw66o8hIkelLp0gMWj7izVzXAXxT+oObILBTOa6MxBGA8a2lqdfMsP++XN0hPYYxKNpyuLVnClBBvehNZyIpw=="],
+    "ttsc": ["ttsc@0.38.1", "", { "dependencies": { "acorn": "8.16.0", "cjs-module-lexer": "2.2.1" }, "optionalDependencies": { "@ttsc/darwin-arm64": "0.38.1", "@ttsc/darwin-x64": "0.38.1", "@ttsc/linux-arm": "0.38.1", "@ttsc/linux-arm64": "0.38.1", "@ttsc/linux-x64": "0.38.1", "@ttsc/win32-arm64": "0.38.1", "@ttsc/win32-x64": "0.38.1", "fsevents": "^2.3.3" }, "peerDependencies": { "typescript": ">=6.0.0 || >=7.1.0-0" }, "bin": { "ttsc": "lib/launcher/ttsc.js", "ttsx": "lib/launcher/ttsx.js", "ttscserver": "lib/launcher/ttscserver.js" } }, "sha512-Lhrq1X61ddIE4QDj3y+MECfnF34se3VqsTkpilbqfr56rmqY8vfw18d01Pe0gry8HdJmXVHJcY4KQKb9OtN1yg=="],
 
     "type-check": ["type-check@0.4.0", "", { "dependencies": { "prelude-ls": "^1.2.1" } }, "sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew=="],
 
@@ -4234,7 +4233,7 @@
 
     "typescript-eslint": ["typescript-eslint@8.74.0", "", { "dependencies": { "@typescript-eslint/eslint-plugin": "8.74.0", "@typescript-eslint/parser": "8.74.0", "@typescript-eslint/typescript-estree": "8.74.0", "@typescript-eslint/utils": "8.74.0" }, "peerDependencies": { "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0", "typescript": ">=4.8.4 <6.1.0" } }, "sha512-OsWQlsedt1ZpZXfZZMNK3m4SoQONFFcy4h/uRznsCeRfVuEic3gh4KGUs2pJJ5o0Jj0Jr7keUHQGN1Ns9aDw7Q=="],
 
-    "typia": ["typia@14.0.6", "", { "dependencies": { "@typia/interface": "^14.0.6", "@typia/utils": "^14.0.6", "randexp": "^0.5.3" }, "peerDependencies": { "ttsc": ">=0.19.2" }, "optionalPeers": ["ttsc"] }, "sha512-dWtC9sMgmlR26yms6BAHWO0/P4Vzfw/cs1Mg+ZRYFlGub1CXRnF343EVgoZcxQdzoaPh50nTOtgd2Oaym73pIg=="],
+    "typia": ["typia@15.5.0", "", { "dependencies": { "@typia/interface": "^15.5.0", "@typia/utils": "^15.5.0", "randexp": "^0.5.3" }, "peerDependencies": { "ttsc": ">=0.38.0" }, "optionalPeers": ["ttsc"] }, "sha512-ZiwOS2p6kDpS3LjEXmx4Kj5o17ly12MWmvkHPC1/8wXQCEYP8nxBXYToL/OC5ZNaD8+iWxcLVmhVv/a5WDRM3g=="],
 
     "uc.micro": ["uc.micro@2.1.0", "", {}, "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A=="],
 

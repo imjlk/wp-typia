@@ -170,7 +170,7 @@ describe('package version cache invalidation', () => {
 
       const versions = getPackageVersions();
       assert.equal(versions.ttscLintPluginWpPackageVersion, "^0.6.1");
-      assert.equal(versions.ttscLintPluginWpTtscPeerRange, ">=0.23.0 <0.31.0");
+      assert.equal(versions.ttscLintPluginWpTtscPeerRange, ">=0.23.0 <0.31.0 || ^0.38.1");
     `;
     const bunBinary =
       process.env.BUN_BINARY ??

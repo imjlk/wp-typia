@@ -134,8 +134,8 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.65.1",
     "@samchon/graph": "0.1.0",
-    "@ttsc/lint": "0.30.4",
-    "@ttsc/unplugin": "0.30.4",
+    "@ttsc/lint": "0.38.1",
+    "@ttsc/unplugin": "0.38.1",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -159,11 +159,11 @@
     "prettier": "3.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ttsc": "0.30.4",
+    "ttsc": "0.38.1",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "typia": "14.0.6"
+    "typia": "15.5.0"
   },
   "engines": {
     "node": ">=24.0.0",
@@ -171,7 +171,6 @@
     "bun": ">=1.4.5"
   },
   "patchedDependencies": {
-    "@ttsc/lint@0.30.4": "patches/@ttsc%2Flint@0.30.4.patch",
-    "typia@14.0.6": "patches/typia@14.0.6.patch"
+    "@ttsc/lint@0.38.1": "patches/@ttsc%2Flint@0.38.1.patch"
   }
 }

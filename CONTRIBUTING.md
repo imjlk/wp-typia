@@ -76,7 +76,7 @@ Linting ownership is intentionally split:
 
 Formatting ownership is also explicit:
 
-- the repo root uses TypeScript `7.0.2`, `ttsc`/`@ttsc/lint` `0.30.4`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
+- the repo root uses TypeScript `7.0.2`, `ttsc`/`@ttsc/lint` `0.38.1`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
 - `ttsc` formats TypeScript/TSX at 80 columns, two spaces, semicolons, single quotes, trailing commas, and LF endings
 - the repo root uses Prettier `3.10.1` for repo-owned non-TypeScript docs, config, workflow, and policy files
 - example apps and built-in scaffold package manifests stay aligned on compatible `ttsc`/`@ttsc/lint` and Prettier ranges when they declare direct formatter dependencies
@@ -156,14 +156,15 @@ same PR.
 
 Generated project Webpack defaults are currently regression-covered against:
 
-- `typia` 14.x
-- TypeScript 7.x with `ttsc` 0.30.x
-- `@ttsc/unplugin` 0.30.x
-- `@wordpress/scripts` 30.x with Webpack 5
+- `typia` 15.x
+- TypeScript 7.x with `ttsc` 0.38.x
+- `@ttsc/unplugin` 0.38.x
+- `@wordpress/scripts` 33.x with Webpack 5
 
-The compatibility guard also retains matching ttsc/unplugin 0.23.x and 0.26.x
-pairs with typia 14. Typia 13 is rejected because its UTF-16 length semantics
-do not match the generated validators' Unicode code-point contract.
+The compatibility guard supports existing projects with typia 14 and matching
+ttsc/unplugin 0.23.x, 0.26.x, or 0.30.x. The guard also supports
+`@wordpress/scripts` 30.x. Generated PHP validators count Unicode code points,
+which typia supports beginning in 14.x.
 
 The generated Webpack helpers now fail fast outside that matrix so broken
 version tuples surface as a clear compatibility error instead of a cryptic

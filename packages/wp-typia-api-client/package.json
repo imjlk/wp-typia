@@ -60,10 +60,10 @@
     "bun": ">=1.4.5"
   },
   "dependencies": {
-    "@typia/interface": "^14.0.6"
+    "@typia/interface": "^15.5.0"
   },
   "devDependencies": {
-    "ttsc": "^0.30.4",
+    "ttsc": "^0.38.1",
     "typescript": "^7.0.2"
   }
 }

@@ -15,14 +15,14 @@
     "format": "ttsc format --singleThreaded && prettier --write --no-error-on-unmatched-pattern \"package.json\" \"src/**/*.json\" \"tsconfig*.json\""
   },
   "devDependencies": {
-    "@ttsc/lint": "^0.30.4",
+    "@ttsc/lint": "^0.38.1",
     "@wp-typia/api-client": "workspace:*",
     "@wp-typia/block-runtime": "workspace:*",
     "@types/node": "^24.19.4",
     "@wp-typia/project-tools": "workspace:*",
     "prettier": "3.10.1",
-    "ttsc": "^0.30.4",
+    "ttsc": "^0.38.1",
     "typescript": "^7.0.2",
-    "typia": "^14.0.6"
+    "typia": "^15.5.0"
   }
 }
