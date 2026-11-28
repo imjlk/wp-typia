@@ -33,6 +33,7 @@ export const MAINTENANCE_AUTOMATION_POLICY = Object.freeze({
   ]),
   releasePrAddPaths: Object.freeze([
     '.sampo/**',
+    'bun.lock',
     'composer.lock',
     'examples/**/CHANGELOG.md',
     'examples/**/package.json',

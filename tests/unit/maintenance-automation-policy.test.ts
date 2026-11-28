@@ -70,7 +70,7 @@ function createMaintenancePolicyRepo() {
 
   writeText(
     path.join(repoRoot, '.github/workflows/release-pr.yml'),
-    `jobs:\n  update-release-pr:\n    steps:\n      - name: Create or update release PR\n        with:\n          add-paths: |\n            .sampo/**\n            composer.lock\n            examples/**/CHANGELOG.md\n            examples/**/package.json\n            packages/**/CHANGELOG.md\n            packages/**/package.json\n`,
+    `jobs:\n  update-release-pr:\n    steps:\n      - name: Create or update release PR\n        with:\n          add-paths: |\n            .sampo/**\n            bun.lock\n            composer.lock\n            examples/**/CHANGELOG.md\n            examples/**/package.json\n            packages/**/CHANGELOG.md\n            packages/**/package.json\n`,
   );
 
   writeText(
@@ -230,6 +230,9 @@ describe('validateMaintenanceAutomationPolicy', () => {
     const result = validateMaintenanceAutomationPolicy(repoRoot);
 
     expect(result.valid).toBe(false);
+    expect(result.errors).toContain(
+      '.github/workflows/release-pr.yml must stage "bun.lock" in the release PR add-paths block.',
+    );
     expect(result.errors).toContain(
       '.github/workflows/release-pr.yml must stage "composer.lock" in the release PR add-paths block.',
     );
