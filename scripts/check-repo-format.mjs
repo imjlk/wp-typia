@@ -108,6 +108,20 @@ try {
       stdio: 'inherit',
     },
   );
+  execFileSync(
+    process.execPath,
+    [
+      prettierBin,
+      prettierMode,
+      '--config',
+      generatedConfigPath,
+      '--parser',
+      'json',
+      'packages/wp-typia-project-tools/templates/_shared/presets/wp-env/.wp-env.json.mustache',
+      'packages/wp-typia-project-tools/templates/_shared/presets/test-preset/.wp-env.test.json.mustache',
+    ],
+    { cwd: repoRoot, stdio: 'inherit' },
+  );
 } finally {
   fs.rmSync(generatedConfigTempRoot, { force: true, recursive: true });
 }

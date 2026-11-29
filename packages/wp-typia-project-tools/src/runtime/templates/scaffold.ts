@@ -577,7 +577,11 @@ export async function scaffoldProject({
     mergeTextLines(buildGitignore(), existingGitignore),
     'utf8',
   );
-  await normalizePackageJson(projectDir, resolvedPackageManager);
+  await normalizePackageJson(
+    projectDir,
+    resolvedPackageManager,
+    templateSource.isOfficialWorkspaceTemplate === true,
+  );
   if (isBuiltInTemplate) {
     const variableGroups = getScaffoldTemplateVariableGroups(variables);
     await applyGeneratedProjectDxPackageJson({
