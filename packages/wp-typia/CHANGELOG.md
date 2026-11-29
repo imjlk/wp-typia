@@ -1,5 +1,12 @@
 # wp-typia
 
+## 0.29.2 — 2026-11-29
+
+### Patch changes
+
+- [965d6db6](https://github.com/imjlk/wp-typia/commit/965d6db6561b6819b7b4109b74eb2095b2abfb13) Update the example and scaffold build tools to WordPress Scripts 35. New first-party projects select patched transitive development dependencies for their package manager and continue to support Node 24.0. — Thanks @imjlk!
+- Updated dependencies: project-tools (npm)@0.30.1
+
 ## 0.29.1 — 2026-11-28
 
 ### Patch changes
