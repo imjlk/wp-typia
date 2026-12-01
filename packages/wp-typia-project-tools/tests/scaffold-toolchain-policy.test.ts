@@ -136,12 +136,13 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
       for (const [parent, version, child] of [
         ['@wordpress/scripts', '35.0.0', 'markdownlint-cli'],
         ['copy-webpack-plugin', '10.2.4', 'serialize-javascript'],
-        ['@wp-playground/storage', '3.1.66', 'isomorphic-git'],
+        ['@wp-playground/storage', null, 'isomorphic-git@1.37.6'],
       ] as const) {
-        const selector = `${parent}@${version}`;
+        const selector = version ? `${parent}@${version}` : parent;
         const replacement = workspaceManifest.overrides[selector][child];
         if (manager === 'yarn') {
-          expect(manifest.resolutions?.[`${parent}@npm:${version}/${child}`]).toBe(replacement);
+          const yarnParent = version ? `${parent}@npm:${version}` : parent;
+          expect(manifest.resolutions?.[`${yarnParent}/${child}`]).toBe(replacement);
         } else if (manager === 'pnpm') {
           expect(manifest.pnpm?.overrides?.[`${selector}>${child}`]).toBe(replacement);
         } else {
