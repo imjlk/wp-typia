@@ -69,6 +69,7 @@ jobs:
       - name: Run unit tests
         run: |
           bun run project-tools-prebuilt:validate
+          bun run project-tools-prebuilt:prepare-plugins
           bun run test
 
   test-matrix:

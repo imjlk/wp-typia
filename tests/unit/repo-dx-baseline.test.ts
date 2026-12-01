@@ -432,13 +432,12 @@ describe('repository DX baseline', () => {
     for (const cacheContract of ttscPluginCache) {
       expect(setupAction).toContain(cacheContract);
     }
-    expect(prepareJob).toContain(
-      'bun x ttsc prepare --project tsconfig.json',
+    const scripts = readJson('package.json').scripts as Record<string, string>;
+    const preparePlugins = 'bun run project-tools-prebuilt:prepare-plugins';
+    expect(scripts['project-tools-prebuilt:prepare-plugins']).toBe(
+      'ttsc prepare --project tsconfig.json && ttsc prepare --project .github/fixtures/ttsc-wordpress-prepare/tsconfig.json',
     );
-    expect(prepareJob).toContain(
-      'bun x ttsc prepare --project .github/fixtures/ttsc-wordpress-prepare/tsconfig.json',
-    );
-    expect(prepareJob).toContain('set -euo pipefail');
+    expect(prepareJob).toContain(preparePlugins);
     expect(prepareJob).not.toContain('TTSC_TSGO_BINARY');
     expect(prepareJob).not.toContain('TTSC_NATIVE_BINARY');
     expect(
@@ -489,6 +488,14 @@ describe('repository DX baseline', () => {
     expect(testJob).toContain('needs: prepare-project-tools');
     expect(testJob).toContain('name: ttsc-source-plugins');
     expect(testJob).toContain('path: .ttsc-cache/plugins');
+    expect(testJob).toContain('chmod u+x .ttsc-cache/plugins/*/plugin');
+    expect(testJob).toContain(preparePlugins);
+    expect(testJob.indexOf(preparePlugins)).toBeGreaterThan(
+      testJob.indexOf('name: ttsc-source-plugins'),
+    );
+    expect(testJob.indexOf(preparePlugins)).toBeLessThan(
+      testJob.indexOf('run: bun run "$PROJECT_TOOLS_TEST_SCRIPT"'),
+    );
     expect(workflow).toContain('uses: ./.github/actions/setup-bun-workspace');
     expect(testJob).toContain(
       'script: test:project-tools:scaffold-core:run',

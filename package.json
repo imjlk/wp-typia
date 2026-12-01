@@ -54,6 +54,7 @@
     "test:publish-install-smoke": "node scripts/run-publish-install-smoke.mjs",
     "benchmark:create-runtime": "node scripts/benchmark-create-runtime-hotpaths.mjs",
     "test:coverage": "bun run test:coverage:packages && bun run test:coverage:project-tools",
+    "project-tools-prebuilt:prepare-plugins": "ttsc prepare --project tsconfig.json && ttsc prepare --project .github/fixtures/ttsc-wordpress-prepare/tsconfig.json",
     "project-tools-prebuilt:prepare": "bun run packages:build && bun run --filter wp-typia build",
     "test:project-tools": "bun run project-tools-prebuilt:prepare && bun run test:project-tools:run",
     "test:project-tools:run": "bun scripts/run-project-tools-test-shard.ts all",
