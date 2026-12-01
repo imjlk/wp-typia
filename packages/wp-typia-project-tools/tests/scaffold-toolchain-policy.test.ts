@@ -134,9 +134,12 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
       );
       expect(manifest.devDependencies?.['@wordpress/scripts']).toBe('^35.0.0');
       for (const [parent, version, child] of [
+        ['@php-wasm/node', null, 'ws@8.21.0'],
+        ['@php-wasm/xdebug-bridge', null, 'ws@8.21.0'],
         ['@wordpress/scripts', '35.0.0', 'markdownlint-cli'],
         ['copy-webpack-plugin', '10.2.4', 'serialize-javascript'],
         ['@wp-playground/storage', null, 'isomorphic-git@1.37.6'],
+        ['sockjs', null, 'websocket-driver@^0.7.4'],
       ] as const) {
         const selector = version ? `${parent}@${version}` : parent;
         const replacement = workspaceManifest.overrides[selector][child];
