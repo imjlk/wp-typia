@@ -40,10 +40,10 @@ export async function normalizePackageManagerFiles(
   await fsp.rm(yarnRcPath, { force: true });
 }
 
-// Keep these parent versions in sync with the workspace manifest.
+// Keep these dependency selectors in sync with the workspace manifest.
 const WORDPRESS_TOOL_OVERRIDES = [
   ['@wordpress/scripts', '35.0.0', 'markdownlint-cli', '0.49.1'],
-  ['@wp-playground/storage', '3.1.66', 'isomorphic-git', '1.38.6'],
+  ['@wp-playground/storage', null, 'isomorphic-git@1.37.6', '1.38.8'],
   ['copy-webpack-plugin', '10.2.4', 'serialize-javascript', '^7.1.4'],
 ] as const;
 
@@ -52,21 +52,23 @@ function applyWordPressToolOverrides(
   manager: PackageManagerId,
 ): void {
   for (const [parent, version, child, replacement] of WORDPRESS_TOOL_OVERRIDES) {
+    // npm requires direct dependency selectors to match the declared range.
+    const range =
+      manager === 'npm'
+        ? (manifest.devDependencies?.[parent] ?? version)
+        : version;
+    const protocol = manager === 'yarn' ? 'npm:' : '';
+    const selector = range ? `${parent}@${protocol}${range}` : parent;
     if (manager === 'yarn') {
       manifest.resolutions ??= {};
-      manifest.resolutions[`${parent}@npm:${version}/${child}`] ??= replacement;
+      manifest.resolutions[`${selector}/${child}`] ??= replacement;
     } else if (manager === 'pnpm') {
       manifest.pnpm ??= {};
       manifest.pnpm.overrides ??= {};
-      manifest.pnpm.overrides[`${parent}@${version}>${child}`] ??= replacement;
+      manifest.pnpm.overrides[`${selector}>${child}`] ??= replacement;
     } else {
       manifest.overrides ??= {};
-      // npm requires the selector of a direct dependency to match its declared range.
-      const selector =
-        manager === 'npm'
-          ? (manifest.devDependencies?.[parent] ?? version)
-          : version;
-      const children = manifest.overrides[`${parent}@${selector}`] ??= {};
+      const children = manifest.overrides[selector] ??= {};
       if (typeof children === 'object') {
         children[child] ??= replacement;
       }
