@@ -168,11 +168,7 @@ jobs:
           ttsc-cache-scope: project-tools-wordpress
 
       - name: Prepare all ttsc source plugins
-        shell: bash
-        run: |
-          set -euo pipefail
-          bun x ttsc prepare --project tsconfig.json
-          bun x ttsc prepare --project .github/fixtures/ttsc-wordpress-prepare/tsconfig.json
+        run: bun run project-tools-prebuilt:prepare-plugins
 
       - name: Upload prepared ttsc source plugins
         uses: actions/upload-artifact@v7
@@ -239,6 +235,12 @@ jobs:
           name: ttsc-source-plugins
           path: .ttsc-cache/plugins
 
+      - name: Prepare ttsc plugins for this test runner
+        run: |
+          # Zipped Actions artifacts lose the executable bit.
+          chmod u+x .ttsc-cache/plugins/*/plugin
+          bun run project-tools-prebuilt:prepare-plugins
+
       - name: Download prebuilt workspace
         uses: actions/download-artifact@v8
         with:
@@ -266,6 +268,9 @@ jobs:
         uses: ./.github/actions/setup-bun-workspace
         with:
           bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Prepare ttsc plugins for this test runner
+        run: bun run project-tools-prebuilt:prepare-plugins
 
       - name: Run coverage tests
         run: bun run test:coverage:project-tools
@@ -514,12 +519,6 @@ jobs:
           fi
           if [ -n "${{ matrix.add_template || '' }}" ]; then
             args+=(--add-template "${{ matrix.add_template }}")
-          fi
-          if [ -n "${{ matrix.add_data_storage || '' }}" ]; then
-            args+=(--add-data-storage "${{ matrix.add_data_storage }}")
-          fi
-          if [ -n "${{ matrix.add_persistence_policy || '' }}" ]; then
-            args+=(--add-persistence-policy "${{ matrix.add_persistence_policy }}")
           fi
           if [ -n "${{ matrix.add_variation_name || '' }}" ]; then
             args+=(--add-variation-name "${{ matrix.add_variation_name }}")
