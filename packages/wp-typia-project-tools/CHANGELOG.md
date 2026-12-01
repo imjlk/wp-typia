@@ -1,5 +1,15 @@
 # @wp-typia/project-tools
 
+## 0.30.2 — 2026-12-01
+
+### Patch changes
+
+- [537acbd0](https://github.com/imjlk/wp-typia/commit/537acbd00959e3ca9e4cf757f66c9c54883e0598) Use patched WebSocket libraries in projects generated from first-party templates with `@wordpress/scripts@^35.0.0`, including projects that enable WordPress Playground. — Thanks @imjlk!
+- [5c6c131d](https://github.com/imjlk/wp-typia/commit/5c6c131d6428c9b8a0cc85cda69e0fb3d590c34e) Generated typia.llm endpoints resolve short tool names using the registered WordPress ability name. When several namespaces provide the same name, the endpoint accepts the qualified name and returns HTTP 409 for the ambiguous short name.
+  
+  Core ability permission denials use the WordPress REST authentication status when the error has no explicit HTTP status. — Thanks @imjlk!
+- [c83b9026](https://github.com/imjlk/wp-typia/commit/c83b9026881b35c992c20036fc58c76f3a4e687c) Use patched Git tooling in newly generated first-party WordPress projects when Playground storage requests isomorphic-git 1.37.6. — Thanks @imjlk!
+
 ## 0.30.1 — 2026-11-29
 
 ### Patch changes
