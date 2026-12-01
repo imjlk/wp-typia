@@ -54,7 +54,9 @@ function applyWordPressToolOverrides(
   for (const [parent, version, child, replacement] of WORDPRESS_TOOL_OVERRIDES) {
     // npm requires direct dependency selectors to match the declared range.
     const range =
-      manager === 'npm' ? manifest.devDependencies?.[parent] ?? version : version;
+      manager === 'npm'
+        ? (manifest.devDependencies?.[parent] ?? version)
+        : version;
     const protocol = manager === 'yarn' ? 'npm:' : '';
     const selector = range ? `${parent}@${protocol}${range}` : parent;
     if (manager === 'yarn') {
