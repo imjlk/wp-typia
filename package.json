@@ -171,6 +171,12 @@
     "bun": ">=1.4.5"
   },
   "overrides": {
+    "@php-wasm/node": {
+      "ws@8.21.0": "8.23.1"
+    },
+    "@php-wasm/xdebug-bridge": {
+      "ws@8.21.0": "8.23.1"
+    },
     "@wordpress/scripts@35.0.0": {
       "markdownlint-cli": "0.49.1"
     },
@@ -179,6 +185,9 @@
     },
     "copy-webpack-plugin@10.2.4": {
       "serialize-javascript": "^7.1.4"
+    },
+    "sockjs": {
+      "websocket-driver@^0.7.4": "^0.8.3"
     }
   },
   "patchedDependencies": {

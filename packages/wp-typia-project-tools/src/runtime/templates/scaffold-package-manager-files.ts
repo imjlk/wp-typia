@@ -42,9 +42,12 @@ export async function normalizePackageManagerFiles(
 
 // Keep these dependency selectors in sync with the workspace manifest.
 const WORDPRESS_TOOL_OVERRIDES = [
+  ['@php-wasm/node', null, 'ws@8.21.0', '8.23.1'],
+  ['@php-wasm/xdebug-bridge', null, 'ws@8.21.0', '8.23.1'],
   ['@wordpress/scripts', '35.0.0', 'markdownlint-cli', '0.49.1'],
   ['@wp-playground/storage', null, 'isomorphic-git@1.37.6', '1.38.8'],
   ['copy-webpack-plugin', '10.2.4', 'serialize-javascript', '^7.1.4'],
+  ['sockjs', null, 'websocket-driver@^0.7.4', '^0.8.3'],
 ] as const;
 
 function applyWordPressToolOverrides(
