@@ -18,23 +18,75 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  BUN_VERSION: '1.4.5'
+  NODE_VERSION: ${{ inputs.node_version || '24' }}
 
 jobs:
+  build:
+    name: Build workspace and examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-bun-workspace
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Build workspace packages and examples
+        run: |
+          bun run project-tools-prebuilt:prepare
+          bun run examples:build
+
+      - name: Upload workspace and example builds
+        uses: actions/upload-artifact@v7
+        with:
+          name: matrix-build
+          path: |
+            packages/*/dist/
+            examples/*/build/
+          if-no-files-found: error
+          retention-days: 1
+
+  unit-tests:
+    name: Workspace unit tests
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-bun-workspace
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: matrix-build
+
+      - name: Run unit tests
+        run: |
+          bun run project-tools-prebuilt:validate
+          bun run test
+
   test-matrix:
-    name: Bun / Node ${{ matrix.node }} / WordPress ${{ matrix.wordpress.name }}
+    name: Bun / Node ${{ inputs.node_version || '24' }} / WordPress ${{ matrix.wordpress.name }}
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        node: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', github.event.inputs.node_version) || '["24"]') }}
         wordpress:
           - name: stable
             core: ''
-          - name: 7.2-RC3
-            core: https://wordpress.org/wordpress-7.2-RC3.zip
+          - name: 7.2-RC4
+            core: https://wordpress.org/wordpress-7.2-RC4.zip
     env:
       WP_ENV_CORE: ${{ matrix.wordpress.core }}
+      WORDPRESS_TARGET: ${{ matrix.wordpress.name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -42,8 +94,13 @@ jobs:
       - name: Setup workspace toolchain
         uses: ./.github/actions/setup-bun-workspace
         with:
-          node-version: ${{ matrix.node }}
-          bun-version: '1.4.5'
+          node-version: ${{ env.NODE_VERSION }}
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Restore workspace and example builds
+        uses: actions/download-artifact@v8
+        with:
+          name: matrix-build
 
       - name: Cache wp-env home
         uses: actions/cache@v6
@@ -51,26 +108,24 @@ jobs:
           path: |
             ~/.wp-env
             ~/wp-env
-          key: wp-env-${{ runner.os }}-${{ matrix.node }}-${{ matrix.wordpress.name }}-${{ hashFiles('.wp-env.json', '.wp-env.test.json', 'examples/my-typia-block/package.json', 'examples/persistence-examples/package.json', 'examples/compound-patterns/package.json', 'bun.lock') }}
+          key: wp-env-${{ runner.os }}-${{ env.NODE_VERSION }}-${{ matrix.wordpress.name }}-${{ hashFiles('.wp-env.json', '.wp-env.test.json', 'examples/my-typia-block/package.json', 'examples/persistence-examples/package.json', 'examples/compound-patterns/package.json', 'bun.lock') }}
           restore-keys: |
-            wp-env-${{ runner.os }}-${{ matrix.node }}-${{ matrix.wordpress.name }}-
-
-      - name: Build workspace packages
-        run: bun run packages:build
-
-      - name: Run unit tests
-        run: bun run test
-
-      - name: Build examples
-        run: bun run examples:build
+            wp-env-${{ runner.os }}-${{ env.NODE_VERSION }}-${{ matrix.wordpress.name }}-
 
       - name: Setup example WordPress environment
         run: |
           bun run examples:wp-env:stop:test || true
           bash scripts/start-wp-env-for-ci.sh --update
-          if [[ -n "$WP_ENV_CORE" ]]; then
-            version="$(bun x wp-env run cli --config=.wp-env.test.json wp core version --quiet | tail -n 1)"
-            test "$version" = "${{ matrix.wordpress.name }}"
+
+      - name: Verify installed WordPress version
+        shell: bash
+        run: |
+          version="$(bun x wp-env run cli --config=.wp-env.test.json wp core version --quiet | tail -n 1)"
+          echo "Installed WordPress $version for $WORDPRESS_TARGET"
+          if [[ "$WORDPRESS_TARGET" == stable ]]; then
+            [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          else
+            [[ "$version" == "$WORDPRESS_TARGET" ]]
           fi
 
       - name: Cache Playwright browsers
