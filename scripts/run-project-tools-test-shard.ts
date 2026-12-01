@@ -29,6 +29,7 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'workspace-php-entrypoint-manifests.test.ts',
     'cli-add-workspace-ability.test.ts',
     'cli-add-workspace-ai.test.ts',
+    'typia-llm-tool-endpoint.test.ts',
     'workspace-doctor.test.ts',
   ],
   compound: ['scaffold-compound.test.ts'],
