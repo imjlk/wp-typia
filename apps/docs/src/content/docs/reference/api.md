@@ -857,6 +857,15 @@ and scaffold a server-owned REST endpoint, AI-safe response schema projection,
 typed endpoint client wrapper, WordPress AI Client feature-detection seam, and
 generated support metadata helpers that expose runtime gates, feature ids, and
 unavailable-message helpers to admin/editor UI code.
+
+When a plugin loads the generated `inc/<feature>-llm-tools.php` module, the
+tool dispatch route accepts a full ability name such as `my-plugin/review-post`.
+The short name `review-post` also works when exactly one registered ability has
+that name. If several namespaces match, the route returns HTTP 409 with code
+`ambiguous_tool_name`. Send the full name to select the intended ability.
+Core permission denials return HTTP 401 for anonymous requests or 403 for
+signed-in users. An explicit HTTP status supplied by the ability takes precedence.
+
 Hooked blocks patch `src/blocks/<block>/block.json` with `blockHooks` metadata
 so the target block is inserted relative to the chosen anchor block.
 

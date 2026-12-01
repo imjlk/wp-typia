@@ -759,22 +759,29 @@ if ( ! function_exists( '${dispatchToolFunctionName}' ) ) {
 \t\t\t);
 \t\t}
 
-\t\t// WordPress abilities use category/operationId format, but tool names
-\t\t// in the typia.llm artifact are plain operationIds. Try the tool name
-\t\t// directly first, then search all abilities for a matching operationId.
-\t\t$ability = wp_get_ability( $tool_name );
-\t\tif ( $ability === null && function_exists( 'wp_get_abilities' ) ) {
-\t\t\t$all_abilities = wp_get_abilities();
-\t\t\tif ( is_array( $all_abilities ) ) {
-\t\t\t\tforeach ( $all_abilities as $candidate ) {
-\t\t\t\t\t$candidate_id = method_exists( $candidate, 'get_id' )
-\t\t\t\t\t\t? $candidate->get_id()
-\t\t\t\t\t\t: ( property_exists( $candidate, 'id' ) ? $candidate->id : '' );
-\t\t\t\t\tif ( is_string( $candidate_id ) && str_ends_with( $candidate_id, '/' . $tool_name ) ) {
-\t\t\t\t\t\t$ability = $candidate;
-\t\t\t\t\t\tbreak;
-\t\t\t\t\t}
+\t\t// WordPress registers namespace/name pairs. A short operationId must
+\t\t// identify exactly one registered ability before it can be executed.
+\t\t$ability = null;
+\t\tif ( str_contains( $tool_name, '/' ) ) {
+\t\t\tif ( ! function_exists( 'wp_has_ability' ) || wp_has_ability( $tool_name ) ) {
+\t\t\t\t$ability = wp_get_ability( $tool_name );
+\t\t\t}
+\t\t} elseif ( function_exists( 'wp_get_abilities' ) ) {
+\t\t\tforeach ( wp_get_abilities() as $candidate ) {
+\t\t\t\tif ( ! str_ends_with( $candidate->get_name(), '/' . $tool_name ) ) {
+\t\t\t\t\tcontinue;
 \t\t\t\t}
+\t\t\t\tif ( null !== $ability ) {
+\t\t\t\t\treturn new WP_REST_Response(
+\t\t\t\t\t\tarray(
+\t\t\t\t\t\t\t'code'    => 'ambiguous_tool_name',
+\t\t\t\t\t\t\t'message' => __( 'Multiple abilities match this tool name. Use its full namespace/name.', ${escapedTextDomain} ),
+\t\t\t\t\t\t\t'data'    => array( 'status' => 409 ),
+\t\t\t\t\t\t),
+\t\t\t\t\t\t409
+\t\t\t\t\t);
+\t\t\t\t}
+\t\t\t\t$ability = $candidate;
 \t\t\t}
 \t\t}
 \t\tif ( $ability === null ) {
@@ -798,6 +805,8 @@ if ( ! function_exists( '${dispatchToolFunctionName}' ) ) {
 \t\t\t$error_data   = $result->get_error_data();
 \t\t\tif ( is_array( $error_data ) && isset( $error_data['status'] ) ) {
 \t\t\t\t$error_status = (int) $error_data['status'];
+\t\t\t} elseif ( 'ability_invalid_permissions' === $result->get_error_code() ) {
+\t\t\t\t$error_status = rest_authorization_required_code();
 \t\t\t}
 \t\t\treturn new WP_REST_Response(
 \t\t\t\tarray(

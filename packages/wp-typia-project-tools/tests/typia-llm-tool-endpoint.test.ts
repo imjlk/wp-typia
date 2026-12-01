@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import path from 'node:path';
 
+import {
+  createTempFixture,
+  hasPhpBinary,
+} from '../../../tests/helpers/file-fixtures.js';
 import { buildTypiaLlmToolEndpointPhpSource } from '../src/runtime/add/cli-add-workspace-ai-templates.js';
+
+const testWithPhp = test.skipIf(!hasPhpBinary());
 
 describe('buildTypiaLlmToolEndpointPhpSource', () => {
   test('generates PHP that loads the llm application artifact', () => {
@@ -59,16 +68,36 @@ describe('buildTypiaLlmToolEndpointPhpSource', () => {
     expect(source).toContain('404');
   });
 
-  test('falls back to ability ID search when direct lookup fails', () => {
+  testWithPhp('dispatches only an unambiguous registered ability', () => {
     const source = buildTypiaLlmToolEndpointPhpSource(
-      'counter',
-      'persistence-examples/v1',
-      'persistence_examples',
-      'persistence-examples',
+      'review',
+      'my-plugin/v1',
+      'my_plugin',
+      'my-plugin',
     );
-
-    // The dispatch handler should try wp_get_abilities fallback search.
-    expect(source).toContain('wp_get_abilities');
-    expect(source).toContain('str_ends_with');
+    const workspace = createTempFixture({ 'endpoint.php': source });
+    try {
+      const result = execFileSync(
+        'php',
+        [
+          path.join(import.meta.dir, 'fixtures/llm-tool-lookup.php'),
+          path.join(workspace, 'endpoint.php'),
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(JSON.parse(result)).toEqual({
+        short: [200, 17],
+        missing: [404, 'ability_not_found'],
+        denied: [403, 'ability_invalid_permissions'],
+        custom: [404, 'ability_invalid_permissions'],
+        anonymous: [401, 'ability_invalid_permissions'],
+        ambiguous: [409, 'ambiguous_tool_name'],
+        qualified: [200, 17],
+        wrongNamespace: [404, 'ability_not_found'],
+        executions: ['my-plugin/review-post', 'my-plugin/review-post'],
+      });
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 });
