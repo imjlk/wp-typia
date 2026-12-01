@@ -10,16 +10,28 @@ import {
 
 let tempDirs: string[] = [];
 
-test('scheduled matrix builds workspace exports before running consumer tests', () => {
-  const workflow = fs.readFileSync(
-    path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'),
-    'utf8',
+test('scheduled WordPress E2E and shared unit tests use the same build independently', () => {
+  const source = fs.readFileSync(
+    path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'), 'utf8',
   );
-  const build = workflow.indexOf('run: bun run packages:build');
-  const tests = workflow.indexOf('run: bun run test');
-  expect(build).toBeGreaterThan(-1);
-  expect(tests).toBeGreaterThan(build);
-  expect(workflow.match(/run: bun run packages:build/g)).toHaveLength(1);
+  const { jobs } = Bun.YAML.parse(source) as {
+    jobs: Record<string, { needs?: string; steps: { run?: string; with?: { name?: string } }[] }>;
+  };
+  const build = jobs.build;
+  const unit = jobs['unit-tests'];
+  const e2e = jobs['test-matrix'];
+  const commands = (job: typeof build) =>
+    job.steps.flatMap((step) => step.run?.trim().split('\n') ?? []);
+
+  expect(commands(build)).toContain('bun run project-tools-prebuilt:prepare');
+  expect(commands(build)).toContain('bun run examples:build');
+  for (const job of [unit, e2e]) {
+    expect(job.needs).toBe('build');
+    expect(job.steps.some((step) => step.with?.name === 'matrix-build')).toBe(true);
+  }
+  expect(commands(unit)).toContain('bun run test');
+  expect(commands(e2e)).not.toContain('bun run test');
+  expect(commands(e2e)).toContain('bun run examples:test:e2e:ci');
 });
 
 afterEach(() => {
