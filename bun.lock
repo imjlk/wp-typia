@@ -181,14 +181,14 @@
     },
     "packages/wp-typia": {
       "name": "wp-typia",
-      "version": "0.29.3",
+      "version": "0.29.4",
       "bin": {
         "wp-typia": "bin/wp-typia.js",
       },
       "dependencies": {
         "@gunshi/plugin-completion": "0.37.3",
         "@wp-typia/api-client": "^0.5.3",
-        "@wp-typia/project-tools": "0.30.2",
+        "@wp-typia/project-tools": "0.30.3",
         "gunshi": "0.37.3",
         "zod": "4.6.7",
       },
@@ -259,7 +259,7 @@
     },
     "packages/wp-typia-project-tools": {
       "name": "@wp-typia/project-tools",
-      "version": "0.30.2",
+      "version": "0.30.3",
       "dependencies": {
         "@typescript/typescript6": "^6.0.2",
         "@wp-typia/api-client": "^0.5.3",
