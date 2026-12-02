@@ -400,6 +400,10 @@ jobs:
             project_name: smoke-basic-bun
             with_local_presets: true
           - runtime: node
+            template: basic
+            package_manager: yarn
+            project_name: smoke-basic-yarn
+          - runtime: node
             template: interactivity
             package_manager: pnpm
             project_name: smoke-interactivity-pnpm

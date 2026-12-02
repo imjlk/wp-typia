@@ -133,6 +133,21 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
         fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
       );
       expect(manifest.devDependencies?.['@wordpress/scripts']).toBe('^35.0.0');
+      const patchFile = 'tar-8.0.5-node-gyp.patch';
+      const generatedPatch = path.join(projectDir, 'scripts/patches', patchFile);
+      if (manager === 'yarn') {
+        expect(manifest.resolutions?.['node-gyp@npm:13.1.0/tar@^7.5.7']).toBe(
+          `patch:tar@npm%3A8.0.5#./scripts/patches/${patchFile}`,
+        );
+        const source = path.join(
+          workspaceRoot, 'packages/wp-typia-project-tools/templates/_shared/patches', patchFile,
+        );
+        expect(fs.readFileSync(generatedPatch, 'utf8')).toBe(
+          fs.readFileSync(source, 'utf8'),
+        );
+      } else {
+        expect(fs.existsSync(generatedPatch)).toBe(false);
+      }
       for (const [selector, children] of Object.entries(workspaceManifest.overrides)) {
         // TypeDoc is used only to build this repository's documentation.
         if (selector.startsWith('typedoc@')) continue;

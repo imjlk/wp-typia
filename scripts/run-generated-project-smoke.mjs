@@ -396,6 +396,12 @@ function main() {
       });
     });
 
+    if (packageManager === 'yarn') {
+      phaseTimer.measureSync('download native build headers', () => {
+        run('node', [path.join(__dirname, 'check-yarn-node-gyp.mjs'), projectDir, tempRoot]);
+      });
+    }
+
     phaseTimer.measureSync('synchronize generated artifacts', () => {
       if (
         ['basic', 'interactivity', 'persistence', 'compound'].includes(template)
