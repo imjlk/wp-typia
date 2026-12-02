@@ -1,5 +1,12 @@
 # wp-typia
 
+## 0.29.4 — 2026-12-02
+
+### Patch changes
+
+- [145d3a04](https://github.com/imjlk/wp-typia/commit/145d3a0413b750c727479609b53697802300ef16) Resolve patched Markdown, file matching, UUID, development server and native build dependencies in projects generated from first-party WordPress templates. The optional E2E preset now uses Playwright 1.65 or later in the 1.x line. — Thanks @imjlk!
+- Updated dependencies: project-tools (npm)@0.30.3
+
 ## 0.29.3 — 2026-12-01
 
 ### Patch changes

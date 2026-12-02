@@ -1,6 +1,6 @@
 {
   "name": "@wp-typia/project-tools",
-  "version": "0.30.2",
+  "version": "0.30.3",
   "description": "Project orchestration and programmatic tooling for wp-typia",
   "packageManager": "bun@1.4.5",
   "type": "module",
