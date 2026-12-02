@@ -103,7 +103,7 @@ describe('local development preset helpers', () => {
 		);
 		expect(packageJson.devDependencies).toEqual(
 			expect.objectContaining({
-				'@playwright/test': '^1.54.2',
+				'@playwright/test': '^1.65.1',
 				'@wordpress/env': '^12.2.0',
 				'chokidar-cli': '^3.0.0',
 				concurrently: '^9.0.1',

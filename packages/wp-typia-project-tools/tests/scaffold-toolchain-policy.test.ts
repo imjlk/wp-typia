@@ -106,7 +106,7 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
   const workspaceRoot = path.resolve(import.meta.dir, '../../..');
   const workspaceManifest = JSON.parse(
     fs.readFileSync(path.join(workspaceRoot, 'package.json'), 'utf8'),
-  );
+  ) as { overrides: Record<string, Record<string, string>> };
   const answers = {
     author: 'Test Runner',
     description: 'Scaffold dependency test',
@@ -133,26 +133,29 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
         fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
       );
       expect(manifest.devDependencies?.['@wordpress/scripts']).toBe('^35.0.0');
-      for (const [parent, version, child] of [
-        ['@php-wasm/node', null, 'ws@8.21.0'],
-        ['@php-wasm/xdebug-bridge', null, 'ws@8.21.0'],
-        ['@wordpress/scripts', '35.0.0', 'markdownlint-cli'],
-        ['copy-webpack-plugin', '10.2.4', 'serialize-javascript'],
-        ['@wp-playground/storage', null, 'isomorphic-git@1.37.6'],
-        ['sockjs', null, 'websocket-driver@^0.7.4'],
-      ] as const) {
-        const selector = version ? `${parent}@${version}` : parent;
-        const replacement = workspaceManifest.overrides[selector][child];
-        if (manager === 'yarn') {
-          const yarnParent = version ? `${parent}@npm:${version}` : parent;
-          expect(manifest.resolutions?.[`${yarnParent}/${child}`]).toBe(replacement);
-        } else if (manager === 'pnpm') {
-          expect(manifest.pnpm?.overrides?.[`${selector}>${child}`]).toBe(replacement);
-        } else {
-          const direct = manager === 'npm' && manifest.devDependencies?.[parent];
-          expect(manifest.overrides?.[direct ? `${parent}@${direct}` : selector]).toEqual({
-            [child]: replacement,
-          });
+      for (const [selector, children] of Object.entries(workspaceManifest.overrides)) {
+        // TypeDoc is used only to build this repository's documentation.
+        if (selector.startsWith('typedoc@')) continue;
+
+        const versionSeparator = selector.lastIndexOf('@');
+        const hasVersion = versionSeparator > 0;
+        const parent = hasVersion ? selector.slice(0, versionSeparator) : selector;
+        if (manager === 'npm' || manager === 'bun') {
+          const directRange =
+            manager === 'npm' && hasVersion ? manifest.devDependencies?.[parent] : undefined;
+          const key = directRange ? `${parent}@${directRange}` : selector;
+          expect(manifest.overrides?.[key]).toEqual(children);
+          continue;
+        }
+        for (const [child, replacement] of Object.entries(children)) {
+          if (manager === 'pnpm') {
+            expect(manifest.pnpm?.overrides?.[`${selector}>${child}`]).toBe(replacement);
+          } else {
+            const yarnParent = hasVersion
+              ? `${parent}@npm:${selector.slice(versionSeparator + 1)}`
+              : parent;
+            expect(manifest.resolutions?.[`${yarnParent}/${child}`]).toBe(replacement);
+          }
         }
       }
     },

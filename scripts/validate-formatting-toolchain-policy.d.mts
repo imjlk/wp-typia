@@ -73,6 +73,7 @@ export declare const FORMATTING_TOOLCHAIN_POLICY: Readonly<{
   compatibilityPatches: Readonly<{
     '@ttsc/lint@0.38.1': 'patches/@ttsc%2Flint@0.38.1.patch';
     '@wordpress/env@12.2.0': 'patches/@wordpress%2Fenv@12.2.0.patch';
+    'typedoc@0.28.20': 'patches/typedoc@0.28.20.patch';
   }>;
   generatedPackageManifestPaths: readonly string[];
   generatedWpScriptsStyleLintManifestPaths: readonly string[];
