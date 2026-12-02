@@ -1266,7 +1266,7 @@ demoInteractivityStore.createContext({
     );
 
     expect(packageJson.devDependencies['@wordpress/env']).toBe('^12.2.0');
-    expect(packageJson.devDependencies['@playwright/test']).toBe('^1.54.2');
+    expect(packageJson.devDependencies['@playwright/test']).toBe('^1.65.1');
     expect(packageJson.scripts['wp-env:start:test']).toBe(
       'wp-env start --config=.wp-env.test.json',
     );

@@ -1,0 +1,13 @@
+diff --git a/dist/commonjs/server/index.min.js b/dist/commonjs/server/index.min.js
+--- a/dist/commonjs/server/index.min.js
++++ b/dist/commonjs/server/index.min.js
+@@ -2,1 +2,9 @@
++// node-gyp uses extract(options) as the destination of stream.pipeline().
++const extractArchive = exports.extract;
++exports.extract = function (options = {}, ...args) {
++  if (options.file != null || options.input != null) {
++    return extractArchive(options, ...args);
++  }
++  return async input => extractArchive({ ...options, input }, ...args);
++};
+ //# sourceMappingURL=index.min.js.map

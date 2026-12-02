@@ -1,4 +1,4 @@
-import { promises as fsp } from 'node:fs';
+import { constants, promises as fsp } from 'node:fs';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -9,8 +9,12 @@ import {
 } from '../shared/package-managers.js';
 import type { PackageManagerId } from '../shared/package-managers.js';
 import type { GeneratedPackageJson } from '../shared/package-json-types.js';
-import { readOptionalUtf8File } from '../shared/fs-async.js';
+import {
+  getOptionalNodeErrorCode,
+  readOptionalUtf8File,
+} from '../shared/fs-async.js';
 import { safeJsonParse } from '../shared/json-utils.js';
+import { SHARED_TEMPLATE_ROOT } from './template-registry.js';
 
 const LOCKFILES: Record<PackageManagerId, string[]> = {
   bun: ['bun.lock', 'bun.lockb'],
@@ -42,12 +46,23 @@ export async function normalizePackageManagerFiles(
 
 // Keep these dependency selectors in sync with the workspace manifest.
 const WORDPRESS_TOOL_OVERRIDES = [
+  ['@jest/reporters', null, 'glob@^13.0.6', '^14.0.6'],
   ['@php-wasm/node', null, 'ws@8.21.0', '8.23.1'],
   ['@php-wasm/xdebug-bridge', null, 'ws@8.21.0', '8.23.1'],
-  ['@wordpress/scripts', '35.0.0', 'markdownlint-cli', '0.49.1'],
+  ['@wordpress/components', null, 'uuid@^9.0.1', '11.1.1'],
+  ['@wordpress/scripts', '35.0.0', 'markdownlint-cli', '0.50.1'],
+  ['@wordpress/theme', '0.17.0', 'esbuild', '^0.28.1'],
+  ['@wp-playground/cli', null, 'express@4.22.2', '4.22.3'],
   ['@wp-playground/storage', null, 'isomorphic-git@1.37.6', '1.38.8'],
   ['copy-webpack-plugin', '10.2.4', 'serialize-javascript', '^7.1.4'],
+  ['jest-config', null, 'glob@^13.0.6', '^14.0.6'],
+  ['jest-runtime', null, 'glob@^13.0.6', '^14.0.6'],
+  ['micromark-extension-math', null, 'katex@^0.16.0', '^0.18.2'],
+  ['rimraf', null, 'glob@^10.3.7', '^14.0.6'],
+  ['sockjs', null, 'uuid@^8.3.2', '11.1.1'],
   ['sockjs', null, 'websocket-driver@^0.7.4', '^0.8.3'],
+  ['test-exclude', null, 'glob@^10.4.1', '^14.0.6'],
+  ['test-exclude', null, 'minimatch@^10.2.2', '^11.0.8'],
 ] as const;
 
 function applyWordPressToolOverrides(
@@ -57,7 +72,7 @@ function applyWordPressToolOverrides(
   for (const [parent, version, child, replacement] of WORDPRESS_TOOL_OVERRIDES) {
     // npm requires direct dependency selectors to match the declared range.
     const range =
-      manager === 'npm'
+      manager === 'npm' && version
         ? (manifest.devDependencies?.[parent] ?? version)
         : version;
     const protocol = manager === 'yarn' ? 'npm:' : '';
@@ -77,6 +92,30 @@ function applyWordPressToolOverrides(
       }
     }
   }
+}
+
+async function applyYarnNodeGypPatch(
+  targetDir: string,
+  manifest: GeneratedPackageJson,
+): Promise<void> {
+  const selector = 'node-gyp@npm:13.1.0/tar@^7.5.7';
+  const patchName = 'tar-8.0.5-node-gyp.patch';
+  const resolution = `patch:tar@npm%3A8.0.5#./scripts/patches/${patchName}`;
+  const resolutions = manifest.resolutions ??= {};
+  if (resolutions[selector] && resolutions[selector] !== resolution) return;
+
+  const patchesDir = path.join(targetDir, 'scripts', 'patches');
+  await fsp.mkdir(patchesDir, { recursive: true });
+  try {
+    await fsp.copyFile(
+      path.join(SHARED_TEMPLATE_ROOT, 'patches', patchName),
+      path.join(patchesDir, patchName),
+      constants.COPYFILE_EXCL,
+    );
+  } catch (error) {
+    if (getOptionalNodeErrorCode(error) !== 'EEXIST') throw error;
+  }
+  resolutions[selector] = resolution;
 }
 
 /**
@@ -114,6 +153,9 @@ export async function normalizePackageJson(
     packageJson.devDependencies?.['@wordpress/scripts'] === '^35.0.0'
   ) {
     applyWordPressToolOverrides(packageJson, packageManagerId);
+    if (packageManagerId === 'yarn') {
+      await applyYarnNodeGypPatch(targetDir, packageJson);
+    }
   }
 
   if (packageJson.scripts) {

@@ -125,7 +125,10 @@ pin, compare the PHAR with Composer's published release checksum and run the
 WordPress E2E workflow.
 
 The documentation site uses Astro 7 and Starlight 0.43. It uses
-`starlight-typedoc` 0.22.0 to support the nested API routes.
+`starlight-typedoc` 0.22.0 to support the nested API routes. The workspace
+patch for `typedoc@0.28.20` uses minimatch 11's public partial-match API to
+discover nested entry points. Directory traversal follows the pattern prefix
+even for negated file patterns.
 
 Registry `@ttsc/lint@0.38.1` still reproduces both lint-host failures. Generated
 and retrofitted projects therefore exact-pin that version and run

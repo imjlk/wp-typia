@@ -218,7 +218,7 @@ export async function applyGeneratedProjectDxPackageJson({
 		}
 
 		if (withTestPreset) {
-			packageJson.devDependencies['@playwright/test'] = '^1.54.2';
+			packageJson.devDependencies['@playwright/test'] = '^1.65.1';
 		}
 
 		const scripts = {
