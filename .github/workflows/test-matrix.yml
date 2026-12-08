@@ -83,11 +83,14 @@ jobs:
         wordpress:
           - name: stable
             core: ''
-          - name: 7.2-RC4
-            core: https://wordpress.org/wordpress-7.2-RC4.zip
+          - name: 7.1.5
+            core: https://wordpress.org/wordpress-7.1.5.zip
     env:
       WP_ENV_CORE: ${{ matrix.wordpress.core }}
       WORDPRESS_TARGET: ${{ matrix.wordpress.name }}
+      # Keep in sync with DEFAULT_SCAFFOLD_WORDPRESS_TARGET_VERSION; the unit
+      # suite fails when they drift.
+      SCAFFOLD_DEFAULT_WORDPRESS_TARGET: '7.2'
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -125,6 +128,11 @@ jobs:
           echo "Installed WordPress $version for $WORDPRESS_TARGET"
           if [[ "$WORDPRESS_TARGET" == stable ]]; then
             [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+            oldest="$(printf '%s\n%s\n' "$SCAFFOLD_DEFAULT_WORDPRESS_TARGET" "$version" | sort -V | head -n 1)"
+            if [[ "$oldest" != "$SCAFFOLD_DEFAULT_WORDPRESS_TARGET" ]]; then
+              echo "Stable WordPress $version is older than the scaffold default target $SCAFFOLD_DEFAULT_WORDPRESS_TARGET" >&2
+              exit 1
+            fi
           else
             [[ "$version" == "$WORDPRESS_TARGET" ]]
           fi
