@@ -39,6 +39,9 @@ test-results/
 **/.ttsc/records/
 .parcel-cache/
 
+# Local agent scratch (plans, sessions)
+.zcode/
+
 # IDE
 .vscode/
 .idea/

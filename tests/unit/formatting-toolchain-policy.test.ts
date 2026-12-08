@@ -1092,3 +1092,56 @@ export default [{ files: typedFiles, plugins: { "@typescript-eslint": tseslint }
     );
   });
 });
+
+describe('formatting toolchain policy doc', () => {
+  const policyDoc = fs.readFileSync(
+    path.join(
+      sourceRepoRoot,
+      'apps/docs/src/content/docs/maintainers/formatting-toolchain-policy.md',
+    ),
+    'utf8',
+  );
+  const baseline = policyDoc
+    .slice(policyDoc.indexOf('## Current baseline'))
+    .split(/\n## /u)[0]
+    .replace(/\s+/gu, ' ');
+  const rootManifest = JSON.parse(
+    fs.readFileSync(path.join(sourceRepoRoot, 'package.json'), 'utf8'),
+  ) as { devDependencies: Record<string, string> };
+
+  test('documents the packaged ttsc-lint-plugin-wp fallback range', () => {
+    const packageVersionsSource = fs.readFileSync(
+      path.join(
+        sourceRepoRoot,
+        'packages/wp-typia-project-tools/src/runtime/shared/package-versions.ts',
+      ),
+      'utf8',
+    );
+    const fallbackRange = packageVersionsSource.match(
+      /const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '([^']+)';/u,
+    )?.[1];
+
+    expect(fallbackRange).toBeDefined();
+    expect(baseline).toContain(
+      `packaged project tools fall back to \`@wp-typia/ttsc-lint-plugin-wp\` \`${fallbackRange}\``,
+    );
+  });
+
+  test('documents the root TypeScript, ttsc, ESLint, and Prettier versions', () => {
+    const policy = FORMATTING_TOOLCHAIN_POLICY;
+
+    expect(policy.ttscLintVersion).toBe(policy.ttscVersion);
+    expect(rootManifest.devDependencies['@ttsc/unplugin']).toBe(
+      policy.ttscVersion,
+    );
+    expect(baseline).toContain(
+      `the repository root owns TypeScript \`${rootManifest.devDependencies.typescript}\``,
+    );
+    expect(baseline).toContain(
+      `\`ttsc\`, \`@ttsc/lint\`, and \`@ttsc/unplugin\` at \`${policy.ttscVersion}\``,
+    );
+    expect(baseline).toContain(
+      `the repository root owns ESLint \`${policy.eslintVersion}\` for repo JavaScript and Prettier \`${policy.prettierVersion}\``,
+    );
+  });
+});

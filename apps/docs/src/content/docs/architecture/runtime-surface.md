@@ -31,10 +31,30 @@ This document is descriptive, not normative. For support guarantees, see
 - `@wp-typia/project-tools/typia-llm`
   Opt-in build-time `typia.llm` adapter emitter for downstream tool/function
   consumers.
+- `@wp-typia/project-tools/cli-add`
+- `@wp-typia/project-tools/cli-add-kind-ids`
+- `@wp-typia/project-tools/cli-diagnostics`
+- `@wp-typia/project-tools/cli-doctor`
+- `@wp-typia/project-tools/cli-init`
+- `@wp-typia/project-tools/cli-prompt`
+- `@wp-typia/project-tools/cli-scaffold`
+- `@wp-typia/project-tools/cli-templates`
+- `@wp-typia/project-tools/compound-inner-blocks`
+- `@wp-typia/project-tools/create-template-validation`
+- `@wp-typia/project-tools/hooked-blocks`
+- `@wp-typia/project-tools/id-suggestions`
+- `@wp-typia/project-tools/migrations`
+- `@wp-typia/project-tools/package-managers`
+- `@wp-typia/project-tools/pattern-catalog`
+- `@wp-typia/project-tools/temp-roots`
+- `@wp-typia/project-tools/workspace-project`
 - `@wp-typia/block-runtime`
   Generated-project helper root.
 - `@wp-typia/block-runtime/migration-types`
 - `@wp-typia/block-runtime/schema-core`
+- `@wp-typia/block-runtime/schema-test`
+  Test-only helpers for asserting smoke/integration payloads against generated
+  `*.schema.json` artifacts.
 - `@wp-typia/block-runtime/typia-tags`
 - `@wp-typia/block-runtime/metadata-core`
 - `@wp-typia/block-runtime/metadata-analysis`
@@ -66,8 +86,10 @@ This document is descriptive, not normative. For support guarantees, see
 - `@wp-typia/project-tools/schema-core`
 - `@wp-typia/project-tools/ai-artifacts`
 - `@wp-typia/project-tools/typia-llm`
+- `@wp-typia/block-runtime`
 - `@wp-typia/block-runtime/migration-types`
 - `@wp-typia/block-runtime/schema-core`
+- `@wp-typia/block-runtime/schema-test`
 - `@wp-typia/block-runtime/typia-tags`
 - `@wp-typia/block-runtime/metadata-core`
 - `@wp-typia/block-runtime/blocks`
@@ -86,6 +108,32 @@ This document is descriptive, not normative. For support guarantees, see
 - `@wp-typia/block-runtime/metadata-parser`
 - `@wp-typia/block-runtime/metadata-php-render`
 - `@wp-typia/block-runtime/metadata-projection`
+
+### CLI support subpaths
+
+These `@wp-typia/project-tools` subpaths are published so the `wp-typia` CLI,
+which pins `@wp-typia/project-tools` to an exact version, can import focused
+orchestration entrypoints. They are not the preferred programmatic imports;
+see the programmatic project tooling list in
+[`docs/runtime-import-policy.md`](./runtime-import-policy.md).
+
+- `@wp-typia/project-tools/cli-add`
+- `@wp-typia/project-tools/cli-add-kind-ids`
+- `@wp-typia/project-tools/cli-diagnostics`
+- `@wp-typia/project-tools/cli-doctor`
+- `@wp-typia/project-tools/cli-init`
+- `@wp-typia/project-tools/cli-prompt`
+- `@wp-typia/project-tools/cli-scaffold`
+- `@wp-typia/project-tools/cli-templates`
+- `@wp-typia/project-tools/compound-inner-blocks`
+- `@wp-typia/project-tools/create-template-validation`
+- `@wp-typia/project-tools/hooked-blocks`
+- `@wp-typia/project-tools/id-suggestions`
+- `@wp-typia/project-tools/migrations`
+- `@wp-typia/project-tools/package-managers`
+- `@wp-typia/project-tools/pattern-catalog`
+- `@wp-typia/project-tools/temp-roots`
+- `@wp-typia/project-tools/workspace-project`
 
 ## Ownership notes
 
@@ -113,8 +161,8 @@ This document is descriptive, not normative. For support guarantees, see
   imports.
   Its source-level `src/runtime/*.ts` files remain stable compatibility
   facades, while implementation ownership now sits behind focused internal
-  folders: `add/`, `cli/`, `doctor/`, `migration/`, `schema/`, `shared/`,
-  `templates/`, and `workspace/`.
+  folders: `add/`, `built-in-block-code-templates/`, `cli/`, `doctor/`,
+  `migration/`, `schema/`, `shared/`, `templates/`, and `workspace/`.
   Built-in templates no longer ship structural, TS/TSX, style, or block-local
   `render.php` Mustache files for those generated artifacts. The higher-level
   generator architecture record lives in

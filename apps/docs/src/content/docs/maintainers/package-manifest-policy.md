@@ -39,10 +39,12 @@ Current runtime coupling edges are validated in CI:
 
 ## Sanctioned `workspace:*` Exceptions
 
-Two source-manifest edges intentionally use `workspace:*`:
+These source-manifest edges intentionally use `workspace:*`, matching
+`WORKSPACE_PROTOCOL_POLICY_EXCEPTIONS` in `scripts/lib/runtime-package-policy.mjs`:
 
 - `@wp-typia/rest -> @wp-typia/api-client`
 - `@wp-typia/project-tools -> @wp-typia/block-runtime`
+- `@wp-typia/project-tools -> @wp-typia/block-types`
 
 These are local-development exceptions for cases where the dependent package needs unreleased sibling changes before versioning runs. Their package-local `prepack` step rewrites `workspace:*` to publish-safe semver ranges, and `postpack` restores the source manifest afterward.
 
@@ -54,7 +56,7 @@ Private manifests, including the repo root, may still use `workspace:*` where th
 
 ## Published Package Footprint Budgets
 
-The published-install smoke checks all eight release packages under `packages/` against the unpacked-byte and file-count budgets in `scripts/lib/publish-package-footprint.mjs`. These limits catch accidentally published source trees, caches, and build artifacts while reusing the tarballs that the smoke test already creates.
+The published-install smoke checks every release package in `PUBLISH_PACKAGE_CHAIN` (nine today) against the unpacked-byte and file-count budgets in `scripts/lib/publish-package-footprint.mjs`. These limits catch accidentally published source trees, caches, and build artifacts while reusing the tarballs that the smoke test already creates.
 
 When an intentional package-content change exceeds a budget:
 

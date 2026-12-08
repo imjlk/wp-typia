@@ -10,6 +10,7 @@ export declare const RANGE_POLICY: {
   exact: 'exact';
 };
 export declare const RUNTIME_PACKAGE_COUPLINGS: RuntimePackageCoupling[];
+export declare const WORKSPACE_PROTOCOL_POLICY_EXCEPTIONS: RuntimePackageCoupling[];
 export declare const RUNTIME_PACKAGE_NAMES: string[];
 
 export declare function compareVersions(left: string, right: string): number;

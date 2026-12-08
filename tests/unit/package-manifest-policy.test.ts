@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { PUBLISH_PACKAGE_CHAIN } from '../../scripts/lib/publish-package-footprint.mjs';
+import {
+  RUNTIME_PACKAGE_COUPLINGS,
+  WORKSPACE_PROTOCOL_POLICY_EXCEPTIONS,
+} from '../../scripts/lib/runtime-package-policy.mjs';
 import { validatePackageManifestPolicy } from '../../scripts/validate-package-manifest-policy.mjs';
 
 function writeJson(filePath: string, value: unknown) {
@@ -298,4 +303,88 @@ describe('validatePackageManifestPolicy', () => {
 			'packages/wp-typia-rest/package.json depends on workspace protocol rewriting but scripts/publish-manifest.mjs does not delegate to the shared publish-manifest helper.',
 		);
 	});
+});
+
+describe('package manifest policy doc', () => {
+  const policyDoc = fs.readFileSync(
+    path.join(
+      import.meta.dir,
+      '..',
+      '..',
+      'apps',
+      'docs',
+      'src',
+      'content',
+      'docs',
+      'maintainers',
+      'package-manifest-policy.md',
+    ),
+    'utf8',
+  );
+
+  function getSection(heading: string): string {
+    const start = policyDoc.indexOf(`\n${heading}\n`);
+    if (start === -1) {
+      throw new Error(`Missing heading ${JSON.stringify(heading)}.`);
+    }
+    const body = policyDoc.slice(start + heading.length + 2);
+    const end = body.search(/^## /mu);
+
+    return end === -1 ? body : body.slice(0, end);
+  }
+
+  function listEdges(section: string): string[] {
+    return [...section.matchAll(/^- `([^`]+) -> ([^`]+)`$/gmu)]
+      .map((match) => `${match[1]} -> ${match[2]}`)
+      .sort();
+  }
+
+  function toEdges(
+    couplings: ReadonlyArray<{ dependencyName: string; dependentName: string }>,
+  ): string[] {
+    return couplings
+      .map(
+        ({ dependencyName, dependentName }) =>
+          `${dependentName} -> ${dependencyName}`,
+      )
+      .sort();
+  }
+
+  test('lists exactly the runtime coupling edges validated in CI', () => {
+    expect(listEdges(getSection('## Internal Dependency Policy'))).toEqual(
+      toEdges(RUNTIME_PACKAGE_COUPLINGS),
+    );
+  });
+
+  test('lists exactly the sanctioned workspace protocol exceptions', () => {
+    expect(
+      listEdges(getSection('## Sanctioned `workspace:*` Exceptions')),
+    ).toEqual(toEdges(WORKSPACE_PROTOCOL_POLICY_EXCEPTIONS));
+  });
+
+  test('states the current release package count', () => {
+    const numberWords = [
+      'zero',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'eleven',
+      'twelve',
+    ];
+    const match = getSection('## Published Package Footprint Budgets').match(
+      /`PUBLISH_PACKAGE_CHAIN` \((\w+) today\)/u,
+    );
+
+    expect(match).not.toBeNull();
+    expect(numberWords.indexOf(match?.[1] ?? '')).toBe(
+      PUBLISH_PACKAGE_CHAIN.length,
+    );
+  });
 });
