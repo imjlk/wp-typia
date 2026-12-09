@@ -27,9 +27,15 @@ and the project-tools split.
 - This is the current maintained boundary after the migration, not a temporary
   compatibility lane. Future parser work should document any change that moves
   general command dispatch away from the registry/custom dispatcher layer.
-- `packages/wp-typia/bin/wp-typia.js` must launch built artifacts only:
-  `dist/cli.js` plus the generated `bin/` routing helpers. It must not shell
-  out to source TypeScript.
+- `packages/wp-typia/bin/wp-typia.js` always executes the built
+  `dist/cli.js` artifact and never imports or runs source TypeScript directly.
+  In a published install, a missing `dist/cli.js` is a hard error. In a source
+  checkout (detected by the package's `scripts/build-runtime.ts`), the bin may
+  shell out to Bun to rebuild missing artifacts first: it runs
+  `bun run --filter @wp-typia/project-tools build` when the project-tools
+  runtime is missing, and `bun run build` when `dist/cli.js` is missing. If no
+  working Bun binary is available, or a build fails, it exits with guidance
+  instead of falling back to source.
 - Bun remains the maintainer build and test toolchain, but Node is the
   canonical npm runtime for the published CLI.
 - Standalone GitHub Release assets are a separate distribution lane: platform

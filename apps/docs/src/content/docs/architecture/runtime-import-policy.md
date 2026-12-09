@@ -36,12 +36,49 @@ surfaces.
 - `@wp-typia/project-tools/typia-llm`
   Opt-in build-time `typia.llm` adapter emitter for downstream tool/function
   consumers.
+- `@wp-typia/project-tools/cli-add`
+  CLI support: `wp-typia add` orchestration facade.
+- `@wp-typia/project-tools/cli-add-kind-ids`
+  CLI support: canonical `wp-typia add` kind ids.
+- `@wp-typia/project-tools/cli-diagnostics`
+  CLI support: diagnostic codes, errors, and formatting helpers.
+- `@wp-typia/project-tools/cli-doctor`
+  CLI support: `wp-typia doctor` checks and exit policy.
+- `@wp-typia/project-tools/cli-init`
+  CLI support: `wp-typia init` plan and apply helpers.
+- `@wp-typia/project-tools/cli-prompt`
+  CLI support: readline prompt helpers.
+- `@wp-typia/project-tools/cli-scaffold`
+  CLI support: `wp-typia create` scaffold flow and next-step output.
+- `@wp-typia/project-tools/cli-templates`
+  CLI support: template listing and inspection metadata.
+- `@wp-typia/project-tools/compound-inner-blocks`
+  CLI support: compound InnerBlocks preset registry.
+- `@wp-typia/project-tools/create-template-validation`
+  CLI support: create-template id validation.
+- `@wp-typia/project-tools/hooked-blocks`
+  CLI support: hooked-block position and anchor primitives.
+- `@wp-typia/project-tools/id-suggestions`
+  CLI support: close-match id suggestions for typo guards.
+- `@wp-typia/project-tools/migrations`
+  CLI support: `wp-typia migrate` command helpers.
+- `@wp-typia/project-tools/package-managers`
+  CLI support: package-manager definitions and detection.
+- `@wp-typia/project-tools/pattern-catalog`
+  CLI support: pattern catalog types and validation.
+- `@wp-typia/project-tools/temp-roots`
+  CLI support: managed temporary directory helpers.
+- `@wp-typia/project-tools/workspace-project`
+  CLI support: official workspace project resolution.
 - `@wp-typia/block-runtime`
   Generated-project block helper root.
 - `@wp-typia/block-runtime/migration-types`
   Shared manifest and migration contract implementation owner.
 - `@wp-typia/block-runtime/schema-core`
   Shared schema/OpenAPI implementation owner.
+- `@wp-typia/block-runtime/schema-test`
+  Test-only helpers for asserting smoke/integration payloads against generated
+  JSON Schema artifacts.
 - `@wp-typia/block-runtime/typia-tags`
   Type-only Typia tag namespace for generated-project metadata tags.
 - `@wp-typia/block-runtime/metadata-core`
@@ -104,10 +141,15 @@ the build-time `typia.llm` adapter target, and the emitter-owned built-in
 structural/source path where built-in templates no longer ship structural,
 TS/TSX, style, or block-local `render.php` Mustache files.
 
+The `CLI support` subpaths in the canonical package map are published for the
+`wp-typia` CLI, which pins `@wp-typia/project-tools` to an exact version. They
+are not the preferred programmatic imports listed above.
+
 Inside the package, `src/runtime/*.ts` stays as the compatibility facade layer
 that backs documented subpaths such as `@wp-typia/project-tools/cli-add`.
-Implementation modules live in focused internal folders: `add/`, `cli/`,
-`doctor/`, `migration/`, `schema/`, `shared/`, `templates/`, and `workspace/`.
+Implementation modules live in focused internal folders: `add/`,
+`built-in-block-code-templates/`, `cli/`, `doctor/`, `migration/`, `schema/`,
+`shared/`, `templates/`, and `workspace/`.
 Those folders are ownership boundaries for maintainers, not supported import
 paths for consumers.
 

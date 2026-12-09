@@ -10,7 +10,7 @@ allowing each package to assemble a different lint stack.
 - the repository root owns TypeScript `7.0.2`
 - the repository root owns `ttsc`, `@ttsc/lint`, and `@ttsc/unplugin` at
   `0.38.1`
-- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.2.0`
+- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.6.2`
 - the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
   `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate

@@ -11,7 +11,17 @@ Use the full repository lane before pushing or merging:
 
 - `bun run test`
 
-That path remains the coverage baseline for CI and release validation.
+That path runs root `tests/unit` plus every package test suite. CI does not run
+`bun run test` directly; it splits the same coverage across jobs:
+
+- `bun run test:coverage:packages` builds the packages, then runs root
+  `tests/unit` and the `@wp-typia/block-types`, `@wp-typia/dataviews`,
+  `@wp-typia/rest`, `@wp-typia/api-client`, `wp-typia`, and
+  `@wp-typia/block-runtime` suites with coverage
+- the `test:project-tools:*:run` shards run the `@wp-typia/project-tools`
+  regression lanes against a prebuilt workspace
+- `bun run --filter @wp-typia/ttsc-lint-plugin-wp test:ci` runs the lint
+  contributor package across the supported `ttsc` versions
 
 ## Pull request and main-push smoke gates
 

@@ -11,7 +11,8 @@ Scaffolded projects follow two different rules depending on the selected
 package manager:
 
 - `bun`, `pnpm`, and `yarn` scaffolds emit an exact `packageManager` field from
-  `packages/wp-typia-project-tools/src/runtime/package-managers.ts`
+  `packages/wp-typia-project-tools/src/runtime/shared/package-managers.ts`
+  (re-exported through the `src/runtime/package-managers.ts` facade)
 - `npm` scaffolds intentionally omit the `packageManager` field
 
 Why the split exists:
@@ -48,7 +49,8 @@ tests, and generated README guidance in the same PR.
 ## `@wp-typia/*` dependency strategy
 
 Generated package manifests use the versions resolved by
-`packages/wp-typia-project-tools/src/runtime/package-versions.ts`.
+`packages/wp-typia-project-tools/src/runtime/shared/package-versions.ts`
+(re-exported through the `src/runtime/package-versions.ts` facade).
 
 The current policy is:
 
