@@ -13,7 +13,17 @@ export const RUNTIME_DEPENDENCY_FIELDS = Object.freeze([
 	"peerDependencies",
 ]);
 
-const NODE_BUILTINS = new Set(builtinModules);
+/**
+ * Bun's `builtinModules` also lists modules Node.js does not provide. The
+ * guard runs under Bun but the CLI ships for Node, so these must stay
+ * declared npm dependencies (or be reported) instead of passing as builtins.
+ */
+const BUN_ONLY_BUILTINS = new Set(["bun", "undici", "ws"]);
+const NODE_BUILTINS = new Set(
+	builtinModules.filter(
+		(name) => !name.startsWith("bun:") && !BUN_ONLY_BUILTINS.has(name),
+	),
+);
 
 /**
  * Map an import specifier to the npm package that owns it, or `null` when the

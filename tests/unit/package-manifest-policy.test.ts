@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  assertDistImportsDeclared,
   collectImportSpecifiers,
   findUndeclaredDistImports,
   toBarePackageName,
@@ -431,7 +432,12 @@ describe('built dist bare imports', () => {
     );
     expect(toBarePackageName('zod/v4')).toBe('zod');
     expect(toBarePackageName('node:fs')).toBeNull();
+    expect(toBarePackageName('fs')).toBeNull();
     expect(toBarePackageName('fs/promises')).toBeNull();
+    // Bun lists these as builtins, but Node.js does not provide them.
+    expect(toBarePackageName('ws')).toBe('ws');
+    expect(toBarePackageName('undici')).toBe('undici');
+    expect(toBarePackageName('bun')).toBe('bun');
     expect(toBarePackageName('./chunk.js')).toBeNull();
     expect(toBarePackageName('/abs/chunk.js')).toBeNull();
     expect(toBarePackageName('#internal')).toBeNull();
@@ -488,6 +494,13 @@ describe('built dist bare imports', () => {
       'nested/chunk.mjs':
         'const semver = await import("semver/functions/valid");\nconsole.log(semver);',
       'nested/runtime.cjs': 'const bun = require("bun:sqlite");\nmodule.exports = bun;',
+      'node-only.js': [
+        'import fs from "fs";',
+        'import WebSocket from "ws";',
+        'import { fetch } from "undici";',
+        'import { file } from "bun";',
+        'console.log(fs, WebSocket, fetch, file);',
+      ].join('\n'),
     });
 
     expect(findUndeclaredDistImports(packageRoot)).toEqual([
@@ -502,7 +515,24 @@ describe('built dist bare imports', () => {
         packageName: 'bun:sqlite',
         specifier: 'bun:sqlite',
       },
+      { file: 'dist/node-only.js', packageName: 'ws', specifier: 'ws' },
+      { file: 'dist/node-only.js', packageName: 'undici', specifier: 'undici' },
+      { file: 'dist/node-only.js', packageName: 'bun', specifier: 'bun' },
     ]);
+  });
+
+  test('assertDistImportsDeclared passes clean output and names each violation', () => {
+    const cleanRoot = createDistPackage({
+      'cli.js': 'import { cli } from "gunshi";\nconsole.log(cli);',
+    });
+    expect(() => assertDistImportsDeclared(cleanRoot)).not.toThrow();
+
+    const dirtyRoot = createDistPackage({
+      'cli.js': 'import Mustache from "mustache";\nconsole.log(Mustache);',
+    });
+    expect(() => assertDistImportsDeclared(dirtyRoot)).toThrow(
+      '  - dist/cli.js imports "mustache" (package "mustache")',
+    );
   });
 
   test('fails fast when the dist directory is missing', () => {
