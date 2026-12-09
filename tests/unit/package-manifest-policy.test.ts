@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import {
+  collectImportSpecifiers,
+  findUndeclaredDistImports,
+  toBarePackageName,
+} from '../../scripts/lib/dist-bare-imports.mjs';
 import { PUBLISH_PACKAGE_CHAIN } from '../../scripts/lib/publish-package-footprint.mjs';
 import {
   RUNTIME_PACKAGE_COUPLINGS,
@@ -385,6 +390,127 @@ describe('package manifest policy doc', () => {
     expect(match).not.toBeNull();
     expect(numberWords.indexOf(match?.[1] ?? '')).toBe(
       PUBLISH_PACKAGE_CHAIN.length,
+    );
+  });
+});
+
+describe('built dist bare imports', () => {
+  function createDistPackage(files: Record<string, string>) {
+    const packageRoot = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'wp-typia-dist-imports-'),
+    );
+    writeJson(path.join(packageRoot, 'package.json'), {
+      dependencies: {
+        '@wp-typia/project-tools': '0.30.3',
+        gunshi: '0.37.3',
+      },
+      devDependencies: {
+        mustache: '^4.2.0',
+      },
+      name: 'wp-typia',
+      optionalDependencies: {
+        'optional-pkg': '^1.0.0',
+      },
+      peerDependencies: {
+        'peer-pkg': '^1.0.0',
+      },
+      version: '0.0.0',
+    });
+    for (const [relativePath, source] of Object.entries(files)) {
+      const filePath = path.join(packageRoot, 'dist', relativePath);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, source, 'utf8');
+    }
+    return packageRoot;
+  }
+
+  test('maps specifiers to their owning package', () => {
+    expect(toBarePackageName('mustache')).toBe('mustache');
+    expect(toBarePackageName('@wp-typia/project-tools/cli-init')).toBe(
+      '@wp-typia/project-tools',
+    );
+    expect(toBarePackageName('zod/v4')).toBe('zod');
+    expect(toBarePackageName('node:fs')).toBeNull();
+    expect(toBarePackageName('fs/promises')).toBeNull();
+    expect(toBarePackageName('./chunk.js')).toBeNull();
+    expect(toBarePackageName('/abs/chunk.js')).toBeNull();
+    expect(toBarePackageName('#internal')).toBeNull();
+  });
+
+  test('collects static, re-export, dynamic, and require specifiers but not string contents', () => {
+    expect(
+      collectImportSpecifiers(
+        [
+          'import a from "static-pkg";',
+          'import "side-effect-pkg";',
+          'export { b } from "reexport-pkg";',
+          'const c = await import("dynamic-pkg");',
+          'const d = require("require-pkg");',
+          'const e = await import(`${process.argv[2]}`);',
+          'const template = `import leak from "template-pkg";`;',
+          'const quoted = \'import leak from "string-pkg"\';',
+          'console.log(a, b, c, d, e, template, quoted);',
+        ].join('\n'),
+      ).sort(),
+    ).toEqual(
+      [
+        'dynamic-pkg',
+        'reexport-pkg',
+        'require-pkg',
+        'side-effect-pkg',
+        'static-pkg',
+      ].sort(),
+    );
+  });
+
+  test('accepts imports declared as dependencies, optional, or peer dependencies', () => {
+    const packageRoot = createDistPackage({
+      'cli.js': [
+        'import fs from "node:fs";',
+        'import path from "path";',
+        'import { cli } from "gunshi";',
+        'import "./chunk.js";',
+        'import "optional-pkg";',
+        'import "peer-pkg";',
+        'await import("@wp-typia/project-tools/cli-init");',
+        'await import("wp-typia/self-reference");',
+        'console.log(fs, path, cli);',
+      ].join('\n'),
+      'chunk.js': 'export const value = 1;',
+    });
+
+    expect(findUndeclaredDistImports(packageRoot)).toEqual([]);
+  });
+
+  test('reports undeclared and devDependency-only imports in nested dist files', () => {
+    const packageRoot = createDistPackage({
+      'cli.js': 'import Mustache from "mustache";\nconsole.log(Mustache);',
+      'nested/chunk.mjs':
+        'const semver = await import("semver/functions/valid");\nconsole.log(semver);',
+      'nested/runtime.cjs': 'const bun = require("bun:sqlite");\nmodule.exports = bun;',
+    });
+
+    expect(findUndeclaredDistImports(packageRoot)).toEqual([
+      { file: 'dist/cli.js', packageName: 'mustache', specifier: 'mustache' },
+      {
+        file: 'dist/nested/chunk.mjs',
+        packageName: 'semver',
+        specifier: 'semver/functions/valid',
+      },
+      {
+        file: 'dist/nested/runtime.cjs',
+        packageName: 'bun:sqlite',
+        specifier: 'bun:sqlite',
+      },
+    ]);
+  });
+
+  test('fails fast when the dist directory is missing', () => {
+    const packageRoot = createDistPackage({});
+    fs.rmSync(path.join(packageRoot, 'dist'), { force: true, recursive: true });
+
+    expect(() => findUndeclaredDistImports(packageRoot)).toThrow(
+      'Cannot check built imports: missing',
     );
   });
 });

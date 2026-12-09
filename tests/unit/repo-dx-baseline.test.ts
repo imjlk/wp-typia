@@ -179,7 +179,12 @@ describe('repository DX baseline', () => {
     ];
 
     expect(rootScripts['project-tools-prebuilt:prepare']).toBe(
-      'bun run packages:build && bun run --filter wp-typia build',
+      'bun run packages:build',
+    );
+    // packages:build ends with the CLI so a stale packages/wp-typia/dist
+    // cannot outlive the runtime packages it was bundled against.
+    expect(rootScripts['packages:build']).toEndWith(
+      'bun run --filter @wp-typia/project-tools build && bun run --filter wp-typia build',
     );
     expect(rootScripts['project-tools-prebuilt:validate']).toBe(
       'bun scripts/validate-project-tools-prebuilt.ts',
