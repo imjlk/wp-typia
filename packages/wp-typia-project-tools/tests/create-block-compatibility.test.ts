@@ -17,7 +17,10 @@ import { buildCreateBlockBlockJson } from '../src/runtime/template-source-extern
 
 // The fixtures are unedited `@wordpress/create-block@5.3.0` output: one
 // project made with `--typescript`, one without, and an external template that
-// reuses the create-block block templates.
+// reuses the create-block block templates. The TypeScript project keeps its
+// tsconfig.json as `create-block.tsconfig.json`, because the repo's strictness
+// policy requires every tsconfig.json under packages/ to extend
+// tsconfig.base.json. copyFixture() restores the name.
 describe('@wordpress/create-block 5.3 projects and templates', () => {
   const tempRoot = createScaffoldTempRoot('wp-typia-create-block-compat-');
 
@@ -28,6 +31,10 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
   function copyFixture(fixturePath: string, name: string): string {
     const projectDir = path.join(tempRoot, name);
     fs.cpSync(fixturePath, projectDir, { recursive: true });
+    const storedTsconfig = path.join(projectDir, 'create-block.tsconfig.json');
+    if (fs.existsSync(storedTsconfig)) {
+      fs.renameSync(storedTsconfig, path.join(projectDir, 'tsconfig.json'));
+    }
     return projectDir;
   }
 
