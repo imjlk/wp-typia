@@ -324,6 +324,16 @@ export async function normalizeWpTypiaTemplateSeed(
   };
 }
 
+type AtomicValue = string | number | boolean;
+
+function isAtomicValue(value: unknown): value is AtomicValue {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  );
+}
+
 function renderTypeScriptLiteral(value: unknown): string {
   if (typeof value === 'string') {
     return quoteTypeScriptString(value);
@@ -335,16 +345,156 @@ function renderTypeScriptLiteral(value: unknown): string {
   return 'undefined';
 }
 
+/**
+ * `block.json` attribute keys that survive a wp-typia sync. Sync rewrites the
+ * whole `attributes` object from `types.ts`, so any other key is dropped.
+ */
+const SYNCABLE_ATTRIBUTE_KEYS = new Set([
+  'default',
+  'enum',
+  'selector',
+  'source',
+  'type',
+]);
+
+/** `source` values that `types.ts` can declare with `tags.Source`. */
+const SYNCABLE_ATTRIBUTE_SOURCES = new Set(['html', 'rich-text', 'text']);
+
+const SYNCABLE_ATTRIBUTE_TYPES = new Set([
+  'array',
+  'boolean',
+  'integer',
+  'number',
+  'object',
+  'string',
+]);
+
+function getAtomicArrayElementType(
+  values: readonly unknown[],
+): 'boolean' | 'number' | 'string' | null {
+  const types = new Set(values.map((value) => typeof value));
+  if (types.size !== 1) {
+    return null;
+  }
+  const [type] = types;
+  return type === 'string' || type === 'number' || type === 'boolean'
+    ? type
+    : null;
+}
+
+/**
+ * List the attributes of a `block.json` file that a generated `types.ts`
+ * cannot declare, so that a wp-typia sync would change or drop them.
+ *
+ * @param blockJson Parsed block metadata.
+ * @returns One message per attribute that sync cannot keep as it is.
+ */
+export function findUnsyncableBlockAttributes(
+  blockJson: Record<string, unknown>,
+): string[] {
+  const attributes = (blockJson.attributes ?? {}) as Record<string, unknown>;
+  const problems: string[] = [];
+
+  for (const [name, rawAttribute] of Object.entries(attributes)) {
+    if (
+      typeof rawAttribute !== 'object' ||
+      rawAttribute === null ||
+      Array.isArray(rawAttribute)
+    ) {
+      problems.push(`\`${name}\` is not an attribute definition object`);
+      continue;
+    }
+    const attribute = rawAttribute as Record<string, unknown>;
+    const reasons: string[] = [];
+    const extraKeys = Object.keys(attribute).filter(
+      (key) => !SYNCABLE_ATTRIBUTE_KEYS.has(key),
+    );
+    if (extraKeys.length > 0) {
+      reasons.push(`uses ${extraKeys.map((key) => `\`${key}\``).join(', ')}`);
+    }
+    if (
+      attribute.source !== undefined &&
+      !SYNCABLE_ATTRIBUTE_SOURCES.has(String(attribute.source))
+    ) {
+      reasons.push(`uses \`source: ${JSON.stringify(attribute.source)}\``);
+    }
+    // An attribute may declare only `enum`. Sync adds its `type`.
+    const enumOnly =
+      attribute.type === undefined &&
+      Array.isArray(attribute.enum) &&
+      attribute.enum.length > 0 &&
+      getAtomicArrayElementType(attribute.enum) !== null;
+    if (
+      !enumOnly &&
+      (typeof attribute.type !== 'string' ||
+        !SYNCABLE_ATTRIBUTE_TYPES.has(attribute.type))
+    ) {
+      reasons.push(
+        attribute.type === undefined
+          ? 'has no `type`'
+          : `uses \`type: ${JSON.stringify(attribute.type)}\``,
+      );
+    }
+    if (attribute.default !== undefined && !isAtomicValue(attribute.default)) {
+      const atomicArray =
+        Array.isArray(attribute.default) &&
+        (attribute.default.length === 0 ||
+          getAtomicArrayElementType(attribute.default) !== null);
+      if (!atomicArray) {
+        reasons.push(
+          Array.isArray(attribute.default)
+            ? 'has an array default whose items are not all strings, all numbers or all booleans'
+            : 'has an object default',
+        );
+      }
+    }
+    if (reasons.length > 0) {
+      problems.push(`\`${name}\` ${reasons.join('; ')}`);
+    }
+  }
+
+  return problems;
+}
+
 function renderTagsForAttribute(attribute: Record<string, unknown>): string[] {
   const tags: string[] = [];
-  if (
-    typeof attribute.default === 'string' ||
-    typeof attribute.default === 'number' ||
-    typeof attribute.default === 'boolean'
-  ) {
+  if (attribute.type === 'integer') {
+    tags.push(`tags.Type<'int32'>`);
+  }
+  if (isAtomicValue(attribute.default)) {
     tags.push(`tags.Default<${renderTypeScriptLiteral(attribute.default)}>`);
+  } else if (
+    Array.isArray(attribute.default) &&
+    attribute.default.every(isAtomicValue)
+  ) {
+    tags.push(
+      `tags.Default<[${attribute.default
+        .map((item) => renderTypeScriptLiteral(item))
+        .join(', ')}]>`,
+    );
+  }
+  if (
+    typeof attribute.source === 'string' &&
+    SYNCABLE_ATTRIBUTE_SOURCES.has(attribute.source)
+  ) {
+    tags.push(`tags.Source<${quoteTypeScriptString(attribute.source)}>`);
+  }
+  if (typeof attribute.selector === 'string') {
+    tags.push(`tags.Selector<${quoteTypeScriptString(attribute.selector)}>`);
   }
   return tags;
+}
+
+function renderArrayBaseType(attribute: Record<string, unknown>): string {
+  const elementType = Array.isArray(attribute.default)
+    ? getAtomicArrayElementType(attribute.default)
+    : null;
+  if (elementType) {
+    return `${elementType}[]`;
+  }
+  // An empty or missing default says nothing about the items. Lists of
+  // objects are the common case for block attributes.
+  return 'Array<Record<string, unknown>>';
 }
 
 function renderAttributeBaseType(
@@ -361,11 +511,12 @@ function renderAttributeBaseType(
     case 'string':
       return 'string';
     case 'number':
+    case 'integer':
       return 'number';
     case 'boolean':
       return 'boolean';
     case 'array':
-      return 'unknown[]';
+      return renderArrayBaseType(attribute);
     case 'object':
       return 'Record<string, unknown>';
     default:
@@ -391,7 +542,8 @@ function buildRemoteTypesSource(
 
 /**
  * Build a `types.ts` source that declares the attributes of a `block.json`
- * file as one TypeScript interface.
+ * file as one TypeScript interface. Use `findUnsyncableBlockAttributes` first
+ * when sync must reproduce the attributes exactly.
  *
  * @param blockJson Parsed block metadata whose `attributes` are declared.
  * @param interfaceName Name of the exported attributes interface.
@@ -423,7 +575,10 @@ export function buildBlockAttributesTypesSource(
   }
 
   return [
-    ...(usesTags ? ["import { tags } from 'typia';", ''] : []),
+    // wp-typia's tags add Source and Selector to the typia tags.
+    ...(usesTags
+      ? ["import type { tags } from '@wp-typia/block-runtime/typia-tags';", '']
+      : []),
     `export interface ${interfaceName} {`,
     ...propertyLines,
     '}',
@@ -486,9 +641,37 @@ async function rewriteBlockJsonImports(directory: string): Promise<void> {
   await visit(directory);
 }
 
+/**
+ * The first `@wordpress/blocks` release whose types accept
+ * `registerBlockType( metadata.name, { edit, save } )`, which
+ * `@wordpress/create-block --typescript` writes.
+ */
+const PARTIAL_BLOCK_SETTINGS_BLOCKS_VERSION = '^17.3.0';
+
+async function usesRegisterBlockTypeInTypeScript(
+  directory: string,
+): Promise<boolean> {
+  for (const entry of await fsp.readdir(directory, { withFileTypes: true })) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (await usesRegisterBlockTypeInTypeScript(entryPath)) {
+        return true;
+      }
+    } else if (
+      entry.isFile() &&
+      /\.tsx?$/u.test(entry.name) &&
+      /\bregisterBlockType\s*\(/u.test(await fsp.readFile(entryPath, 'utf8'))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function patchRemotePackageJson(
   templateDir: string,
   needsInteractivity: boolean,
+  needsPartialBlockSettings: boolean,
 ): Promise<void> {
   const packageJsonPath = path.join(templateDir, 'package.json.mustache');
   const packageJson = await readJsonFile<{
@@ -508,6 +691,17 @@ async function patchRemotePackageJson(
     '@wp-typia/block-types': '{{blockTypesPackageVersion}}',
     ...existingDevDependencies,
   };
+  if (needsPartialBlockSettings) {
+    for (const dependencies of [
+      existingDependencies,
+      packageJson.devDependencies,
+    ]) {
+      if (dependencies['@wordpress/blocks'] !== undefined) {
+        dependencies['@wordpress/blocks'] =
+          PARTIAL_BLOCK_SETTINGS_BLOCKS_VERSION;
+      }
+    }
+  }
 
   if (needsInteractivity) {
     packageJson.dependencies = {
@@ -665,7 +859,11 @@ export async function normalizeCreateBlockSubset(
         )
       ).some(Boolean);
 
-    await patchRemotePackageJson(templateDir, needsInteractivity);
+    await patchRemotePackageJson(
+      templateDir,
+      needsInteractivity,
+      await usesRegisterBlockTypeInTypeScript(path.join(templateDir, 'src')),
+    );
 
     return {
       id: 'remote:create-block-subset',

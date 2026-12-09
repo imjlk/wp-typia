@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 
 import {
@@ -12,8 +13,18 @@ import {
 import { scaffoldProject } from '../src/runtime/index.js';
 import { applyInitPlan } from '../src/runtime/cli-init-apply.js';
 import { getInitPlan } from '../src/runtime/cli-init-plan.js';
-import { CREATE_BLOCK_ADOPTION_TSCONFIG_SOURCE } from '../src/runtime/cli/cli-init-create-block.js';
+import { syncBlockMetadata } from '@wp-typia/block-runtime/metadata-core';
+
+import {
+  CREATE_BLOCK_ADOPTION_TSCONFIG_SOURCE,
+  CREATE_BLOCK_TYPESCRIPT_ADOPTION_TSCONFIG_SOURCE,
+} from '../src/runtime/cli/cli-init-create-block.js';
+import { DEFAULT_WORDPRESS_BLOCKS_VERSION } from '../src/runtime/shared/package-versions.js';
 import { buildCreateBlockBlockJson } from '../src/runtime/template-source-external.js';
+import {
+  buildBlockAttributesTypesSource,
+  findUnsyncableBlockAttributes,
+} from '../src/runtime/template-source-remote.js';
 
 // The fixtures are unedited `@wordpress/create-block@5.3.0` output: one
 // project made with `--typescript`, one without, and an external template that
@@ -177,6 +188,12 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(listFiles(path.join(projectDir, 'src'))).toEqual(
         expect.arrayContaining(['edit.tsx', 'index.ts', 'save.tsx', 'view.ts']),
       );
+      // index.ts calls registerBlockType( metadata.name, { edit, save } ),
+      // which the types of @wordpress/blocks accept from 17.3.0.
+      expect(
+        JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'))
+          .dependencies['@wordpress/blocks'],
+      ).toBe('^17.3.0');
     });
 
     test('a JavaScript block folder is not run as a template config', async () => {
@@ -191,6 +208,10 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(listFiles(path.join(projectDir, 'src'))).toEqual(
         expect.arrayContaining(['edit.jsx', 'index.js', 'save.jsx', 'view.js']),
       );
+      expect(
+        JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'))
+          .dependencies['@wordpress/blocks'],
+      ).toBe(DEFAULT_WORDPRESS_BLOCKS_VERSION);
     });
 
     test('a project root with several blocks asks for one block folder', async () => {
@@ -213,14 +234,13 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
   });
 
   describe('wp-typia init', () => {
-    test('adopts a TypeScript project and keeps its tsconfig.json', async () => {
+    test('adopts a TypeScript project and extends its tsconfig.json', async () => {
       const projectDir = copyFixture(
         createBlockTypeScriptProjectFixturePath,
         'init-typescript',
       );
-      const tsconfigBefore = fs.readFileSync(
-        path.join(projectDir, 'tsconfig.json'),
-        'utf8',
+      const tsconfigBefore = JSON.parse(
+        fs.readFileSync(path.join(projectDir, 'tsconfig.json'), 'utf8'),
       );
       const plan = getInitPlan(projectDir, { packageManager: 'npm' });
 
@@ -245,8 +265,8 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(plan.plannedFiles.map((file) => file.path)).toContain(
         'src/typescript-block/types.ts',
       );
-      expect(plan.plannedFiles.map((file) => file.path)).not.toContain(
-        'tsconfig.json',
+      expect(plan.plannedFiles).toContainEqual(
+        expect.objectContaining({ action: 'update', path: 'tsconfig.json' }),
       );
       expect(plan.generatedArtifacts).toContain(
         'src/typescript-block/typia.manifest.json',
@@ -270,9 +290,18 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
           'utf8',
         ),
       ).toBe('export interface TypescriptBlockAttributes {\n}\n');
+      // The create-block options stay. JavaScript is allowed and the code
+      // gate covers the generated scripts.
+      const tsconfigAfter = JSON.parse(
+        fs.readFileSync(path.join(projectDir, 'tsconfig.json'), 'utf8'),
+      );
+      expect(tsconfigAfter).toEqual({
+        compilerOptions: { ...tsconfigBefore.compilerOptions, allowJs: true },
+        include: expect.arrayContaining(['src/**/*', 'scripts/**/*', '*.mjs']),
+      });
       expect(
         fs.readFileSync(path.join(projectDir, 'tsconfig.json'), 'utf8'),
-      ).toBe(tsconfigBefore);
+      ).toBe(CREATE_BLOCK_TYPESCRIPT_ADOPTION_TSCONFIG_SOURCE);
       expect(
         fs.readFileSync(
           path.join(projectDir, 'scripts', 'block-config.ts'),
@@ -360,7 +389,7 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
         ),
       ).toBe(
         [
-          "import { tags } from 'typia';",
+          "import type { tags } from '@wp-typia/block-runtime/typia-tags';",
           '',
           'export interface JavascriptBlockAttributes {',
           "  message?: string & tags.Default<'Hello'>;",
@@ -399,6 +428,209 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(plan.plannedFiles.map((file) => file.path)).not.toContain(
         'src/typescript-block/types.ts',
       );
+    });
+
+    test('keeps an edited tsconfig.json', () => {
+      const projectDir = copyFixture(
+        createBlockTypeScriptProjectFixturePath,
+        'init-edited-tsconfig',
+      );
+      fs.writeFileSync(
+        path.join(projectDir, 'tsconfig.json'),
+        `${JSON.stringify({ compilerOptions: { strict: true } })}\n`,
+      );
+
+      expect(
+        getInitPlan(projectDir, { packageManager: 'npm' }).plannedFiles.map(
+          (file) => file.path,
+        ),
+      ).not.toContain('tsconfig.json');
+    });
+
+    for (const [fixturePath, name] of [
+      [createBlockTypeScriptProjectFixturePath, 'typescript'],
+      [createBlockJavaScriptProjectFixturePath, 'javascript'],
+    ] as const) {
+      test(`reports a ${name} project as initialized after apply`, async () => {
+        const projectDir = copyFixture(fixturePath, `init-again-${name}`);
+        await applyInitPlan(projectDir, { packageManager: 'npm' });
+
+        const plan = getInitPlan(projectDir, { packageManager: 'npm' });
+
+        expect(plan.status).toBe('already-initialized');
+        expect(plan.plannedFiles).toEqual([]);
+      });
+    }
+
+    test('adopts a block whose slug is blocks', () => {
+      const projectDir = copyFixture(
+        createBlockJavaScriptProjectFixturePath,
+        'init-blocks-slug',
+      );
+      const blockDir = path.join(projectDir, 'src', 'blocks');
+      fs.renameSync(path.join(projectDir, 'src', 'javascript-block'), blockDir);
+      const blockJsonPath = path.join(blockDir, 'block.json');
+      fs.writeFileSync(
+        blockJsonPath,
+        `${JSON.stringify({
+          ...JSON.parse(fs.readFileSync(blockJsonPath, 'utf8')),
+          name: 'create-block/blocks',
+        })}\n`,
+      );
+
+      const plan = getInitPlan(projectDir, { packageManager: 'npm' });
+
+      expect(plan.detectedLayout.kind).toBe('single-block');
+      expect(plan.blockTargets[0]?.typesFile).toBe('src/blocks/types.ts');
+    });
+
+    test('stops before writing files when sync cannot keep an attribute', async () => {
+      const projectDir = copyFixture(
+        createBlockJavaScriptProjectFixturePath,
+        'init-unsyncable',
+      );
+      const blockJsonPath = path.join(
+        projectDir,
+        'src',
+        'javascript-block',
+        'block.json',
+      );
+      fs.writeFileSync(
+        blockJsonPath,
+        `${JSON.stringify({
+          ...JSON.parse(fs.readFileSync(blockJsonPath, 'utf8')),
+          attributes: {
+            url: {
+              type: 'string',
+              source: 'attribute',
+              selector: 'img',
+              attribute: 'src',
+            },
+            settings: { type: 'object', default: { enabled: true } },
+          },
+        })}\n`,
+      );
+
+      const plan = getInitPlan(projectDir, { packageManager: 'npm' });
+
+      expect(plan.detectedLayout.kind).toBe('unsupported');
+      expect(plan.plannedFiles).toEqual([]);
+      expect(plan.notes.join('\n')).toContain(
+        'src/javascript-block/block.json: `url` uses `attribute`; uses `source: "attribute"`',
+      );
+      expect(plan.notes.join('\n')).toContain(
+        'src/javascript-block/block.json: `settings` has an object default',
+      );
+      await expect(
+        applyInitPlan(projectDir, { packageManager: 'npm' }),
+      ).rejects.toThrow();
+      expect(
+        fs.existsSync(path.join(projectDir, 'src', 'javascript-block', 'types.ts')),
+      ).toBe(false);
+    });
+  });
+
+  describe('types.ts for existing block.json attributes', () => {
+    // Every attribute here fits types.ts, so sync must write it back as it is.
+    const attributes = {
+      content: { type: 'string', source: 'html', selector: 'p' },
+      excerpt: { type: 'string', source: 'text', selector: '.excerpt' },
+      ratio: { type: 'number', default: 1.5 },
+      labels: { type: 'array', default: ['a', "it's"] },
+      empty: { type: 'array', default: [] },
+      slides: { type: 'array' },
+      settings: { type: 'object' },
+      align: { type: 'string', enum: ['left', 'right'], default: 'left' },
+      flag: { type: 'boolean', default: false },
+    };
+
+    test('sync writes the same attributes back to block.json', async () => {
+      const blockDir = path.join(tempRoot, 'attribute-round-trip');
+      // types.ts imports the wp-typia tags, which the temporary folder cannot
+      // resolve on its own.
+      const require = createRequire(import.meta.url);
+      for (const packageName of ['typia', '@wp-typia/block-runtime']) {
+        const linkPath = path.join(blockDir, 'node_modules', packageName);
+        fs.mkdirSync(path.dirname(linkPath), { recursive: true });
+        fs.symlinkSync(
+          path.dirname(require.resolve(`${packageName}/package.json`)),
+          linkPath,
+          'dir',
+        );
+      }
+      const blockJson = {
+        apiVersion: 3,
+        attributes,
+        name: 'create-block/round-trip',
+        title: 'Round trip',
+      };
+      expect(findUnsyncableBlockAttributes(blockJson)).toEqual([]);
+      fs.writeFileSync(
+        path.join(blockDir, 'block.json'),
+        `${JSON.stringify(blockJson, null, '\t')}\n`,
+      );
+      fs.writeFileSync(
+        path.join(blockDir, 'types.ts'),
+        buildBlockAttributesTypesSource(blockJson, 'RoundTripAttributes'),
+      );
+
+      await syncBlockMetadata({
+        blockJsonFile: path.join(blockDir, 'block.json'),
+        manifestFile: path.join(blockDir, 'typia.manifest.json'),
+        projectRoot: blockDir,
+        sourceTypeName: 'RoundTripAttributes',
+        typesFile: path.join(blockDir, 'types.ts'),
+      });
+
+      expect(
+        JSON.parse(fs.readFileSync(path.join(blockDir, 'block.json'), 'utf8'))
+          .attributes,
+      ).toEqual(attributes);
+    });
+
+    test('declares integers, extraction tags and array defaults', () => {
+      expect(
+        buildBlockAttributesTypesSource(
+          {
+            attributes: {
+              count: { type: 'integer', default: 3 },
+              content: { type: 'string', source: 'html', selector: 'p' },
+              labels: { type: 'array', default: ['a'] },
+            },
+          },
+          'DemoAttributes',
+        ),
+      ).toBe(
+        [
+          "import type { tags } from '@wp-typia/block-runtime/typia-tags';",
+          '',
+          'export interface DemoAttributes {',
+          "  count?: number & tags.Type<'int32'> & tags.Default<3>;",
+          "  content?: string & tags.Source<'html'> & tags.Selector<'p'>;",
+          "  labels?: string[] & tags.Default<['a']>;",
+          '}',
+          '',
+        ].join('\n'),
+      );
+    });
+
+    test('lists attributes that types.ts cannot declare', () => {
+      expect(
+        findUnsyncableBlockAttributes({
+          attributes: {
+            fine: { type: 'string', role: 'content' },
+            items: { type: 'array', default: [{ id: 1 }] },
+            meta: { type: 'string', source: 'meta', meta: 'subtitle' },
+            noType: { default: 'x' },
+            size: { enum: ['small', 'large'] },
+          },
+        }),
+      ).toEqual([
+        '`fine` uses `role`',
+        '`items` has an array default whose items are not all strings, all numbers or all booleans',
+        '`meta` uses `meta`; uses `source: "meta"`',
+        '`noType` has no `type`',
+      ]);
     });
   });
 });

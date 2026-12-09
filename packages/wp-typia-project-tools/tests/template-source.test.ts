@@ -1038,7 +1038,9 @@ test('local create-block subset paths scaffold into a pnpm-ready wp-typia projec
     'pnpm run sync --check && wp-scripts build --experimental-modules',
   );
   expect(generatedTypes).toContain('export interface DemoRemoteAttributes');
-  expect(generatedTypes).toContain("import { tags } from 'typia';");
+  expect(generatedTypes).toContain(
+    "import type { tags } from '@wp-typia/block-runtime/typia-tags';",
+  );
   expect(generatedTypes).toContain("content?: string & tags.Default<''>;");
   expect(generatedIndex).toContain('import metadata from "./block.json";');
   expect(generatedBlockJson.name).toBe('create-block/demo-remote');

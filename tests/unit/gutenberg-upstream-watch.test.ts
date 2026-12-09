@@ -10,6 +10,7 @@ import {
   extractDependencySpec,
   parseArgs,
   renderWatchReport,
+  selectNewestRange,
 } from '../../scripts/gutenberg-upstream-watch.mjs';
 
 let tempDirs: string[] = [];
@@ -81,6 +82,7 @@ describe('gutenberg-upstream-watch helpers', () => {
 
 	test('evaluateBlocksVersionDrift compares the canonical local spec against Gutenberg trunk', () => {
 		expect(evaluateBlocksVersionDrift('^15.2.0', '15.2.0')).toEqual({
+			comparedSpec: '^15.2.0',
 			expectedSpec: '^15.2.0',
 			hasDrift: false,
 			localSpec: '^15.2.0',
@@ -88,6 +90,27 @@ describe('gutenberg-upstream-watch helpers', () => {
 		});
 
 		expect(evaluateBlocksVersionDrift('^15.2.0', '15.3.0').hasDrift).toBe(true);
+	});
+
+	test('evaluateBlocksVersionDrift compares the newest range of a peer union', () => {
+		const union = '^15.2.0 || ^16.0.0 || ^17.0.0';
+
+		expect(evaluateBlocksVersionDrift(union, '17.0.0')).toEqual({
+			comparedSpec: '^17.0.0',
+			expectedSpec: '^17.0.0',
+			hasDrift: false,
+			localSpec: union,
+			upstreamVersion: '17.0.0',
+		});
+		expect(evaluateBlocksVersionDrift(union, '17.3.0').hasDrift).toBe(true);
+		expect(
+			evaluateBlocksVersionDrift('^17.0.0 || ^15.2.0', '17.0.0').hasDrift,
+		).toBe(false);
+	});
+
+	test('selectNewestRange keeps a spec without comparable ranges', () => {
+		expect(selectNewestRange('^16.10.0 || ^16.9.0')).toBe('^16.10.0');
+		expect(selectNewestRange('latest')).toBe('latest');
 	});
 
 	test('parseArgs clamps max-results to the GitHub Search per_page limit', () => {

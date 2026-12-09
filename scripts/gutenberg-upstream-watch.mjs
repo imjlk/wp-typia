@@ -253,11 +253,47 @@ function summarizePins(pins) {
 	};
 }
 
+function parseRangeVersion(range) {
+	const match = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/u.exec(range);
+	return match ? match.slice(1).map(Number) : null;
+}
+
+/**
+ * Pick the newest range of a spec such as `^15.2.0 || ^16.0.0 || ^17.0.0`.
+ * The peer spec accepts several majors, and the newest one is the line that
+ * tracks upstream.
+ *
+ * @param {string} spec A semver range, possibly joined with `||`.
+ * @returns {string} The newest `||` range, or the spec when it has no
+ * comparable range.
+ */
+export function selectNewestRange(spec) {
+	let newest = null;
+	for (const range of spec.split('||').map((part) => part.trim())) {
+		const version = parseRangeVersion(range);
+		if (version && (newest === null || compareVersions(version, newest.version) > 0)) {
+			newest = { range, version };
+		}
+	}
+	return newest ? newest.range : spec;
+}
+
+function compareVersions(left, right) {
+	for (let index = 0; index < 3; index += 1) {
+		if (left[index] !== right[index]) {
+			return left[index] - right[index];
+		}
+	}
+	return 0;
+}
+
 export function evaluateBlocksVersionDrift(localSpec, upstreamVersion) {
 	const expectedSpec = `^${upstreamVersion}`;
+	const comparedSpec = selectNewestRange(localSpec);
 	return {
+		comparedSpec,
 		expectedSpec,
-		hasDrift: localSpec !== expectedSpec,
+		hasDrift: comparedSpec !== expectedSpec,
 		localSpec,
 		upstreamVersion,
 	};
@@ -294,7 +330,7 @@ export function renderWatchReport(report) {
 
 	if (report.blocksVersionDrift.hasDrift) {
 		lines.push(
-			`- Version drift detected: local \`${report.blocksVersionDrift.localSpec}\` vs upstream \`${report.blocksVersionDrift.expectedSpec}\`. Review whether generated-project pins should move.`,
+			`- Version drift detected: local \`${report.blocksVersionDrift.comparedSpec}\` (from \`${report.blocksVersionDrift.localSpec}\`) vs upstream \`${report.blocksVersionDrift.expectedSpec}\`. Review whether generated-project pins should move.`,
 		);
 	} else {
 		lines.push(

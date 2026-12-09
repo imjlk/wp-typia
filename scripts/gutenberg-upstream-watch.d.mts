@@ -102,11 +102,14 @@ export declare function evaluateBlocksVersionDrift(
 	localSpec: string,
 	upstreamVersion: string,
 ): {
+  comparedSpec: string;
   expectedSpec: string;
   hasDrift: boolean;
   localSpec: string;
   upstreamVersion: string;
 };
+
+export declare function selectNewestRange(spec: string): string;
 
 export declare function renderWatchReport(report: {
   areaActivity: GutenbergUpstreamWatchAreaActivity[];
