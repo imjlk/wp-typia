@@ -71,10 +71,12 @@ import type {
 The facade is locally owned but targets the current generated-project minimum
 WordPress blocks baseline:
 
-- `@wordpress/blocks@^15.2.0`
+- `@wordpress/blocks@^15.2.0 || ^16.0.0 || ^17.0.0`
 - `@types/wordpress__blocks@^12.5.18`
 
-The package manifest declares the same pair as optional peer dependencies. This
+The 16 and 17 lines cover projects from `@wordpress/create-block` 5.3, which
+install the latest `@wordpress/blocks`. The package manifest declares the same
+pair as optional peer dependencies. This
 keeps the compatibility contract visible without making a transitive CLI-only
 install download the full WordPress editor dependency graph. Consumers that use
 the registration facade must declare both peers directly; generated wp-typia

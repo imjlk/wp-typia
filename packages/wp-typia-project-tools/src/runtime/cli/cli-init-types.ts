@@ -77,6 +77,12 @@ export interface RetrofitInitPlan {
     blockNames: string[];
     description: string;
     kind: InitPlanLayoutKind;
+    /**
+     * Set when the blocks follow the `@wordpress/create-block` layout,
+     * `src/<slug>/block.json`. Init then adds the missing `types.ts` and
+     * `tsconfig.json` files.
+     */
+    scaffoldedBy?: 'create-block';
   };
   generatedArtifacts: string[];
   nextSteps: string[];
@@ -102,7 +108,7 @@ export type ProjectPackageJson = WorkspacePackageJson & {
 };
 
 export const SUPPORTED_RETROFIT_LAYOUT_NOTE =
-	'Supported retrofit layouts currently mirror the migration bootstrap detector: `src/block.json` + `src/types.ts` + `src/save.tsx`, legacy root `block.json` + `src/types.ts` + `src/save.tsx`, or multi-block `src/blocks/*/block.json` workspaces.';
+	'Supported retrofit layouts currently mirror the migration bootstrap detector: `src/block.json` + `src/types.ts` + `src/save.tsx`, legacy root `block.json` + `src/types.ts` + `src/save.tsx`, multi-block `src/blocks/*/block.json` workspaces, or `@wordpress/create-block` projects with `src/<slug>/block.json`.';
 
 export const RETROFIT_PREVIEW_ONLY_NOTE =
 	'Preview only: no files were written. Re-run `wp-typia init --apply` to write this plan.';

@@ -344,6 +344,24 @@ The create-block subset adapter supports:
 - `src/index.*`, `src/edit.*`, `src/save.*`
 - optional `render.php`
 - style/editor/view assets
+- a project made by `@wordpress/create-block`, passed by its root, when it has
+  one block in `src/<slug>/`
+
+External configs written for `@wordpress/create-block` 5.3 and later render
+the same way they do there:
+
+- A config that sets `typescript` in its default values renders TypeScript,
+  because `wp-typia` projects are TypeScript. `{{jsExt}}` renders `ts`,
+  `{{jsxExt}}` renders `tsx`, and `{{#typescript}}` sections render. Other
+  configs render `js` and `jsx`.
+- File names can use these values, for example `edit.{{jsxExt}}.mustache`.
+- `{{textdomain}}`, `{{slugPascalCase}}`, `{{slugSnakeCase}}`,
+  `{{namespacePascalCase}}`, and `{{namespaceSnakeCase}}` render as they do in
+  create-block.
+- A template file that renders empty is not written.
+- When the rendered block has no `block.json`, `wp-typia` builds one from the
+  config values (`attributes`, `supports`, `render`, `viewScript`,
+  `customBlockJSON`, and the rest), as create-block does.
 
 The richer `pluginTemplatesPath` route can seed broader plugin/workspace shapes such as editor plugins, REST resources, shared support files, and workspace migration participation when the rendered template declares `wpTypia.projectType: "workspace"`.
 

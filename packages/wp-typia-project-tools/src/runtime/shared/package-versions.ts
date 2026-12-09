@@ -63,6 +63,11 @@ const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.38.1';
 const DEFAULT_TYPESCRIPT_PACKAGE_VERSION = '^7.0.2';
 const DEFAULT_TYPIA_PACKAGE_VERSION = '^15.5.0';
 /**
+ * `@types/node` range for retrofit scripts, the same one the built-in
+ * templates use.
+ */
+export const DEFAULT_TYPES_NODE_VERSION = '^24.13.6';
+/**
  * Explicit fallback ranges for managed WordPress-facing workspace dependencies.
  *
  * These remain centralized here even when individual scaffold flows resolve a

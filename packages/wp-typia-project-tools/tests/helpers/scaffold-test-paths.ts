@@ -21,6 +21,24 @@ export const createBlockSubsetFixturePath = path.join(
   'fixtures',
   'create-block-subset',
 );
+export const createBlockTypeScriptProjectFixturePath = path.join(
+  packageRoot,
+  'tests',
+  'fixtures',
+  'create-block-typescript-project',
+);
+export const createBlockJavaScriptProjectFixturePath = path.join(
+  packageRoot,
+  'tests',
+  'fixtures',
+  'create-block-javascript-project',
+);
+export const createBlockTypeScriptExternalFixturePath = path.join(
+  packageRoot,
+  'tests',
+  'fixtures',
+  'create-block-typescript-external',
+);
 export const templateLayerFixturePath = path.join(
   packageRoot,
   'tests',

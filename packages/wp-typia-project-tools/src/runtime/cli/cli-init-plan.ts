@@ -38,6 +38,10 @@ import {
   type TtscLintCompatFileState,
 } from './cli-init-templates.js';
 import { getYarnPnpNodeModulesConfig } from './cli-init-yarn.js';
+import {
+  buildCreateBlockAdoptionFilePlans,
+  discoverCreateBlockProjectLayout,
+} from './cli-init-create-block.js';
 import { collectRetrofitWebpackChanges } from './cli-init-webpack.js';
 import {
   buildInitPlanChangeSummary,
@@ -200,14 +204,59 @@ function buildRetrofitBlockTarget(
   };
 }
 
-export function buildInitLayoutDetails(projectDir: string): {
+interface InitLayoutDetails {
   blockNames: string[];
   blockTargets: RetrofitInitBlockTarget[];
   description: string;
   generatedArtifacts: string[];
   kind: InitPlanLayoutKind;
   notes: string[];
-} {
+  scaffoldedBy?: 'create-block';
+}
+
+function buildCreateBlockLayoutDetails(
+	projectDir: string,
+): InitLayoutDetails | null {
+  const layout = discoverCreateBlockProjectLayout(projectDir);
+  if (!layout) {
+    return null;
+  }
+
+  // A block that already has types.ts keeps its own attributes type.
+  const blockTargets = layout.blockTargets.map((target) =>
+    fs.existsSync(path.join(projectDir, target.typesFile))
+      ? buildRetrofitBlockTarget(projectDir, {
+          blockJsonFile: target.blockJsonFile,
+          blockName: target.blockName,
+          key: target.slug,
+          manifestFile: target.manifestFile,
+          saveFile: target.saveFile,
+          typesFile: target.typesFile,
+        })
+      : target,
+  );
+  const blockCount = blockTargets.length;
+  return {
+    blockNames: blockTargets.map((target) => target.blockName),
+    blockTargets,
+    description: `Detected a @wordpress/create-block project (${blockCount} ${blockCount === 1 ? 'block' : 'blocks'} in src/<slug>/).`,
+    generatedArtifacts: blockTargets.flatMap((target) =>
+      buildGeneratedArtifactPaths(target.blockJsonFile, target.manifestFile),
+    ),
+    kind: blockCount === 1 ? 'single-block' : 'multi-block',
+    notes: [
+      'Each block gets a types.ts file with its current block.json attributes. After `--apply`, edit types.ts and run sync to regenerate block.json.',
+      ...(layout.javascriptSourceFiles.length > 0
+        ? [
+            `These block sources stay JavaScript: ${layout.javascriptSourceFiles.join(', ')}. Rename them to .ts or .tsx when you want TypeScript to check them.`,
+          ]
+        : []),
+    ],
+    scaffoldedBy: 'create-block',
+  };
+}
+
+export function buildInitLayoutDetails(projectDir: string): InitLayoutDetails {
   try {
     const discoveredLayout = discoverMigrationInitLayout(projectDir);
     const discoveredBlocks =
@@ -263,6 +312,26 @@ export function buildInitLayoutDetails(projectDir: string): {
 					: [],
 		};
   } catch (error) {
+    try {
+      const createBlockLayout = buildCreateBlockLayoutDetails(projectDir);
+      if (createBlockLayout) {
+        return createBlockLayout;
+      }
+    } catch (createBlockError) {
+      const message =
+        createBlockError instanceof Error
+          ? createBlockError.message
+          : String(createBlockError);
+      return {
+        blockNames: [],
+        blockTargets: [],
+        description:
+          'Detected a @wordpress/create-block project, but could not infer its block targets.',
+        generatedArtifacts: [],
+        kind: 'unsupported',
+        notes: [message, SUPPORTED_RETROFIT_LAYOUT_NOTE],
+      };
+    }
     const message = error instanceof Error ? error.message : String(error);
     return {
       blockNames: [],
@@ -651,7 +720,10 @@ export function getInitPlan(
     packageJson,
   );
   const existingLintConfigPath = findTtscLintConfigPath(resolvedProjectDir);
-  const dependencyChanges = buildDependencyChanges(packageJson);
+  const dependencyChanges = buildDependencyChanges(packageJson, {
+    createBlockProject:
+      !hasExistingSurface && layout.scaffoldedBy === 'create-block',
+  });
   const scriptChanges = buildScriptChanges(packageJson, packageManager);
   const obsoleteTypiaUnplugin =
 		hasObsoleteTypiaUnpluginDependency(packageJson);
@@ -693,6 +765,14 @@ export function getInitPlan(
           expectedTextDomain,
           ttscLintCompatFileState,
         );
+  if (!hasExistingSurface && layout.scaffoldedBy === 'create-block') {
+    rawPlannedFiles.unshift(
+      ...buildCreateBlockAdoptionFilePlans(
+        resolvedProjectDir,
+        layout.blockTargets,
+      ),
+    );
+  }
   if (yarnPnpNodeModulesConfig) {
     rawPlannedFiles.push(yarnPnpNodeModulesConfig.filePlan);
   }
@@ -753,6 +833,9 @@ export function getInitPlan(
 					blockNames: layout.blockNames,
 					description: layout.description,
 					kind: layout.kind,
+					...(layout.scaffoldedBy
+						? { scaffoldedBy: layout.scaffoldedBy }
+						: {}),
 			  };
 
   return createRetrofitPlan({

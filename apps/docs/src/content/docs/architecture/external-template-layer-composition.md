@@ -38,7 +38,8 @@ Today `wp-typia` supports three remote-template shapes:
 
 - a remote/local `wp-typia` template directory
 - an official create-block external template config
-- a create-block-style subset (`block.json` plus `src/index|edit|save`)
+- a create-block-style subset (`block.json` plus `src/index|edit|save`), or a
+  project made by `@wordpress/create-block` with one block in `src/<slug>/`
 
 Those flows are still seed-oriented. `wp-typia` normalizes them into a scaffold
 project and then re-applies its own package/tooling/runtime conventions around

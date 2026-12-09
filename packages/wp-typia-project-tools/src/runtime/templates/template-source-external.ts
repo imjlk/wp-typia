@@ -11,7 +11,11 @@ import {
   withExternalTemplateTimeout,
 } from './external-template-guards.js';
 import { isPlainObject, type UnknownRecord } from '../shared/object-utils.js';
-import { toSegmentPascalCase } from '../shared/string-case.js';
+import {
+  toPascalCase,
+  toSegmentPascalCase,
+  toSnakeCase,
+} from '../shared/string-case.js';
 import { createManagedTempRoot } from '../shared/temp-roots.js';
 import { copyRawDirectory, copyRenderedDirectory } from './template-render.js';
 import { pathExists } from '../shared/fs-async.js';
@@ -142,6 +146,43 @@ async function loadExternalTemplateConfig<
   };
 }
 
+/**
+ * Block metadata defaults that `@wordpress/create-block` applies before it
+ * writes `block.json` for a template without one.
+ */
+const CREATE_BLOCK_BLOCK_JSON_DEFAULTS = {
+  $schema: 'https://schemas.wp.org/trunk/block.json',
+  apiVersion: 3,
+  version: '0.1.0',
+  category: 'widgets',
+  editorScript: 'file:./index.js',
+  editorStyle: 'file:./index.css',
+  style: 'file:./style-index.css',
+} as const;
+
+/**
+ * Template values that `@wordpress/create-block` copies into `block.json`, in
+ * the order it writes them. `name` and `icon` come from other values.
+ */
+const CREATE_BLOCK_BLOCK_JSON_KEYS = [
+  'version',
+  'title',
+  'category',
+  'icon',
+  'description',
+  'example',
+  'attributes',
+  'supports',
+  'textdomain',
+  'editorScript',
+  'editorStyle',
+  'style',
+  'viewStyle',
+  'render',
+  'viewScriptModule',
+  'viewScript',
+] as const;
+
 function getVariantFlagName(variantName: string): string {
   return `is${toSegmentPascalCase(variantName)}Variant`;
 }
@@ -250,6 +291,39 @@ function resolveConfiguredTemplatePath<TView extends UnknownRecord>(
   };
 }
 
+function templateOptsInToTypeScript<TView extends UnknownRecord>(
+  config: ExternalTemplateConfig<TView>,
+  variantConfig: Partial<TView>,
+): boolean {
+  return (
+    (isPlainObject(config.defaultValues) &&
+      config.defaultValues.typescript !== undefined) ||
+    variantConfig.typescript !== undefined
+  );
+}
+
+/**
+ * Add the values that `@wordpress/create-block` derives for its templates, so
+ * external templates that use them render the same file names and content.
+ */
+function addCreateBlockDerivedValues(
+  view: TemplateVariableContext,
+): TemplateVariableContext {
+  const namespace = typeof view.namespace === 'string' ? view.namespace : '';
+  const slug = typeof view.slug === 'string' ? view.slug : '';
+  const typescript = Boolean(view.typescript);
+  return {
+    ...view,
+    jsExt: typescript ? 'ts' : 'js',
+    jsxExt: typescript ? 'tsx' : 'jsx',
+    namespacePascalCase: toPascalCase(namespace),
+    namespaceSnakeCase: toSnakeCase(namespace),
+    slugPascalCase: toPascalCase(slug),
+    slugSnakeCase: toSnakeCase(slug),
+    typescript,
+  };
+}
+
 async function buildExternalTemplateView(
   context: TemplateVariableContext,
   config: ExternalTemplateConfig<TemplateVariableContext>,
@@ -260,7 +334,15 @@ async function buildExternalTemplateView(
     ...(config.defaultValues ?? {}),
     ...extractVariantRenderValues(variantConfig),
     ...context,
+    // create-block templates spell the text domain in lowercase.
+    textdomain: context.textDomain,
   };
+
+  // wp-typia projects are TypeScript, so a template that supports the
+  // create-block `--typescript` option always renders its TypeScript files.
+  if (templateOptsInToTypeScript(config, variantConfig)) {
+    mergedView.typescript = true;
+  }
 
   if (selectedVariant) {
     mergedView.variant = selectedVariant;
@@ -269,7 +351,7 @@ async function buildExternalTemplateView(
 
   const transformer = config.transformer;
   if (!transformer) {
-    return mergedView;
+    return addCreateBlockDerivedValues(mergedView);
   }
 
   const transformed = await withExternalTemplateTimeout(
@@ -282,10 +364,51 @@ async function buildExternalTemplateView(
     );
   }
 
-  return {
+  return addCreateBlockDerivedValues({
     ...mergedView,
     ...transformed,
+  });
+}
+
+/**
+ * Build the `block.json` that `@wordpress/create-block` writes from template
+ * values. Official create-block templates do not ship a `block.json` file.
+ */
+export function buildCreateBlockBlockJson(
+  view: UnknownRecord,
+): Record<string, unknown> {
+  const values: UnknownRecord = {
+    ...CREATE_BLOCK_BLOCK_JSON_DEFAULTS,
+    ...view,
+    icon: view.dashicon,
   };
+  const customBlockJson = isPlainObject(view.customBlockJSON)
+    ? view.customBlockJSON
+    : {};
+  const entries: Array<[string, unknown]> = [
+    ['$schema', values.$schema],
+    ['apiVersion', values.apiVersion],
+    ['name', `${String(view.namespace)}/${String(view.slug)}`],
+    ...CREATE_BLOCK_BLOCK_JSON_KEYS.map(
+      (key): [string, unknown] => [key, values[key]],
+    ),
+    ...Object.entries(customBlockJson),
+  ];
+
+  // Like create-block, drop empty values such as an unset `render`.
+  return Object.fromEntries(entries.filter(([, value]) => Boolean(value)));
+}
+
+async function hasRenderedBlockJson(blockDir: string): Promise<boolean> {
+  for (const candidate of [
+    path.join(blockDir, 'block.json'),
+    path.join(blockDir, 'src', 'block.json'),
+  ]) {
+    if (await pathExists(candidate)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -318,7 +441,10 @@ export async function renderCreateBlockExternalTemplate(
 
   try {
     const renderedRoot = path.join(tempRoot, 'rendered');
-    const blockDir = resolveSourceSubpath(renderedRoot, folderName);
+    const blockDir = resolveSourceSubpath(
+      renderedRoot,
+      folderName.replace(/\$slug/g, context.slug),
+    );
     const view = await buildExternalTemplateView(
       context,
       config,
@@ -338,7 +464,20 @@ export async function renderCreateBlockExternalTemplate(
           (await pathExists(mustacheVariantPath))
         );
       },
+      skipEmptyRenderedTemplates: formatHint === 'create-block-subset',
     });
+
+    if (
+      formatHint === 'create-block-subset' &&
+      !(await hasRenderedBlockJson(blockDir))
+    ) {
+      await fsp.mkdir(blockDir, { recursive: true });
+      await fsp.writeFile(
+        path.join(blockDir, 'block.json'),
+        `${JSON.stringify(buildCreateBlockBlockJson(view), null, '\t')}\n`,
+        'utf8',
+      );
+    }
 
     const assetsPath =
       typeof variantConfig.assetsPath === 'string'

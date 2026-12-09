@@ -163,7 +163,10 @@ wp-typia create my-block --template @scope/create-block-template --variant hero 
 
 External configs can render either a create-block subset through
 `blockTemplatesPath` or a richer `wp-typia` template root through
-`pluginTemplatesPath`. Workspace-shaped richer templates can participate in the
+`pluginTemplatesPath`. Configs written for `@wordpress/create-block` 5.3 and
+later can name files with `{{jsExt}}` and `{{jsxExt}}`. A config that sets
+`typescript` renders TypeScript files. When a subset has no `block.json`, it is
+built from the config values, as create-block builds it. Workspace-shaped richer templates can participate in the
 same migration capability flow when they render `wpTypia.projectType:
 "workspace"` in their `package.json.mustache`.
 
@@ -320,7 +323,7 @@ import type { BlockSupports } from '@wp-typia/block-types/blocks/supports';
 
 The registration facade is locally owned and currently targets the generated
 project minimum `@wordpress/blocks@^15.2.0` / `@types/wordpress__blocks@^12.5.18`
-baseline.
+baseline, and also accepts `@wordpress/blocks` 16 and 17.
 
 ## 3. `@wp-typia/rest`
 
