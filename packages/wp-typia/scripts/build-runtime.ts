@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { assertDistImportsDeclared } from '../../../scripts/lib/dist-bare-imports.mjs';
 import {
   ensureRuntimeBuildDependencies,
   packageRoot,
@@ -35,3 +36,13 @@ if (!result.success) {
 }
 
 await fs.access(path.join(outdir, 'cli.js'));
+
+// `packages: 'external'` leaves every npm import as a bare specifier, so each
+// one must be a declared dependency or strict installers (pnpm, Bun isolated,
+// Yarn PnP) cannot resolve it from the published CLI.
+try {
+  assertDistImportsDeclared(packageRoot);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
