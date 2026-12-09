@@ -147,7 +147,7 @@ describe('repository DX baseline', () => {
       "'packages/wp-typia-block-types/tests/package-contracts.test.ts',",
     );
     expect(runner).toContain(
-      "'--preload',\n    'scripts/preload-fast-feedback-workspace.ts'",
+      "path.join(repoRoot, 'scripts', 'preload-fast-feedback-workspace.ts')",
     );
 
     const restRuntimeTests = fs.readFileSync(
