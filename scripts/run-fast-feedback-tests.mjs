@@ -81,7 +81,8 @@ const result = spawnSync(
   [
     'test',
     '--preload',
-    'scripts/preload-fast-feedback-workspace.ts',
+    // Bun treats a bare relative preload path as a package specifier.
+    path.join(repoRoot, 'scripts', 'preload-fast-feedback-workspace.ts'),
     ...FAST_TEST_PATHS,
     ...extraBunTestArgs,
   ],
