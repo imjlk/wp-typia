@@ -92,6 +92,7 @@
     "**/dist/**",
     "**/coverage/**",
     "packages/ttsc-lint-plugin-wp/tests/fixtures/**",
+    "packages/wp-typia-project-tools/tests/fixtures/create-block-typescript-project/**",
     "**/*.js"
   ]
 }

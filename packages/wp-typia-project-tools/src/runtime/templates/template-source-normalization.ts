@@ -1,5 +1,6 @@
 /// <reference path="./external-template-modules.d.ts" />
 
+import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 
 import { loadExternalTemplateLayerManifest } from './template-layers.js';
@@ -73,7 +74,12 @@ export async function detectTemplateSourceFormat(
     );
   }
 
-  if (await findExternalTemplateEntry(sourceDir)) {
+  // A block folder keeps its own `index.js` next to `block.json`. That file is
+  // block code, not a template config, so it must never be imported here.
+  if (
+    !(await pathExists(path.join(sourceDir, 'block.json'))) &&
+    (await findExternalTemplateEntry(sourceDir))
+  ) {
     return 'create-block-external';
   }
 
@@ -118,6 +124,53 @@ export async function detectTemplateSourceFormat(
   }
 
   throw new Error(
-    `Unsupported template source at ${sourceDir}. Expected a wp-typia template directory, an official create-block external template config, or a create-block subset with block.json and src/index/edit/save files.`,
+    `Unsupported template source at ${sourceDir}. Expected a wp-typia template directory, an official create-block external template config, a create-block subset with block.json and src/index/edit/save files, or a create-block project with one block in src/<slug>/.`,
   );
+}
+
+/**
+ * Find the block folder of a project that `@wordpress/create-block`
+ * scaffolded. Such a project keeps each block in `src/<slug>/block.json`.
+ *
+ * @param sourceDir Template source directory to inspect.
+ * @returns The single block folder, or null when the source is not such a
+ * project.
+ * @throws When the project has more than one block, because a template source
+ * scaffolds one block.
+ */
+export async function findCreateBlockProjectBlockDir(
+  sourceDir: string,
+): Promise<string | null> {
+  const srcDir = path.join(sourceDir, 'src');
+  if (
+    !(await pathExists(srcDir)) ||
+    (await pathExists(path.join(sourceDir, 'block.json'))) ||
+    (await pathExists(path.join(srcDir, 'block.json'))) ||
+    (await pathExists(path.join(sourceDir, 'package.json.mustache'))) ||
+    (await findExternalTemplateEntry(sourceDir))
+  ) {
+    return null;
+  }
+
+  const blockDirs: string[] = [];
+  for (const entry of await fsp.readdir(srcDir, { withFileTypes: true })) {
+    if (
+      entry.isDirectory() &&
+      (await pathExists(path.join(srcDir, entry.name, 'block.json')))
+    ) {
+      blockDirs.push(path.join(srcDir, entry.name));
+    }
+  }
+
+  if (blockDirs.length > 1) {
+    const choices = blockDirs
+      .map((blockDir) => path.relative(sourceDir, blockDir))
+      .sort()
+      .join(', ');
+    throw new Error(
+      `Template source at ${sourceDir} is a create-block project with ${blockDirs.length} blocks. Pass one block folder as the template: ${choices}.`,
+    );
+  }
+
+  return blockDirs[0] ?? null;
 }

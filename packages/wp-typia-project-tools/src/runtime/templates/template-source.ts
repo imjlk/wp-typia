@@ -12,6 +12,7 @@ import {
 } from './template-source-locators.js';
 import {
   detectTemplateSourceFormat,
+  findCreateBlockProjectBlockDir,
   getTemplateProjectTypeAsync,
   getDefaultCategoryAsync,
   getTemplateVariableContext,
@@ -71,6 +72,13 @@ export async function resolveTemplateSource(
   const locator = parseTemplateLocator(templateId);
   const context = getTemplateVariableContext(variables);
   const seed = await resolveTemplateSeed(locator, cwd);
+  try {
+    seed.blockDir =
+      (await findCreateBlockProjectBlockDir(seed.blockDir)) ?? seed.blockDir;
+  } catch (error) {
+    await seed.cleanup?.();
+    throw error;
+  }
   const isOfficialWorkspaceTemplate =
     templateId === OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE ||
     (await isOfficialWorkspaceTemplateSeedAsync(seed));

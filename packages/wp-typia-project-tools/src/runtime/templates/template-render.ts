@@ -212,11 +212,13 @@ async function copyTemplateDirectory<TView>({
 	filter,
 	renderString,
 	sourceDir,
+	skipEmptyRenderedTemplates = false,
 	targetDir,
 	view,
 }: {
   filter?: CopyDirectoryFilter;
   renderString: TemplateStringRenderer<TView>;
+  skipEmptyRenderedTemplates?: boolean;
   sourceDir: string;
   targetDir: string;
   view: TView;
@@ -240,11 +242,15 @@ async function copyTemplateDirectory<TView>({
 			}
 
 			const content = await fsp.readFile(sourcePath, 'utf8');
-			await fsp.writeFile(
-				destinationPath,
-				renderString(content, view),
-				'utf8',
-			);
+			const rendered = renderString(content, view);
+			if (
+				skipEmptyRenderedTemplates &&
+				sourcePath.endsWith('.mustache') &&
+				rendered.trim().length === 0
+			) {
+				return;
+			}
+			await fsp.writeFile(destinationPath, rendered, 'utf8');
 		},
 	});
 }
@@ -288,11 +294,17 @@ export async function copyRenderedDirectory(
 	view: TemplateRenderView,
 	options: {
 		filter?: CopyDirectoryFilter;
+		/**
+		 * Skip `.mustache` files that render to whitespace only, the way
+		 * `@wordpress/create-block` adds template files conditionally.
+		 */
+		skipEmptyRenderedTemplates?: boolean;
 	} = {},
 ): Promise<void> {
   await copyTemplateDirectory({
     filter: options.filter,
     renderString: renderMustacheTemplateString,
+    skipEmptyRenderedTemplates: options.skipEmptyRenderedTemplates,
     sourceDir,
     targetDir,
     view,

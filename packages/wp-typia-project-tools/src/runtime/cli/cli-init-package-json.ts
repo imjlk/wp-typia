@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import semver from 'semver';
+
 import {
   CLI_DIAGNOSTIC_CODES,
   createCliDiagnosticCodeError,
@@ -12,6 +14,7 @@ import {
   type PackageManagerId,
 } from '../shared/package-managers.js';
 import {
+  DEFAULT_TYPES_NODE_VERSION,
   DEFAULT_WORDPRESS_BLOCKS_TYPES_VERSION,
   DEFAULT_WORDPRESS_BLOCKS_VERSION,
   getPackageVersions,
@@ -261,6 +264,13 @@ const BASE_RETROFIT_DEV_DEPENDENCIES = [
   'typia',
 ] as const;
 
+// A create-block project declares no `@types/node`, which the retrofit
+// scripts need. Other retrofit projects already resolve it.
+const CREATE_BLOCK_RETROFIT_DEV_DEPENDENCIES = [
+  ...BASE_RETROFIT_DEV_DEPENDENCIES,
+  '@types/node',
+] as const;
+
 const OFFICIAL_WORKSPACE_LINT_DEV_DEPENDENCIES = [
   '@ttsc/lint',
   '@ttsc/unplugin',
@@ -354,6 +364,7 @@ function buildRequiredDevDependencyMap(): Record<string, string> {
   return {
     '@ttsc/lint': versions.ttscLintPackageVersion,
     '@ttsc/unplugin': versions.ttscUnpluginPackageVersion,
+    '@types/node': DEFAULT_TYPES_NODE_VERSION,
     '@types/wordpress__blocks': DEFAULT_WORDPRESS_BLOCKS_TYPES_VERSION,
     '@wordpress/blocks': DEFAULT_WORDPRESS_BLOCKS_VERSION,
     '@wp-typia/block-runtime': versions.blockRuntimePackageVersion,
@@ -381,16 +392,62 @@ export function hasObsoleteTypiaUnpluginDependency(
   );
 }
 
+function isSameOrNewerVersionRange(
+  currentValue: string,
+  requiredValue: string,
+): boolean {
+  const current = currentValue.trim();
+  if (current === 'latest' || current === '*' || current === 'x') {
+    return true;
+  }
+  try {
+    const currentMinimum = semver.minVersion(current);
+    const requiredMinimum = semver.minVersion(requiredValue);
+    return (
+      currentMinimum !== null &&
+      requiredMinimum !== null &&
+      semver.gte(currentMinimum, requiredMinimum)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keep a project's own version of a package that does not have to match the
+ * wp-typia toolchain. Any `@types/node` serves the retrofit scripts. A newer
+ * `@wordpress/blocks` stays, so init never downgrades it: TypeScript blocks
+ * from `@wordpress/create-block` 5.3 need its newer `registerBlockType` types.
+ */
+function keepsProjectDependencyVersion(
+  name: string,
+  currentValue: string,
+  requiredValue: string,
+): boolean {
+  switch (name) {
+    case '@types/node':
+      return true;
+    case '@wordpress/blocks':
+      return isSameOrNewerVersionRange(currentValue, requiredValue);
+    default:
+      return false;
+  }
+}
+
 function buildDependencyChangesForNames(
 	packageJson: ProjectPackageJson | null,
-  names: readonly (typeof BASE_RETROFIT_DEV_DEPENDENCIES)[number][],
+  names: readonly (typeof CREATE_BLOCK_RETROFIT_DEV_DEPENDENCIES)[number][],
 ): InitDependencyChange[] {
   const requiredDependencies = buildRequiredDevDependencyMap();
   return names.flatMap((name) => {
 		const requiredValue = requiredDependencies[name];
 		const currentValue = getExistingDependencyVersion(packageJson, name);
 
-		if (currentValue === requiredValue) {
+		if (
+			currentValue === requiredValue ||
+			(currentValue !== undefined &&
+				keepsProjectDependencyVersion(name, currentValue, requiredValue))
+		) {
 			return [];
 		}
 
@@ -407,10 +464,13 @@ function buildDependencyChangesForNames(
 
 export function buildDependencyChanges(
 	packageJson: ProjectPackageJson | null,
+	options: { createBlockProject?: boolean } = {},
 ): InitDependencyChange[] {
   return buildDependencyChangesForNames(
     packageJson,
-    BASE_RETROFIT_DEV_DEPENDENCIES,
+    options.createBlockProject
+      ? CREATE_BLOCK_RETROFIT_DEV_DEPENDENCIES
+      : BASE_RETROFIT_DEV_DEPENDENCIES,
   );
 }
 

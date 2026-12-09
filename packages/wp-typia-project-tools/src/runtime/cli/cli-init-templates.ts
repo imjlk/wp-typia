@@ -368,12 +368,19 @@ ${blockEntries}
 }
 
 /**
+ * Retrofit scripts run on Node. A project tsconfig.json can leave Node types
+ * out, for example the `"types": []` that `@wordpress/create-block
+ * --typescript` writes, so each script names them itself.
+ */
+const RETROFIT_SCRIPT_NODE_TYPES_REFERENCE = '/// <reference types="node" />\n';
+
+/**
  * Generate the `scripts/sync-types-to-block-json.ts` helper source.
  *
  * @returns Complete TypeScript source for the metadata sync helper.
  */
 export function buildRetrofitSyncTypesScriptSource(): string {
-  return `/* eslint-disable no-console */
+  return `${RETROFIT_SCRIPT_NODE_TYPES_REFERENCE}/* eslint-disable no-console */
 import path from 'node:path';
 
 import { syncBlockMetadata } from '@wp-typia/block-runtime/metadata-core';
@@ -579,7 +586,7 @@ export function findTtscLintCompatOutputConflict(
  * @returns Complete TypeScript source for the project sync entrypoint.
  */
 export function buildRetrofitSyncProjectScriptSource(): string {
-  return `/* eslint-disable no-console */
+  return `${RETROFIT_SCRIPT_NODE_TYPES_REFERENCE}/* eslint-disable no-console */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

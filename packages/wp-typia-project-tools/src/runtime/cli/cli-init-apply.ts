@@ -32,6 +32,7 @@ import {
   resolveRetrofitTextDomain,
 } from './cli-init-templates.js';
 import { getYarnPnpNodeModulesConfig } from './cli-init-yarn.js';
+import { buildCreateBlockAdoptionFiles } from './cli-init-create-block.js';
 import {
   collectRetrofitWebpackChanges,
   type RetrofitWebpackChange,
@@ -252,10 +253,18 @@ export async function applyInitPlan(
           projectDir: previewPlan.projectDir,
           textDomain: expectedTextDomain,
         })
-      : buildRetrofitHelperFiles(previewPlan.blockTargets, {
-          projectDir: previewPlan.projectDir,
-          textDomain: expectedTextDomain,
-        });
+      : {
+          ...(previewPlan.detectedLayout.scaffoldedBy === 'create-block'
+            ? buildCreateBlockAdoptionFiles(
+                previewPlan.projectDir,
+                previewPlan.blockTargets,
+              )
+            : {}),
+          ...buildRetrofitHelperFiles(previewPlan.blockTargets, {
+            projectDir: previewPlan.projectDir,
+            textDomain: expectedTextDomain,
+          }),
+        };
   const webpackChanges =
     previewPlan.detectedLayout.kind === 'official-workspace'
       ? []

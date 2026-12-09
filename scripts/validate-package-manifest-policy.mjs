@@ -24,7 +24,7 @@ export const UNUSED_DEV_DEPENDENCIES = Object.freeze({
 });
 export const BLOCK_TYPES_REGISTRATION_PEER_BASELINE = Object.freeze({
 	"@types/wordpress__blocks": "^12.5.18",
-	"@wordpress/blocks": "^15.2.0",
+	"@wordpress/blocks": "^15.2.0 || ^16.0.0 || ^17.0.0",
 });
 const REMOVED_CLI_RUNTIME_CONFIG_FILES = Object.freeze([
 	"bunli.config.cjs",

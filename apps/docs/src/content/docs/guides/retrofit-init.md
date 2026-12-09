@@ -43,6 +43,7 @@ files roll back.
 | Single block        | `src/block.json`, `src/types.ts`, and `src/save.tsx`                                          |
 | Legacy single block | root `block.json`, `src/types.ts`, and `src/save.tsx`                                         |
 | Multi-block         | `src/blocks/<slug>/block.json` with matching `types.ts` and `save.tsx`                        |
+| Create Block        | `src/<slug>/block.json` with an `index` file, as `@wordpress/create-block` writes it          |
 | Generated project   | an existing generated `wp-typia` project; apply refreshes managed lint and toolchain files    |
 | Official workspace  | an official `wp-typia` workspace; apply refreshes the managed WordPress ttsc lint integration |
 
@@ -51,6 +52,36 @@ of these shapes is `unsupported`. `--apply` stops and tells you to read the
 preview notes. The same happens when `types.ts` has more than one object-like
 export that could be the attribute type: leave one candidate, or rename the
 intended type, then rerun `init`.
+
+## Projects made with `@wordpress/create-block`
+
+`init` recognizes the layout that `@wordpress/create-block` writes: each block
+in `src/<slug>/`, with `block.json` and an `index.js` or `index.ts` file. Both
+JavaScript projects and projects made with `--typescript` work.
+
+```bash
+npx @wordpress/create-block@latest my-block --typescript
+cd my-block
+npx wp-typia init --apply
+```
+
+For each block without a `types.ts` file, apply adds one that declares the
+current `block.json` attributes. From then on `types.ts` is the source of
+truth: edit it, then run `sync` to regenerate `block.json`.
+
+A project with a `tsconfig.json` file keeps it. A JavaScript project gets the
+`tsconfig.json` file that `--typescript` writes, with `allowJs` enabled.
+JavaScript block sources stay JavaScript, and the preview lists them. Rename a
+file to `.ts` or `.tsx` when you want TypeScript to check it.
+
+Apply adds `@types/node`, which the sync scripts need. It keeps the project's
+`@wordpress/blocks` when that is `latest` or newer than the version `wp-typia`
+pins: TypeScript blocks from `@wordpress/create-block` 5.3 need its newer
+`registerBlockType` types. `@wp-typia/block-types` accepts `@wordpress/blocks`
+15, 16 and 17 as its optional peer.
+
+`wp-typia migrate init` does not detect the `src/<slug>/` layout yet. For
+migrations in such a project, write `src/migrations/config.ts` by hand.
 
 ## What stays yours
 

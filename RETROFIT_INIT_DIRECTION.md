@@ -36,6 +36,7 @@ that already use the generated `wp-typia` surface:
 | `single-block`          | `src/block.json` + `src/types.ts` + `src/save.tsx`                                          |
 | `single-block` (legacy) | root `block.json` + `src/types.ts` + `src/save.tsx`                                         |
 | `multi-block`           | `src/blocks/<slug>/block.json` with matching `types.ts` and `save.tsx`                      |
+| create-block project    | `src/<slug>/block.json` with an `index` file, as `@wordpress/create-block` writes it        |
 | `generated-project`     | an existing generated `wp-typia` project; only managed lint and toolchain files are updated |
 | `official-workspace`    | an official `wp-typia` workspace; managed WordPress ttsc lint integration is updated        |
 | `unsupported`           | any other tree, or supported files whose attribute type cannot be inferred                  |
@@ -43,6 +44,12 @@ that already use the generated `wp-typia` surface:
 `src/blocks/*` takes precedence over a single-block layout. Legacy root
 `block.json` stays valid for retrofit. New scaffolds keep block metadata under
 `src/`.
+
+A create-block project is checked only when the migration detector finds
+nothing. It reports `single-block` or `multi-block` by block count and sets
+`detectedLayout.scaffoldedBy` to `create-block`. Its blocks do not need
+`types.ts` or a TypeScript `save` file: `@wordpress/create-block` writes
+neither for JavaScript projects, and dynamic blocks have no `save` file.
 
 `wp-typia init --apply` refuses `unsupported` layouts. Run `wp-typia init`
 first and read the blocking notes. The usual miss is a custom plugin layout
@@ -65,6 +72,19 @@ For `single-block` and `multi-block` candidates, apply adds or updates:
 - standard `webpack.config.*` imports, from `@typia/unplugin/webpack` to
   `@ttsc/unplugin/webpack`, and removal of an obsolete `@typia/unplugin`
   dependency
+
+For a create-block project, apply also adds a `types.ts` file for each block
+that has none. It declares the current `block.json` attributes, so the first
+sync keeps them. When the project has no `tsconfig.json`, apply adds the one
+that `@wordpress/create-block --typescript` writes, with `allowJs` enabled.
+An existing `tsconfig.json` and the JavaScript block sources are kept; the
+preview lists the JavaScript files that TypeScript does not check. Apply adds
+`@types/node` for these projects only. The sync scripts start with a Node types
+reference, because the create-block `tsconfig.json` sets `"types": []`.
+
+On every layout, init keeps a project's `@wordpress/blocks` when it is `latest`
+or its range starts at or above the pinned version, and keeps any declared
+`@types/node`. Other managed dependencies still move to the pinned versions.
 
 Official workspaces and already generated projects receive the managed lint
 and toolchain updates only. Their block source and sync scripts stay in place.
@@ -114,7 +134,12 @@ The retrofit flow does not:
 
 - Arbitrary plugin trees stay `unsupported`. Widen detection only for layouts
   that can name a real `block.json`, `types.ts`, and `save.tsx` triple without
-  guessing.
+  guessing. The create-block layout is the one exception: it is the documented
+  output of `@wordpress/create-block`, and `types.ts` is generated from
+  `block.json`.
+- `migrate init` still uses the migration detector, so it does not find
+  blocks in a create-block `src/<slug>/` layout. Write `src/migrations/config.ts`
+  by hand for those projects.
 - When several object-like exports could be the attribute type, `init` reports
   `unsupported` and asks you to rename one export or leave a single candidate.
 - Preview output is still the default. Do not treat a preview plan as a

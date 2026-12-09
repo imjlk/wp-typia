@@ -383,29 +383,52 @@ function buildRemoteTypesSource(
   blockJson: Record<string, unknown>,
   context: TemplateVariableContext,
 ): string {
+  return buildBlockAttributesTypesSource(
+    blockJson,
+    `${context.pascalCase}Attributes`,
+  );
+}
+
+/**
+ * Build a `types.ts` source that declares the attributes of a `block.json`
+ * file as one TypeScript interface.
+ *
+ * @param blockJson Parsed block metadata whose `attributes` are declared.
+ * @param interfaceName Name of the exported attributes interface.
+ * @returns TypeScript source for the attributes interface.
+ */
+export function buildBlockAttributesTypesSource(
+  blockJson: Record<string, unknown>,
+  interfaceName: string,
+): string {
   const attributes = (blockJson.attributes ?? {}) as Record<
     string,
     Record<string, unknown>
   >;
-  const lines = [
-    "import { tags } from 'typia';",
-    '',
-    `export interface ${context.pascalCase}Attributes {`,
-  ];
+  const propertyLines: string[] = [];
+  let usesTags = false;
 
   for (const [name, attribute] of Object.entries(attributes)) {
     const baseType = renderAttributeBaseType(name, attribute);
     const tagList = renderTagsForAttribute(attribute);
+    usesTags ||= tagList.length > 0;
     const baseTypeWithGrouping =
       tagList.length > 0 && baseType.includes(' | ')
         ? `(${baseType})`
         : baseType;
     const renderedType = [baseTypeWithGrouping, ...tagList].join(' & ');
-    lines.push(`  ${renderTypeScriptPropertyKey(name)}?: ${renderedType};`);
+    propertyLines.push(
+      `  ${renderTypeScriptPropertyKey(name)}?: ${renderedType};`,
+    );
   }
 
-  lines.push('}', '');
-  return lines.join('\n');
+  return [
+    ...(usesTags ? ["import { tags } from 'typia';", ''] : []),
+    `export interface ${interfaceName} {`,
+    ...propertyLines,
+    '}',
+    '',
+  ].join('\n');
 }
 
 function buildRemoteBlockJsonTemplate(

@@ -63,7 +63,7 @@ function createManifestRepo() {
     name: '@wp-typia/block-types',
     peerDependencies: {
       '@types/wordpress__blocks': '^12.5.18',
-      '@wordpress/blocks': '^15.2.0',
+      '@wordpress/blocks': '^15.2.0 || ^16.0.0 || ^17.0.0',
     },
     peerDependenciesMeta: {
       '@types/wordpress__blocks': {
@@ -239,7 +239,7 @@ describe('validatePackageManifestPolicy', () => {
 
 		expect(result.valid).toBe(false);
 		expect(result.errors).toContain(
-			'packages/wp-typia-block-types/package.json must declare peerDependencies.@wordpress/blocks="^15.2.0" to match the owned block registration facade baseline, found null.',
+			'packages/wp-typia-block-types/package.json must declare peerDependencies.@wordpress/blocks="^15.2.0 || ^16.0.0 || ^17.0.0" to match the owned block registration facade baseline, found null.',
 		);
 	});
 
