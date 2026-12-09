@@ -81,7 +81,7 @@ Check optional peers when applying Bun's suggested fixes. For example, `@wordpre
 `.github/workflows/test-matrix.yml` keeps the scheduled/manual longer-running baseline:
 
 - one workspace and example build shared by the unit tests and both WordPress environments
-- independent browser E2E runs on stable WordPress and the pinned release candidate, each checking the installed core version
+- independent browser E2E runs on stable WordPress and the previous minor release (pinned to its latest patch), each checking the installed core version; the stable lane also fails when its core is older than the scaffold default `Tested up to` target
 - CodeQL analysis
 
 That workflow remains the place for slower repository-health checks that are not appropriate to gate every PR.

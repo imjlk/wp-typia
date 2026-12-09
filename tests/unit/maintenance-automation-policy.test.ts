@@ -7,6 +7,7 @@ import {
   MAINTENANCE_AUTOMATION_POLICY,
   validateMaintenanceAutomationPolicy,
 } from '../../scripts/validate-maintenance-automation-policy.mjs';
+import { DEFAULT_SCAFFOLD_WORDPRESS_TARGET_VERSION } from '../../packages/wp-typia-project-tools/src/runtime/templates/scaffold-compatibility';
 
 let tempDirs: string[] = [];
 
@@ -32,6 +33,30 @@ test('scheduled WordPress E2E and shared unit tests use the same build independe
   expect(commands(unit)).toContain('bun run test');
   expect(commands(e2e)).not.toContain('bun run test');
   expect(commands(e2e)).toContain('bun run examples:test:e2e:ci');
+});
+
+test('scheduled WordPress E2E covers the scaffold default target and pins released cores', () => {
+  const source = fs.readFileSync(
+    path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'), 'utf8',
+  );
+  const e2e = (Bun.YAML.parse(source) as {
+    jobs: Record<string, {
+      env: Record<string, string>;
+      strategy: { matrix: { wordpress: { name: string; core: string }[] } };
+    }>;
+  }).jobs['test-matrix'];
+  const lanes = e2e.strategy.matrix.wordpress;
+
+  expect(e2e.env.SCAFFOLD_DEFAULT_WORDPRESS_TARGET).toBe(
+    DEFAULT_SCAFFOLD_WORDPRESS_TARGET_VERSION,
+  );
+  expect(lanes.some((lane) => lane.name === 'stable' && lane.core === '')).toBe(true);
+  for (const lane of lanes.filter((entry) => entry.name !== 'stable')) {
+    // Pinned lanes must name a released core (no beta/RC leftovers) and
+    // download the exact archive their name asserts at runtime.
+    expect(lane.name).toMatch(/^\d+\.\d+(\.\d+)?$/);
+    expect(lane.core).toBe(`https://wordpress.org/wordpress-${lane.name}.zip`);
+  }
 });
 
 afterEach(() => {
