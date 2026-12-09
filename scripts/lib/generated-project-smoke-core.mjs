@@ -163,6 +163,51 @@ export function refreshCurrentMigrationSnapshot(projectDir, runtime) {
 	});
 }
 
+/**
+ * Release a second schema version of a single-block project and run the
+ * migration commands against it, as a maintainer would: add an attribute,
+ * sync, snapshot the new version, scaffold the edge from the first version,
+ * then doctor, verify and fuzz. The caller builds and checks the project
+ * afterwards, which type-checks and lints the generated migration code.
+ */
+export function runMigrationReleaseScenario(projectDir, runtime, packageManager) {
+	const typesPath = path.join(projectDir, "src", "types.ts");
+	if (!fs.existsSync(typesPath)) {
+		throw new Error(
+			`The migration release scenario expects a single-block project with ${typesPath}.`,
+		);
+	}
+
+	const typesSource = fs.readFileSync(typesPath, "utf8");
+	const interfacePattern = /(export interface \w+Attributes \{\n)([\s\S]*?)(\n\})/u;
+	if (!interfacePattern.test(typesSource) || !typesSource.includes("tags")) {
+		throw new Error(
+			`Expected ${typesPath} to declare one *Attributes interface that uses typia tags.`,
+		);
+	}
+	fs.writeFileSync(
+		typesPath,
+		typesSource.replace(
+			interfacePattern,
+			"$1$2\n  /**\n   * Added in the second schema version.\n   */\n  releaseNote?: string & tags.Default<''>;$3",
+		),
+		"utf8",
+	);
+
+	const [syncCommand, syncArgs] = getRunScriptCommand(packageManager, "sync");
+	run(syncCommand, syncArgs, { cwd: projectDir });
+
+	for (const args of [
+		["migrate", "snapshot", "--migration-version", "v2"],
+		["migrate", "scaffold", "--from-migration-version", "v1"],
+		["migrate", "doctor", "--all"],
+		["migrate", "verify", "--all"],
+		["migrate", "fuzz", "--all"],
+	]) {
+		run(runtime, [entryPath, ...args, "--format", "text"], { cwd: projectDir });
+	}
+}
+
 export function runLocalDoctor(projectDir, runtime) {
 	run(runtime, [entryPath, "doctor"], {
 		cwd: projectDir,

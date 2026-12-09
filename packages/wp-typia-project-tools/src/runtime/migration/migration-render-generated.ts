@@ -94,22 +94,22 @@ export function renderMigrationRegistryFile(
 
   entries.forEach(({ entry, riskSummary }, index) => {
     imports.push(
-      `import manifest_${index} from ${quoteTypeScriptString(entry.manifestImport)} with { type: 'json' };`,
+      `import manifest${index} from ${quoteTypeScriptString(entry.manifestImport)} with { type: 'json' };`,
     );
     imports.push(
-      `import * as rule_${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
+      `import * as rule${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
     );
     body.push(`  {`);
     body.push(
       `    fromMigrationVersion: ${quoteTypeScriptString(entry.fromVersion)},`,
     );
     body.push(
-      `    manifest: parseManifestDocument<ManifestDocument>(manifest_${index}),`,
+      `    manifest: parseManifestDocument<ManifestDocument>(manifest${index}),`,
     );
     body.push(
       `    riskSummary: ${renderTypeScriptValue(riskSummary, 60).replace(/\n/g, '\n    ')},`,
     );
-    body.push(`    rule: rule_${index},`);
+    body.push(`    rule: rule${index},`);
     body.push(`  },`);
   });
 
@@ -140,6 +140,37 @@ export const migrationRegistry: {
 
 export default migrationRegistry;
 `;
+}
+
+function getBlockJsonAttributeNames(blockJson: Record<string, unknown>): string[] {
+  const attributes = blockJson.attributes;
+  return attributes !== null &&
+    typeof attributes === 'object' &&
+    !Array.isArray(attributes)
+    ? Object.keys(attributes)
+    : [];
+}
+
+/**
+ * List the attribute names that some legacy version stores and the current
+ * version does not. A saved block that still has one of them needs a
+ * migration even when its markup is valid, which WordPress only runs through
+ * a deprecation's `isEligible`.
+ */
+function collectLegacyOnlyAttributeNames(
+	currentBlockJson: Record<string, unknown>,
+	legacyBlockJsons: Array<Record<string, unknown>>,
+): string[] {
+  const currentNames = new Set(getBlockJsonAttributeNames(currentBlockJson));
+  const legacyOnlyNames = new Set<string>();
+  for (const legacyBlockJson of legacyBlockJsons) {
+    for (const name of getBlockJsonAttributeNames(legacyBlockJson)) {
+      if (!currentNames.has(name)) {
+        legacyOnlyNames.add(name);
+      }
+    }
+  }
+  return [...legacyOnlyNames].sort();
 }
 
 /**
@@ -202,40 +233,107 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
 	];
   const definitions: string[] = [];
   const arrayEntries: string[] = [];
-
-  entries.forEach((entry, index) => {
-    imports.push(
-      `import block_${index} from ${quoteTypeScriptString(entry.blockJsonImport)} with { type: 'json' };`,
-    );
-    imports.push(
-      `import save_${index} from ${quoteTypeScriptString(entry.saveImport)};`,
-    );
-    imports.push(
-      `import * as rule_${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
-    );
+  const legacyBlockJsons = entries.map((entry) =>
+    readJson<Record<string, unknown>>(
+      getSnapshotBlockJsonPath(state.projectDir, entry.block, entry.fromVersion),
+    ),
+  );
+  const legacyOnlyAttributeNames = collectLegacyOnlyAttributeNames(
+    block.currentBlockJson,
+    legacyBlockJsons,
+  );
+  if (legacyOnlyAttributeNames.length > 0) {
     definitions.push(
       [
-        `const deprecated_${index}: BlockDeprecationList<${currentTypeName}>[number] = {`,
-        `  attributes: (block_${index}.attributes ?? {}) as BlockConfiguration['attributes'],`,
+        '// Attributes that legacy versions store and the current version does not.',
+        `const legacyOnlyAttributes: readonly string[] = ${renderTypeScriptValue(legacyOnlyAttributeNames)};`,
         '',
-        `  save: save_${index} as NonNullable<BlockConfiguration['save']>,`,
+        '// WordPress runs a deprecation for a block with valid markup only when',
+        '// `isEligible` returns true. A version is eligible when the saved block has',
+        '// legacy-only attributes and that version defines all of them, so only one',
+        '// version matches a saved block.',
+        'function isEligibleForVersion(',
+        '  attributes: Record<string, unknown>,',
+        '  versionAttributes: Record<string, unknown>,',
+        '): boolean {',
+        '  const savedLegacyAttributes = Object.keys(attributes).filter((name) =>',
+        '    legacyOnlyAttributes.includes(name),',
+        '  );',
+        '  return (',
+        '    savedLegacyAttributes.length > 0 &&',
+        '    savedLegacyAttributes.every((name) => name in versionAttributes)',
+        '  );',
+        '}',
+      ].join('\n'),
+    );
+  }
+
+  entries.forEach((entry, index) => {
+    const legacyBlockJson = legacyBlockJsons[index] ?? {};
+    imports.push(
+      `import block${index} from ${quoteTypeScriptString(entry.blockJsonImport)} with { type: 'json' };`,
+    );
+    imports.push(
+      `import save${index} from ${quoteTypeScriptString(entry.saveImport)};`,
+    );
+    imports.push(
+      `import * as rule${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
+    );
+    // WordPress does not carry `supports` or `apiVersion` from the current
+    // block type into a deprecation, so each legacy version declares its own.
+    const hasLegacyAttributes = getBlockJsonAttributeNames(legacyBlockJson).length > 0;
+    definitions.push(
+      [
+        `const deprecated${index}: BlockDeprecationList<${currentTypeName}>[number] & {`,
+        '  apiVersion?: number;',
+        '} = {',
+        ...(typeof legacyBlockJson.apiVersion === 'number'
+          ? [`  apiVersion: block${index}.apiVersion,`]
+          : []),
+        hasLegacyAttributes
+          ? `  attributes: block${index}.attributes as BlockConfiguration['attributes'],`
+          : '  attributes: {},',
+        ...(legacyBlockJson.supports !== undefined
+          ? [`  supports: block${index}.supports as BlockConfiguration['supports'],`]
+          : []),
+        '',
+        `  save: save${index} as NonNullable<BlockConfiguration['save']>,`,
+        ...(legacyOnlyAttributeNames.length > 0
+          ? [
+              '',
+              '  isEligible(attributes: Record<string, unknown>) {',
+              hasLegacyAttributes
+                ? `    return isEligibleForVersion(attributes, block${index}.attributes);`
+                : '    return isEligibleForVersion(attributes, {});',
+              '  },',
+            ]
+          : []),
         '',
         '  migrate(attributes: Record<string, unknown>) {',
-        `    return rule_${index}.migrate(attributes);`,
+        `    return rule${index}.migrate(attributes);`,
         '  },',
         '};',
       ].join('\n'),
     );
-    arrayEntries.push(`deprecated_${index}`);
+    arrayEntries.push(`deprecated${index}`);
   });
+
+  // Match the project formatter: one line when it fits in 80 columns.
+  const singleLineExport = `export const deprecated: BlockDeprecationList<${currentTypeName}> = [${arrayEntries.join(', ')}];`;
+  const deprecatedExport =
+    singleLineExport.length <= 80
+      ? singleLineExport
+      : [
+          `export const deprecated: BlockDeprecationList<${currentTypeName}> = [`,
+          ...arrayEntries.map((entry) => `  ${entry},`),
+          '];',
+        ].join('\n');
 
   return `${imports.join('\n')}
 
 ${definitions.join('\n\n')}
 
-export const deprecated: BlockDeprecationList<${currentTypeName}> = [
-${arrayEntries.map((entry) => `  ${entry},`).join('\n')}
-];
+${deprecatedExport}
 `;
 }
 
@@ -268,20 +366,20 @@ export function renderGeneratedMigrationIndexFile(
 			true,
 		);
 		imports.push(
-			`import registry_${index} from ${quoteTypeScriptString(registryImport)};`,
+			`import registry${index} from ${quoteTypeScriptString(registryImport)};`,
 		);
 		imports.push(
-			`import { deprecated as deprecated_${index} } from ${quoteTypeScriptString(deprecatedImport)};`,
+			`import { deprecated as deprecated${index} } from ${quoteTypeScriptString(deprecatedImport)};`,
 		);
 		imports.push(
-			`import { validators as validators_${index} } from ${quoteTypeScriptString(validatorsImport)};`,
+			`import { validators as validators${index} } from ${quoteTypeScriptString(validatorsImport)};`,
 		);
 		definitions.push(`  {`);
 		definitions.push(`    key: ${quoteTypeScriptString(block.key)},`);
 		definitions.push(`    blockName: ${quoteTypeScriptString(block.blockName)},`);
-		definitions.push(`    registry: registry_${index},`);
-		definitions.push(`    deprecated: deprecated_${index},`);
-		definitions.push(`    validators: validators_${index},`);
+		definitions.push(`    registry: registry${index},`);
+		definitions.push(`    deprecated: deprecated${index},`);
+		definitions.push(`    validators: validators${index},`);
 		definitions.push(
 			`    legacyMigrationVersions: ${renderTypeScriptValue(
 				scopedEntries.map((entry) => entry.fromVersion),

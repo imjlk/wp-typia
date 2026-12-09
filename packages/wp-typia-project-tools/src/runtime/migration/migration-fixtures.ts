@@ -5,7 +5,10 @@ import {
   getFixtureFilePath,
   getSnapshotManifestPath,
 } from './migration-project.js';
-import { defaultValueForManifestAttribute } from './migration-manifest.js';
+import {
+  defaultValueForManifestAttribute,
+  isOmittableManifestAttribute,
+} from './migration-manifest.js';
 import {
   cloneJsonValue,
   createFixtureScalarValue,
@@ -76,6 +79,11 @@ export function createEdgeFixtureDocument(
 
   const attributes: JsonObject = {};
   for (const [key, attribute] of Object.entries(manifest.attributes ?? {})) {
+    // A saved block leaves out an optional attribute without a default, and an
+    // empty value can fail its constraints, such as a `uuid` format.
+    if (isOmittableManifestAttribute(attribute)) {
+      continue;
+    }
     attributes[key] = defaultValueForManifestAttribute(attribute) ?? null;
   }
 

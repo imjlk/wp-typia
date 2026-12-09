@@ -187,6 +187,18 @@ export function summarizeUnionBranches(manifestSummary: ManifestSummary): UnionB
 		}));
 }
 
+/**
+ * Whether a saved block can leave an attribute out: it is optional and has no
+ * default value.
+ */
+export function isOmittableManifestAttribute(attribute: ManifestAttribute): boolean {
+  return (
+    attribute.ts.required === false &&
+    attribute.typia?.hasDefault !== true &&
+    attribute.wp?.hasDefault !== true
+  );
+}
+
 export function defaultValueForManifestAttribute(attribute: ManifestAttribute): ManifestDefaultValue | null {
   if (attribute.typia?.hasDefault) {
     return attribute.typia.defaultValue;

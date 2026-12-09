@@ -296,6 +296,40 @@ Block-aware scaffolds use scoped generated directories such as:
 
 `src/index.tsx` wires `deprecated` into `registerBlockType`, so legacy blocks can be upgraded through the normal Gutenberg deprecation flow.
 
+Each generated deprecation entry takes these values from the legacy snapshot's
+`block.json`:
+
+- `attributes`
+- `supports`
+- `apiVersion`
+- `save`
+
+WordPress does not carry `supports` or `apiVersion` from the current block
+type into a deprecation, so the legacy values are needed to validate markup
+that supports added.
+
+WordPress only tries a deprecation when the saved markup no longer validates.
+A block whose markup is still valid, such as a dynamic block that saves
+`null`, would keep its legacy attributes. To cover it, the entry also gets
+`isEligible` when a legacy version stores attributes that the current version
+does not. A saved block is eligible for the one version that defines all of
+its legacy-only attributes.
+
+What this does not cover yet:
+
+- a change of attribute type or value that keeps the attribute names
+- changes to inner blocks: `migrate()` returns attributes only
+
+The generated `verify.ts` and `fuzz.ts` run in Node. They import the rules,
+fixtures and validators, but not `deprecated.ts`, which loads the legacy save
+components and the WordPress editor packages.
+
+`migrate scaffold` does not rewrite a rule or fixture file that exists. A rule
+written before `@wp-typia/project-tools` typed its manifest import fails
+`check:code` with TS2345 on `resolveMigrationAttribute()`. Delete that rule and
+run `migrate scaffold` again, or wrap its manifest import in
+`parseManifestDocument()` the way new rules do.
+
 ## Dashboard and site scan
 
 The reference app and `--with-migration-ui` scaffolds include an editor-side

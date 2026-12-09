@@ -57,7 +57,7 @@ test('scaffold and verify generate auto-migration artifacts for additive schema 
 	const phpRegistrySource = fs.readFileSync(phpRegistryPath, 'utf8');
 	expect(ruleSource).not.toContain('TODO MIGRATION:');
 	expect(ruleSource).toContain('isVisible');
-	expect(deprecatedSource).toContain('deprecated_0');
+	expect(deprecatedSource).toContain('deprecated0');
 	expect(Array.isArray(fixtureSource.cases)).toBe(true);
 	expect(fixtureSource.cases[0].name).toBe('default');
 	expect(phpRegistrySource).toContain("if ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}");
@@ -99,11 +99,36 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 	expect(ruleSource).toContain(
 		[
 			'content: resolveMigrationAttribute(',
-			'      currentManifest.attributes.content,',
+			'      currentAttributes.content,',
 			"      'content',",
 		].join('\n'),
 	);
 	expect(fixture.cases.some((entry: { name: string }) => entry.name === 'rename:headline->content')).toBe(true);
+
+	// The rule types the current manifest instead of using the widened JSON import.
+	expect(ruleSource).toContain(
+		'parseManifestDocument<ManifestDocument>(rawCurrentManifest).attributes ?? {}',
+	);
+
+	// The legacy `headline` attribute lets a block with valid markup migrate.
+	const deprecatedSource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'deprecated.ts'),
+		'utf8',
+	);
+	expect(deprecatedSource).toContain(
+		"const legacyOnlyAttributes: readonly string[] = ['headline'];",
+	);
+	expect(deprecatedSource).toContain(
+		'return isEligibleForVersion(attributes, block0.attributes);',
+	);
+	expect(deprecatedSource).not.toMatch(/\b[a-z]+_\d+\b/);
+
+	// verify runs in Node, so it must not load the legacy save components.
+	const verifySource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'verify.ts'),
+		'utf8',
+	);
+	expect(verifySource).not.toContain("from './deprecated'");
 
 	const verifyOutput = runCli('node', [entryPath, 'migrate', 'verify', '--all'], {
 		cwd: projectDir,
@@ -134,7 +159,7 @@ test('scaffold auto-applies nested leaf rename candidates', () => {
 	expect(ruleSource).toContain(
 		[
 			'settings: resolveMigrationAttribute(',
-			'      currentManifest.attributes.settings,',
+			'      currentAttributes.settings,',
 			"      'settings',",
 		].join('\n'),
 	);

@@ -130,14 +130,28 @@ export function renderMigrationRuleFile({
       `import type { ${resolvedCurrentTypeName} } from ${quoteTypeScriptString(typesImport)};`,
     );
   }
+  lines.push('import type {');
+  lines.push('  ManifestAttribute,');
+  lines.push('  ManifestDocument,');
+  lines.push("} from '@wp-typia/block-runtime/migration-types';");
   lines.push(
-    `import currentManifest from ${quoteTypeScriptString(currentManifestImport)} with { type: 'json' };`,
+    "import { parseManifestDocument } from '@wp-typia/block-runtime/editor';",
+  );
+  lines.push(
+    `import rawCurrentManifest from ${quoteTypeScriptString(currentManifestImport)} with { type: 'json' };`,
   );
   lines.push('import {');
   lines.push('  type RenameMap,');
   lines.push('  type TransformMap,');
   lines.push('  resolveMigrationAttribute,');
   lines.push(`} from ${quoteTypeScriptString(helpersImport)};`);
+  lines.push('');
+  // A JSON import widens literal kinds to `string`, so parse it into the
+  // typed manifest that resolveMigrationAttribute() accepts.
+  lines.push('const currentAttributes: Record<string, ManifestAttribute> =');
+  lines.push(
+    '  parseManifestDocument<ManifestDocument>(rawCurrentManifest).attributes ?? {};',
+  );
   lines.push('');
   lines.push(
     `export const fromVersion = ${quoteTypeScriptString(fromVersion)} as const;`,
@@ -234,7 +248,7 @@ export function renderMigrationRuleFile({
       );
     }
     lines.push(`    ${key}: resolveMigrationAttribute(`);
-    lines.push(`      currentManifest.attributes.${key},`);
+    lines.push(`      currentAttributes.${key},`);
     lines.push(`      ${quoteTypeScriptString(key)},`);
     lines.push(`      ${quoteTypeScriptString(key)},`);
     lines.push('      input,');
