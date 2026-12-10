@@ -662,6 +662,98 @@ function buildRemoteBlockJsonTemplate(
   return `${JSON.stringify(merged, null, '\t')}\n`;
 }
 
+function escapeRegExpSource(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Returns the block's class name the way WordPress derives it from
+ * `namespace/name`: `wp-block-namespace-name`, or `wp-block-name` for `core`.
+ */
+function getBlockClassName(blockName: string): string | null {
+  const [namespace, name] = blockName.split('/');
+  if (!namespace || !name) {
+    return null;
+  }
+  return namespace === 'core'
+    ? `wp-block-${name}`
+    : `wp-block-${namespace}-${name}`;
+}
+
+const SOURCE_IDENTITY_EXTENSIONS = new Set([
+  '.css',
+  '.js',
+  '.jsx',
+  '.php',
+  '.scss',
+  '.ts',
+  '.tsx',
+]);
+
+/**
+ * Replaces the source block's identity in copied seed files with the scaffold's
+ * own, so the new project does not keep the text domain and block class of the
+ * project it was made from.
+ *
+ * - A string literal that is exactly the source text domain, such as the
+ *   domain argument of `__( 'Text', 'source-block' )`, becomes
+ *   `{{textDomain}}`.
+ * - The source block class, such as `.wp-block-create-block-source-block`,
+ *   becomes `wp-block-{{namespace}}-{{slug}}`, which keeps a BEM suffix like
+ *   `__inner`. A longer class such as `wp-block-create-block-source-block-x`
+ *   names another block and is kept.
+ */
+async function rewriteSourceBlockIdentity(
+  directory: string,
+  blockJson: Record<string, unknown>,
+): Promise<void> {
+  const blockName = typeof blockJson.name === 'string' ? blockJson.name : '';
+  const textDomain =
+    typeof blockJson.textdomain === 'string' && blockJson.textdomain.length > 0
+      ? blockJson.textdomain
+      : null;
+  const blockClassName = getBlockClassName(blockName);
+  const textDomainPattern = textDomain
+    ? new RegExp(`(['"])${escapeRegExpSource(textDomain)}\\1`, 'g')
+    : null;
+  // Only the whole class, or the class followed by a BEM `__element` or
+  // `--modifier`, so that `wp-block-ns-name-extra`, another block's class,
+  // stays as it is.
+  const blockClassPattern = blockClassName
+    ? new RegExp(
+        `(?<![\\w-])${escapeRegExpSource(blockClassName)}(?=__|--|(?![\\w-]))`,
+        'g',
+      )
+    : null;
+
+  async function visit(currentPath: string): Promise<void> {
+    const stats = await fsp.stat(currentPath);
+    if (stats.isDirectory()) {
+      for (const entry of await fsp.readdir(currentPath)) {
+        await visit(path.join(currentPath, entry));
+      }
+      return;
+    }
+    if (!SOURCE_IDENTITY_EXTENSIONS.has(path.extname(currentPath))) {
+      return;
+    }
+
+    const content = await fsp.readFile(currentPath, 'utf8');
+    let next = content;
+    if (textDomainPattern) {
+      next = next.replace(textDomainPattern, '$1{{textDomain}}$1');
+    }
+    if (blockClassPattern) {
+      next = next.replace(blockClassPattern, 'wp-block-{{namespace}}-{{slug}}');
+    }
+    if (next !== content) {
+      await fsp.writeFile(currentPath, next, 'utf8');
+    }
+  }
+
+  await visit(directory);
+}
+
 async function rewriteBlockJsonImports(directory: string): Promise<void> {
   const textExtensions = new Set(['.js', '.jsx', '.ts', '.tsx']);
   const targetBlockJsonPath = path.join(directory, 'block.json');
@@ -872,12 +964,13 @@ export async function normalizeCreateBlockSubset(
       force: true,
     });
 
+    await rewriteSourceBlockIdentity(path.join(templateDir, 'src'), blockJson);
+
     const remoteRenderPath = await findSeedRenderPhp(seed);
     if (remoteRenderPath) {
-      await fsp.copyFile(
-        remoteRenderPath,
-        path.join(templateDir, 'render.php'),
-      );
+      const renderPath = path.join(templateDir, 'render.php');
+      await fsp.copyFile(remoteRenderPath, renderPath);
+      await rewriteSourceBlockIdentity(renderPath, blockJson);
     }
 
     if (seed.assetsDir && (await pathExists(seed.assetsDir))) {
