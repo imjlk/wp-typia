@@ -486,8 +486,9 @@ const SOURCE_IDENTITY_EXTENSIONS = new Set([
  *   domain argument of `__( 'Text', 'source-block' )`, becomes
  *   `{{textDomain}}`.
  * - The source block class, such as `.wp-block-create-block-source-block`,
- *   becomes `wp-block-{{namespace}}-{{slug}}`, which keeps any suffix like
- *   `__inner`.
+ *   becomes `wp-block-{{namespace}}-{{slug}}`, which keeps a BEM suffix like
+ *   `__inner`. A longer class such as `wp-block-create-block-source-block-x`
+ *   names another block and is kept.
  */
 async function rewriteSourceBlockIdentity(
   directory: string,
@@ -502,8 +503,14 @@ async function rewriteSourceBlockIdentity(
   const textDomainPattern = textDomain
     ? new RegExp(`(['"])${escapeRegExpSource(textDomain)}\\1`, 'g')
     : null;
+  // Only the whole class, or the class followed by a BEM `__element` or
+  // `--modifier`, so that `wp-block-ns-name-extra`, another block's class,
+  // stays as it is.
   const blockClassPattern = blockClassName
-    ? new RegExp(`(?<![\\w-])${escapeRegExpSource(blockClassName)}`, 'g')
+    ? new RegExp(
+        `(?<![\\w-])${escapeRegExpSource(blockClassName)}(?=__|--|(?![\\w-]))`,
+        'g',
+      )
     : null;
 
   async function visit(currentPath: string): Promise<void> {

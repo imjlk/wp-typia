@@ -91,6 +91,35 @@ describe('create-block seeds get the new project identity', () => {
     expectNoSeedIdentity(edit);
   });
 
+  test('BEM suffixes follow the block, other block classes stay', async () => {
+    const blockDir = path.join(tempRoot, 'suffix-source');
+    fs.cpSync(
+      path.join(
+        createBlockTypeScriptProjectFixturePath,
+        'src',
+        'typescript-block',
+      ),
+      blockDir,
+      { recursive: true },
+    );
+    fs.appendFileSync(
+      path.join(blockDir, 'style.scss'),
+      [
+        '.wp-block-create-block-typescript-block__inner { margin: 0; }',
+        '.wp-block-create-block-typescript-block--wide { width: 100%; }',
+        '.wp-block-create-block-typescript-block-extra { color: red; }',
+        '',
+      ].join('\n'),
+    );
+    const projectDir = await scaffoldFromTemplate(blockDir, 'suffix-target');
+    const style = readSource(projectDir, 'style.scss');
+
+    expect(style).toContain('.wp-block-acme-suffix-target {');
+    expect(style).toContain('.wp-block-acme-suffix-target__inner {');
+    expect(style).toContain('.wp-block-acme-suffix-target--wide {');
+    expect(style).toContain('.wp-block-create-block-typescript-block-extra {');
+  });
+
   test('render.php of a dynamic block folder', async () => {
     const blockDir = path.join(tempRoot, 'dynamic-source');
     fs.cpSync(
