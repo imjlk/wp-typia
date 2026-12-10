@@ -382,6 +382,24 @@ function getAtomicArrayElementType(
     : null;
 }
 
+/** The range `tags.Type<'int32'>` accepts, and the PHP validator enforces. */
+function isInt32(value: unknown): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= -2147483648 &&
+    value <= 2147483647
+  );
+}
+
+/** The JavaScript type each `block.json` atomic `type` holds. */
+const ATOMIC_ATTRIBUTE_VALUE_TYPES: Record<string, string> = {
+  boolean: 'boolean',
+  integer: 'number',
+  number: 'number',
+  string: 'string',
+};
+
 /**
  * List the attributes of a `block.json` file that a generated `types.ts`
  * cannot declare, so that a wp-typia sync would change or drop them.
@@ -418,12 +436,36 @@ export function findUnsyncableBlockAttributes(
     ) {
       reasons.push(`uses \`source: ${JSON.stringify(attribute.source)}\``);
     }
+    // types.ts declares an enum as a union of literals, which the parser
+    // accepts only when every value has one atomic type, the type the
+    // attribute declares, if any.
+    const enumValueType =
+      Array.isArray(attribute.enum) && attribute.enum.length > 0
+        ? getAtomicArrayElementType(attribute.enum)
+        : null;
+    if (attribute.enum !== undefined) {
+      const expectedValueType =
+        typeof attribute.type === 'string'
+          ? ATOMIC_ATTRIBUTE_VALUE_TYPES[attribute.type]
+          : undefined;
+      if (
+        enumValueType === null ||
+        (attribute.type !== undefined && enumValueType !== expectedValueType)
+      ) {
+        reasons.push(
+          attribute.type === undefined
+            ? 'has an `enum` whose values are not all strings, all numbers or all booleans'
+            : `has an \`enum\` whose values are not all ${attribute.type} values`,
+        );
+      } else if (
+        attribute.type === 'integer' &&
+        !(attribute.enum as unknown[]).every(isInt32)
+      ) {
+        reasons.push('has an `enum` with values that are not 32-bit integers');
+      }
+    }
     // An attribute may declare only `enum`. Sync adds its `type`.
-    const enumOnly =
-      attribute.type === undefined &&
-      Array.isArray(attribute.enum) &&
-      attribute.enum.length > 0 &&
-      getAtomicArrayElementType(attribute.enum) !== null;
+    const enumOnly = attribute.type === undefined && enumValueType !== null;
     if (
       !enumOnly &&
       (typeof attribute.type !== 'string' ||
@@ -447,6 +489,15 @@ export function findUnsyncableBlockAttributes(
             : 'has an object default',
         );
       }
+    }
+    // types.ts keeps an integer as `number & tags.Type<'int32'>`, and the
+    // generated PHP validator then rejects a default outside that range.
+    if (
+      attribute.type === 'integer' &&
+      attribute.default !== undefined &&
+      !isInt32(attribute.default)
+    ) {
+      reasons.push('has a default that is not a 32-bit integer');
     }
     if (reasons.length > 0) {
       problems.push(`\`${name}\` ${reasons.join('; ')}`);

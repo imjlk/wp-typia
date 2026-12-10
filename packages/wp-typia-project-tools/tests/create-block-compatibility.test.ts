@@ -623,6 +623,13 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
             meta: { type: 'string', source: 'meta', meta: 'subtitle' },
             noType: { default: 'x' },
             size: { enum: ['small', 'large'] },
+            columns: { type: 'integer', enum: [1, 2, 3], default: 2 },
+            mixedEnum: { type: 'string', enum: ['x', 7] },
+            wrongEnum: { type: 'string', enum: [1, 2] },
+            mixedEnumOnly: { enum: ['x', true] },
+            bigEnum: { type: 'integer', enum: [1, 4294967296] },
+            bigDefault: { type: 'integer', default: 4294967296 },
+            fractionDefault: { type: 'integer', default: 1.5 },
           },
         }),
       ).toEqual([
@@ -630,6 +637,12 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
         '`items` has an array default whose items are not all strings, all numbers or all booleans',
         '`meta` uses `meta`; uses `source: "meta"`',
         '`noType` has no `type`',
+        '`mixedEnum` has an `enum` whose values are not all string values',
+        '`wrongEnum` has an `enum` whose values are not all string values',
+        '`mixedEnumOnly` has an `enum` whose values are not all strings, all numbers or all booleans; has no `type`',
+        '`bigEnum` has an `enum` with values that are not 32-bit integers',
+        '`bigDefault` has a default that is not a 32-bit integer',
+        '`fractionDefault` has a default that is not a 32-bit integer',
       ]);
     });
   });

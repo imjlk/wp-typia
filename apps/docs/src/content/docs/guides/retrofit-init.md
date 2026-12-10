@@ -79,6 +79,8 @@ Sync rewrites every attribute from `types.ts`, so `init` only writes a
 | `default`: a string, number or boolean, or an array of one of them                                    | `tags.Default`                                                      |
 | `source` `"html"`, `"text"` or `"rich-text"`, and `selector`                                          | `tags.Source` and `tags.Selector`                                   |
 | another `source` such as `"attribute"` or `"query"`, an object default, or another key such as `role` | not supported                                                       |
+| an `enum` with values of more than one type, or of another type than `type`                           | not supported                                                       |
+| an integer `default` or `enum` value outside the 32-bit range                                         | not supported                                                       |
 
 When a block has an attribute that is not supported, `init` reports the
 project as unsupported, lists those attributes, and writes nothing. Write that
