@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import {
   cleanupMigrationTempRoot,
   createAmbiguousRenameProject,
+  createManifestAttribute,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
   createNestedRenameProject,
@@ -14,6 +15,8 @@ import {
   entryPath,
   runCli,
   typecheckMigrationProject,
+  writeFile,
+  writeJson,
 } from './helpers/migration-test-harness.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
@@ -119,7 +122,7 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 		"const legacyOnlyAttributes: readonly string[] = ['headline'];",
 	);
 	expect(deprecatedSource).toContain(
-		'return isEligibleForVersion(attributes, block0.attributes);',
+		'return selectLegacyVersion(attributes) === 0;',
 	);
 	expect(deprecatedSource).not.toMatch(/\b[a-z]+_\d+\b/);
 
@@ -134,6 +137,80 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 		cwd: projectDir,
 	});
 	expect(verifyOutput).toContain('Verified v1 -> v3');
+	typecheckMigrationProject(projectDir);
+}, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
+
+test('only one legacy version is eligible for a saved block', () => {
+	// v1 stores `headline`; v2 stores `headline` and `summary`; v3 stores
+	// `content`. WordPress checks every deprecation against the same saved
+	// attributes, so two eligible versions would overwrite each other.
+	const projectDir = path.join(tempRoot, 'eligibility-project');
+	createRenameCandidateProject(projectDir);
+	const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
+	fs.writeFileSync(
+		configPath,
+		fs
+			.readFileSync(configPath, 'utf8')
+			.replace('["v1", "v3"]', '["v1", "v2", "v3"]'),
+	);
+	const v2Dir = path.join(projectDir, 'src', 'migrations', 'versions', 'v2');
+	writeJson(path.join(v2Dir, 'block.json'), {
+		apiVersion: 3,
+		attributes: {
+			headline: { type: 'string' },
+			summary: { type: 'string' },
+		},
+		name: 'create-block/rename-smoke',
+		title: 'Rename Smoke',
+	});
+	writeJson(path.join(v2Dir, 'typia.manifest.json'), {
+		attributes: {
+			headline: createManifestAttribute('string', { required: true }),
+			summary: createManifestAttribute('string', { required: true }),
+		},
+		manifestVersion: 2,
+		sourceType: 'RenameAttributes',
+	});
+	// The same markup as v1's save.
+	writeFile(
+		path.join(v2Dir, 'save.tsx'),
+		`export default function Save({ attributes }: { attributes: any }) {\n\treturn attributes.headline ?? null;\n}\n`,
+	);
+	for (const version of ['v1', 'v2']) {
+		runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', version], {
+			cwd: projectDir,
+		});
+	}
+
+	const deprecatedSource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'deprecated.ts'),
+		'utf8',
+	);
+	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 0;');
+	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 1;');
+
+	// Run the generated selection against the two snapshots' attributes:
+	// entry 0 is v2, entry 1 is v1.
+	const selectionStart = deprecatedSource.indexOf('const legacyOnlyAttributes');
+	const selectionEnd = deprecatedSource.indexOf('\n}\n', selectionStart) + 3;
+	const selectionSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+		deprecatedSource.slice(selectionStart, selectionEnd),
+	);
+	const selectLegacyVersion = new Function(
+		'block0',
+		'block1',
+		`${selectionSource}\nreturn selectLegacyVersion;`,
+	)(
+		{ attributes: { headline: {}, summary: {} } },
+		{ attributes: { headline: {} } },
+	) as (attributes: Record<string, unknown>) => number;
+
+	expect(selectLegacyVersion({ headline: 'Hi', summary: 'Keep me' })).toBe(0);
+	// Both versions define `headline` alone: the newer one wins.
+	expect(selectLegacyVersion({ headline: 'Hi' })).toBe(0);
+	// A current block, or one with an unknown attribute, matches none.
+	expect(selectLegacyVersion({ content: 'Hi' })).toBe(-1);
+	expect(selectLegacyVersion({ headline: 'Hi', extra: 1 })).toBe(-1);
 	typecheckMigrationProject(projectDir);
 }, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
 

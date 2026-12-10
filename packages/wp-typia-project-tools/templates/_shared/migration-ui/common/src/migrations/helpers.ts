@@ -135,6 +135,15 @@ export function resolveMigrationAttribute(
           ),
         ]),
       );
+      // An optional object the legacy block did not store stays absent, unless
+      // a rename or transform of one of its children supplies a value.
+      if (
+        isOmittableAttribute(attribute) &&
+        getValueAtPath(input, sourcePath) === undefined &&
+        !suppliesChildValue(currentPath, input, renameMap, transforms)
+      ) {
+        return undefined;
+      }
 
       return coerceValueFromManifest(attribute, nextInput);
     }
@@ -190,6 +199,25 @@ export function resolveMigrationAttribute(
  * Filling such an attribute with an empty value can fail its constraints,
  * such as a `uuid` format on an optional `id`.
  */
+// Whether a rename or transform below `currentPath` supplies a value from the
+// legacy input.
+function suppliesChildValue(
+  currentPath: string,
+  input: Record<string, unknown>,
+  renameMap: RenameMap,
+  transforms: TransformMap,
+): boolean {
+  const prefix = `${currentPath}.`;
+  return (
+    Object.keys(transforms).some((key) => key.startsWith(prefix)) ||
+    Object.entries(renameMap).some(
+      ([key, legacyPath]) =>
+        key.startsWith(prefix) &&
+        getValueAtPath(input, legacyPath) !== undefined,
+    )
+  );
+}
+
 function isOmittableAttribute(attribute: ManifestAttribute): boolean {
   return (
     attribute.ts.required === false &&

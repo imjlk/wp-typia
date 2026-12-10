@@ -296,13 +296,9 @@ Block-aware scaffolds use scoped generated directories such as:
 
 `src/index.tsx` wires `deprecated` into `registerBlockType`, so legacy blocks can be upgraded through the normal Gutenberg deprecation flow.
 
-Each generated deprecation entry takes these values from the legacy snapshot's
-`block.json`:
-
-- `attributes`
-- `supports`
-- `apiVersion`
-- `save`
+Each generated deprecation entry takes `attributes`, `supports` and
+`apiVersion` from the legacy snapshot's `block.json`, and `save` from the
+snapshot's `save.tsx`.
 
 WordPress does not carry `supports` or `apiVersion` from the current block
 type into a deprecation, so the legacy values are needed to validate markup
@@ -312,8 +308,11 @@ WordPress only tries a deprecation when the saved markup no longer validates.
 A block whose markup is still valid, such as a dynamic block that saves
 `null`, would keep its legacy attributes. To cover it, the entry also gets
 `isEligible` when a legacy version stores attributes that the current version
-does not. A saved block is eligible for the one version that defines all of
-its legacy-only attributes.
+does not. WordPress checks every deprecation against the same saved attributes,
+even after one has migrated the block, so a saved block selects exactly one
+version: the newest one that defines every attribute the block stores. A block
+that stores no legacy-only attribute, or one that no version defines, selects
+none.
 
 What this does not cover yet:
 

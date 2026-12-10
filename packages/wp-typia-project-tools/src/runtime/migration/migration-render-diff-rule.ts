@@ -210,12 +210,17 @@ export function renderMigrationRuleFile({
         `${suggestion.currentPath}: transform suggested from ${suggestion.legacyPath ?? suggestion.currentPath}`,
     ),
   ];
-  if (unresolvedItems.length === 0) {
-    lines.push('export const unresolved = [] as const;');
+  const quotedUnresolvedItems = unresolvedItems.map((item) =>
+    quoteTypeScriptString(item),
+  );
+  // Match the project formatter: one line when it fits in 80 columns.
+  const singleLineUnresolved = `export const unresolved = [${quotedUnresolvedItems.join(', ')}] as const;`;
+  if (singleLineUnresolved.length <= 80) {
+    lines.push(singleLineUnresolved);
   } else {
     lines.push('export const unresolved = [');
-    for (const item of unresolvedItems) {
-      lines.push(`  ${quoteTypeScriptString(item)},`);
+    for (const item of quotedUnresolvedItems) {
+      lines.push(`  ${item},`);
     }
     lines.push('] as const;');
   }
