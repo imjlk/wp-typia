@@ -236,6 +236,20 @@ function buildCreateBlockLayoutDetails(
       : target,
   );
   const blockCount = blockTargets.length;
+  if (layout.unsyncableAttributes.length > 0) {
+    return {
+      blockNames: blockTargets.map((target) => target.blockName),
+      blockTargets: [],
+      description:
+        'Detected a @wordpress/create-block project, but wp-typia sync cannot keep some block attributes as they are.',
+      generatedArtifacts: [],
+      kind: 'unsupported',
+      notes: [
+        `wp-typia regenerates block.json attributes from types.ts, which can declare \`type\`, \`default\`, \`enum\`, \`selector\` and \`source\` ("html", "text" or "rich-text") only. A string, number or boolean default, or an array of them, is supported. These attributes would change or be dropped: ${layout.unsyncableAttributes.join('; ')}.`,
+        'Write types.ts for these blocks yourself (see the retrofit init guide), or change the attributes so that they fit, then rerun `wp-typia init`. Init does not write any file until then.',
+      ],
+    };
+  }
   return {
     blockNames: blockTargets.map((target) => target.blockName),
     blockTargets,
@@ -246,6 +260,11 @@ function buildCreateBlockLayoutDetails(
     kind: blockCount === 1 ? 'single-block' : 'multi-block',
     notes: [
       'Each block gets a types.ts file with its current block.json attributes. After `--apply`, edit types.ts and run sync to regenerate block.json.',
+      ...(layout.integerAttributes.length > 0
+        ? [
+            `Sync records these integer attributes as "type": "number" in block.json, and types.ts keeps them integers with tags.Type<'int32'>: ${layout.integerAttributes.join(', ')}.`,
+          ]
+        : []),
       ...(layout.javascriptSourceFiles.length > 0
         ? [
             `These block sources stay JavaScript: ${layout.javascriptSourceFiles.join(', ')}. Rename them to .ts or .tsx when you want TypeScript to check them.`,

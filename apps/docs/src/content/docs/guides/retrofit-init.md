@@ -69,16 +69,43 @@ For each block without a `types.ts` file, apply adds one that declares the
 current `block.json` attributes. From then on `types.ts` is the source of
 truth: edit it, then run `sync` to regenerate `block.json`.
 
-A project with a `tsconfig.json` file keeps it. A JavaScript project gets the
-`tsconfig.json` file that `--typescript` writes, with `allowJs` enabled.
-JavaScript block sources stay JavaScript, and the preview lists them. Rename a
-file to `.ts` or `.tsx` when you want TypeScript to check it.
+Sync rewrites every attribute from `types.ts`, so `init` only writes a
+`types.ts` file that keeps the attributes as they are:
+
+| `block.json` attribute                                                                                | In `types.ts`                                                       |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `type` string, number, boolean, array or object, or only `enum`                                       | kept                                                                |
+| `type: "integer"`                                                                                     | `number & tags.Type<'int32'>`; `block.json` then records `"number"` |
+| `default`: a string, number or boolean, or an array of one of them                                    | `tags.Default`                                                      |
+| `source` `"html"`, `"text"` or `"rich-text"`, and `selector`                                          | `tags.Source` and `tags.Selector`                                   |
+| another `source` such as `"attribute"` or `"query"`, an object default, or another key such as `role` | not supported                                                       |
+| an `enum` with values of more than one type, or of another type than `type`                           | not supported                                                       |
+| an integer `default` or `enum` value outside the 32-bit range                                         | not supported                                                       |
+
+When a block has an attribute that is not supported, `init` reports the
+project as unsupported, lists those attributes, and writes nothing. Write that
+block's `types.ts` yourself, or change the attributes, then run `init` again.
+An array without a string, number or boolean default is declared as a list of
+objects; change its item type in `types.ts` if the block stores something
+else.
+
+A JavaScript project gets the `tsconfig.json` file that `--typescript` writes,
+with `allowJs` enabled. A `tsconfig.json` file that is still exactly the one
+`--typescript` wrote gets `allowJs` too. Both include `src/`, `scripts/` and
+the JavaScript files at the project root, which the wp-typia code gate checks.
+An edited `tsconfig.json` file is kept as it is. JavaScript block sources stay
+JavaScript, and the preview lists them. Rename a file to `.ts` or `.tsx` when
+you want TypeScript to check it.
 
 Apply adds `@types/node`, which the sync scripts need. It keeps the project's
 `@wordpress/blocks` when that is `latest` or newer than the version `wp-typia`
 pins: TypeScript blocks from `@wordpress/create-block` 5.3 need its newer
 `registerBlockType` types. `@wp-typia/block-types` accepts `@wordpress/blocks`
 15, 16 and 17 as its optional peer.
+
+A TypeScript create-block project or template used with `wp-typia create
+--template` gets `@wordpress/blocks@^17.3.0`. Before 17.3.0 its types reject
+`registerBlockType( metadata.name, { edit, save } )`.
 
 `wp-typia migrate init` does not detect the `src/<slug>/` layout yet. For
 migrations in such a project, write `src/migrations/config.ts` by hand.

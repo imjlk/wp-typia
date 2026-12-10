@@ -21,8 +21,15 @@ import type {
 } from './typia-tag-shapes.js';
 
 export namespace tags {
-  export type Default<Value extends boolean | bigint | number | string> =
-    TypiaTags.Default<Value>;
+  type DefaultAtomic = boolean | bigint | number | string;
+
+  /** A default value: an atomic value, or a tuple of atomic values. */
+  export type Default<
+    Value extends
+      | DefaultAtomic
+      | readonly []
+      | readonly [DefaultAtomic, ...DefaultAtomic[]],
+  > = TypiaTags.Default<Value>;
 
   export type ExclusiveMaximum<Value extends bigint | number> =
     TypiaTags.ExclusiveMaximum<Value>;
