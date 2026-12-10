@@ -80,6 +80,7 @@ describe('migration helpers for optional objects', () => {
   function resolveSettings(
     input: Record<string, unknown>,
     renameMap: Record<string, string> = {},
+    transforms: Parameters<typeof resolveMigrationAttribute>[5] = {},
   ): unknown {
     return resolveMigrationAttribute(
       settings,
@@ -87,7 +88,7 @@ describe('migration helpers for optional objects', () => {
       'settings',
       input,
       renameMap,
-      {},
+      transforms,
     );
   }
 
@@ -109,5 +110,17 @@ describe('migration helpers for optional objects', () => {
     expect(
       resolveSettings({}, { 'settings.label': 'title' }),
     ).toBeUndefined();
+  });
+
+  test('a child transform supplies the object only with a defined value', () => {
+    const fromTitle = {
+      'settings.label': (_value: unknown, input: Record<string, unknown>) =>
+        input.title,
+    };
+    expect(resolveSettings({ title: 'Hi' }, {}, fromTitle)).toEqual({
+      label: 'Hi',
+    });
+    // A transform that returns undefined must not rebuild `{ label: '' }`.
+    expect(resolveSettings({}, {}, fromTitle)).toBeUndefined();
   });
 });

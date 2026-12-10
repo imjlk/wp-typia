@@ -15,6 +15,7 @@ import {
   entryPath,
   runCli,
   typecheckMigrationProject,
+  writeCurrentSnapshot,
   writeFile,
   writeJson,
 } from './helpers/migration-test-harness.js';
@@ -142,10 +143,33 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 
 test('only one legacy version is eligible for a saved block', () => {
 	// v1 stores `headline`; v2 stores `headline` and `summary`; v3 stores
-	// `content`. WordPress checks every deprecation against the same saved
-	// attributes, so two eligible versions would overwrite each other.
+	// `content` and `summary`. WordPress checks every deprecation against the
+	// same saved attributes, so if v1 were eligible too, it would replace the
+	// v2 result and lose `summary`.
 	const projectDir = path.join(tempRoot, 'eligibility-project');
 	createRenameCandidateProject(projectDir);
+	writeFile(
+		path.join(projectDir, 'src', 'types.ts'),
+		`export interface RenameAttributes {\n\tcontent: string;\n\tsummary: string;\n}\n`,
+	);
+	writeJson(path.join(projectDir, 'block.json'), {
+		apiVersion: 3,
+		attributes: {
+			content: { type: 'string' },
+			summary: { type: 'string' },
+		},
+		name: 'create-block/rename-smoke',
+		title: 'Rename Smoke',
+	});
+	writeJson(path.join(projectDir, 'typia.manifest.json'), {
+		attributes: {
+			content: createManifestAttribute('string', { required: true }),
+			summary: createManifestAttribute('string', { required: true }),
+		},
+		manifestVersion: 2,
+		sourceType: 'RenameAttributes',
+	});
+	writeCurrentSnapshot(projectDir);
 	const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
 	fs.writeFileSync(
 		configPath,
@@ -205,12 +229,35 @@ test('only one legacy version is eligible for a saved block', () => {
 		{ attributes: { headline: {} } },
 	) as (attributes: Record<string, unknown>) => number;
 
-	expect(selectLegacyVersion({ headline: 'Hi', summary: 'Keep me' })).toBe(0);
+	const saved = { headline: 'Hello', summary: 'Keep me' };
+	expect(selectLegacyVersion(saved)).toBe(0);
 	// Both versions define `headline` alone: the newer one wins.
 	expect(selectLegacyVersion({ headline: 'Hi' })).toBe(0);
-	// A current block, or one with an unknown attribute, matches none.
-	expect(selectLegacyVersion({ content: 'Hi' })).toBe(-1);
-	expect(selectLegacyVersion({ headline: 'Hi', extra: 1 })).toBe(-1);
+	// Attributes that block supports add do not decide the version.
+	expect(selectLegacyVersion({ ...saved, align: 'wide' })).toBe(0);
+	// A block saved by the current version matches none.
+	expect(selectLegacyVersion({ content: 'Hi', summary: 'Keep me' })).toBe(-1);
+
+	// The selected v2 migration keeps `summary`.
+	const checkPath = path.join(projectDir, 'check-summary.ts');
+	fs.writeFileSync(
+		checkPath,
+		[
+			"import { migrate } from './src/migrations/rules/v2-to-v3';",
+			`console.log(JSON.stringify(migrate(${JSON.stringify(saved)})));`,
+		].join('\n'),
+	);
+	const migratedOutput = runCli(
+		path.join(projectDir, 'node_modules', '.bin', 'ttsx'),
+		[checkPath],
+		{ cwd: projectDir },
+	);
+	fs.rmSync(checkPath);
+	const outputLines = migratedOutput.trim().split('\n');
+	expect(JSON.parse(outputLines[outputLines.length - 1] ?? '')).toEqual({
+		content: 'Hello',
+		summary: 'Keep me',
+	});
 	typecheckMigrationProject(projectDir);
 }, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
 

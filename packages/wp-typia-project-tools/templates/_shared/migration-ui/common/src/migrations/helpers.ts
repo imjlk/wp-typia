@@ -140,7 +140,13 @@ export function resolveMigrationAttribute(
       if (
         isOmittableAttribute(attribute) &&
         getValueAtPath(input, sourcePath) === undefined &&
-        !suppliesChildValue(currentPath, input, renameMap, transforms)
+        !suppliesChildValue(
+          currentPath,
+          sourcePath,
+          input,
+          renameMap,
+          transforms,
+        )
       ) {
         return undefined;
       }
@@ -199,23 +205,35 @@ export function resolveMigrationAttribute(
  * Filling such an attribute with an empty value can fail its constraints,
  * such as a `uuid` format on an optional `id`.
  */
-// Whether a rename or transform below `currentPath` supplies a value from the
-// legacy input.
+// Whether a rename or transform below `currentPath` supplies a defined value
+// from the legacy input.
 function suppliesChildValue(
   currentPath: string,
+  sourcePath: string,
   input: Record<string, unknown>,
   renameMap: RenameMap,
   transforms: TransformMap,
 ): boolean {
   const prefix = `${currentPath}.`;
-  return (
-    Object.keys(transforms).some((key) => key.startsWith(prefix)) ||
-    Object.entries(renameMap).some(
-      ([key, legacyPath]) =>
-        key.startsWith(prefix) &&
-        getValueAtPath(input, legacyPath) !== undefined,
-    )
+  const childPaths = new Set(
+    [...Object.keys(renameMap), ...Object.keys(transforms)].filter((key) =>
+      key.startsWith(prefix),
+    ),
   );
+  for (const childPath of childPaths) {
+    const childSourcePath = getSourcePath(
+      childPath,
+      `${sourcePath}${childPath.slice(currentPath.length)}`,
+      renameMap,
+    );
+    const legacyValue = getValueAtPath(input, childSourcePath);
+    const transform = transforms[childPath];
+    const value = transform ? transform(legacyValue, input) : legacyValue;
+    if (value !== undefined) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function isOmittableAttribute(attribute: ManifestAttribute): boolean {

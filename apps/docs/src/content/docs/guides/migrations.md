@@ -309,10 +309,11 @@ A block whose markup is still valid, such as a dynamic block that saves
 `null`, would keep its legacy attributes. To cover it, the entry also gets
 `isEligible` when a legacy version stores attributes that the current version
 does not. WordPress checks every deprecation against the same saved attributes,
-even after one has migrated the block, so a saved block selects exactly one
-version: the newest one that defines every attribute the block stores. A block
-that stores no legacy-only attribute, or one that no version defines, selects
-none.
+even after one has migrated the block, so a saved block selects at most one
+version: the newest one that defines every attribute the block stores.
+Attributes that no legacy version defines, such as the `align` or `className`
+that block supports add, do not count. A block that stores no legacy-only
+attribute selects none.
 
 What this does not cover yet:
 
