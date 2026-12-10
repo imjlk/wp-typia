@@ -45,6 +45,12 @@ Those flows are still seed-oriented. `wp-typia` normalizes them into a scaffold
 project and then re-applies its own package/tooling/runtime conventions around
 that seed.
 
+A create-block seed also gives the new project its own identity. In the seed's
+script, style and PHP files, a string that is exactly the seed's `textdomain`
+(such as the domain in `__( 'Text', 'my-block' )`) becomes the new text domain,
+and the seed's block class (such as `.wp-block-create-block-my-block`) becomes
+the new block's class.
+
 External template-layer composition is different:
 
 - it is layer-oriented instead of seed-oriented

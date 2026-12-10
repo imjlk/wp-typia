@@ -242,7 +242,7 @@
       },
       "peerDependencies": {
         "@types/wordpress__blocks": "^12.5.18",
-        "@wordpress/blocks": "^15.2.0",
+        "@wordpress/blocks": "^15.2.0 || ^16.0.0 || ^17.0.0",
       },
       "optionalPeers": [
         "@types/wordpress__blocks",
