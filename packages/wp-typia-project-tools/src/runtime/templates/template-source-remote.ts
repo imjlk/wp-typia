@@ -509,7 +509,14 @@ export function findUnsyncableBlockAttributes(
 
 function renderTagsForAttribute(attribute: Record<string, unknown>): string[] {
   const tags: string[] = [];
-  if (attribute.type === 'integer') {
+  // A remote template is not checked by findUnsyncableBlockAttributes, so an
+  // integer whose default or enum values do not fit int32 stays a plain
+  // number rather than getting a type its own values break.
+  if (
+    attribute.type === 'integer' &&
+    (attribute.default === undefined || isInt32(attribute.default)) &&
+    (!Array.isArray(attribute.enum) || attribute.enum.every(isInt32))
+  ) {
     tags.push(`tags.Type<'int32'>`);
   }
   if (isAtomicValue(attribute.default)) {

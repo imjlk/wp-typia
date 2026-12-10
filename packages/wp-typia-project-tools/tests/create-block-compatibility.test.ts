@@ -614,6 +614,31 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       );
     });
 
+    test('keeps an integer out of int32 when its own values do not fit', () => {
+      // Remote templates are not checked by findUnsyncableBlockAttributes.
+      expect(
+        buildBlockAttributesTypesSource(
+          {
+            attributes: {
+              big: { type: 'integer', default: 4294967296 },
+              sizes: { type: 'integer', enum: [1, 4294967296] },
+            },
+          },
+          'WideAttributes',
+        ),
+      ).toBe(
+        [
+          "import type { tags } from '@wp-typia/block-runtime/typia-tags';",
+          '',
+          'export interface WideAttributes {',
+          '  big?: number & tags.Default<4294967296>;',
+          '  sizes?: 1 | 4294967296;',
+          '}',
+          '',
+        ].join('\n'),
+      );
+    });
+
     test('lists attributes that types.ts cannot declare', () => {
       expect(
         findUnsyncableBlockAttributes({
