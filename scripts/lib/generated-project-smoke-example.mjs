@@ -4,12 +4,12 @@ import path from "node:path";
 import {
 	ensureCorepackPackageManager,
 	getInstallCommand,
-	getRunCommand,
 	getRunScriptCommand,
 	repoRoot,
 	refreshCurrentMigrationSnapshot,
 	rewriteWorkspaceDependencies,
 	run,
+	runGeneratedProjectBuild,
 	runLocalMigrationDoctor,
 	runScaffoldRefreshScripts,
 } from "./generated-project-smoke-core.mjs";
@@ -272,8 +272,7 @@ export function runExampleProjectSmoke({
 		}
 	}
 
-	const [buildCommand, buildArgs] = getRunCommand(packageManager);
-	run(buildCommand, buildArgs, { cwd: exampleDir });
+	runGeneratedProjectBuild(exampleDir, packageManager);
 
 	if (typeof packageJson.scripts?.check !== "string") {
 		throw new Error(

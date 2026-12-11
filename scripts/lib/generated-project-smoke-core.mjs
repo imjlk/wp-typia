@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { getNpmCommand, withTempDir } from "../publish-package-utils.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,17 +69,17 @@ export function hasPhpBinary() {
 	}
 }
 
-export function getRunCommand(packageManager) {
-	switch (packageManager) {
-		case "bun":
-			return ["bun", ["run", "build"]];
-		case "npm":
-			return ["npm", ["run", "build"]];
-		case "pnpm":
-			return ["corepack", ["pnpm", "run", "build"]];
-		default:
-			return ["corepack", ["yarn", "run", "build"]];
-	}
+export function runGeneratedProjectBuild(projectDir, packageManager) {
+	const [command, args] = getRunScriptCommand(packageManager, "build");
+	// Generated projects can resolve a different @ttsc/unplugin version than
+	// the checkout. Keep their webpack session records private to this build.
+	withTempDir("wp-typia-webpack-", (tempDir) => {
+		const root = fs.realpathSync(tempDir);
+		run(command, args, {
+			cwd: projectDir,
+			env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root },
+		});
+	});
 }
 
 export function getRunScriptCommand(packageManager, scriptName, extraArgs = []) {
@@ -92,7 +93,7 @@ export function getRunScriptCommand(packageManager, scriptName, extraArgs = []) 
 		case "bun":
 			return ["bun", ["run", ...scriptArgs]];
 		case "npm":
-			return ["npm", ["run", ...scriptArgs]];
+			return [getNpmCommand(), ["run", ...scriptArgs]];
 		case "pnpm":
 			return ["corepack", ["pnpm", "run", ...scriptArgs]];
 		default:

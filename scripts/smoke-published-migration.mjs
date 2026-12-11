@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   addMigrationReleaseAttribute,
   run,
+  runGeneratedProjectBuild,
 } from './lib/generated-project-smoke-core.mjs';
 import {
   getNpmCommand,
@@ -57,9 +58,9 @@ withTempDir('wp-typia-published-migration-', (root) => {
     ['migration:verify'],
     ['migration:fuzz', '--', '--seed', '1'],
     ['check:code'],
-    ['build'],
   ]) {
     run(npm, ['run', ...args], { cwd });
   }
+  runGeneratedProjectBuild(cwd, 'npm');
   console.log(`Verified the published ${specifier} migration from v1 to v2.`);
 });

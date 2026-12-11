@@ -31,11 +31,11 @@ import path from 'node:path';
 
 import {
   getInstallCommand,
-  getRunCommand,
   refreshCurrentMigrationSnapshot,
   repoRoot,
   rewriteWorkspaceDependencies,
   run,
+  runGeneratedProjectBuild,
   runScaffoldRefreshScripts,
 } from './lib/generated-project-smoke-core.mjs';
 
@@ -265,8 +265,7 @@ function buildFixture({
   runCli(['migrate', 'doctor', '--all']);
   runCli(['migrate', 'verify', '--all']);
 
-  const [buildCommand, buildArgs] = getRunCommand(packageManager);
-  run(buildCommand, buildArgs, { cwd: projectDir });
+  runGeneratedProjectBuild(projectDir, packageManager);
   console.log(`Built the migration e2e fixture in ${projectDir}`);
   return projectDir;
 }

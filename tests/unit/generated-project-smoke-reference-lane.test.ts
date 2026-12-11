@@ -511,7 +511,7 @@ test('generated smoke script forwards run arguments per package manager', async 
 		['run', 'sync', '--check'],
 	]);
 	expect(getRunScriptCommand('npm', 'sync', ['--check'])).toEqual([
-		'npm',
+		process.platform === 'win32' ? 'npm.cmd' : 'npm',
 		['run', 'sync', '--', '--check'],
 	]);
 	expect(getRunScriptCommand('pnpm', 'sync', ['--check'])).toEqual([
@@ -522,6 +522,33 @@ test('generated smoke script forwards run arguments per package manager', async 
 		'corepack',
 		['yarn', 'run', 'sync', '--check'],
 	]);
+});
+
+test('generated builds isolate temporary webpack sessions and clean up afterwards', async () => {
+	const { runGeneratedProjectBuild } = (await import(
+		new URL('../../scripts/lib/generated-project-smoke-core.mjs', import.meta.url).href
+	)) as {
+		runGeneratedProjectBuild: (projectDir: string, packageManager: string) => void;
+	};
+	const projectDir = fs.mkdtempSync(join(os.tmpdir(), 'wp-typia-smoke-build-'));
+	tempDirs.push(projectDir);
+	writeFixtureFile(projectDir, 'package.json', JSON.stringify({
+		scripts: { build: 'node build.cjs' },
+	}));
+	writeFixtureFile(projectDir, 'build.cjs', [
+		"const fs = require('node:fs');",
+		"const root = require('node:os').tmpdir();",
+		"fs.writeFileSync(require('node:path').join(root, 'session'), 'test');",
+		"fs.writeFileSync('build.json', JSON.stringify([root, process.env.TMP, process.env.TEMP]));",
+	].join('\n'));
+
+	const parent = os.tmpdir();
+	runGeneratedProjectBuild(projectDir, 'bun');
+	const [root, tmp, temp] = JSON.parse(fs.readFileSync(join(projectDir, 'build.json'), 'utf8'));
+	expect(root).not.toBe(fs.realpathSync(parent));
+	expect([tmp, temp]).toEqual([root, root]);
+	expect(fs.existsSync(root)).toBe(false);
+	expect(os.tmpdir()).toBe(parent);
 });
 
 test('workspace dependency rewrite seeds local runtime packages for linked Bun reference examples', async () => {
