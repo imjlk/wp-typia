@@ -151,9 +151,62 @@ function getBlockJsonAttributeNames(blockJson: Record<string, unknown>): string[
     : [];
 }
 
+// Attributes that block supports and the editor add to any block, such as
+// `align` from `supports.align`. A saved block can store them whatever its
+// version, so they are no evidence of a legacy version.
+const SUPPORT_ATTRIBUTE_NAMES = new Set([
+  'align',
+  'anchor',
+  'backgroundColor',
+  'borderColor',
+  'className',
+  'fontFamily',
+  'fontSize',
+  'gradient',
+  'layout',
+  'lock',
+  'metadata',
+  'style',
+  'textColor',
+]);
+
+// Render `const <name>: readonly string[] = [...]` as the project formatter
+// does: on one line when it fits in 80 columns, otherwise one item per line.
+function renderStringListConstant(name: string, values: string[]): string {
+  const items = values.map((value) => quoteTypeScriptString(value));
+  const singleLine = `const ${name}: readonly string[] = [${items.join(', ')}];`;
+  if (singleLine.length <= 80) {
+    return singleLine;
+  }
+  return [
+    `const ${name}: readonly string[] = [`,
+    ...items.map((item) => `  ${item},`),
+    '];',
+  ].join('\n');
+}
+
+/**
+ * List the attribute names that the current or a legacy version defines,
+ * leaving out the attributes that block supports add.
+ */
+function collectSchemaAttributeNames(
+  currentBlockJson: Record<string, unknown>,
+  legacyBlockJsons: Array<Record<string, unknown>>,
+): string[] {
+  const names = new Set<string>();
+  for (const blockJson of [currentBlockJson, ...legacyBlockJsons]) {
+    for (const name of getBlockJsonAttributeNames(blockJson)) {
+      if (!SUPPORT_ATTRIBUTE_NAMES.has(name)) {
+        names.add(name);
+      }
+    }
+  }
+  return [...names].sort();
+}
+
 /**
  * List the attribute names that some legacy version stores and the current
- * version does not. A saved block that still has one of them needs a
+ * version does not, leaving out the attributes that block supports add. A saved block that still has one of them needs a
  * migration even when its markup is valid, which WordPress only runs through
  * a deprecation's `isEligible`.
  */
@@ -165,7 +218,7 @@ function collectLegacyOnlyAttributeNames(
   const legacyOnlyNames = new Set<string>();
   for (const legacyBlockJson of legacyBlockJsons) {
     for (const name of getBlockJsonAttributeNames(legacyBlockJson)) {
-      if (!currentNames.has(name)) {
+      if (!currentNames.has(name) && !SUPPORT_ATTRIBUTE_NAMES.has(name)) {
         legacyOnlyNames.add(name);
       }
     }
@@ -246,7 +299,15 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
     definitions.push(
       [
         '// Attributes that legacy versions store and the current version does not.',
-        `const legacyOnlyAttributes: readonly string[] = ${renderTypeScriptValue(legacyOnlyAttributeNames)};`,
+        renderStringListConstant('legacyOnlyAttributes', legacyOnlyAttributeNames),
+        '',
+        '// Attributes that the current or a legacy version defines, leaving out',
+        '// the ones block supports add, such as `align` or `className`. Only these',
+        '// decide the version of a saved block.',
+        renderStringListConstant(
+          'schemaAttributeNames',
+          collectSchemaAttributeNames(block.currentBlockJson, legacyBlockJsons),
+        ),
         '',
         '// The attributes each entry of `deprecated` defines, newest version first.',
         'const versionAttributeNames: readonly (readonly string[])[] = [',
@@ -261,12 +322,11 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
         '// `isEligible` returns true, and it checks the later deprecations against',
         '// the same saved attributes after one has migrated the block. A saved',
         '// block that stores legacy-only attributes therefore selects at most one',
-        '// version: the newest that defines every attribute the block stores.',
-        '// Attributes no legacy version defines, such as the `align` or',
-        '// `className` that block supports add, do not decide the version.',
+        '// version: the newest that defines every attribute the block stores. A',
+        '// block that stores a current-only attribute selects none.',
         'function selectLegacyVersion(attributes: Record<string, unknown>): number {',
         '  const savedNames = Object.keys(attributes).filter((name) =>',
-        '    versionAttributeNames.some((names) => names.includes(name)),',
+        '    schemaAttributeNames.includes(name),',
         '  );',
         '  if (!savedNames.some((name) => legacyOnlyAttributes.includes(name))) {',
         '    return -1;',

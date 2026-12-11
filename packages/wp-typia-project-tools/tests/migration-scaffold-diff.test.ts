@@ -170,6 +170,19 @@ test('only one legacy version is eligible for a saved block', () => {
 		sourceType: 'RenameAttributes',
 	});
 	writeCurrentSnapshot(projectDir);
+	// v1 declares `align` itself; v3 gets it from `supports.align`.
+	writeJson(
+		path.join(projectDir, 'src', 'migrations', 'versions', 'v1', 'block.json'),
+		{
+			apiVersion: 3,
+			attributes: {
+				align: { type: 'string' },
+				headline: { type: 'string' },
+			},
+			name: 'create-block/rename-smoke',
+			title: 'Rename Smoke',
+		},
+	);
 	const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
 	fs.writeFileSync(
 		configPath,
@@ -212,11 +225,28 @@ test('only one legacy version is eligible for a saved block', () => {
 	);
 	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 0;');
 	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 1;');
+	// `align` comes from block supports, so it is no evidence of v1.
+	expect(deprecatedSource).toContain(
+		"const legacyOnlyAttributes: readonly string[] = ['headline'];",
+	);
+	expect(deprecatedSource).toContain(
+		[
+			'const schemaAttributeNames: readonly string[] = [',
+			"  'content',",
+			"  'headline',",
+			"  'summary',",
+			'];',
+		].join('\n'),
+	);
 
 	// Run the generated selection against the two snapshots' attributes:
 	// entry 0 is v2, entry 1 is v1.
 	const selectionStart = deprecatedSource.indexOf('const legacyOnlyAttributes');
-	const selectionEnd = deprecatedSource.indexOf('\n}\n', selectionStart) + 3;
+	const selectionEnd =
+		deprecatedSource.indexOf(
+			'\n}\n',
+			deprecatedSource.indexOf('function selectLegacyVersion'),
+		) + 3;
 	const selectionSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
 		deprecatedSource.slice(selectionStart, selectionEnd),
 	);
@@ -235,8 +265,11 @@ test('only one legacy version is eligible for a saved block', () => {
 	expect(selectLegacyVersion({ headline: 'Hi' })).toBe(0);
 	// Attributes that block supports add do not decide the version.
 	expect(selectLegacyVersion({ ...saved, align: 'wide' })).toBe(0);
-	// A block saved by the current version matches none.
+	expect(selectLegacyVersion({ headline: 'Hi', align: 'wide' })).toBe(0);
+	// A block saved by the current version matches none, with or without
+	// `align`, so opening it keeps `content`.
 	expect(selectLegacyVersion({ content: 'Hi', summary: 'Keep me' })).toBe(-1);
+	expect(selectLegacyVersion({ content: 'Keep me', align: 'wide' })).toBe(-1);
 
 	// The selected v2 migration keeps `summary`.
 	const checkPath = path.join(projectDir, 'check-summary.ts');

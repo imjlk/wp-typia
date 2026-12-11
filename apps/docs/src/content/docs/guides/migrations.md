@@ -311,9 +311,10 @@ A block whose markup is still valid, such as a dynamic block that saves
 does not. WordPress checks every deprecation against the same saved attributes,
 even after one has migrated the block, so a saved block selects at most one
 version: the newest one that defines every attribute the block stores.
-Attributes that no legacy version defines, such as the `align` or `className`
-that block supports add, do not count. A block that stores no legacy-only
-attribute selects none.
+Attributes that block supports add, such as `align` or `className`, do not
+count, even when a legacy version declares them. A block that stores no
+legacy-only attribute, or that stores an attribute only the current version
+defines, selects none.
 
 What this does not cover yet:
 

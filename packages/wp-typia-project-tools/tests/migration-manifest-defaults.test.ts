@@ -123,4 +123,67 @@ describe('migration helpers for optional objects', () => {
     // A transform that returns undefined must not rebuild `{ label: '' }`.
     expect(resolveSettings({}, {}, fromTitle)).toBeUndefined();
   });
+
+  test('a child transform runs once', () => {
+    let calls = 0;
+    const once = {
+      'settings.label': () => {
+        calls += 1;
+        return calls === 1 ? 'Hi' : undefined;
+      },
+    };
+    expect(resolveSettings({}, {}, once)).toEqual({ label: 'Hi' });
+    expect(calls).toBe(1);
+  });
+
+  test('a transform of an unselected union branch does not run', () => {
+    // `settings?: { choice?: { kind: 'a'; label: string } }`
+    const kind = stringAttribute({
+      format: null,
+      hasDefault: false,
+      required: true,
+    });
+    const branchA: ManifestAttribute = {
+      ...kind,
+      ts: { ...kind.ts, kind: 'object', properties: { kind, label: kind } },
+      wp: { ...kind.wp, type: 'object' },
+    };
+    const choice: ManifestAttribute = {
+      ...kind,
+      ts: {
+        ...kind.ts,
+        kind: 'union',
+        required: false,
+        union: { branches: { a: branchA }, discriminator: 'kind' },
+      },
+      wp: { ...kind.wp, type: 'object' },
+    };
+    const withChoice: ManifestAttribute = {
+      ...settings,
+      ts: { ...settings.ts, properties: { choice } },
+    };
+    const trim = {
+      'settings.choice.a.label': (value: unknown) => (value as string).trim(),
+    };
+    expect(
+      resolveMigrationAttribute(
+        withChoice,
+        'settings',
+        'settings',
+        {},
+        {},
+        trim,
+      ),
+    ).toBeUndefined();
+    expect(
+      resolveMigrationAttribute(
+        withChoice,
+        'settings',
+        'settings',
+        { settings: { choice: { kind: 'a', label: ' Hi ' } } },
+        {},
+        trim,
+      ),
+    ).toEqual({ choice: { kind: 'a', label: 'Hi' } });
+  });
 });
