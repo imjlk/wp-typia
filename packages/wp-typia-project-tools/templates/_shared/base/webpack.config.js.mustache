@@ -75,6 +75,26 @@ function findArtifactFiles(directory) {
 	return artifactFiles;
 }
 
+// @wordpress/scripts copies every block.json under src, migration snapshots
+// included. Skip the snapshots so they stay out of the plugin build.
+function ignoreMigrationSnapshots(config) {
+	for (const plugin of config.plugins ?? []) {
+		for (const pattern of plugin?.patterns ?? []) {
+			if (pattern?.from === '**/block.json') {
+				pattern.globOptions = {
+					...pattern.globOptions,
+					ignore: [
+						...(pattern.globOptions?.ignore ?? []),
+						'**/migrations/**',
+					],
+				};
+			}
+		}
+	}
+
+	return config;
+}
+
 function resolveOptionalEntry(name, candidates) {
 	for (const candidate of candidates) {
 		const entryPath = path.resolve(process.cwd(), candidate);
@@ -99,7 +119,7 @@ module.exports = async () => {
 		].filter(Boolean)
 	);
 
-	return createTypiaWebpackConfig({
+	const config = await createTypiaWebpackConfig({
 		defaultConfig,
 		fs,
 		path,
@@ -108,4 +128,8 @@ module.exports = async () => {
 		importTypiaWebpackPlugin: () => import('@ttsc/unplugin/webpack'),
 		projectRoot: process.cwd(),
 	});
+
+	return Array.isArray(config)
+		? config.map(ignoreMigrationSnapshots)
+		: ignoreMigrationSnapshots(config);
 };

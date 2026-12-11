@@ -28,7 +28,8 @@ export const MIGRATE_OPTION_METADATA = {
     type: 'string',
   },
   'migration-version': {
-    description: 'Version label to capture with `migrate snapshot`.',
+    description:
+      'Version label to capture with `migrate snapshot` or `migrate release`.',
     type: 'string',
   },
   seed: {

@@ -49,6 +49,7 @@ export const WP_TYPIA_COMMAND_REGISTRY = [
       'snapshot',
       'diff',
       'scaffold',
+      'release',
       'plan',
       'wizard',
       'verify',
