@@ -356,6 +356,7 @@ export async function applyMigrationUiCapability({
 			...(packageJson.scripts ?? {}),
 			'migration:init': migrationCli(`init --current-migration-version ${INITIAL_MIGRATION_VERSION}`),
 			'migration:snapshot': migrationCli('snapshot'),
+			'migration:release': migrationCli('release'),
 			'migration:diff': migrationCli('diff'),
 			'migration:scaffold': migrationCli('scaffold'),
 			'migration:doctor': migrationCli('doctor --all'),

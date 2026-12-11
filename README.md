@@ -23,18 +23,19 @@ Version 1 of a block stores `isVisible`. Version 2 renames it to `show`:
 npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
 cd my-block
 # edit src/types.ts: isVisible -> show, then update save.tsx and edit.tsx
-npm run migration:snapshot -- --migration-version v2
-npm run migration:scaffold -- --from-migration-version v1
-npm run migration:doctor && npm run migration:verify
+npm run migration:release -- --migration-version v2
 ```
 
 ```text
 Auto-applied renames:
   - show <- isVisible (high-confidence compatible field, score 0.90)
 Scaffolded src/migrations/rules/my-block/v1-to-v2.ts
-PASS Migration doctor summary: 23/23 checks passed
-Verified v1 -> v2 (3 case(s))
+Verified v1 -> v2 (2 case(s))
+Released migration version v2 with 1 edge(s): v1 -> v2
 ```
+
+`migration:release` snapshots v2, writes a migration rule and its test cases
+for every older version, then checks them.
 
 Posts saved with version 1 now open in the version 2 editor with `show` set
 from `isVisible`, whether or not their markup changed. The
@@ -44,16 +45,17 @@ walks through a full release.
 | Change                                       | What `wp-typia` does                                    |
 | -------------------------------------------- | ------------------------------------------------------- |
 | Added attribute with a default               | Fills in the default                                    |
-| Removed attribute                            | Drops it and lists it in the diff                       |
+| Removed attribute                            | Drops it and warns that its saved values are lost       |
 | Rename with the same type and a similar name | Applies it; you check it in the diff                    |
 | Less certain rename                          | Suggests it; you accept it in `renameMap`               |
 | Type change, such as `number` to `string`    | Suggests a transform; you review it                     |
 | Stricter enum or format                      | Lists it as unresolved; you write the transform         |
 | Type change of a block with valid markup     | Not migrated in the editor; `migration:doctor` notes it |
-| Inner blocks                                 | Not supported: migrations return attributes only        |
+| Inner blocks                                 | Your rule's `migrateInnerBlocks()` changes them         |
 
-`migration:verify` and `migration:doctor` fail while a rule still has
-unresolved items, so an unreviewed change cannot ship by accident.
+`migration:release`, `migration:verify` and `migration:doctor` fail while a
+rule still has unresolved items, so an unreviewed change cannot ship by
+accident.
 
 ## Who this is for
 

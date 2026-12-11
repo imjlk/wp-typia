@@ -148,45 +148,62 @@ wp-typia migrate plan --from-migration-version v1
 
 ## New schema version
 
-A snapshot records the block as it is when you run `migration:snapshot`. Take
-one each time you release: the snapshot of the version you are about to
-replace must already exist, and the new version is snapshotted after you edit
-`src/types.ts`. If you change a version before it ships, snapshot it again
-under the same label.
+A snapshot records the block as it is when you run `migration:snapshot` or
+`migration:release`. Take one each time you release: the snapshot of the
+version you are about to replace must already exist, and the new version is
+snapshotted after you edit `src/types.ts`. If you change a version before it
+ships, snapshot it again under the same label.
+
+Snapshots warn when they would record the wrong schema:
+
+- `WARN` when a snapshot overwrites a version older than the current one with
+  different attributes. Posts saved by that version still hold the old
+  attributes, so restore the snapshot unless the version never shipped.
+- `NOTE` when a version is refreshed with changed attributes.
+- `NOTE` when a new version has the same attributes as the current one for
+  every block, so there is nothing to migrate.
+
+Snapshotting an older version does not change the current version.
 
 When the block schema changes:
 
 1. Change `src/types.ts`, and the code that reads renamed attributes.
-2. Snapshot the new version. This runs `sync-types` first, so `block.json`,
-   `typia.manifest.json` and `typia-validator.php` match the new types.
-3. Preview each edge from an older version with `migration:diff`, or with
-   `wp-typia migrate wizard` / `wp-typia migrate plan`.
-4. Scaffold each edge. This writes the rule and the fixture, and regenerates
-   `src/migrations/generated/`.
-5. Review the rule: check the auto-applied renames, accept or reject suggested
-   renames, review suggested transforms, and adjust nested paths such as
-   `settings.label` if object or union fields moved.
-6. Adjust the fixture cases to match real legacy payloads.
-7. Run `migration:scaffold` again after editing a rule, so the generated
-   registry reflects it.
-8. Run `migration:doctor`, `migration:verify` and `migration:fuzz`.
-9. Use the dashboard dry-run before a batch migration.
+2. Release the new version:
 
-For a release from `v1` to `v2`:
+   ```bash
+   npm run migration:release -- --migration-version v2
+   ```
+
+   This snapshots `v2`, scaffolds an edge from every older version to `v2`,
+   regenerates `src/migrations/generated/`, and runs `doctor` and `verify`.
+   Existing rules and fixtures are kept.
+
+3. If the release stops because a rule needs review, review it: check the
+   auto-applied renames, accept or reject suggested renames, review suggested
+   transforms, and adjust nested paths such as `settings.label` if object or
+   union fields moved. Then delete the `TODO MIGRATION` comments, empty
+   `unresolved`, and run `migration:scaffold -- --all` so the generated files
+   reflect the rule.
+4. Add fixture cases from real legacy payloads, with the values they must
+   produce.
+5. Run `migration:doctor`, `migration:verify` and `migration:fuzz`.
+6. Use the dashboard dry-run before a batch migration.
+
+The steps `migration:release` runs are also commands of their own:
 
 ```bash
 npm run migration:snapshot -- --migration-version v2
 npm run migration:diff -- --from-migration-version v1
-npm run migration:scaffold -- --from-migration-version v1
+npm run migration:scaffold -- --all
 npm run migration:doctor
 npm run migration:verify
 npm run migration:fuzz -- --iterations 25 --seed 1
 ```
 
-For a later release, snapshot `v3`, then scaffold an edge from each older
-version you still support: `--from-migration-version v1` and
-`--from-migration-version v2`. Each edge migrates directly to the current
-version.
+`migration:scaffold -- --all` writes an edge from every older version with a
+snapshot; `--from-migration-version <label>` writes one. For a later release,
+`migration:release -- --migration-version v3` writes `v1 -> v3` and
+`v2 -> v3`: each edge migrates directly to the current version.
 
 The generated project scripts run `wp-typia migrate …` through the version of
 `wp-typia` pinned in `package.json`, and `migration:doctor`, `migration:verify`
@@ -219,6 +236,15 @@ Or, for block-aware scaffolds:
 src/migrations/fixtures/<blockKey>/<from>-to-<to>.json
 ```
 
+Each fixture case has a `name` and a legacy `input`, and may list `expected`
+values keyed by attribute path, such as `show` or `settings.label`.
+`migrate verify` migrates the input, validates the result with the current
+validator, and compares every `expected` path; paths that are not listed are
+not compared. Scaffolded fixtures expect the defaults of added attributes, and
+their rename cases save a value that differs from the default and expect it
+under the new name. Fixture files are yours: add cases from real content, with
+the values they must produce.
+
 Automatic cases are filled for you:
 
 - copy compatible fields
@@ -226,12 +252,19 @@ Automatic cases are filled for you:
 - drop removed fields
 - normalize additive object and array changes
 - preserve compatible discriminated union branches
-- auto-apply high-confidence top-level renames
-- auto-apply high-confidence nested leaf renames inside objects and supported union branches
+- auto-apply renames whose types match, whose names are similar or known
+  synonyms (such as `isVisible` and `show`), and that have no close rival
+- auto-apply the same renames for nested leaves inside objects and supported
+  union branches
 
 Manual work is still required for:
 
-- renames the diff is not sure of: they are suggested, not applied
+- renames the diff is not sure of: they are suggested, not applied. Two
+  attributes of the same type that sit side by side are only suggested when
+  their names are not alike, such as `schemaVersion` and `schemaRevision`
+- removals: a removed attribute is dropped, and `migrate diff` lists it under
+  "Values dropped on migration". Map it in `renameMap` or a transform to keep
+  its value
 - primitive type changes
 - stricter enums or format constraints
 - semantic transforms
@@ -257,8 +290,9 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - deprecated / generated registry drift
 - fixture coverage for default, rename, transform, and supported union-branch cases
 
-`migration:doctor` also prints a `NOTE` when a version changes the type or the
-value of an attribute but keeps every attribute name. A block from that
+`migration:doctor` also prints a `NOTE Value loss` line for every removed
+attribute that no `renameMap` entry reads, and a `NOTE` when a version changes
+the type or the value of an attribute but keeps every attribute name. A block from that
 version whose markup is still valid does not migrate in the editor; see
 [Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
@@ -332,7 +366,28 @@ defines, selects none.
 What this does not cover yet:
 
 - a change of attribute type or value that keeps the attribute names
-- changes to inner blocks: `migrate()` returns attributes only
+
+`migrate()` returns attributes only. A rule for a block that saves inner
+blocks, such as a compound parent, can also export `migrateInnerBlocks()`.
+The scaffolded rule shows it as a comment:
+
+```ts
+import type { BlockInstance } from '@wp-typia/block-types/blocks/registration';
+
+export function migrateInnerBlocks(
+  innerBlocks: BlockInstance[],
+  input: Record<string, unknown>,
+): BlockInstance[] {
+  return innerBlocks;
+}
+```
+
+`input` holds the legacy attributes of the block itself. After you add the
+function, run `migrate scaffold --all`: the generated deprecation then returns
+`[attributes, innerBlocks]`. The inner blocks' own deprecations still run for
+changes to the inner block types; use `migrateInnerBlocks()` for changes that
+depend on the parent, such as moving a value from the parent into its items.
+`migrate verify` does not run it, so cover it in an editor test.
 
 The rules return only the block's own attributes, and WordPress replaces the
 attributes of a migrated block with what `migrate` returns. The generated
@@ -341,7 +396,8 @@ attributes of a migrated block with what `migrate` returns. The generated
 
 The repository's end-to-end tests open blocks saved by a legacy version in the
 block editor and check these paths: invalid markup, valid markup migrated
-through `isEligible`, and a current block that must stay as it is.
+through `isEligible`, a current block that must stay as it is, and a compound
+block whose rule migrates its inner blocks.
 
 The generated `verify.ts` and `fuzz.ts` run in Node. They import the rules,
 fixtures and validators, but not `deprecated.ts`, which loads the legacy save

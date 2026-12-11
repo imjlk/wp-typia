@@ -206,6 +206,7 @@ export async function applyWorkspaceMigrationCapability(
     ...(packageJson.scripts ?? {}),
     'migration:init': migrationCli('init --current-migration-version v1'),
     'migration:snapshot': migrationCli('snapshot'),
+    'migration:release': migrationCli('release'),
     'migration:diff': migrationCli('diff'),
     'migration:scaffold': migrationCli('scaffold'),
     'migration:doctor': migrationCli('doctor --all'),

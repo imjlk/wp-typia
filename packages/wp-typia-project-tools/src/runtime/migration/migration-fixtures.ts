@@ -88,14 +88,14 @@ export function createEdgeFixtureDocument(
     attributes[key] = defaultValueForManifestAttribute(attribute) ?? null;
   }
 
+  const addedDefaults = readAddedDefaults(projectDir, block, toVersion, diff);
   const defaultCase: MigrationFixtureCase = {
+    ...(Object.keys(addedDefaults).length > 0
+      ? { expected: addedDefaults }
+      : {}),
     input: attributes,
     name: 'default',
   };
-  const addedDefaults = readAddedDefaults(projectDir, block, toVersion, diff);
-  if (Object.keys(addedDefaults).length > 0) {
-    defaultCase.expected = addedDefaults;
-  }
 
   const cases: MigrationFixtureCase[] = [
     defaultCase,
@@ -136,8 +136,15 @@ function readAddedDefaults(
   const targetAttributes =
     readJson<ManifestDocument>(targetManifestPath).attributes ?? {};
   const expected: JsonObject = {};
+  // A suggested rename may be accepted, and then the value comes from the
+  // legacy attribute, not the default.
+  const suggestedRenameTargets = new Set(
+    diff.summary.renameCandidates
+      .filter((candidate) => !candidate.autoApply)
+      .map((candidate) => candidate.currentPath),
+  );
   for (const item of diff.summary.autoItems) {
-    if (item.kind !== 'add-default') {
+    if (item.kind !== 'add-default' || suggestedRenameTargets.has(item.path)) {
       continue;
     }
     const attribute = getAttributeByCurrentPath(targetAttributes, item.path);
