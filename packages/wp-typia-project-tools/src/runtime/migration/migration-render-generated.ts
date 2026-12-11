@@ -210,7 +210,7 @@ function collectSchemaAttributeNames(
  * migration even when its markup is valid, which WordPress only runs through
  * a deprecation's `isEligible`.
  */
-function collectLegacyOnlyAttributeNames(
+export function collectLegacyOnlyAttributeNames(
 	currentBlockJson: Record<string, unknown>,
 	legacyBlockJsons: Array<Record<string, unknown>>,
 ): string[] {
@@ -295,19 +295,34 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
     block.currentBlockJson,
     legacyBlockJsons,
   );
+  definitions.push(
+    [
+      '// Attributes that the current or a legacy version defines, leaving out',
+      '// the ones block supports add, such as `align` or `lock`.',
+      renderStringListConstant(
+        'schemaAttributeNames',
+        collectSchemaAttributeNames(block.currentBlockJson, legacyBlockJsons),
+      ),
+      '',
+      '// WordPress replaces the attributes of a migrated block with what',
+      '// `migrate` returns, and the rules return only the block attributes.',
+      '// Keep the ones that block supports add, such as `lock` or `metadata`.',
+      'function keepSupportAttributes(',
+      '  attributes: Record<string, unknown>,',
+      '): Record<string, unknown> {',
+      '  return Object.fromEntries(',
+      '    Object.entries(attributes).filter(',
+      '      ([name]) => !schemaAttributeNames.includes(name),',
+      '    ),',
+      '  );',
+      '}',
+    ].join('\n'),
+  );
   if (legacyOnlyAttributeNames.length > 0) {
     definitions.push(
       [
         '// Attributes that legacy versions store and the current version does not.',
         renderStringListConstant('legacyOnlyAttributes', legacyOnlyAttributeNames),
-        '',
-        '// Attributes that the current or a legacy version defines, leaving out',
-        '// the ones block supports add, such as `align` or `className`. Only these',
-        '// decide the version of a saved block.',
-        renderStringListConstant(
-          'schemaAttributeNames',
-          collectSchemaAttributeNames(block.currentBlockJson, legacyBlockJsons),
-        ),
         '',
         '// The attributes each entry of `deprecated` defines, newest version first.',
         'const versionAttributeNames: readonly (readonly string[])[] = [',
@@ -322,8 +337,9 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
         '// `isEligible` returns true, and it checks the later deprecations against',
         '// the same saved attributes after one has migrated the block. A saved',
         '// block that stores legacy-only attributes therefore selects at most one',
-        '// version: the newest that defines every attribute the block stores. A',
-        '// block that stores a current-only attribute selects none.',
+        '// version: the newest that defines every attribute the block stores.',
+        '// Only the attributes in `schemaAttributeNames` count, and a block that',
+        '// stores a current-only attribute selects none.',
         'function selectLegacyVersion(attributes: Record<string, unknown>): number {',
         '  const savedNames = Object.keys(attributes).filter((name) =>',
         '    schemaAttributeNames.includes(name),',
@@ -379,7 +395,10 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
           : []),
         '',
         '  migrate(attributes: Record<string, unknown>) {',
-        `    return rule${index}.migrate(attributes);`,
+        '    return {',
+        '      ...keepSupportAttributes(attributes),',
+        `      ...rule${index}.migrate(attributes),`,
+        '    };',
         '  },',
         '};',
       ].join('\n'),

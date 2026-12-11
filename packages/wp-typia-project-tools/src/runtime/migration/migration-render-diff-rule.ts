@@ -113,6 +113,7 @@ export function renderMigrationRuleFile({
   const ruleDir = path.dirname(rulePath);
   const typesImport = normalizeImportPath(
     path.relative(ruleDir, path.join(projectDir, block.typesFile)),
+    true,
   );
   const currentManifestImport = normalizeImportPath(
     path.relative(ruleDir, path.join(projectDir, block.manifestFile)),
@@ -196,19 +197,29 @@ export function renderMigrationRuleFile({
     lines.push('};');
   }
   lines.push('');
+  // A type change that comes with a transform suggestion is one item.
+  const manualPaths = new Set(
+    diff.summary.manualItems.map((item) => item.path),
+  );
   const unresolvedItems = [
-    ...diff.summary.manualItems.map(
-      (item) =>
-        `${item.path}: ${item.kind}${item.detail ? ` (${item.detail})` : ''}`,
-    ),
+    ...diff.summary.manualItems.map((item) => {
+      const suggestion = diff.summary.transformSuggestions.find(
+        (candidate) => candidate.currentPath === item.path,
+      );
+      return `${item.path}: ${item.kind}${item.detail ? ` (${item.detail})` : ''}${
+        suggestion ? '; transform suggested' : ''
+      }`;
+    }),
     ...suggestedRenameCandidates.map(
       (candidate) =>
         `${candidate.currentPath}: rename candidate from ${candidate.legacyPath}`,
     ),
-    ...diff.summary.transformSuggestions.map(
-      (suggestion) =>
-        `${suggestion.currentPath}: transform suggested from ${suggestion.legacyPath ?? suggestion.currentPath}`,
-    ),
+    ...diff.summary.transformSuggestions
+      .filter((suggestion) => !manualPaths.has(suggestion.currentPath))
+      .map(
+        (suggestion) =>
+          `${suggestion.currentPath}: transform suggested from ${suggestion.legacyPath ?? suggestion.currentPath}`,
+      ),
   ];
   const quotedUnresolvedItems = unresolvedItems.map((item) =>
     quoteTypeScriptString(item),

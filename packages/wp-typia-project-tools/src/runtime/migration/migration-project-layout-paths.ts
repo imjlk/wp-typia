@@ -388,6 +388,24 @@ export function assertRuleHasNoTodos(
  * @param rulePath Absolute path to the migration rule source file.
  * @returns Parsed unresolved paths, rename mappings, and transform keys.
  */
+const STRING_LITERAL_SOURCE = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"`;
+const OBJECT_KEY_SOURCE = String.raw`${STRING_LITERAL_SOURCE}|[A-Za-z_$][\w$]*`;
+const STRING_LITERAL_PATTERN = new RegExp(STRING_LITERAL_SOURCE, 'g');
+
+function readStringLiteral(literal: string): string {
+  return literal
+    .slice(1, -1)
+    .replace(/\\(.)/g, (_match, character: string) =>
+      character === 'n' ? '\n' : character,
+    );
+}
+
+function readObjectKey(key: string): string {
+  return key.startsWith("'") || key.startsWith('"')
+    ? readStringLiteral(key)
+    : key;
+}
+
 export function readRuleMetadata(rulePath: string): RuleMetadata {
   const source = fs.readFileSync(rulePath, 'utf8');
   const unresolvedBlock = source.match(
@@ -400,21 +418,32 @@ export function readRuleMetadata(rulePath: string): RuleMetadata {
     /export const transforms: TransformMap = \{([\s\S]*?)\};/,
   );
 
+  // Rules are TypeScript, so accept both quote styles and bare object keys.
+  // Commented-out entries start with `//` and do not match.
   const unresolved: string[] = unresolvedBlock
-    ? [...unresolvedBlock[1].matchAll(/"([^"]+)"/g)].map((match) => match[1])
+    ? [...unresolvedBlock[1].matchAll(STRING_LITERAL_PATTERN)].map((match) =>
+        readStringLiteral(match[0]),
+      )
     : [];
   const renameMap: RuleMetadata['renameMap'] = renameMapBlock
-    ? [...renameMapBlock[1].matchAll(/^\s*"([^"]+)":\s*"([^"]+)"/gm)].map(
-        (match) => ({
-          currentPath: match[1],
-          legacyPath: match[2],
-        }),
-      )
+    ? [
+        ...renameMapBlock[1].matchAll(
+          new RegExp(
+            `^\\s*(${OBJECT_KEY_SOURCE})\\s*:\\s*(${STRING_LITERAL_SOURCE})`,
+            'gm',
+          ),
+        ),
+      ].map((match) => ({
+        currentPath: readObjectKey(match[1]),
+        legacyPath: readStringLiteral(match[2]),
+      }))
     : [];
   const transforms: string[] = transformsBlock
-    ? [...transformsBlock[1].matchAll(/^\s*"([^"]+)":\s*\(/gm)].map(
-        (match) => match[1],
-      )
+    ? [
+        ...transformsBlock[1].matchAll(
+          new RegExp(`^\\s*(${OBJECT_KEY_SOURCE})\\s*:\\s*\\(`, 'gm'),
+        ),
+      ].map((match) => readObjectKey(match[1]))
     : [];
 
   return { renameMap, transforms, unresolved };

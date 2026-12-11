@@ -186,6 +186,10 @@ export default defineConfig({
               label: 'Persistence Block Tutorial',
               link: '/tutorials/persistence-block-tutorial/',
             },
+            {
+              label: 'Migration Tutorial',
+              link: '/tutorials/migration-tutorial/',
+            },
           ],
         },
         {
