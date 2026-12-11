@@ -172,13 +172,19 @@ export function sanitizeSaveSnapshotSource(
     /^import\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm,
     '',
   );
+  // Keys and targets are resolved, so relative project paths match too.
+  const snapshotCopies = new Map(
+    Object.entries(paths?.snapshotCopies ?? {}).map(([source, copy]) => [
+      path.resolve(source),
+      path.resolve(copy),
+    ]),
+  );
   const relinked = paths
     ? withoutTypes.replace(
         /(^import\s[^'"]*?from\s+)(['"])(\.{1,2}\/[^'"]+)\2/gm,
         (_match, prefix: string, quote: string, specifier: string) => {
           const sourceTarget = path.resolve(paths.sourceDir, specifier);
-          const target =
-            paths.snapshotCopies?.[sourceTarget] ?? sourceTarget;
+          const target = snapshotCopies.get(sourceTarget) ?? sourceTarget;
           let relative = path
             .relative(paths.snapshotDir, target)
             .split(path.sep)

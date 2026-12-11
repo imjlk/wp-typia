@@ -162,7 +162,7 @@ function readAddedDefaults(
   return expected;
 }
 
-function createRenameFixtureCases(
+export function createRenameFixtureCases(
 	baseAttributes: JsonObject,
 	legacyAttributes: Record<string, ManifestAttribute>,
 	renameCandidates: RenameCandidate[],
@@ -171,25 +171,29 @@ function createRenameFixtureCases(
 		.filter((candidate) => candidate.autoApply)
 		.map((candidate) => {
 			const nextInput = cloneJsonValue(baseAttributes) as JsonObject;
+			const name = `rename:${candidate.legacyPath}->${candidate.currentPath}`;
+			// Array item paths such as `rows[].title` name no single value, so
+			// the case keeps the base input and expects nothing.
+			if (
+				isArrayItemPath(candidate.legacyPath) ||
+				isArrayItemPath(candidate.currentPath)
+			) {
+				return { input: nextInput, name };
+			}
 			const legacyValue = getValueAtPath(nextInput, candidate.legacyPath);
 			deleteValueAtPath(nextInput, candidate.currentPath);
 			// A value that differs from the default shows that the rename moved
-			// it, not that the current default filled it in. Array item paths
-			// such as `rows[].title` name no single value, so they get none.
-			const distinctValue =
-				isArrayItemPath(candidate.legacyPath) ||
-				isArrayItemPath(candidate.currentPath)
-					? undefined
-					: createDistinctFixtureValue(
-							getAttributeByCurrentPath(legacyAttributes, candidate.legacyPath),
-							legacyValue,
-						);
+			// it, not that the current default filled it in.
+			const distinctValue = createDistinctFixtureValue(
+				getAttributeByCurrentPath(legacyAttributes, candidate.legacyPath),
+				legacyValue,
+			);
 			if (distinctValue !== undefined) {
 				setValueAtPath(nextInput, candidate.legacyPath, distinctValue);
 				return {
 					expected: { [candidate.currentPath]: distinctValue },
 					input: nextInput,
-					name: `rename:${candidate.legacyPath}->${candidate.currentPath}`,
+					name,
 				};
 			}
 			if (legacyValue === undefined) {
@@ -198,7 +202,7 @@ function createRenameFixtureCases(
 
 			return {
 				input: nextInput,
-				name: `rename:${candidate.legacyPath}->${candidate.currentPath}`,
+				name,
 			};
 		});
 }

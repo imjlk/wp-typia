@@ -13,7 +13,10 @@ import {
   typecheckMigrationProject,
   writeJson,
 } from './helpers/migration-test-harness.js';
-import { createDistinctFixtureValue } from '../src/runtime/migration/migration-fixtures.js';
+import {
+  createDistinctFixtureValue,
+  createRenameFixtureCases,
+} from '../src/runtime/migration/migration-fixtures.js';
 
 const TIMEOUT_MS = 120_000;
 
@@ -147,6 +150,26 @@ describe('migration value safety', () => {
     },
     { timeout: TIMEOUT_MS },
   );
+
+  test('array item renames keep the base input and expect nothing', () => {
+    const cases = createRenameFixtureCases(
+      { rows: [] },
+      {},
+      [
+        {
+          autoApply: true,
+          currentPath: 'rows[].label',
+          legacyPath: 'rows[].title',
+          reason: 'high-confidence compatible field',
+          score: 0.9,
+        },
+      ],
+    );
+
+    expect(cases).toEqual([
+      { input: { rows: [] }, name: 'rename:rows[].title->rows[].label' },
+    ]);
+  });
 
   test('fixture values respect integer type tags and multipleOf', () => {
     const numberAttribute = (constraints: Record<string, unknown>) =>
