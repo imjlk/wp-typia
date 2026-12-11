@@ -81,6 +81,8 @@ async function buildStandaloneRuntime() {
 
     const buildResult = await Bun.build({
       compile: {
+        // Doctor resolves project dependencies through their package exports.
+        autoloadPackageJson: true,
         outfile,
         target: getStandaloneCompileTarget(standaloneTarget),
       },
