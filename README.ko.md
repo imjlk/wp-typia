@@ -30,6 +30,8 @@ npm run build
 
 ## 기존 프로젝트에 도입하기
 
+이미 `wp-typia` 0.29.4로 마이그레이션 규칙을 만들었다면 `npx wp-typia@0.30.0 migrate upgrade-rules --all --format text`로 수정안을 먼저 확인하세요. 이 명령은 파일을 변경하지 않습니다. 기존 변환 함수와 테스트 입력을 보존하는 방법은 [마이그레이션 가이드](https://imjlk.github.io/wp-typia/guides/migrations/)에 설명돼 있습니다.
+
 `@wordpress/create-block`으로 만든 플러그인이라면 루트에서 먼저 변경 계획을 확인하세요.
 
 ```bash

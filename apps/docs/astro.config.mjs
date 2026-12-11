@@ -172,6 +172,7 @@ export default defineConfig({
               label: 'CLI Reference',
               link: '/reference/cli/',
             },
+            { label: 'MCP Tools', link: '/reference/mcp-tools/' },
             {
               label: 'DataViews Compatibility',
               link: '/reference/dataviews/',

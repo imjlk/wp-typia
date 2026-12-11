@@ -56,13 +56,21 @@ npm run migration:fuzz -- --iterations 25 --seed 1
 
 ## How do I update older rules?
 
-Keep your custom rules, fixtures and frozen snapshots in version control.
-`migrate scaffold` preserves existing rules and fixtures. For a legacy rule
-flagged for an untyped import, compare it with a fresh scaffold in a
-disposable copy. Bring the `parseManifestDocument()` call into your rule and
-keep your custom transformations. Review any changes to fixture inputs and
-expected values before accepting them. `migrate fixtures --force` overwrites
-the selected fixtures.
+Commit your rules, fixtures and frozen snapshots first. For a project
+created with 0.29.4, use CLI 0.30.0 or newer to preview a patch.
 
-See the [migration guide](./migrations.md) for rule examples and the
-[step-by-step tutorial](../tutorials/migration-tutorial.md) for the full release flow.
+```bash
+npx wp-typia@0.30.0 migrate upgrade-rules --all --format text
+```
+
+This command prints suggested imports and extra test cases without changing
+files. Check each expected value against a saved post. Compare custom rules
+that need manual review with a fresh scaffold in a disposable copy. Keep
+your transformations when adding `parseManifestDocument()`.
+
+Follow the [migration guide](./migrations.md) to apply the reviewed changes,
+refresh generated files and run verification. `migrate scaffold` preserves
+existing rules and fixtures. `migrate fixtures --force` overwrites the
+selected fixtures.
+
+See the [step-by-step tutorial](../tutorials/migration-tutorial.md) for the full release flow.

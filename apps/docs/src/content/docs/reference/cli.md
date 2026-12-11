@@ -545,6 +545,17 @@ downstream tooling. `mcp sync` writes to `.wp-typia/mcp` by default, and
 `skills` plus `complete` are first-party CLI surfaces. `completions` remains
 available as a legacy alias for `complete`.
 
+With CLI 0.30.0 or later, an agent can preview a migration in a project
+with a v1 snapshot and a newer schema.
+
+```bash
+wp-typia mcp call --tool migration-plan --from-migration-version v1 --format json
+```
+
+Review `result.includedBlocks` and `result.summaries` before generating
+files. The [MCP tools reference](./mcp-tools.md) covers the read-only plan
+and diff, plus the separate `migration-scaffold` call that writes files.
+
 `skills sync` installs global skills by default. `skills sync --local` writes
 project-local skill files, adds the generated universal skill path
 `.agents/skills/wp-typia/` to the project `.gitignore` when missing, and leaves
