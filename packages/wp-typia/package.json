@@ -1,7 +1,7 @@
 {
   "name": "wp-typia",
   "version": "0.29.4",
-  "description": "Canonical CLI package for wp-typia scaffolding and project workflows",
+  "description": "Build WordPress blocks from TypeScript and generate Gutenberg deprecations, migration rules and tests when attributes change.",
   "packageManager": "bun@1.4.5",
   "type": "module",
   "bin": {
@@ -32,7 +32,15 @@
     "typia",
     "cli",
     "scaffold",
-    "templates"
+    "templates",
+    "wordpress-block",
+    "block-editor",
+    "create-block",
+    "block-json",
+    "block-deprecation",
+    "block-migration",
+    "typescript",
+    "interactivity-api"
   ],
   "author": "imjlk",
   "license": "GPL-2.0-or-later",

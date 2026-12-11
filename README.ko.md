@@ -1,0 +1,47 @@
+# wp-typia
+
+TypeScript 타입 하나로 블록 속성을 정의하고, 버전이 바뀔 때 deprecated·마이그레이션 규칙·테스트까지 자동 생성하는 WordPress 블록 개발 도구입니다.
+
+[WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
+
+## 저장된 글에서 속성 이름 바꾸기
+
+v1에서 `isVisible`을 `false`로 저장한 블록이 있습니다. v2에서 이름을 `show`로 바꿔도 숨김 상태가 유지돼야 합니다. Playground에서 블록을 선택하고 **Visible**을 켰다 꺼 보세요. 왼쪽에는 원래 값이, 오른쪽에는 현재 에디터의 값이 표시됩니다.
+
+![속성 이름을 바꾸고 v1의 false가 v2에서도 유지되는지 확인하는 과정](apps/docs/public/migration-release.gif)
+
+직접 실행하려면 Node.js 24 이상과 npm 10 이상이 필요합니다. 아래 `migration:release` 명령은 `wp-typia` 0.30.0 이상으로 생성한 프로젝트에서 사용할 수 있습니다.
+
+```bash
+npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
+cd my-block
+# src/types.ts, src/edit.tsx, src/save.tsx에서 isVisible을 show로 바꿉니다.
+npm run migration:release -- --migration-version v2
+npm run migration:doctor
+npm run migration:verify
+npm run migration:fuzz -- --iterations 25 --seed 1
+npm run check:code
+npm run build
+```
+
+릴리즈 명령은 v2 스냅샷을 저장하고 이전 버전별 규칙과 테스트 데이터를 만든 뒤 검증합니다. 자동으로 판단하기 어려운 변경은 검토를 요청합니다. 기존 글의 값이 사라진다는 경고가 있으면 `renameMap`과 `transforms`를 확인하세요. 배포 전에는 예전 글을 열어 본문을 수정하고 저장한 뒤 다시 열어 보세요.
+
+마크업과 이름이 그대로인 타입 변경은 에디터에서 자동 변환되지 않을 수 있습니다. 자식 블록의 변환도 에디터에서 직접 확인해야 합니다. 자세한 예시는 [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)을 참고하세요.
+
+## 기존 프로젝트에 도입하기
+
+`@wordpress/create-block`으로 만든 플러그인이라면 루트에서 먼저 변경 계획을 확인하세요.
+
+```bash
+npx wp-typia init
+npx wp-typia init --apply
+npm install
+npm run sync
+npx wp-typia doctor
+```
+
+`src/<slug>/block.json`의 속성을 바탕으로 타입을 만들고 기존 PHP 등록 코드와 편집 컴포넌트를 유지합니다. 이후에는 `types.ts`를 수정하고 `npm run sync`로 생성물을 갱신하세요. 이 경로는 아직 `migrate init`이 자동으로 인식하지 못합니다.
+
+- [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
+- [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)
+- [업그레이드 안내](UPGRADE.md) · [라이선스](LICENSE) · [기여 방법](CONTRIBUTING.md)

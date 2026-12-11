@@ -11,15 +11,62 @@ if you only skim package changelogs.
 
 It does not replace per-package `CHANGELOG.md` files.
 
+## Versioning and breaking changes
+
+The CLI and libraries have independent package versions. During `0.x`,
+patches cover compatible fixes and documentation. Minor releases can add
+features or introduce breaking changes. Review the changeset and this guide
+before crossing a minor version. Keep the CLI and generated project scripts
+on the versions selected for the release.
+
+Treat a removed command or flag, a changed JSON field or exit status, a new
+runtime floor, or an incompatible generated file format as a breaking change.
+In the same PR, add a Sampo changeset and an `UPGRADE.md` entry with the
+affected packages and versions, the old and new behavior, the steps to
+upgrade, a check to run and a way to recover custom files. Include a
+regression test using an existing project.
+
+Before declaring CLI 1.0, require documented and tested contracts for public
+commands, flags, diagnostics, JSON output and exit statuses. Document which
+generated files developers own and how to upgrade manifests, snapshots,
+rules and fixtures. Exercise upgrades from the previous supported release
+in a fresh project and on saved posts in WordPress. From 1.0 onward, use
+[Semantic Versioning](https://semver.org/) for each package's public API.
+A breaking change then requires a major version.
+
 ## Recent upgrade checkpoints
+
+### CLI 0.30 and the migration release shortcut
+
+Check `package.json` before following the new migration tutorial. Projects
+created with 0.29.4 can still invoke that CLI through pinned `migration:*`
+scripts even after you update a global installation.
+
+1. Commit or back up your current rules, fixtures, snapshots and lockfile.
+2. Generate a clean project with the same template and `--with-migration-ui`
+   using the released CLI version you intend to adopt. Compare its package
+   scripts, runtime dependencies and migration helpers with yours. Update the
+   CLI pins together and include `migration:release`. Keep the historical
+   saves and any custom rules.
+3. Install the dependencies, run `migration:doctor` and review reported
+   differences before changing your current types. Use `migrate scaffold
+--all` to refresh generated registrations when needed. It preserves
+   existing rules and fixtures.
+4. Run `migration:verify`, seeded `migration:fuzz`, `check:code` and `build`.
+   Open a saved post, edit the body, save and reopen it. If a custom transform
+   loses data, restore the backed-up files and lockfile before retrying.
+
+A schema label such as `v2` belongs to the block's history. Pick the next
+unused label for your block, independently of the CLI package version.
 
 ### WordPress 7.2 scaffold target and Interactivity API migration
 
 New scaffolds write `Tested up to: 7.2`. Use `--wp-version` with `6.9`, `7.0`,
 or `7.1` to select an earlier target. The `Requires at least` header follows
 the minimum WordPress version of the selected features. The scheduled test matrix
-exercises the example plugins on the stable release and 7.2 RC3.
-[WordPress 7.2 RC3](https://wordpress.org/news/2026/11/wordpress-7-2-release-candidate-3/)
+exercises the example plugins on the stable release and 7.1.5.
+See the [compatibility matrix](https://imjlk.github.io/wp-typia/reference/compatibility/)
+for separate scaffold targets and test coverage.
 
 Earlier persistence and compound scaffolds may emit `data-wp-run--mounted` in
 PHP render templates and their attribute allowlists. Use `data-wp-run` for a
