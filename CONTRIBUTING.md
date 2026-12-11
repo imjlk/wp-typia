@@ -41,7 +41,7 @@ bun run ci:local
 bun run examples:lint
 bun run examples:wp-env:start:test
 bun run examples:test:e2e
-bun run examples:wp-env:stop
+bun run examples:wp-env:stop:test
 bun run test:coverage
 ```
 
@@ -131,6 +131,25 @@ CI adds `--php-version 8.0` to that command. The option is strict: it requires
 the matching PHP major/minor runtime and runs `php -l` over every generated PHP
 file instead of silently skipping syntax compatibility checks.
 
+### Test a migration in the editor
+
+Start with Docker running and port 8889 free. Build the plugins before
+starting wp-env so it picks up the generated `.wp-env.test.override.json`.
+The fixture builder replaces its projects under `.e2e/` and the override.
+
+```bash
+bun run build
+node scripts/build-migration-e2e-fixture.mjs
+bun run examples:wp-env:start:test
+WP_TYPIA_REQUIRE_MIGRATION_FIXTURE=1 bunx playwright test tests/e2e/migration-deprecations.spec.ts
+bun run examples:wp-env:stop:test
+```
+
+The flag fails the suite if a fixture is missing. Both PR CI and the scheduled
+WordPress matrix set it. The editor tests cover saved HTML, a comment-only
+dynamic block and a parent with inner blocks. They edit and save each draft,
+read the stored post content and reopen it.
+
 ## Documentation
 
 ```bash
@@ -200,6 +219,20 @@ GitHub release automation is split into two workflows:
 6. `.github/workflows/create-release.yml` dispatches `.github/workflows/release-standalone-assets.yml` for the new release tag so standalone archives are attached to the GitHub Release
 
 `workflow_dispatch` remains available as a manual fallback if package publishing or standalone asset generation needs to be rerun.
+
+### Check a published migration
+
+Once the CLI and its dependencies are available on npm, run this from the
+release checkout with the exact published CLI version, for example
+
+```bash
+node scripts/smoke-published-migration.mjs 0.30.0
+```
+
+The smoke uses your configured npm registry in an empty temporary directory.
+It checks that the scaffold pins the requested CLI, adds a field, releases v2
+and runs doctor, verify, seeded fuzz, `check:code` and the production build.
+It does not publish packages or replace dependencies with workspace paths.
 
 ### First release of a new npm package
 

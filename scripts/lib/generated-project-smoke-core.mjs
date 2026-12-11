@@ -163,14 +163,8 @@ export function refreshCurrentMigrationSnapshot(projectDir, runtime) {
 	});
 }
 
-/**
- * Release a second schema version of a single-block project and run the
- * migration commands against it, as a maintainer would: add an attribute,
- * sync, snapshot the new version, scaffold the edge from the first version,
- * then doctor, verify and fuzz. The caller builds and checks the project
- * afterwards, which type-checks and lints the generated migration code.
- */
-export function runMigrationReleaseScenario(projectDir, runtime, packageManager) {
+/** Make the same v2 edit in the workspace and published CLI smoke tests. */
+export function addMigrationReleaseAttribute(projectDir) {
 	const typesPath = path.join(projectDir, "src", "types.ts");
 	if (!fs.existsSync(typesPath)) {
 		throw new Error(
@@ -193,13 +187,16 @@ export function runMigrationReleaseScenario(projectDir, runtime, packageManager)
 		),
 		"utf8",
 	);
+}
 
+/** Use the local CLI until the version pinned by the scripts is on npm. */
+export function runMigrationReleaseScenario(projectDir, runtime, packageManager) {
+	addMigrationReleaseAttribute(projectDir);
 	const [syncCommand, syncArgs] = getRunScriptCommand(packageManager, "sync");
 	run(syncCommand, syncArgs, { cwd: projectDir });
 
 	for (const args of [
-		["migrate", "snapshot", "--migration-version", "v2"],
-		["migrate", "scaffold", "--from-migration-version", "v1"],
+		["migrate", "release", "--migration-version", "v2"],
 		["migrate", "doctor", "--all"],
 		["migrate", "verify", "--all"],
 		["migrate", "fuzz", "--all"],

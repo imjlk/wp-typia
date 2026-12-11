@@ -106,6 +106,9 @@ jobs:
         with:
           name: matrix-build
 
+      - name: Build migration e2e fixture
+        run: node scripts/build-migration-e2e-fixture.mjs
+
       - name: Cache wp-env home
         uses: actions/cache@v6
         with:
@@ -150,6 +153,8 @@ jobs:
 
       - name: Run example E2E tests
         run: bun run examples:test:e2e:ci
+        env:
+          WP_TYPIA_REQUIRE_MIGRATION_FIXTURE: '1'
 
       - name: Stop WordPress
         if: always()

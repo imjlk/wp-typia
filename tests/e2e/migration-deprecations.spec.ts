@@ -7,10 +7,12 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
  *
  * - `migration-fixture`: v2 renames `isVisible` to `show` and `schemaVersion`
  *   to `schemaRevision`.
+ * - `migration-dynamic`: v2 renames `isVisible` to `show` without saving HTML.
  * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
  *   migrates the item blocks inside it.
  */
 const BLOCK_NAME = 'wp-typia-e2e/migration-fixture';
+const DYNAMIC_NAME = 'wp-typia-e2e/migration-dynamic';
 const COMPOUND_NAME = 'wp-typia-e2e/migration-compound';
 const COMPOUND_ITEM_NAME = 'wp-typia-e2e/migration-compound-item';
 
@@ -82,7 +84,13 @@ async function openSavedContent(
     return post.id as number;
   }, content);
   await wpPage.openPostEditor(postId);
+  return readEditorBlock(wpPage, blockName);
+}
 
+function readEditorBlock(
+  wpPage: WordPressPage,
+  blockName: string,
+): Promise<ParsedBlock> {
   return wpPage.page.evaluate((blockName) => {
     const { blocks, data } = (window as any).wp;
     const block = data
@@ -101,6 +109,35 @@ async function openSavedContent(
   }, blockName);
 }
 
+/** Check the bytes WordPress persisted as well as what a second parse sees. */
+async function saveAndReopen(wpPage: WordPressPage, blockName: string) {
+  const postId = await wpPage.getCurrentPostId();
+  // Loading a deprecation alone does not mark the post content as edited.
+  // Make a real content edit without changing the migrated block's values.
+  await wpPage.page.evaluate(() => {
+    const { blocks, data } = (window as any).wp;
+    data.dispatch('core/block-editor').insertBlocks(
+      [
+        blocks.createBlock('core/paragraph', {
+          content: 'Updated introduction',
+        }),
+      ],
+      0,
+    );
+  });
+  await wpPage.savePost();
+  const saved = await wpPage.page.evaluate(async (id) => {
+    const post = await (window as any).wp.apiFetch({
+      path: `/wp/v2/posts/${id}?context=edit`,
+    });
+    return post.content.raw as string;
+  }, postId);
+  await wpPage.openPostEditor(postId);
+  const block = await readEditorBlock(wpPage, blockName);
+  expect(block.isValid).toBe(true);
+  return { block, saved };
+}
+
 test.describe('generated block deprecations', () => {
   test.describe.configure({ mode: 'serial' });
 
@@ -115,7 +152,7 @@ test.describe('generated block deprecations', () => {
         blockNames.every((blockName) =>
           Boolean((window as any).wp.blocks.getBlockType(blockName)),
         ),
-      [BLOCK_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
+      [BLOCK_NAME, DYNAMIC_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
     );
     const hint =
       'Run `node scripts/build-migration-e2e-fixture.mjs` before starting wp-env.';
@@ -134,19 +171,47 @@ test.describe('generated block deprecations', () => {
     const content = await renderSavedBlock(
       wpPage,
       'legacy',
-      { content: 'Hidden text', isVisible: false },
-      { content: 'Hidden text', isVisible: false },
+      { align: 'wide', content: 'Hidden text', isVisible: false },
+      { align: 'wide', content: 'Hidden text', isVisible: false },
     );
+    expect(content).toContain('alignwide');
 
     const block = await openSavedContent(wpPage, content);
 
     expect(block.isValid).toBe(true);
     expect(block.attributes).toMatchObject({
+      align: 'wide',
       content: 'Hidden text',
       show: false,
     });
     expect(block.attributes).not.toHaveProperty('isVisible');
     expect(block.serialized).toContain('"show":false');
+    const { saved, block: reopened } = await saveAndReopen(wpPage, BLOCK_NAME);
+    expect(saved).toContain('alignwide');
+    expect(saved).toContain('"show":false');
+    expect(saved).not.toContain('isVisible');
+    expect(reopened.attributes).toMatchObject({ align: 'wide', show: false });
+  });
+
+  test('a comment-only dynamic block migrates and renders with its saved value', async () => {
+    // Both saves return null. A non-default value must survive isEligible,
+    // the editor save and PHP rendering without any legacy HTML to inspect.
+    const content = `<!-- wp:${DYNAMIC_NAME} {"content":"Server text","isVisible":false,"lock":{"move":true}} /-->`;
+    const block = await openSavedContent(wpPage, content, DYNAMIC_NAME);
+    const expected = { content: 'Server text', lock: { move: true }, show: false };
+    expect(block.isValid).toBe(true);
+    expect(block.attributes).toMatchObject(expected);
+    expect(block.attributes).not.toHaveProperty('isVisible');
+
+    const { saved, block: reopened } = await saveAndReopen(wpPage, DYNAMIC_NAME);
+    expect(saved).toContain('"show":false');
+    expect(saved).not.toContain('isVisible');
+    expect(saved.trim()).toMatch(/\/-->$/);
+    expect(reopened.attributes).toMatchObject(expected);
+    const preview = await wpPage.previewPost();
+    await expect(
+      preview.locator('.wp-block-wp-typia-e2e-migration-dynamic'),
+    ).toHaveText('Hidden: Server text');
   });
 
   test('a block with valid markup migrates through isEligible', async () => {
@@ -226,5 +291,12 @@ test.describe('generated block deprecations', () => {
       'Plain: Second',
     ]);
     expect(block.serialized).toContain('Plain: First');
+    const { saved, block: reopened } = await saveAndReopen(wpPage, COMPOUND_NAME);
+    expect(saved).toContain('"dividers":false');
+    expect(saved).not.toContain('showDividers');
+    expect(reopened.innerBlocks.map((inner) => inner.attributes.title)).toEqual([
+      'Plain: First',
+      'Plain: Second',
+    ]);
   });
 });
