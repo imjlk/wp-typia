@@ -4,8 +4,14 @@ import { parseAlternateRenderTargets } from '../add/alternate-render-targets.js'
 import { parseCompoundInnerBlocksPreset } from '../add/compound-inner-blocks.js';
 import { assertBuiltInTemplateVariantAllowed } from '../cli/cli-validation.js';
 import {
+  CLI_DIAGNOSTIC_CODES,
+  createCliDiagnosticCodeError,
+} from '../cli/cli-diagnostics.js';
+import {
   OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE,
   isBuiltInTemplateId,
+  supportsMigrationUi,
+  type BuiltInTemplateId,
 } from './template-registry.js';
 
 /**
@@ -160,6 +166,19 @@ function templateSupportsAlternateRenderTargets(options: {
   });
 }
 
+/** Reject unsupported combinations before prompting or emitting any files. */
+export function assertBuiltInMigrationUiAllowed(
+  templateId: BuiltInTemplateId,
+  withMigrationUi?: boolean,
+): void {
+  if (withMigrationUi && !supportsMigrationUi(templateId)) {
+    throw createCliDiagnosticCodeError(
+      CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+      'Remove `--with-migration-ui` from `--template query-loop`. A `core/query` variation has no block schema to migrate. Use `--template basic` for a custom block with migrations.',
+    );
+  }
+}
+
 /**
  * Validate create flags that depend on the selected template capability set.
  *
@@ -173,6 +192,7 @@ export function validateCreateFlagContract(options: {
   persistencePolicy?: string;
   templateId: string;
   variant?: string;
+  withMigrationUi?: boolean;
 }) {
   const {
 		alternateRenderTargets,
@@ -220,6 +240,7 @@ export function validateCreateFlagContract(options: {
   parseCompoundInnerBlocksPreset(innerBlocksPreset);
 
   if (isBuiltInTemplateId(templateId)) {
+    assertBuiltInMigrationUiAllowed(templateId, options.withMigrationUi);
     assertBuiltInTemplateVariantAllowed({
       templateId,
       variant,

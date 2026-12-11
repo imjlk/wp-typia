@@ -934,6 +934,47 @@ test('runScaffoldFlow carries query-loop post type overrides into the generated 
   );
 });
 
+test('query-loop rejects migration UI before writing files, including dry runs', () => {
+  for (const dryRun of [false, true]) {
+    const targetDir = path.join(tempRoot, `query-loop-with-migrations-${dryRun}`);
+    const { error } = readStructuredCliFailure('node', [
+      entryPath,
+      'create',
+      targetDir,
+      '--template',
+      'query-loop',
+      '--with-migration-ui',
+      '--yes',
+      '--no-install',
+      '--format',
+      'json',
+      ...(dryRun ? ['--dry-run'] : []),
+    ]);
+    expect(error.code).toBe(CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT);
+    expect(error.message).toContain('--with-migration-ui');
+    expect(error.message).toContain('core/query');
+    expect(fs.existsSync(targetDir)).toBe(false);
+  }
+});
+
+test('interactive query-loop creation skips the migration UI prompt', async () => {
+  const flow = await runScaffoldFlow({
+    cwd: tempRoot,
+    isInteractive: true,
+    noInstall: true,
+    packageManager: 'npm',
+    projectInput: 'query-loop-prompt',
+    promptText: async (_message, defaultValue) => defaultValue,
+    selectTemplate: async () => 'query-loop',
+    selectWithMigrationUi: async () => {
+      throw new Error('Unexpected migration UI prompt');
+    },
+  });
+  expect(flow.result.templateId).toBe('query-loop');
+  expect(fs.existsSync(path.join(flow.projectDir, 'src', 'index.ts'))).toBe(true);
+  expect(fs.existsSync(path.join(flow.projectDir, 'src', 'migrations'))).toBe(false);
+});
+
 test('runScaffoldFlow warns when query-loop-only flags are passed to other templates', async () => {
   const flow = await runScaffoldFlow({
     cwd: tempRoot,
@@ -1224,7 +1265,7 @@ test('runScaffoldFlow keeps multi-layer external packages fail-fast outside inte
   );
 });
 
-test('formatHelpText keeps migration UI flags out of external template usage', () => {
+test('formatHelpText omits migration UI for query-loop and external templates', () => {
   const helpText = formatHelpText();
   const usageLines = helpText
     .split('\n')
@@ -1235,7 +1276,12 @@ test('formatHelpText keeps migration UI flags out of external template usage', (
   const externalPackageLine = usageLines.find((line) =>
     line.includes('<npm-package>'),
   );
+  const queryLoopLine = usageLines.find((line) =>
+    line.includes('--template query-loop'),
+  );
 
+  expect(queryLoopLine).toBeDefined();
+  expect(queryLoopLine).not.toContain('--with-migration-ui');
   expect(externalPathLine).toBeDefined();
   expect(externalPathLine).not.toContain('--with-migration-ui');
   expect(externalPathLine).not.toContain('--external-layer-source');

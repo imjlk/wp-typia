@@ -2,6 +2,12 @@
 
 Programmatic project orchestration package for `wp-typia`.
 
+Use `withMigrationUi: true` with `basic`, `interactivity`, `persistence` or
+`compound` blocks, or the official workspace template. The `query-loop`
+template registers a variation of `core/query` and has no attribute schema of
+its own. Both `scaffoldProject` and `BlockGeneratorService.validate` reject
+that combination before writing project files.
+
 Package roles:
 
 - `wp-typia` owns the CLI, help, completions, skills, MCP, and bin entry.

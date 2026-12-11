@@ -7,6 +7,7 @@ import {
   isBuiltInTemplateId,
   listTemplates,
   normalizeTemplateLookupId,
+  supportsMigrationUi,
 } from './template-registry.js';
 import type { TemplateDefinition } from './template-registry.js';
 
@@ -197,22 +198,24 @@ function getTemplateBestForHint(template: TemplateDefinition): string {
 }
 
 function getTemplateCapabilityHints(template: TemplateDefinition): string[] {
+  const hints: string[] = [];
   if (template.id === 'persistence' || template.id === 'compound') {
-    return [
+    hints.push(
       '--alternate-render-targets',
       '--data-storage',
       '--persistence-policy',
-      'external layers',
-    ];
+    );
   }
   if (template.id === 'query-loop') {
-    return ['--query-post-type', 'external layers'];
+    hints.push('--query-post-type');
   }
   if (isBuiltInTemplateId(template.id)) {
-    return ['external layers'];
+    hints.push('external layers');
   }
-
-  return [];
+  if (supportsMigrationUi(template.id)) {
+    hints.push('--with-migration-ui');
+  }
+  return hints;
 }
 
 function getTemplateSpecialNotes(template: TemplateDefinition): string[] {

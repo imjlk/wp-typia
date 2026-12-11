@@ -87,6 +87,18 @@ describe('BlockGeneratorService', () => {
 		},
 	);
 
+	test('validate rejects migration UI for a Query Loop variation before rendering', async () => {
+		const service = new BlockGeneratorService();
+		const plan = await service.plan({
+			answers: buildAnswers('query-loop'),
+			packageManager: 'npm',
+			projectDir: path.join(tempRoot, 'query-loop-migration'),
+			templateId: 'query-loop',
+			withMigrationUi: true,
+		});
+		await expect(service.validate({ plan })).rejects.toThrow('core/query');
+	});
+
 	test('validate preserves built-in behavior for unsupported variants', async () => {
 		const service = new BlockGeneratorService();
 		const plan = await service.plan({
