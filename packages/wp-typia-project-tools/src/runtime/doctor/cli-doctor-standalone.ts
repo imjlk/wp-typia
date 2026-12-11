@@ -41,10 +41,9 @@ import {
 } from '../shared/ttsc-lint-config.js';
 import { hasCurrentTtscLintCompatFile } from '../cli/cli-init-templates.js';
 import {
-  findAdoptedCreateBlockTargets,
+  isAdoptedCreateBlockProject,
   readCreateBlockSyncConfigs,
 } from './cli-doctor-create-block.js';
-import type { RetrofitInitBlockTarget } from '../cli/cli-init-types.js';
 import {
   createDoctorCheck,
   createDoctorScopeCheck,
@@ -280,7 +279,7 @@ type StandaloneMetadataCoreModule = Pick<
 
 /** A safely detected type-derived standalone wp-typia block project. */
 export interface StandaloneScaffoldProject {
-  createBlockTargets?: RetrofitInitBlockTarget[];
+  adoptedCreateBlock?: boolean;
   packageJson: StandalonePackageJson;
   packageName: string;
   projectDir: string;
@@ -392,13 +391,13 @@ export function tryResolveStandaloneScaffoldProject(
         packageJsonPath,
         { context: 'standalone scaffold package manifest' },
       );
-      const createBlockTargets = findAdoptedCreateBlockTargets(
+      const adoptedCreateBlock = isAdoptedCreateBlockProject(
         currentDir,
         packageJson,
       );
-      if (createBlockTargets || isStandaloneScaffoldCandidate(currentDir, packageJson)) {
+      if (adoptedCreateBlock || isStandaloneScaffoldCandidate(currentDir, packageJson)) {
         return {
-          ...(createBlockTargets ? { createBlockTargets } : {}),
+          ...(adoptedCreateBlock ? { adoptedCreateBlock } : {}),
           packageJson,
           packageName:
             typeof packageJson.name === 'string' &&
@@ -3838,7 +3837,7 @@ function getDependenciesCheck(
   ];
   const missingPackages = requiredInstalledPackages
     .filter(({ packageName }) =>
-      !project.createBlockTargets ||
+      !project.adoptedCreateBlock ||
       !packageName.startsWith('@wordpress/') ||
       getDeclaredDependency(project.packageJson, packageName) !== undefined,
     )
@@ -3857,7 +3856,7 @@ function getDependenciesCheck(
   );
 
   return createDoctorCheck(
-    project.createBlockTargets
+    project.adoptedCreateBlock
       ? 'Create Block dependencies'
       : 'Standalone dependencies',
     missingPackages.length === 0 ? 'pass' : 'fail',
@@ -4052,7 +4051,6 @@ async function getGeneratedArtifactsCheck(
 
 async function getAdoptedCreateBlockChecks(
   project: StandaloneScaffoldProject,
-  targets: RetrofitInitBlockTarget[],
 ): Promise<DoctorCheck[]> {
   const dependencies = getDependenciesCheck(project, false, false);
   const checks = [
@@ -4064,7 +4062,7 @@ async function getAdoptedCreateBlockChecks(
   ];
   let configs;
   try {
-    configs = await readCreateBlockSyncConfigs(project.projectDir, project.packageJson, targets);
+    configs = await readCreateBlockSyncConfigs(project.projectDir, project.packageJson);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     checks.push(
@@ -4099,8 +4097,8 @@ async function getAdoptedCreateBlockChecks(
 export async function getStandaloneScaffoldDoctorChecks(
   project: StandaloneScaffoldProject,
 ): Promise<DoctorCheck[]> {
-  if (project.createBlockTargets) {
-    return getAdoptedCreateBlockChecks(project, project.createBlockTargets);
+  if (project.adoptedCreateBlock) {
+    return getAdoptedCreateBlockChecks(project);
   }
   const parsedConfig = parseStandaloneSyncConfig(project);
   const requiresRest = standaloneProjectRequiresRest(

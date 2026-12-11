@@ -499,6 +499,16 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
           status: 'fail',
         }),
       );
+      fs.renameSync(blockJsonPath, `${blockJsonPath}.bak`);
+      const missing = await getWorkspaceDoctorChecks(blockDir);
+      expect(missing[0]?.detail).toContain('create-block');
+      expect(missing).toContainEqual(
+        expect.objectContaining({
+          code: STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+          detail: expect.stringContaining('src/blocks/block.json'),
+          status: 'fail',
+        }),
+      );
     });
 
     test('stops before writing files when sync cannot keep an attribute', async () => {
@@ -580,6 +590,9 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       }
       const config = path.join(projectDir, 'scripts', 'block-config.ts');
       fs.appendFileSync(config, '\nthrow new Error("Do not execute block-config");\n');
+      // Shared source files do not make a nested block a standalone scaffold.
+      fs.writeFileSync(path.join(projectDir, 'src/types.ts'), 'export type Shared = string;\n');
+      fs.writeFileSync(path.join(projectDir, 'src/save.tsx'), 'export const shared = true;\n');
       const checks = await getWorkspaceDoctorChecks(blockDir);
       expect(checks[0]?.detail).toContain('create-block');
       expect(checks.filter((row) => row.status !== 'pass')).toEqual([]);
@@ -597,6 +610,20 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(drift[0]?.detail).toContain('npm run sync');
       expect(fs.readFileSync(metadata, 'utf8')).toBe(original);
     }, 60_000);
+
+    test('keeps an adopted block in scope after its entry file disappears', async () => {
+      const projectDir = copyFixture(createBlockJavaScriptProjectFixturePath, 'doctor-lost-index');
+      const entry = path.join(projectDir, 'src/javascript-block/index.js');
+      await applyInitPlan(projectDir, { packageManager: 'npm' });
+      fs.renameSync(entry, `${entry}.bak`);
+      const checks = await getWorkspaceDoctorChecks(projectDir);
+      expect(checks[0]?.detail).toContain('create-block');
+      const layout = checks.find((row) => row.code === STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT);
+      expect(layout?.status).toBe('fail');
+      expect(layout?.detail).toContain('src/javascript-block');
+      expect(layout?.detail).toContain('index');
+      expect(checks.some((row) => row.code === STANDALONE_DOCTOR_CODES.BOOTSTRAP)).toBe(false);
+    });
 
     test('rejects an inventory that points outside the adopted block', async () => {
       const projectDir = copyFixture(createBlockJavaScriptProjectFixturePath, 'doctor-layout');

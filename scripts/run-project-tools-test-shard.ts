@@ -15,6 +15,7 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'scaffold-persistence.test.ts',
     'template-source.test.ts',
     'init-command.test.ts',
+    'create-block-compatibility.test.ts',
     'package-versions.test.ts',
     'cli-entry.test.ts',
     'cli-prompt.test.ts',

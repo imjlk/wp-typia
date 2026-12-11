@@ -3,29 +3,44 @@ import path from 'node:path';
 
 import type { SyncBlockMetadataOptions } from '@wp-typia/block-runtime/metadata-core';
 import { discoverCreateBlockProjectLayout } from '../cli/cli-init-create-block.js';
-import type { RetrofitInitBlockTarget } from '../cli/cli-init-types.js';
 import type { GeneratedPackageJson } from '../shared/package-json-types.js';
-import { readWorkspaceInventoryAsync } from '../workspace/workspace-inventory.js';
+import {
+  readWorkspaceInventory,
+  readWorkspaceInventoryAsync,
+} from '../workspace/workspace-inventory.js';
 
 const blockConfig = 'scripts/block-config.ts';
 
 /** Only claim a create-block layout once it has a wp-typia retrofit surface. */
-export function findAdoptedCreateBlockTargets(
+export function isAdoptedCreateBlockProject(
   projectDir: string,
   packageJson: GeneratedPackageJson,
-): RetrofitInitBlockTarget[] | undefined {
+): boolean {
+  const hasInventory = fs.existsSync(path.join(projectDir, blockConfig));
   if (
     packageJson.wpTypia ||
     !(packageJson.devDependencies?.['@wp-typia/block-runtime'] ??
       packageJson.dependencies?.['@wp-typia/block-runtime']) ||
-    (!fs.existsSync(path.join(projectDir, blockConfig)) &&
-      !fs.existsSync(path.join(projectDir, 'scripts/sync-types-to-block-json.ts'))) ||
-    fs.existsSync(path.join(projectDir, 'src/types.ts')) ||
-    fs.existsSync(path.join(projectDir, 'src/save.tsx'))
+    (!hasInventory &&
+      !fs.existsSync(path.join(projectDir, 'scripts/sync-types-to-block-json.ts')))
   ) {
-    return undefined;
+    return false;
   }
-  return discoverCreateBlockProjectLayout(projectDir)?.blockTargets;
+  // Scope resolution is synchronous. A declared src/<slug>/ block still
+  // belongs to this project when its metadata or entry point disappears.
+  if (hasInventory) {
+    try {
+      const { blocks } = readWorkspaceInventory(projectDir);
+      if (blocks.some((block) =>
+        /^src\/[^/]+\/types\.ts$/u.test(block.typesFile),
+      )) {
+        return true;
+      }
+    } catch {
+      // An intact source tree can still identify a broken inventory below.
+    }
+  }
+  return discoverCreateBlockProjectLayout(projectDir) !== null;
 }
 
 /**
@@ -35,7 +50,6 @@ export function findAdoptedCreateBlockTargets(
 export async function readCreateBlockSyncConfigs(
   projectDir: string,
   packageJson: GeneratedPackageJson,
-  targets: RetrofitInitBlockTarget[],
 ): Promise<Array<{ blockName: string; options: SyncBlockMetadataOptions }>> {
   for (const [name, helper] of [
     ['sync', 'scripts/sync-project.ts'],
@@ -46,6 +60,16 @@ export async function readCreateBlockSyncConfigs(
     }
   }
   const { blocks } = await readWorkspaceInventoryAsync(projectDir);
+  const targets = discoverCreateBlockProjectLayout(projectDir)?.blockTargets ?? [];
+  const missing = blocks.find(
+    (entry) => !targets.some((target) => target.typesFile === entry.typesFile),
+  );
+  if (missing) {
+    const dir = path.posix.dirname(missing.typesFile);
+    throw new Error(
+      `Expected ${dir}/block.json and an index entry in ${dir}/ for ${missing.slug} declared in ${blockConfig}.`,
+    );
+  }
   if (blocks.length !== targets.length) {
     throw new Error(
       `Expected ${targets.length} block(s) in ${blockConfig}, found ${blocks.length}.`,
