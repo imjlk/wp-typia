@@ -133,6 +133,40 @@ function readPath(value: unknown, path: string): unknown {
   return current;
 }
 
+// Compares JSON values: object keys in any order, array items in order.
+function isSameJsonValue(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => isSameJsonValue(item, right[index]))
+    );
+  }
+  if (
+    left === null ||
+    right === null ||
+    typeof left !== 'object' ||
+    typeof right !== 'object'
+  ) {
+    return false;
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const keys = Object.keys(leftRecord);
+  return (
+    keys.length === Object.keys(rightRecord).length &&
+    keys.every(
+      (key) =>
+        Object.prototype.hasOwnProperty.call(rightRecord, key) &&
+        isSameJsonValue(leftRecord[key], rightRecord[key]),
+    )
+  );
+}
+
 // A fixture case may list values the migrated attributes must hold, keyed by
 // attribute path. Paths that are not listed are not compared.
 function assertExpectedValues(
@@ -146,7 +180,7 @@ function assertExpectedValues(
   }
   for (const [path, value] of Object.entries(expected)) {
     const actual = readPath(migrated, path);
-    if (JSON.stringify(actual) !== JSON.stringify(value)) {
+    if (!isSameJsonValue(actual, value)) {
       throw new Error(
         'Migrated fixture for ' +
           fromVersion +

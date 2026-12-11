@@ -533,6 +533,12 @@ export function snapshotProjectVersion(
       sanitizeSaveSnapshotSource(
         fs.readFileSync(path.join(projectDir, block.saveFile), 'utf8'),
         {
+          snapshotCopies: {
+            [path.join(projectDir, block.blockJsonFile)]:
+              getSnapshotBlockJsonPath(projectDir, block, migrationVersion),
+            [path.join(projectDir, block.manifestFile)]:
+              getSnapshotManifestPath(projectDir, block, migrationVersion),
+          },
           snapshotDir: snapshotRoot,
           sourceDir: path.dirname(path.join(projectDir, block.saveFile)),
         },

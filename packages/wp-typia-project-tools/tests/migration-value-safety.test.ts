@@ -13,6 +13,7 @@ import {
   typecheckMigrationProject,
   writeJson,
 } from './helpers/migration-test-harness.js';
+import { createDistinctFixtureValue } from '../src/runtime/migration/migration-fixtures.js';
 
 const TIMEOUT_MS = 120_000;
 
@@ -124,9 +125,56 @@ describe('migration value safety', () => {
         cwd: projectDir,
       });
       expect(output).toContain('Migration verification passed');
+
+      // An expected object matches whatever order its keys are in.
+      const { title, ...otherSettings } = renameCase.input.settings;
+      const migratedSettings: Record<string, unknown> = {
+        ...otherSettings,
+        label: title,
+      };
+      renameCase.expected = {
+        settings: Object.fromEntries(Object.entries(migratedSettings).reverse()),
+      };
+      fs.writeFileSync(
+        path.join(projectDir, 'src', 'migrations', 'fixtures', 'v1-to-v3.json'),
+        JSON.stringify(fixture, null, '\t'),
+      );
+      expect(
+        runCli('node', [entryPath, 'migrate', 'verify', '--all'], {
+          cwd: projectDir,
+        }),
+      ).toContain('Migration verification passed');
     },
     { timeout: TIMEOUT_MS },
   );
+
+  test('fixture values respect integer type tags and multipleOf', () => {
+    const numberAttribute = (constraints: Record<string, unknown>) =>
+      ({
+        ts: { kind: 'number' },
+        typia: { constraints },
+        wp: {},
+      }) as unknown as Parameters<typeof createDistinctFixtureValue>[0];
+
+    expect(
+      createDistinctFixtureValue(
+        numberAttribute({ typeTag: 'uint32' }),
+        4294967295,
+      ),
+    ).toBe(4294967294);
+    expect(
+      createDistinctFixtureValue(numberAttribute({ typeTag: 'uint32' }), 0),
+    ).toBe(1);
+    expect(
+      createDistinctFixtureValue(numberAttribute({ multipleOf: 5 }), 10),
+    ).toBe(15);
+    expect(
+      createDistinctFixtureValue(
+        numberAttribute({ maximum: 10, minimum: 10 }),
+        10,
+      ),
+    ).toBeUndefined();
+  });
 
   test(
     'diff and doctor warn about values a removal drops',

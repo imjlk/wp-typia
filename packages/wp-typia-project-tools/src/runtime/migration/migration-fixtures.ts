@@ -144,7 +144,11 @@ function readAddedDefaults(
       .map((candidate) => candidate.currentPath),
   );
   for (const item of diff.summary.autoItems) {
-    if (item.kind !== 'add-default' || suggestedRenameTargets.has(item.path)) {
+    if (
+      item.kind !== 'add-default' ||
+      suggestedRenameTargets.has(item.path) ||
+      isArrayItemPath(item.path)
+    ) {
       continue;
     }
     const attribute = getAttributeByCurrentPath(targetAttributes, item.path);
@@ -170,11 +174,16 @@ function createRenameFixtureCases(
 			const legacyValue = getValueAtPath(nextInput, candidate.legacyPath);
 			deleteValueAtPath(nextInput, candidate.currentPath);
 			// A value that differs from the default shows that the rename moved
-			// it, not that the current default filled it in.
-			const distinctValue = createDistinctFixtureValue(
-				getAttributeByCurrentPath(legacyAttributes, candidate.legacyPath),
-				legacyValue,
-			);
+			// it, not that the current default filled it in. Array item paths
+			// such as `rows[].title` name no single value, so they get none.
+			const distinctValue =
+				isArrayItemPath(candidate.legacyPath) ||
+				isArrayItemPath(candidate.currentPath)
+					? undefined
+					: createDistinctFixtureValue(
+							getAttributeByCurrentPath(legacyAttributes, candidate.legacyPath),
+							legacyValue,
+						);
 			if (distinctValue !== undefined) {
 				setValueAtPath(nextInput, candidate.legacyPath, distinctValue);
 				return {
@@ -194,11 +203,23 @@ function createRenameFixtureCases(
 		});
 }
 
+function isArrayItemPath(attributePath: string): boolean {
+  return attributePath.includes('[]');
+}
+
+// Bounds of the integer type tags, kept within safe integers.
+const TYPE_TAG_BOUNDS: Record<string, [number, number]> = {
+  int32: [-2147483648, 2147483647],
+  int64: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+  uint32: [0, 4294967295],
+  uint64: [0, Number.MAX_SAFE_INTEGER],
+};
+
 /**
  * Picks a value the attribute accepts that differs from `currentValue`, or
  * `undefined` when its constraints make that unsafe to guess.
  */
-function createDistinctFixtureValue(
+export function createDistinctFixtureValue(
 	attribute: ManifestAttribute | null,
 	currentValue: unknown,
 ): JsonValue | undefined {
@@ -215,20 +236,38 @@ function createDistinctFixtureValue(
     case 'boolean':
       return typeof currentValue === 'boolean' ? !currentValue : true;
     case 'number': {
-      const minimum = typeof constraints.minimum === 'number'
-        ? constraints.minimum
-        : undefined;
-      const maximum = typeof constraints.maximum === 'number'
-        ? constraints.maximum
-        : undefined;
-      const base = typeof currentValue === 'number'
-        ? currentValue
-        : (minimum ?? 0);
-      for (const candidate of [base + 1, base - 1]) {
+      const tagBounds =
+        typeof constraints.typeTag === 'string'
+          ? TYPE_TAG_BOUNDS[constraints.typeTag]
+          : undefined;
+      const minimum = Math.max(
+        typeof constraints.minimum === 'number'
+          ? constraints.minimum
+          : -Infinity,
+        tagBounds?.[0] ?? -Infinity,
+      );
+      const maximum = Math.min(
+        typeof constraints.maximum === 'number' ? constraints.maximum : Infinity,
+        tagBounds?.[1] ?? Infinity,
+      );
+      const multipleOf =
+        typeof constraints.multipleOf === 'number' && constraints.multipleOf > 0
+          ? constraints.multipleOf
+          : undefined;
+      const step = multipleOf ?? 1;
+      const base =
+        typeof currentValue === 'number'
+          ? currentValue
+          : Number.isFinite(minimum)
+            ? minimum
+            : 0;
+      for (const candidate of [base + step, base - step]) {
         if (
           candidate !== currentValue &&
-          (minimum === undefined || candidate >= minimum) &&
-          (maximum === undefined || candidate <= maximum)
+          candidate >= minimum &&
+          candidate <= maximum &&
+          (multipleOf === undefined ||
+            Number.isInteger(candidate / multipleOf))
         ) {
           return candidate;
         }

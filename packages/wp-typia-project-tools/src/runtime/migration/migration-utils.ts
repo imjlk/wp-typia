@@ -155,13 +155,18 @@ export function copyFile(sourcePath: string, targetPath: string): void {
  * Prepares a save component for a migration snapshot.
  *
  * The snapshot types its attributes as `any`, so imports from `./types` are
- * dropped. Other relative imports, such as a block's metadata or shared
- * helpers, are rewritten to point from the snapshot back to the source file
- * when `paths` is given.
+ * dropped. Other relative imports, such as shared helpers, are rewritten to
+ * point from the snapshot back to the source file when `paths` is given. An
+ * import of a file the snapshot holds a copy of, such as `block.json`, points
+ * to that copy instead, so the snapshot keeps rendering the old version.
  */
 export function sanitizeSaveSnapshotSource(
   source: string,
-  paths?: { snapshotDir: string; sourceDir: string },
+  paths?: {
+    snapshotCopies?: Record<string, string>;
+    snapshotDir: string;
+    sourceDir: string;
+  },
 ): string {
   const withoutTypes = source.replace(
     /^import\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm,
@@ -171,7 +176,9 @@ export function sanitizeSaveSnapshotSource(
     ? withoutTypes.replace(
         /(^import\s[^'"]*?from\s+)(['"])(\.{1,2}\/[^'"]+)\2/gm,
         (_match, prefix: string, quote: string, specifier: string) => {
-          const target = path.resolve(paths.sourceDir, specifier);
+          const sourceTarget = path.resolve(paths.sourceDir, specifier);
+          const target =
+            paths.snapshotCopies?.[sourceTarget] ?? sourceTarget;
           let relative = path
             .relative(paths.snapshotDir, target)
             .split(path.sep)
