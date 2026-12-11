@@ -45,6 +45,7 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'migration-manifest-defaults.test.ts',
     'migration-rule-metadata.test.ts',
     'migration-release.test.ts',
+    'migration-upgrade-rules.test.ts',
     'migration-value-safety.test.ts',
     'migration-snapshot-source.test.ts',
   ],

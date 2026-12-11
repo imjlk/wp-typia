@@ -45,6 +45,11 @@ import {
   formatMigrationRiskSummary,
 } from './migration-risk.js';
 import { collectLegacyOnlyAttributeNames } from './migration-render-generated.js';
+import {
+  legacyManifestImports,
+  missingAssertionCases,
+  usesUntypedManifest,
+} from './migration-upgrade.js';
 import { getLocalTtsxBinary, readJson } from './migration-utils.js';
 import { readWorkspaceInventory } from '../workspace/workspace-inventory.js';
 import {
@@ -234,7 +239,7 @@ export function doctorProjectMigrations(
 
   let state;
   try {
-    state = loadMigrationProject(projectDir);
+    state = loadMigrationProject(projectDir, { allowSyncTypes: false });
     const legacySingleBlock = isLegacySingleBlockProject(state);
     recordCheck(
       'pass',
@@ -264,6 +269,14 @@ export function doctorProjectMigrations(
   );
 
   recordWorkspaceMigrationTargetAlignment(projectDir, state, recordCheck);
+
+  for (const { file } of legacyManifestImports(state)) {
+    recordCheck(
+      'fail',
+      `JSON import ${path.relative(projectDir, file)}`,
+      "Node needs with { type: 'json' } to load the manifest. Preview the fix with `wp-typia migrate upgrade-rules --all`.",
+    );
+  }
 
   for (const version of snapshotVersions) {
     for (const block of state.blocks) {
@@ -467,16 +480,15 @@ export function doctorProjectMigrations(
       // import pass the widened JSON to resolveMigrationAttribute(), which
       // fails `check:code`. `migrate scaffold` does not rewrite them.
       const ruleSource = fs.readFileSync(rulePath, 'utf8');
-      const usesUntypedManifest =
-        ruleSource.includes('currentManifest.attributes.') &&
-        !ruleSource.includes('parseManifestDocument');
+      const untyped = usesUntypedManifest(ruleSource);
+      const preview = `wp-typia migrate upgrade-rules --from-migration-version ${version}`;
       recordCheck(
-        usesUntypedManifest ? 'fail' : 'pass',
+        untyped ? 'fail' : 'pass',
         legacySingleBlock
           ? `Rule manifest ${version}`
           : `Rule manifest ${block.blockName} @ ${version}`,
-        usesUntypedManifest
-          ? `${path.relative(projectDir, rulePath)} passes the untyped JSON manifest to resolveMigrationAttribute(), which fails type checking. Delete it and run \`wp-typia migrate scaffold --from-migration-version ${version}\`, or parse the manifest with parseManifestDocument().`
+        untyped
+          ? `${path.relative(projectDir, rulePath)} passes the untyped JSON manifest to resolveMigrationAttribute(), which fails type checking. Preview the parseManifestDocument() change with \`${preview}\`. Keep your custom transforms.`
           : 'Uses a typed manifest',
       );
 
@@ -515,6 +527,15 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
+        const additions = missingAssertionCases(
+          fixtureDocument.cases ?? [],
+          expectedFixture.cases,
+        );
+        if (additions.length > 0) {
+          renderLine(
+            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: Preview ${additions.length} additional expected-value case(s) with \`${preview}\`.`,
+          );
+        }
         recordCheck(
           missingCases.length === 0 ? 'pass' : 'fail',
           legacySingleBlock
