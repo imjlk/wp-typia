@@ -75,11 +75,11 @@ export const WP_TYPIA_COMMAND_REGISTRY = [
   },
   {
     commandTree: true,
-    description: 'Inspect or sync schema-driven MCP metadata.',
+    description: 'Inspect or sync schema-driven MCP metadata. Call built-in migration tools.',
     name: 'mcp',
     portableCli: true,
     optionGroups: ['mcp'],
-    subcommands: ['list', 'sync'],
+    subcommands: ['list', 'sync', 'call'],
   },
   {
     commandTree: false,

@@ -41,7 +41,7 @@ export function formatHelpText(): string {
   wp-typia templates list
   wp-typia templates inspect <id>
   wp-typia doctor [--wp-version-check]
-  wp-typia mcp <list|sync>
+  wp-typia mcp <list|sync|call>
   wp-typia skills <list|sync>
   wp-typia completions <bash|zsh|fish|powershell>
 

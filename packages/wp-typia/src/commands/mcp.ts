@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 import {
@@ -67,7 +66,7 @@ function throwUnknownMcpSubcommand(subcommand: string): never {
     code: CLI_DIAGNOSTIC_CODES.INVALID_COMMAND,
     command: 'mcp',
     detailLines: [
-      `Unknown mcp subcommand "${subcommand}". Expected list or sync.`,
+      `Unknown mcp subcommand "${subcommand}". Expected list, sync or call.`,
     ],
   });
 }
@@ -156,8 +155,8 @@ const DISPATCHABLE_TOOLS = new Set([
 ]);
 
 /**
- * Map a built-in MCP tool name + flags to the corresponding CLI command
- * invocation and return its JSON result.
+ * Run the same project-tools workflows in Node and standalone binaries.
+ * Keep CLI progress lines out of the tool's structured response.
  */
 async function dispatchBuiltinTool(
   cwd: string,
@@ -191,31 +190,45 @@ async function dispatchBuiltinTool(
     });
   }
 
-  // Delegate to the existing CLI by spawning a subprocess. This keeps the
-  // dispatch isolated and reuses the full migration runtime.
-  const entryPath = path.join(__dirname, '..', 'bin', 'wp-typia.js');
-  const args = ['migrate'];
-  if (toolName === 'migration-diff') {
-    args.push('diff');
-  } else if (toolName === 'migration-plan') {
-    args.push('plan');
-  } else {
-    args.push('scaffold');
+  const versionLabel = /^v[1-9]\d*$/u;
+  if (
+    !versionLabel.test(fromVersion) ||
+    (toVersion !== undefined && toVersion !== 'current' && !versionLabel.test(toVersion))
+  ) {
+    throw createCliCommandError({
+      code: CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+      command: 'mcp',
+      detailLines: [
+        'Use vN labels such as v1 and v2. The target may also be current.',
+      ],
+    });
   }
-  args.push('--from-migration-version', fromVersion);
-  if (toVersion) {
-    args.push('--to-migration-version', toVersion);
-  }
-  args.push('--format', 'json');
 
-  const stdout = execFileSync(process.execPath, [entryPath, ...args], {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  try {
-    return JSON.parse(stdout);
-  } catch {
-    return stdout.trim();
+  const { planProjectMigrations, scaffoldProjectMigrations } =
+    await import('@wp-typia/project-tools/migrations');
+  const options = {
+    fromMigrationVersion: fromVersion,
+    renderLine: () => undefined,
+    toMigrationVersion: toVersion ?? 'current',
+  };
+  // The planner resolves the selected blocks without running sync-types.
+  // Check the requested transition before allowing scaffold to create files.
+  const plan = planProjectMigrations(cwd, options);
+  if (toolName === 'migration-plan') return plan;
+  const edge = {
+    fromMigrationVersion: plan.fromMigrationVersion,
+    targetMigrationVersion: plan.targetMigrationVersion,
+  };
+  if (toolName !== 'migration-scaffold') {
+    return { ...edge, summaries: plan.summaries };
   }
+  const result = scaffoldProjectMigrations(cwd, options);
+  const entries = 'scaffolded' in result ? result.scaffolded : [result];
+  return {
+    ...edge,
+    scaffolded: entries.map(({ blockName, rulePath }) => ({
+      blockName,
+      rulePath: path.relative(cwd, rulePath).split(path.sep).join('/'),
+    })),
+  };
 }
