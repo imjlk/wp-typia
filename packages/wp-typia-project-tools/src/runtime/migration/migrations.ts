@@ -161,15 +161,30 @@ export function runMigrationCommand(
         toMigrationVersion: command.flags.toMigrationVersion ?? 'current',
       });
     case 'scaffold':
+      if (command.flags.all && !command.flags.fromMigrationVersion) {
+        return scaffoldAllProjectMigrations(cwd, {
+          renderLine,
+          toMigrationVersion: command.flags.toMigrationVersion ?? 'current',
+        });
+      }
       if (!command.flags.fromMigrationVersion) {
         throw new Error(
-          '`migrate scaffold` requires --from-migration-version <label>.',
+          '`migrate scaffold` requires --from-migration-version <label> or --all.',
         );
       }
       return scaffoldProjectMigrations(cwd, {
         fromMigrationVersion: command.flags.fromMigrationVersion,
         renderLine,
         toMigrationVersion: command.flags.toMigrationVersion ?? 'current',
+      });
+    case 'release':
+      if (!command.flags.migrationVersion) {
+        throw new Error(
+          '`migrate release` requires --migration-version <label>.',
+        );
+      }
+      return releaseProjectVersion(cwd, command.flags.migrationVersion, {
+        renderLine,
       });
     case 'verify':
       return verifyProjectMigrations(cwd, {
@@ -491,6 +506,11 @@ export function snapshotProjectVersion(
   const state = loadMigrationProject(projectDir, {
     allowMissingConfig: skipConfigUpdate,
   });
+  if (!skipConfigUpdate) {
+    for (const line of describeSnapshotChanges(state, migrationVersion)) {
+      renderLine(line);
+    }
+  }
   for (const block of state.blocks) {
     const snapshotRoot = getSnapshotRoot(projectDir, block, migrationVersion);
     fs.mkdirSync(snapshotRoot, { recursive: true });
@@ -512,6 +532,16 @@ export function snapshotProjectVersion(
       getSnapshotSavePath(projectDir, block, migrationVersion),
       sanitizeSaveSnapshotSource(
         fs.readFileSync(path.join(projectDir, block.saveFile), 'utf8'),
+        {
+          snapshotCopies: {
+            [path.join(projectDir, block.blockJsonFile)]:
+              getSnapshotBlockJsonPath(projectDir, block, migrationVersion),
+            [path.join(projectDir, block.manifestFile)]:
+              getSnapshotManifestPath(projectDir, block, migrationVersion),
+          },
+          snapshotDir: snapshotRoot,
+          sourceDir: path.dirname(path.join(projectDir, block.saveFile)),
+        },
       ),
       'utf8',
     );
@@ -523,7 +553,14 @@ export function snapshotProjectVersion(
 		].sort(compareMigrationVersionLabels);
     writeMigrationConfig(projectDir, {
       ...state.config,
-      currentMigrationVersion: migrationVersion,
+      // Refreshing an older snapshot does not make it the current version.
+      currentMigrationVersion:
+        compareMigrationVersionLabels(
+          migrationVersion,
+          state.config.currentMigrationVersion,
+        ) > 0
+          ? migrationVersion
+          : state.config.currentMigrationVersion,
       supportedMigrationVersions: nextSupported,
     });
   }
@@ -687,6 +724,191 @@ export function scaffoldProjectMigrations(
 
   return scaffolded.length === 1 ? scaffolded[0] : { scaffolded };
 }
+/**
+ * Scaffolds an edge from every configured legacy migration version to the
+ * target version.
+ *
+ * Versions without a snapshot for any block target are skipped. Existing rule
+ * and fixture files are kept.
+ *
+ * @param projectDir Absolute or relative project directory containing the migration workspace.
+ * @param options Target migration version plus optional line rendering overrides.
+ * @returns The scaffold result for each legacy version.
+ * @throws Error When no legacy migration version has a snapshot.
+ */
+export function scaffoldAllProjectMigrations(
+  projectDir: string,
+  {
+    toMigrationVersion = 'current',
+    renderLine = console.log as RenderLine,
+  }: Omit<DiffLikeOptions, 'fromMigrationVersion'> = {},
+) {
+  const state = loadMigrationProject(projectDir);
+  const targetMigrationVersion = resolveTargetMigrationVersion(
+    state.config.currentMigrationVersion,
+    toMigrationVersion,
+  );
+  const legacyVersions = resolveLegacyVersions(state, { all: true }).filter(
+    (version) =>
+      compareMigrationVersionLabels(version, targetMigrationVersion) < 0 &&
+      state.blocks.some((block) =>
+        hasSnapshotForVersion(state, block, version),
+      ),
+  );
+
+  if (legacyVersions.length === 0) {
+    throw new Error(
+      `No legacy migration version older than ${targetMigrationVersion} has a snapshot. ` +
+        'Capture the released schema with `wp-typia migrate snapshot --migration-version <label>` first.',
+    );
+  }
+
+  return legacyVersions.map((fromMigrationVersion) => ({
+    fromMigrationVersion,
+    result: scaffoldProjectMigrations(projectDir, {
+      fromMigrationVersion,
+      renderLine,
+      toMigrationVersion: targetMigrationVersion,
+    }),
+  }));
+}
+
+/**
+ * Releases a new migration version: snapshots it, scaffolds an edge from every
+ * older version, and checks the workspace.
+ *
+ * Rules and fixtures that already exist are kept. When a rule still needs
+ * review, the command lists what is left and fails without running `verify`.
+ *
+ * @param projectDir Absolute or relative project directory containing the migration workspace.
+ * @param migrationVersion The new migration version label, such as `v2`.
+ * @param options Optional line rendering overrides.
+ * @returns The scaffolded edges and the verified legacy versions.
+ * @throws Error When the label is not newer than the current version, or a rule still needs review.
+ */
+export function releaseProjectVersion(
+  projectDir: string,
+  migrationVersion: string,
+  { renderLine = console.log as RenderLine }: CommandRenderOptions = {},
+) {
+  assertMigrationVersionLabel(migrationVersion, 'migration version');
+  const previousVersion =
+    loadMigrationProject(projectDir).config.currentMigrationVersion;
+  if (compareMigrationVersionLabels(migrationVersion, previousVersion) <= 0) {
+    throw new Error(
+      `\`migrate release\` needs a version newer than the current migration version ${previousVersion}. ` +
+        `To refresh the snapshot of ${migrationVersion} before it ships, run \`wp-typia migrate snapshot --migration-version ${migrationVersion}\`.`,
+    );
+  }
+
+  snapshotProjectVersion(projectDir, migrationVersion, { renderLine });
+  const edges = scaffoldAllProjectMigrations(projectDir, { renderLine });
+
+  const doctorLines: string[] = [];
+  let doctorFailed = false;
+  try {
+    doctorProjectMigrations(projectDir, {
+      all: true,
+      renderLine: (line) => doctorLines.push(line),
+    });
+  } catch {
+    doctorFailed = true;
+  }
+  for (const line of [
+    ...doctorLines.filter((line) => line.startsWith('FAIL ')),
+    ...doctorLines.filter((line) => line.startsWith('NOTE ')),
+  ]) {
+    renderLine(line);
+  }
+
+  if (doctorFailed) {
+    const packageManager = detectPackageManagerId(projectDir);
+    renderLine(
+      `Release ${migrationVersion} needs review before it ships. ` +
+        'In each rule listed above, accept or remove the suggested renames and transforms, delete the TODO MIGRATION comments, and empty `unresolved`. ' +
+        `Then run \`${formatRunScript(packageManager, 'migration:scaffold')} -- --all\` to regenerate the registry, followed by ` +
+        `\`${formatRunScript(packageManager, 'migration:doctor')}\` and \`${formatRunScript(packageManager, 'migration:verify')}\`.`,
+    );
+    throw new Error(`Migration release ${migrationVersion} needs review.`);
+  }
+
+  const verified = verifyProjectMigrations(projectDir, {
+    all: true,
+    renderLine,
+  });
+  renderLine(
+    `Released migration version ${migrationVersion} with ${edges.length} edge(s): ${edges
+      .map((edge) => `${edge.fromMigrationVersion} -> ${migrationVersion}`)
+      .join(', ')}`,
+  );
+
+  return { edges, verified };
+}
+
+function readManifestAttributes(filePath: string): string | undefined {
+  if (!fs.existsSync(filePath)) {
+    return undefined;
+  }
+  return JSON.stringify(readJson<JsonObject>(filePath).attributes ?? {});
+}
+
+/**
+ * Describes how a snapshot about to be written differs from what exists, so a
+ * late or repeated snapshot does not silently record the wrong schema.
+ */
+function describeSnapshotChanges(
+  state: ReturnType<typeof loadMigrationProject>,
+  migrationVersion: string,
+): string[] {
+  const lines: string[] = [];
+  const currentMigrationVersion = state.config.currentMigrationVersion;
+  const order = compareMigrationVersionLabels(
+    migrationVersion,
+    currentMigrationVersion,
+  );
+
+  let unchangedBlocks = 0;
+  for (const block of state.blocks) {
+    const sourceAttributes = readManifestAttributes(
+      path.join(state.projectDir, block.manifestFile),
+    );
+    const existing = readManifestAttributes(
+      getSnapshotManifestPath(state.projectDir, block, migrationVersion),
+    );
+    const label =
+      state.blocks.length > 1
+        ? `${block.blockName} @ ${migrationVersion}`
+        : migrationVersion;
+
+    if (existing !== undefined && existing !== sourceAttributes) {
+      lines.push(
+        order < 0
+          ? `WARN Snapshot ${label}: overwrote the attributes of a released migration version. ` +
+              `Posts saved by ${migrationVersion} keep the old attributes, so restore the snapshot from version control unless ${migrationVersion} never shipped.`
+          : `NOTE Snapshot ${label}: refreshed with changed attributes. Refresh a version only before it ships.`,
+      );
+    }
+
+    const previous = readManifestAttributes(
+      getSnapshotManifestPath(state.projectDir, block, currentMigrationVersion),
+    );
+    if (previous !== undefined && previous === sourceAttributes) {
+      unchangedBlocks += 1;
+    }
+  }
+
+  // In a multi-block project some blocks stay the same between versions; a
+  // version where none changed has nothing to migrate.
+  if (order > 0 && unchangedBlocks === state.blocks.length) {
+    lines.push(
+      `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
+        'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
+    );
+  }
+
+  return lines;
+}
+
 export {
   doctorProjectMigrations,
   fixturesProjectMigrations,

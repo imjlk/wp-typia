@@ -107,7 +107,8 @@ export function createRenameCandidates({
 					legacyLeader.currentPath === candidate.currentPath &&
 					!currentHasTie &&
 					!legacyHasTie &&
-					candidate.score >= 0.6,
+					candidate.score >= 0.6 &&
+					passesLeafNameSimilarityRule(candidate.legacyPath, candidate.currentPath),
 			};
 		})
 		.filter((candidate, index, list) => {
@@ -121,6 +122,23 @@ export function createRenameCandidates({
 
 export function passesNameSimilarityRule(legacyPath: string, currentPath: string): boolean {
   return scoreRenameSimilarity(legacyPath, currentPath) >= 0.6;
+}
+
+/**
+ * Sharing a parent raises a candidate's score so it ranks above unrelated
+ * fields, but only similar leaf names are applied without review: two
+ * unrelated top-level strings share a parent too.
+ */
+function passesLeafNameSimilarityRule(legacyPath: string, currentPath: string): boolean {
+  return passesNameSimilarityRule(
+    getLeafName(legacyPath),
+    getLeafName(currentPath),
+  );
+}
+
+function getLeafName(pathLabel: string): string {
+  const segments = String(pathLabel).split('.');
+  return segments[segments.length - 1] ?? '';
 }
 
 function isRenameCandidateShapeCompatible(
@@ -283,6 +301,7 @@ function shareAliasGroup(left: string, right: string): boolean {
     ['align', 'alignment', 'textalign'],
     ['count', 'clickcount', 'counter'],
     ['url', 'href', 'link'],
+    ['label', 'title', 'heading'],
   ];
 
   return aliasGroups.some(

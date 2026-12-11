@@ -124,6 +124,8 @@ export interface MigrationEntry {
 }
 
 export interface RuleMetadata {
+  /** Whether the rule exports `migrateInnerBlocks()`. */
+  migratesInnerBlocks: boolean;
   renameMap: Array<{ currentPath: string; legacyPath: string }>;
   transforms: string[];
   unresolved: string[];
@@ -207,6 +209,11 @@ export interface MigrationRuleFileInput {
 }
 
 export interface MigrationFixtureCase {
+  /**
+   * Values the migrated attributes must hold, keyed by attribute path such as
+   * `show` or `settings.label`. Paths that are not listed are not compared.
+   */
+  expected?: JsonObject;
   input: JsonObject;
   name: string;
 }

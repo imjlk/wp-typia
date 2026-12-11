@@ -409,6 +409,14 @@ function readStringLiteral(literal: string): string {
     );
 }
 
+// A rule can export the hook as a function, as a const holding a function, or
+// from an export list.
+const MIGRATE_INNER_BLOCKS_EXPORT_PATTERNS = [
+  /^export\s+(?:async\s+)?function\s+migrateInnerBlocks\b/m,
+  /^export\s+(?:const|let|var)\s+migrateInnerBlocks\b/m,
+  /^export\s*\{[^}]*?(?:^|[\s,{])(?:\w+\s+as\s+)?migrateInnerBlocks\s*(?:,|\})/m,
+];
+
 const COMMENT_OR_STRING_PATTERN = new RegExp(
   String.raw`(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|${STRING_LITERAL_SOURCE}`,
   'g',
@@ -470,7 +478,11 @@ export function readRuleMetadata(rulePath: string): RuleMetadata {
       ].map((match) => readObjectKey(match[1]))
     : [];
 
-  return { renameMap, transforms, unresolved };
+  const migratesInnerBlocks = MIGRATE_INNER_BLOCKS_EXPORT_PATTERNS.some(
+    (pattern) => pattern.test(source),
+  );
+
+  return { migratesInnerBlocks, renameMap, transforms, unresolved };
 }
 
 /**

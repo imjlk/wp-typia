@@ -96,4 +96,22 @@ describe('readRuleMetadata', () => {
       'url: see https://example.com // docs',
     ]);
   });
+  test('finds a migrateInnerBlocks export in any callable form', () => {
+    const forms = [
+      'export function migrateInnerBlocks(innerBlocks) {\n  return innerBlocks;\n}',
+      'export const migrateInnerBlocks = (innerBlocks) => innerBlocks;',
+      'const hook = (innerBlocks) => innerBlocks;\nexport { hook as migrateInnerBlocks };',
+      'function migrateInnerBlocks(innerBlocks) {\n  return innerBlocks;\n}\nexport { migrateInnerBlocks };',
+    ];
+    for (const source of forms) {
+      expect(readRule(source).migratesInnerBlocks).toBe(true);
+    }
+    expect(
+      readRule('// export function migrateInnerBlocks(innerBlocks) {}')
+        .migratesInnerBlocks,
+    ).toBe(false);
+    expect(
+      readRule('export { migrateInnerBlocks as other };').migratesInnerBlocks,
+    ).toBe(false);
+  });
 });

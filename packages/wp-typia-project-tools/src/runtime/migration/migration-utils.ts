@@ -151,9 +151,52 @@ export function copyFile(sourcePath: string, targetPath: string): void {
   fs.copyFileSync(sourcePath, targetPath);
 }
 
-export function sanitizeSaveSnapshotSource(source: string): string {
-  return source
-    .replace(/^import\s+\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm, '')
+/**
+ * Prepares a save component for a migration snapshot.
+ *
+ * The snapshot types its attributes as `any`, so imports from `./types` are
+ * dropped. Other relative imports, such as shared helpers, are rewritten to
+ * point from the snapshot back to the source file when `paths` is given. An
+ * import of a file the snapshot holds a copy of, such as `block.json`, points
+ * to that copy instead, so the snapshot keeps rendering the old version.
+ */
+export function sanitizeSaveSnapshotSource(
+  source: string,
+  paths?: {
+    snapshotCopies?: Record<string, string>;
+    snapshotDir: string;
+    sourceDir: string;
+  },
+): string {
+  const withoutTypes = source.replace(
+    /^import\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm,
+    '',
+  );
+  // Keys and targets are resolved, so relative project paths match too.
+  const snapshotCopies = new Map(
+    Object.entries(paths?.snapshotCopies ?? {}).map(([source, copy]) => [
+      path.resolve(source),
+      path.resolve(copy),
+    ]),
+  );
+  const relinked = paths
+    ? withoutTypes.replace(
+        /(^import\s[^'"]*?from\s+)(['"])(\.{1,2}\/[^'"]+)\2/gm,
+        (_match, prefix: string, quote: string, specifier: string) => {
+          const sourceTarget = path.resolve(paths.sourceDir, specifier);
+          const target = snapshotCopies.get(sourceTarget) ?? sourceTarget;
+          let relative = path
+            .relative(paths.snapshotDir, target)
+            .split(path.sep)
+            .join('/');
+          if (!relative.startsWith('.')) {
+            relative = `./${relative}`;
+          }
+          return `${prefix}${quote}${relative}${quote}`;
+        },
+      )
+    : withoutTypes;
+  return relinked
     .replace(/^interface\s+SaveProps\s*\{[\s\S]*?\}\n?/m, '')
     .replace(/: SaveProps/g, ': { attributes: any }')
     .replace(/attributes:\s*[A-Za-z0-9_<>{}\[\]|&,\s]+;/g, 'attributes: any;')

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import { MIGRATION_TODO_PREFIX } from './migration-constants.js';
@@ -38,6 +39,18 @@ export function formatDiffReport(
     for (const item of diff.summary.manualItems) {
       lines.push(
         `  - ${item.path}: ${item.kind}${item.detail ? ` (${item.detail})` : ''}`,
+      );
+    }
+  }
+
+  const droppedItems = diff.summary.autoItems.filter(
+    (item) => item.kind === 'drop',
+  );
+  if (droppedItems.length > 0) {
+    lines.push('', 'Values dropped on migration:');
+    for (const item of droppedItems) {
+      lines.push(
+        `  - ${item.path}: saved values are lost unless renameMap or a transform reads them`,
       );
     }
   }
@@ -85,6 +98,12 @@ export function formatDiffReport(
   }
 
   return lines.join('\n');
+}
+
+function readOptionalFile(filePath: string): string | undefined {
+  return fs.existsSync(filePath)
+    ? fs.readFileSync(filePath, 'utf8')
+    : undefined;
 }
 
 export function renderMigrationRuleFile({
@@ -275,5 +294,25 @@ export function renderMigrationRuleFile({
 
   lines.push(`  } as ${resolvedCurrentTypeName};`);
   lines.push('}');
+
+  // `migrate()` returns attributes only. A block that saves inner blocks can
+  // also change them, through a function the generated deprecation calls.
+  const saveSource = readOptionalFile(path.join(projectDir, block.saveFile));
+  if (saveSource?.includes('InnerBlocks')) {
+    lines.push(
+      '',
+      '// This block saves inner blocks, and `migrate()` returns attributes only.',
+      '// To change the inner blocks too, export this function and import',
+      "// `BlockInstance` from '@wp-typia/block-types/blocks/registration'. Then",
+      '// run `wp-typia migrate scaffold --all` so the deprecation calls it.',
+      '//',
+      '// export function migrateInnerBlocks(',
+      '//   innerBlocks: BlockInstance[],',
+      '//   input: Record<string, unknown>,',
+      '// ): BlockInstance[] {',
+      '//   return innerBlocks;',
+      '// }',
+    );
+  }
   return `${lines.join('\n')}\n`;
 }

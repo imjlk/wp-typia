@@ -77,25 +77,31 @@ Then update the code that reads the old names: `attributes.isVisible` in
 `src/save.tsx` and `src/edit.tsx`, and the `schemaVersion` entry in the
 inspector's hidden fields in `src/edit.tsx`.
 
-## Step 3: Record version 2
+## Step 3: Release version 2
 
 ```bash
-npm run migration:snapshot -- --migration-version v2
+npm run migration:release -- --migration-version v2
 ```
 
-The command first runs `sync-types`, which regenerates `block.json`,
-`typia.manifest.json` and `typia-validator.php` from `src/types.ts`. It then
-stores the result as `v2` and makes `v2` the current version.
+`migration:release` does the whole release in one command:
 
-## Step 4: Preview the change
+1. It runs `sync-types`, which regenerates `block.json`, `typia.manifest.json`
+   and `typia-validator.php` from `src/types.ts`, and stores the result as
+   snapshot `v2`. `v2` becomes the current version.
+2. It compares every older version with `v2` and writes, for each one, a
+   migration rule and its test cases. Here that is the `v1 -> v2` edge:
+   - `src/migrations/rules/my-block/v1-to-v2.ts`: the migration rule
+   - `src/migrations/fixtures/my-block/v1-to-v2.json`: v1 inputs and the
+     values the migration must produce
+3. It regenerates `src/migrations/generated/`, including `deprecated.ts`,
+   which `src/index.tsx` passes to `registerBlockType`.
+4. It checks the result and stops if a rule still needs review.
 
-```bash
-npm run migration:diff -- --from-migration-version v1
-```
+This release stops:
 
 ```text
 Migration diff: v1 -> v2
-Safe changes: 7
+Safe changes: 8
 Manual changes: 0
 
 Safe changes:
@@ -103,65 +109,81 @@ Safe changes:
   - alignment: copy (compatible primitive field)
   - className: copy (compatible primitive field)
   - id: copy (compatible primitive field)
+  - schemaRevision: add-default (default 1)
   - subtitle: add-default (default "")
+  - schemaVersion: drop (field removed from current schema)
   - show: rename (legacy field isVisible)
-  - schemaRevision: rename (legacy field schemaVersion)
+
+Values dropped on migration:
+  - schemaVersion: saved values are lost unless renameMap or a transform reads them
 
 Auto-applied renames:
   - show <- isVisible (high-confidence compatible field, score 0.90)
+
+Suggested renames:
   - schemaRevision <- schemaVersion (name-similar compatible field, score 0.75)
 
-Risk summary: additive=1, removal=0, rename=2, semanticTransform=0, unionBreaking=0
+Risk summary: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
+Scaffolded src/migrations/rules/my-block/v1-to-v2.ts
+FAIL Rule TODOs my-block/my-block @ v1: Migration rule still contains TODO MIGRATION: markers: src/migrations/rules/my-block/v1-to-v2.ts
+FAIL Rule unresolved my-block/my-block @ v1: schemaRevision: rename candidate from schemaVersion
+NOTE Value loss my-block/my-block @ v1: schemaVersion is not in the current schema, so saved values are dropped on migration. Map it in renameMap or a transform to keep it.
+Release v2 needs review before it ships.
 ```
 
-The diff found both renames because the types match and the names are
-similar. Check that every rename it applies is one you made. A rename it is
-less sure of is only suggested, and stays out of the rule until you accept it.
+`show <- isVisible` was applied: the types match and `show` and `isVisible`
+are known synonyms. `schemaRevision <- schemaVersion` was only suggested:
+the types match, but the names share only `schema`, and a guess here would
+move a value into the wrong attribute. Until you decide, `schemaVersion` is
+dropped, and the release says so.
 
-## Step 5: Generate the migration
+## Step 4: Review the rule
 
-```bash
-npm run migration:scaffold -- --from-migration-version v1
-```
-
-This writes two files you own and may edit:
-
-- `src/migrations/rules/my-block/v1-to-v2.ts`: the migration rule
-- `src/migrations/fixtures/my-block/v1-to-v2.json`: v1 inputs for the tests
-
-It also regenerates the files under `src/migrations/generated/`, including
-`deprecated.ts`, which `src/index.tsx` passes to `registerBlockType`.
-
-The rule maps each v2 attribute to where its value comes from in v1:
+Open `src/migrations/rules/my-block/v1-to-v2.ts`. The rule maps each v2
+attribute to where its value comes from in v1. The suggested rename is a
+commented line in `renameMap` and an entry in `unresolved`:
 
 ```ts
 export const renameMap: RenameMap = {
   show: 'isVisible',
-  schemaRevision: 'schemaVersion',
+  // schemaRevision: 'schemaVersion',
 };
 
 export const transforms: TransformMap = {};
 
-export const unresolved = [] as const;
+export const unresolved = [
+  'schemaRevision: rename candidate from schemaVersion',
+] as const;
 ```
 
-## Step 6: Resolve what needs review
+`migrate()` also has a comment at the attribute:
 
-This change needs no review, so `unresolved` is empty. Other changes leave
-work for you:
+```ts
+    // TODO MIGRATION: consider renameMap['schemaRevision'] = 'schemaVersion'
+    schemaRevision: resolveMigrationAttribute(
+```
 
-- **A suggested rename** appears as a commented line in `renameMap` and an
-  entry in `unresolved`. Uncomment the line if it is right.
-- **A type change** such as `number` to `string` appears with a suggested
-  body in `transforms` and a `TODO MIGRATION` comment in `migrate()`. Review
-  the transform and uncomment it.
+The rename is right, so accept it:
 
-When the rule is done, delete its `TODO MIGRATION` comments, empty
-`unresolved`, and run `migration:scaffold` again. That regenerates
-`src/migrations/generated/` from the edited rule; it does not overwrite the
-rule or the fixture.
+1. Uncomment `schemaRevision: 'schemaVersion',` in `renameMap`.
+2. Delete the `TODO MIGRATION` comment.
+3. Empty `unresolved`: `export const unresolved = [] as const;`
 
-## Step 7: Check the migration
+Other changes leave other work. A type change such as `number` to `string`
+comes with a suggested body in `transforms`, commented out: review it and
+uncomment it. To drop an attribute on purpose, leave it out of `renameMap`;
+the release only warns about it.
+
+Then regenerate `src/migrations/generated/` from the edited rule:
+
+```bash
+npm run migration:scaffold -- --all
+```
+
+`migration:scaffold` keeps the rule and fixture files that exist; it only
+writes the missing ones and regenerates the generated files.
+
+## Step 5: Check the migration
 
 ```bash
 npm run migration:doctor
@@ -170,19 +192,38 @@ npm run migration:fuzz -- --iterations 25 --seed 1
 ```
 
 ```text
-PASS Rule unresolved my-block/my-block @ v1: No unresolved entries remain
-PASS Rule manifest my-block/my-block @ v1: Uses a typed manifest
-PASS Risk summary my-block/my-block @ v1: additive=1, removal=0, rename=2, semanticTransform=0, unionBreaking=0
+PASS Risk summary my-block/my-block @ v1: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
 PASS Migration doctor summary: 23/23 checks passed
-Verified v1 -> v2 (3 case(s))
+Verified v1 -> v2 (2 case(s))
+Migration verification passed for my-block/my-block
 Migration fuzzing passed for my-block/my-block
 ```
 
 - `migration:doctor` checks that the snapshots, rules, fixtures and generated
   files agree, and that no rule still has unresolved items.
-- `migration:verify` migrates every fixture case and validates the result with
-  the v2 validator.
-- `migration:fuzz` does the same for random v1 inputs.
+- `migration:verify` migrates every fixture case, validates the result with
+  the v2 validator, and compares it with the case's `expected` values.
+- `migration:fuzz` does the same for random v1 inputs, without `expected`.
+
+The fixture lists what each case must produce:
+
+```json
+{
+  "expected": { "show": false },
+  "input": {
+    "content": "",
+    "alignment": "left",
+    "isVisible": false,
+    "className": "",
+    "schemaVersion": 1
+  },
+  "name": "rename:isVisible->show"
+}
+```
+
+The rename case saves a value that differs from the default, so it shows that
+the value moved rather than that the default filled it in. Add cases with real
+v1 content you want to keep working, with the values they must migrate to.
 
 Then build and check the project as usual:
 
@@ -191,7 +232,7 @@ npm run check
 npm run build
 ```
 
-## Step 8: Open old content in the editor
+## Step 6: Open old content in the editor
 
 Activate the new build and open a post saved with v1. The editor upgrades the
 block through the generated deprecation:
@@ -212,17 +253,17 @@ scan the site, preview the changes and run the batch migration.
 | Change                                       | What happens                                                   |
 | -------------------------------------------- | -------------------------------------------------------------- |
 | Added attribute with a default               | Filled in automatically                                        |
-| Removed attribute                            | Dropped automatically; the diff lists it as a removal          |
+| Removed attribute                            | Dropped; the release warns that its saved values are lost      |
 | Rename with the same type and a similar name | Applied automatically; check it in the diff                    |
 | Rename the diff is less sure of              | Suggested; you accept it in `renameMap`                        |
 | Type change, such as `number` to `string`    | Transform suggested; you review it in `transforms`             |
 | Stricter enum or format                      | Listed in `unresolved`; you write the transform                |
 | Type change of a block whose markup is valid | Not migrated in the editor; `migration:doctor` prints a `NOTE` |
-| Inner blocks                                 | Not supported: `migrate()` returns attributes only             |
+| Inner blocks                                 | Changed by your rule's `migrateInnerBlocks()`                  |
 
 ## Next steps
 
 - Read the [Migration Guide](../guides/migrations.md) for multi-block
   projects, retrofitting an existing block, nested paths and union attributes.
-- Release v3 the same way: snapshot `v3`, then scaffold an edge from each older
-  version you still support, `v1` and `v2`.
+- Release v3 the same way: `npm run migration:release -- --migration-version v3`
+  writes an edge from each older version, `v1` and `v2`, straight to `v3`.

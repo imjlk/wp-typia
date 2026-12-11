@@ -44,6 +44,9 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'migration-fixtures-fuzz.test.ts',
     'migration-manifest-defaults.test.ts',
     'migration-rule-metadata.test.ts',
+    'migration-release.test.ts',
+    'migration-value-safety.test.ts',
+    'migration-snapshot-source.test.ts',
   ],
 });
 
