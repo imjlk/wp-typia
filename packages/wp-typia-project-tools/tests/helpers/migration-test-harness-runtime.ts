@@ -105,30 +105,9 @@ export function resolveRepoTypeScriptPackage() {
 }
 
 export function resolvePackageRoot() {
-  const cwd = process.cwd();
-  const directPackageRoot = path.join(cwd, 'package.json');
-  if (
-    fs.existsSync(directPackageRoot) &&
-    fs.existsSync(path.join(cwd, 'src', 'runtime'))
-  ) {
-    return cwd;
-  }
-
-  const nestedPackageRoot = path.join(
-    cwd,
-    'packages',
-    'wp-typia-project-tools',
-  );
-  if (
-    fs.existsSync(path.join(nestedPackageRoot, 'package.json')) &&
-    fs.existsSync(path.join(nestedPackageRoot, 'src', 'runtime'))
-  ) {
-    return nestedPackageRoot;
-  }
-
-  throw new Error(
-    'Unable to resolve the @wp-typia/project-tools package root for migration tests.',
-  );
+  // Both the CLI and project-tools packages use these fixtures from their
+  // own working directories. Resolve the package that owns the helper.
+  return path.resolve(import.meta.dir, '../..');
 }
 
 export function resolveCliEntryPath() {
