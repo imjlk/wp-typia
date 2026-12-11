@@ -7,6 +7,7 @@ import {
 } from './migration-project.js';
 import {
   defaultValueForManifestAttribute,
+  getAttributeByCurrentPath,
   isOmittableManifestAttribute,
 } from './migration-manifest.js';
 import {
@@ -87,12 +88,22 @@ export function createEdgeFixtureDocument(
     attributes[key] = defaultValueForManifestAttribute(attribute) ?? null;
   }
 
+  const defaultCase: MigrationFixtureCase = {
+    input: attributes,
+    name: 'default',
+  };
+  const addedDefaults = readAddedDefaults(projectDir, block, toVersion, diff);
+  if (Object.keys(addedDefaults).length > 0) {
+    defaultCase.expected = addedDefaults;
+  }
+
   const cases: MigrationFixtureCase[] = [
-    {
-      input: attributes,
-      name: 'default',
-    },
-    ...createRenameFixtureCases(attributes, diff.summary.renameCandidates),
+    defaultCase,
+    ...createRenameFixtureCases(
+      attributes,
+      manifest.attributes ?? {},
+      diff.summary.renameCandidates,
+    ),
     ...createTransformFixtureCases(attributes, diff.summary.transformSuggestions),
     ...createUnionFixtureCases(attributes, manifest.attributes ?? {}, diff.summary.renameCandidates),
   ];
@@ -104,8 +115,45 @@ export function createEdgeFixtureDocument(
   };
 }
 
+/**
+ * Reads the defaults the target version gives to attributes it adds, so the
+ * default case can check that migration fills them in.
+ */
+function readAddedDefaults(
+	projectDir: string,
+	block: MigrationBlockConfig,
+	toVersion: string,
+	diff: MigrationDiff,
+): JsonObject {
+  const targetManifestPath = getSnapshotManifestPath(
+    projectDir,
+    block,
+    toVersion,
+  );
+  if (!fs.existsSync(targetManifestPath)) {
+    return {};
+  }
+  const targetAttributes =
+    readJson<ManifestDocument>(targetManifestPath).attributes ?? {};
+  const expected: JsonObject = {};
+  for (const item of diff.summary.autoItems) {
+    if (item.kind !== 'add-default') {
+      continue;
+    }
+    const attribute = getAttributeByCurrentPath(targetAttributes, item.path);
+    const value = attribute
+      ? defaultValueForManifestAttribute(attribute)
+      : undefined;
+    if (value !== undefined && value !== null) {
+      expected[item.path] = value;
+    }
+  }
+  return expected;
+}
+
 function createRenameFixtureCases(
 	baseAttributes: JsonObject,
+	legacyAttributes: Record<string, ManifestAttribute>,
 	renameCandidates: RenameCandidate[],
 ): MigrationFixtureCase[] {
   return renameCandidates
@@ -114,6 +162,20 @@ function createRenameFixtureCases(
 			const nextInput = cloneJsonValue(baseAttributes) as JsonObject;
 			const legacyValue = getValueAtPath(nextInput, candidate.legacyPath);
 			deleteValueAtPath(nextInput, candidate.currentPath);
+			// A value that differs from the default shows that the rename moved
+			// it, not that the current default filled it in.
+			const distinctValue = createDistinctFixtureValue(
+				getAttributeByCurrentPath(legacyAttributes, candidate.legacyPath),
+				legacyValue,
+			);
+			if (distinctValue !== undefined) {
+				setValueAtPath(nextInput, candidate.legacyPath, distinctValue);
+				return {
+					expected: { [candidate.currentPath]: distinctValue },
+					input: nextInput,
+					name: `rename:${candidate.legacyPath}->${candidate.currentPath}`,
+				};
+			}
 			if (legacyValue === undefined) {
 				setValueAtPath(nextInput, candidate.legacyPath, createFixtureScalarValue(candidate.currentPath));
 			}
@@ -123,6 +185,67 @@ function createRenameFixtureCases(
 				name: `rename:${candidate.legacyPath}->${candidate.currentPath}`,
 			};
 		});
+}
+
+/**
+ * Picks a value the attribute accepts that differs from `currentValue`, or
+ * `undefined` when its constraints make that unsafe to guess.
+ */
+function createDistinctFixtureValue(
+	attribute: ManifestAttribute | null,
+	currentValue: unknown,
+): JsonValue | undefined {
+  if (!attribute) {
+    return undefined;
+  }
+  const enumValues = attribute.wp.enum ?? null;
+  if (enumValues && enumValues.length > 0) {
+    return enumValues.find((value) => value !== currentValue);
+  }
+
+  const constraints = attribute.typia.constraints ?? {};
+  switch (attribute.ts.kind) {
+    case 'boolean':
+      return typeof currentValue === 'boolean' ? !currentValue : true;
+    case 'number': {
+      const minimum = typeof constraints.minimum === 'number'
+        ? constraints.minimum
+        : undefined;
+      const maximum = typeof constraints.maximum === 'number'
+        ? constraints.maximum
+        : undefined;
+      const base = typeof currentValue === 'number'
+        ? currentValue
+        : (minimum ?? 0);
+      for (const candidate of [base + 1, base - 1]) {
+        if (
+          candidate !== currentValue &&
+          (minimum === undefined || candidate >= minimum) &&
+          (maximum === undefined || candidate <= maximum)
+        ) {
+          return candidate;
+        }
+      }
+      return undefined;
+    }
+    case 'string': {
+      if (constraints.format || constraints.pattern) {
+        return undefined;
+      }
+      const minLength = typeof constraints.minLength === 'number'
+        ? constraints.minLength
+        : 0;
+      const maxLength = typeof constraints.maxLength === 'number'
+        ? constraints.maxLength
+        : undefined;
+      const value = 'renamed value'.padEnd(minLength, 'x').slice(0, maxLength);
+      return value !== currentValue && value.length >= minLength
+        ? value
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
 }
 
 function createTransformFixtureCases(

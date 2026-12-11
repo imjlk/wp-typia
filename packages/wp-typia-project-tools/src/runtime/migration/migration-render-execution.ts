@@ -73,6 +73,19 @@ console.log(
       '      );',
     );
     checks.push('    }');
+    // Match the project formatter: one line when it fits in 80 columns.
+    const expectedCall = `    assertExpectedValues(${quoteTypeScriptString(entry.fromVersion)}, fixtureCase, migrated${index});`;
+    if (expectedCall.length <= 80) {
+      checks.push(expectedCall);
+    } else {
+      checks.push(
+        '    assertExpectedValues(',
+        `      ${quoteTypeScriptString(entry.fromVersion)},`,
+        '      fixtureCase,',
+        `      migrated${index},`,
+        '    );',
+      );
+    }
     checks.push('  }');
     checks.push(
       '  console.log(',
@@ -106,6 +119,48 @@ function getValidationErrors(result: unknown): unknown[] {
   }
 
   return [];
+}
+
+function readPath(value: unknown, path: string): unknown {
+  let current = value;
+  for (const segment of path.split('.')) {
+    if (current === null || typeof current !== 'object') {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+
+  return current;
+}
+
+// A fixture case may list values the migrated attributes must hold, keyed by
+// attribute path. Paths that are not listed are not compared.
+function assertExpectedValues(
+  fromVersion: string,
+  fixtureCase: { expected?: unknown; name?: unknown },
+  migrated: unknown,
+): void {
+  const expected = fixtureCase.expected;
+  if (expected === null || typeof expected !== 'object') {
+    return;
+  }
+  for (const [path, value] of Object.entries(expected)) {
+    const actual = readPath(migrated, path);
+    if (JSON.stringify(actual) !== JSON.stringify(value)) {
+      throw new Error(
+        'Migrated fixture for ' +
+          fromVersion +
+          ' case ' +
+          String(fixtureCase.name ?? 'unknown') +
+          ' has ' +
+          path +
+          ' = ' +
+          JSON.stringify(actual) +
+          ', expected ' +
+          JSON.stringify(value),
+      );
+    }
+  }
 }
 
 const args = process.argv.slice(2);

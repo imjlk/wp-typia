@@ -533,6 +533,23 @@ export function doctorProjectMigrations(
           formatMigrationRiskSummary(createMigrationRiskSummary(diff)),
         );
 
+        // Removed attributes are dropped on migration unless the rule maps
+        // them: a deliberate removal is fine, an accidental one loses data.
+        const mappedLegacyPaths = new Set(
+          readRuleMetadata(rulePath).renameMap.map((entry) => entry.legacyPath),
+        );
+        const droppedPaths = diff.summary.autoItems
+          .filter(
+            (item) =>
+              item.kind === 'drop' && !mappedLegacyPaths.has(item.path),
+          )
+          .map((item) => item.path);
+        if (droppedPaths.length > 0) {
+          renderLine(
+            `NOTE Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,
+          );
+        }
+
         // A block with valid markup migrates only through `isEligible`, which
         // needs an attribute that this version stores and the current one
         // does not. A change that keeps the attribute name gives it none.

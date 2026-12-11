@@ -42,6 +42,18 @@ export function formatDiffReport(
     }
   }
 
+  const droppedItems = diff.summary.autoItems.filter(
+    (item) => item.kind === 'drop',
+  );
+  if (droppedItems.length > 0) {
+    lines.push('', 'Values dropped on migration:');
+    for (const item of droppedItems) {
+      lines.push(
+        `  - ${item.path}: saved values are lost unless renameMap or a transform reads them`,
+      );
+    }
+  }
+
   if (diff.summary.renameCandidates.length > 0) {
     const autoApplied = diff.summary.renameCandidates.filter(
       (item) => item.autoApply,

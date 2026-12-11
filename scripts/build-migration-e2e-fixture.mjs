@@ -5,8 +5,10 @@
  *
  * The plugin is a basic block scaffolded with the local CLI and released twice:
  * v2 renames `isVisible` to `show` and `schemaVersion` to `schemaRevision`.
- * Its deprecations come from `wp-typia migrate scaffold`, so the e2e test runs
- * the generated `deprecated.ts` in a real editor:
+ * `wp-typia migrate release` applies the first rename and only suggests the
+ * second, so the script accepts it the way a maintainer would. The
+ * deprecations come from the generated rule, so the e2e test runs the
+ * generated `deprecated.ts` in a real editor:
  *
  * - `isVisible` changes the saved markup, so a hidden v1 block is invalid in v2
  *   and WordPress tries the deprecations.
@@ -75,15 +77,41 @@ function renameAttributes() {
   }
 }
 
-function assertRuleRenames() {
+function findRulePath() {
   const rulesDir = path.join(projectDir, 'src', 'migrations', 'rules');
   const rulePath = fs
     .readdirSync(rulesDir, { recursive: true })
     .map((entry) => path.join(rulesDir, String(entry)))
     .find((entry) => entry.endsWith('v1-to-v2.ts'));
   if (!rulePath) {
-    throw new Error(`migrate scaffold did not write a v1-to-v2 rule in ${rulesDir}.`);
+    throw new Error(`migrate release did not write a v1-to-v2 rule in ${rulesDir}.`);
   }
+  return rulePath;
+}
+
+/**
+ * Review the rule as a maintainer would: accept the suggested renames, delete
+ * the TODO comments and empty `unresolved`.
+ */
+function acceptSuggestedRenames() {
+  const rulePath = findRulePath();
+  let ruleSource = fs.readFileSync(rulePath, 'utf8');
+  for (const [from, to] of RENAMES) {
+    ruleSource = ruleSource.replace(`  // ${to}: '${from}',`, `  ${to}: '${from}',`);
+  }
+  ruleSource = ruleSource
+    .split('\n')
+    .filter((line) => !line.includes('TODO MIGRATION'))
+    .join('\n')
+    .replace(
+      /export const unresolved = \[[\s\S]*?\] as const;/,
+      'export const unresolved = [] as const;',
+    );
+  fs.writeFileSync(rulePath, ruleSource);
+}
+
+function assertRuleRenames() {
+  const rulePath = findRulePath();
   const ruleSource = fs.readFileSync(rulePath, 'utf8');
   for (const [from, to] of RENAMES) {
     if (!ruleSource.includes(`${to}: '${from}',`)) {
@@ -139,8 +167,13 @@ refreshCurrentMigrationSnapshot(projectDir, runtime);
 
 renameAttributes();
 runScript('sync');
-runCli(['migrate', 'snapshot', '--migration-version', 'v2']);
-runCli(['migrate', 'scaffold', '--from-migration-version', 'v1']);
+try {
+  runCli(['migrate', 'release', '--migration-version', 'v2']);
+} catch {
+  // The release stops while a rule needs review; review it and regenerate.
+  acceptSuggestedRenames();
+  runCli(['migrate', 'scaffold', '--all']);
+}
 assertRuleRenames();
 runCli(['migrate', 'doctor', '--all']);
 runCli(['migrate', 'verify', '--all']);
