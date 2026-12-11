@@ -102,92 +102,148 @@ export function getValueAtPath(
 }
 
 export function resolveMigrationValue(
-	attribute: ManifestAttribute,
-	currentKey: string,
-	fallbackPath: string,
-	input: Record< string, unknown >,
-	renameMap: RenameMap,
-	transforms: TransformMap,
+  attribute: ManifestAttribute,
+  currentKey: string,
+  fallbackPath: string,
+  input: Record<string, unknown>,
+  renameMap: RenameMap,
+  transforms: TransformMap,
 ): unknown {
-  const sourcePath = getSourcePath( currentKey, fallbackPath, renameMap );
-  const legacyValue = getValueAtPath( input, sourcePath );
-  const transformedValue = transforms[ currentKey ]
-    ? transforms[ currentKey ](legacyValue, input)
-    : legacyValue;
-
-  return coerceValueFromManifest( attribute, transformedValue );
+  return resolveLeaf(
+    attribute,
+    currentKey,
+    fallbackPath,
+    input,
+    renameMap,
+    transforms,
+  ).value;
 }
 
 export function resolveMigrationAttribute(
-	attribute: ManifestAttribute,
-	currentPath: string,
-	fallbackPath: string,
-	input: Record< string, unknown >,
-	renameMap: RenameMap,
-	transforms: TransformMap,
+  attribute: ManifestAttribute,
+  currentPath: string,
+  fallbackPath: string,
+  input: Record<string, unknown>,
+  renameMap: RenameMap,
+  transforms: TransformMap,
 ): unknown {
-  const sourcePath = getSourcePath( currentPath, fallbackPath, renameMap );
+  return resolveTracked(
+    attribute,
+    currentPath,
+    fallbackPath,
+    input,
+    renameMap,
+    transforms,
+  ).value;
+}
 
-  switch ( attribute.ts.kind ) {
+// A resolved value, and whether the legacy input supplied any part of it: a
+// stored value, or a defined value from a rename or transform.
+interface ResolvedValue {
+  supplied: boolean;
+  value: unknown;
+}
+
+function resolveLeaf(
+  attribute: ManifestAttribute,
+  currentKey: string,
+  fallbackPath: string,
+  input: Record<string, unknown>,
+  renameMap: RenameMap,
+  transforms: TransformMap,
+): ResolvedValue {
+  const sourcePath = getSourcePath(currentKey, fallbackPath, renameMap);
+  const legacyValue = getValueAtPath(input, sourcePath);
+  const transformedValue = transforms[currentKey]
+    ? transforms[currentKey](legacyValue, input)
+    : legacyValue;
+
+  return {
+    supplied: transformedValue !== undefined,
+    value: coerceValueFromManifest(attribute, transformedValue),
+  };
+}
+
+function resolveTracked(
+  attribute: ManifestAttribute,
+  currentPath: string,
+  fallbackPath: string,
+  input: Record<string, unknown>,
+  renameMap: RenameMap,
+  transforms: TransformMap,
+): ResolvedValue {
+  const sourcePath = getSourcePath(currentPath, fallbackPath, renameMap);
+
+  switch (attribute.ts.kind) {
     case 'object': {
-      const nextInput = Object.fromEntries(
-        Object.entries( attribute.ts.properties ?? {} ).map(
-          ( [ key, property ] ) => [
+      const children = Object.entries(attribute.ts.properties ?? {}).map(
+        ([key, property]) =>
+          [
             key,
-            resolveMigrationAttribute(
+            resolveTracked(
               property,
-              `${ currentPath }.${ key }`,
-              `${ sourcePath }.${ key }`,
+              `${currentPath}.${key}`,
+              `${sourcePath}.${key}`,
               input,
               renameMap,
               transforms,
             ),
-          ],
-        ),
+          ] as const,
       );
+      const supplied =
+        getValueAtPath(input, sourcePath) !== undefined ||
+        children.some(([, child]) => child.supplied);
+      // An optional object the legacy block did not store stays absent, unless
+      // a rename or transform of one of its children supplies a value.
+      if (isOmittableAttribute(attribute) && !supplied) {
+        return { supplied, value: undefined };
+      }
 
-      return coerceValueFromManifest( attribute, nextInput );
+      const nextInput = Object.fromEntries(
+        children.map(([key, child]) => [key, child.value]),
+      );
+      return { supplied, value: coerceValueFromManifest(attribute, nextInput) };
     }
     case 'union': {
-      const legacyValue = getValueAtPath( input, sourcePath );
-      if ( ! isNonArrayObject( legacyValue ) || ! attribute.ts.union ) {
-        return createDefaultValue( attribute );
+      const legacyValue = getValueAtPath(input, sourcePath);
+      if (!isNonArrayObject(legacyValue) || !attribute.ts.union) {
+        return { supplied: false, value: createFallbackValue(attribute) };
       }
 
       const { discriminator, branches } = attribute.ts.union;
-      const branchKey = legacyValue[ discriminator ];
-      if (
-				typeof branchKey !== 'string' ||
-				! hasOwnKey( branches, branchKey )
-			) {
-        return createDefaultValue( attribute );
+      const branchKey = legacyValue[discriminator];
+      if (typeof branchKey !== 'string' || !hasOwnKey(branches, branchKey)) {
+        return { supplied: true, value: createFallbackValue(attribute) };
       }
 
-      const branchAttribute = branches[ branchKey ];
+      const branchAttribute = branches[branchKey];
       const properties = branchAttribute.ts.properties ?? {};
       const nextInput = Object.fromEntries(
-				Object.entries( properties )
-					.filter( ( [ key ] ) => key !== discriminator )
-					.map( ( [ key, property ] ) => [
-						key,
-						resolveMigrationAttribute(
-							property,
-							`${ currentPath }.${ branchKey }.${ key }`,
-							`${ sourcePath }.${ key }`,
-							input,
-							renameMap,
-							transforms,
-						),
-					] ),
-			);
+        Object.entries(properties)
+          .filter(([key]) => key !== discriminator)
+          .map(([key, property]) => [
+            key,
+            resolveTracked(
+              property,
+              `${currentPath}.${branchKey}.${key}`,
+              `${sourcePath}.${key}`,
+              input,
+              renameMap,
+              transforms,
+            ).value,
+          ]),
+      );
 
-      return coerceValueFromManifest(attribute, {
-        ...nextInput,
-        [ discriminator ]: branchKey,
-      });
+      return {
+        supplied: true,
+        value: coerceValueFromManifest(attribute, {
+          ...nextInput,
+          [discriminator]: branchKey,
+        }),
+      };
     }
     default:
-      return resolveMigrationValue(
+      return resolveLeaf(
         attribute,
         currentPath,
         sourcePath,
@@ -198,35 +254,56 @@ export function resolveMigrationAttribute(
   }
 }
 
+/**
+ * Whether an attribute may be left out: it is optional and has no default.
+ * Filling such an attribute with an empty value can fail its constraints,
+ * such as a `uuid` format on an optional `id`.
+ */
+function isOmittableAttribute(attribute: ManifestAttribute): boolean {
+  return (
+    attribute.ts.required === false &&
+    !attribute.typia.hasDefault &&
+    !attribute.wp.hasDefault
+  );
+}
+
+function createFallbackValue(attribute: ManifestAttribute): unknown {
+  return isOmittableAttribute(attribute)
+    ? undefined
+    : createDefaultValue(attribute);
+}
+
 export function coerceValueFromManifest(
 	attribute: ManifestAttribute,
 	value: unknown,
 ): unknown {
   if ( value === undefined || value === null ) {
-    return createDefaultValue( attribute );
+    return createFallbackValue( attribute );
   }
 
   switch ( attribute.ts.kind ) {
     case 'string':
       return isValidString(attribute, value)
         ? value
-        : createDefaultValue(attribute);
+        : createFallbackValue(attribute);
     case 'number':
       return isValidNumber(attribute, value)
         ? value
-        : createDefaultValue(attribute);
+        : createFallbackValue(attribute);
     case 'boolean':
-      return typeof value === 'boolean' ? value : createDefaultValue(attribute);
+      return typeof value === 'boolean'
+        ? value
+        : createFallbackValue(attribute);
     case 'array':
       if ( ! Array.isArray( value ) || ! attribute.ts.items ) {
-        return createDefaultValue( attribute );
+        return createFallbackValue( attribute );
       }
       return value.map(( item ) =>
         coerceValueFromManifest(attribute.ts.items as ManifestAttribute, item),
       );
     case 'object':
       if ( ! isNonArrayObject( value ) ) {
-        return createDefaultValue( attribute );
+        return createFallbackValue( attribute );
       }
       return Object.fromEntries(
         Object.entries( attribute.ts.properties ?? {} ).map(
@@ -242,7 +319,7 @@ export function coerceValueFromManifest(
     case 'union':
       return coerceUnionValue( attribute, value );
     default:
-      return createDefaultValue( attribute );
+      return createFallbackValue( attribute );
   }
 }
 
@@ -367,13 +444,13 @@ function coerceUnionValue(
 	value: unknown,
 ): unknown {
   if ( ! isNonArrayObject( value ) || ! attribute.ts.union ) {
-    return createDefaultValue( attribute );
+    return createFallbackValue( attribute );
   }
 
   const { discriminator, branches } = attribute.ts.union;
   const branchKey = ( value as Record< string, unknown > )[ discriminator ];
   if ( typeof branchKey !== 'string' || ! hasOwnKey( branches, branchKey ) ) {
-    return createDefaultValue( attribute );
+    return createFallbackValue( attribute );
   }
 
   return coerceValueFromManifest( branches[ branchKey ], value );

@@ -4,6 +4,8 @@ import * as path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { ValidationErrorSummary } from '../../examples/my-typia-block/src/components/ValidationErrorSummary';
+import { migrationRegistry } from '../../examples/my-typia-block/src/migrations/generated/registry';
+import { resolveMigrationAttribute } from '../../examples/my-typia-block/src/migrations/helpers';
 import { isNonArrayObject } from '../../examples/my-typia-block/src/migrations/plain-object';
 
 describe('my-typia-block reference app helpers', () => {
@@ -39,6 +41,9 @@ describe('my-typia-block reference app helpers', () => {
     expect(packageJson.scripts['migration:init']).toBe(
       'wp-typia migrate init --current-migration-version v1',
     );
+    expect(packageJson.scripts['migration:release']).toBe(
+      'wp-typia migrate release',
+    );
     expect(packageJson.scripts['migration:scaffold']).toBe(
       'wp-typia migrate scaffold',
     );
@@ -52,6 +57,28 @@ describe('my-typia-block reference app helpers', () => {
     expect(snapshotBlockJson.textdomain).toBe('my-typia-block');
     expect(pluginBootstrap).toContain('Text Domain:       my-typia-block');
     expect(pluginBootstrap).toContain("'my-typia-block'");
+  });
+
+  test('missing UUIDs and links stay absent during an additive migration', () => {
+    const { attributes } = migrationRegistry.currentManifest;
+    if (!attributes) {
+      throw new Error('Missing reference block attributes');
+    }
+    for (const key of ['id', 'linkTarget', 'padding'] as const) {
+      const attribute = attributes[key];
+      expect(resolveMigrationAttribute(attribute, key, key, {}, {}, {})).toBeUndefined();
+    }
+    const target = { href: 'https://example.org/', kind: 'url' };
+    expect(
+      resolveMigrationAttribute(
+        attributes.linkTarget,
+        'linkTarget',
+        'linkTarget',
+        { linkTarget: target },
+        {},
+        {},
+      ),
+    ).toEqual(target);
   });
 
   test('migration object helper preserves the example semantics', () => {
@@ -206,9 +233,11 @@ describe('my-typia-block reference app helpers', () => {
       'migrationRegistry.currentManifest as ManifestDocument',
     );
     expect(migrationRegistrySource).toContain(
-      "import currentManifest from '../../manifest-document';",
+      "import rawCurrentManifest from '../../manifest-document';",
     );
-    expect(migrationRegistrySource).not.toContain('parseManifestDocument');
+    expect(migrationRegistrySource).toContain(
+      'parseManifestDocument<ManifestDocument>(rawCurrentManifest)',
+    );
     expect(migrationRegistrySource).not.toContain(
       'currentManifest as ManifestDocument',
     );
@@ -255,7 +284,7 @@ describe('my-typia-block reference app helpers', () => {
       "import currentManifest from './manifest-defaults-document';",
     );
     expect(migrationRegistrySource).toContain(
-      "import currentManifest from '../../manifest-document';",
+      "import rawCurrentManifest from '../../manifest-document';",
     );
     expect(deprecatedSource).toContain(
       "import type { MyTypiaBlockAttributes } from '../../types';",

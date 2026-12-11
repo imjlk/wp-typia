@@ -127,29 +127,21 @@ Scaffold now does more than leave TODOs behind:
 
 Recommended flow:
 
-1. update `src/types.ts`
-2. run `bun run sync-types`
-3. snapshot the release you want to preserve
-4. scaffold the legacy edge
-5. review auto-applied renames and suggested transforms
-6. adjust nested `renameMap` / `transforms` entries if object or union branch leaves changed
-7. edit the generated fixture cases if the real legacy payload is richer
-8. run `bun run migration:doctor`
-9. run `bun run migration:verify`
-10. run `bun run migration:fuzz`
-11. use the admin dashboard for dry-run previews before batch migration
-
-Example:
+1. Keep the existing v1 snapshot. Edit the current `src/types.ts` and update the code that reads the changed fields.
+2. Run `migration:release` once to sync the metadata, capture v2, scaffold the rules and verify the fixtures.
+3. Review the diff, including `renameMap`, `transforms` and the fixture values. If the release stops for review, resolve the outstanding items before running the checks below. Keep any custom fixture cases.
+4. Open an old post in the editor and preview the dashboard dry run before running a batch migration.
 
 ```bash
-bun run migration:snapshot -- --migration-version v2
-bun run migration:scaffold -- --from-migration-version v1
+bun run migration:release --migration-version v2
 # review auto-applied renameMap entries
 # review nested leaf paths like "settings.label" or "linkTarget.url.href"
 # fill suggested transforms if needed
 bun run migration:doctor
 bun run migration:verify
-bun run migration:fuzz -- --all --iterations 25 --seed 1
+bun run migration:fuzz --iterations 25 --seed 1
+bun run check:code
+bun run build
 ```
 
 The dashboard then shows:
