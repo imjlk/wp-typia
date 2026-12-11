@@ -827,9 +827,13 @@ async function patchRemotePackageJson(
   const packageJson = await readJsonFile<{
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
+    wpTypiaTemplate?: string;
   }>(packageJsonPath, {
     context: 'remote package template manifest',
   });
+  // Imported blocks own their editor files. Keep the layout without recording
+  // a local path, remote URL or npm locator in the generated package.
+  packageJson.wpTypiaTemplate = 'create-block-subset';
   const existingDependencies = { ...(packageJson.dependencies ?? {}) };
   const existingDevDependencies = { ...(packageJson.devDependencies ?? {}) };
 

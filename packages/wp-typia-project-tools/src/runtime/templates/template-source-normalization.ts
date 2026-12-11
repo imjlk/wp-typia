@@ -17,9 +17,11 @@ export {
   normalizeCreateBlockSubset,
   normalizeWpTypiaTemplateSeed,
 } from './template-source-remote.js';
-import type {
-  TemplateSourceFormat,
-  TemplateVariableContext,
+import {
+  CREATE_BLOCK_ENTRIES,
+  CREATE_BLOCK_EXTENSIONS,
+  type TemplateSourceFormat,
+  type TemplateVariableContext,
 } from './template-source-contracts.js';
 
 export function getTemplateVariableContext(variables: {
@@ -97,29 +99,18 @@ export async function detectTemplateSourceFormat(
   const hasBlockJson = (
     await Promise.all(blockJsonCandidates.map((candidate) => pathExists(candidate)))
   ).some(Boolean);
-  const hasIndexFile = (
-    await Promise.all(
-      ['index.js', 'index.jsx', 'index.ts', 'index.tsx'].map((filename) =>
-        pathExists(path.join(sourceRoot, filename)),
-      ),
-    )
-  ).some(Boolean);
-  const hasEditFile = (
-    await Promise.all(
-      ['edit.js', 'edit.jsx', 'edit.ts', 'edit.tsx'].map((filename) =>
-        pathExists(path.join(sourceRoot, filename)),
-      ),
-    )
-  ).some(Boolean);
-  const hasSaveFile = (
-    await Promise.all(
-      ['save.js', 'save.jsx', 'save.ts', 'save.tsx'].map((filename) =>
-        pathExists(path.join(sourceRoot, filename)),
-      ),
-    )
-  ).some(Boolean);
+  const entries = await Promise.all(
+    CREATE_BLOCK_ENTRIES.map(async (name) => {
+      const matches = await Promise.all(
+        CREATE_BLOCK_EXTENSIONS.map((ext) =>
+          pathExists(path.join(sourceRoot, `${name}.${ext}`)),
+        ),
+      );
+      return matches.some(Boolean);
+    }),
+  );
 
-  if (hasBlockJson && hasIndexFile && hasEditFile && hasSaveFile) {
+  if (hasBlockJson && entries.every(Boolean)) {
     return 'create-block-subset';
   }
 

@@ -26,6 +26,10 @@ import {
 import { readJsonFileSync } from '../shared/json-utils.js';
 import { getPackageVersions } from '../shared/package-versions.js';
 import {
+  CREATE_BLOCK_ENTRIES,
+  CREATE_BLOCK_EXTENSIONS,
+} from '../templates/template-source-contracts.js';
+import {
   canResolveFromProject,
   resolveFromProject,
 } from '../shared/project-package-resolution.js';
@@ -88,19 +92,22 @@ const STANDALONE_TYPES_FILE = path.join('src', 'types.ts');
 const STANDALONE_VALIDATORS_FILE = path.join('src', 'validators.ts');
 const STANDALONE_BLOCK_JSON_FILE = 'src/block.json';
 const STANDALONE_MANIFEST_FILE = 'src/typia.manifest.json';
-const STANDALONE_COMMON_SOURCE_FILES = [
+const STANDALONE_SYNC_FILES = [
   STANDALONE_SYNC_SCRIPT,
   STANDALONE_SYNC_PROJECT_SCRIPT,
+  STANDALONE_TYPES_FILE,
+  path.join('src', 'validator-toolkit.ts'),
+] as const;
+const STANDALONE_COMMON_SOURCE_FILES = [
+  ...STANDALONE_SYNC_FILES,
   STANDALONE_INDEX_FILE,
   STANDALONE_EDIT_FILE,
-  STANDALONE_TYPES_FILE,
   STANDALONE_SAVE_FILE,
   STANDALONE_VALIDATORS_FILE,
   path.join('src', 'hooks.ts'),
   path.join('src', 'block-metadata.ts'),
   path.join('src', 'manifest-document.ts'),
   path.join('src', 'manifest-defaults-document.ts'),
-  path.join('src', 'validator-toolkit.ts'),
   path.join('src', 'style.scss'),
 ] as const;
 const STANDALONE_BASIC_SOURCE_FILES = [
@@ -3707,6 +3714,43 @@ function getBootstrapCheck(
   );
 }
 
+function getMissingCreateBlockEntries(projectDir: string): string[] {
+  const entries = new Set<string>(CREATE_BLOCK_ENTRIES);
+  const missing: string[] = [];
+  function hasSource(filename: string) {
+    return fs.statSync(path.join(projectDir, 'src', filename), {
+      throwIfNoEntry: false,
+    })?.isFile();
+  }
+  try {
+    const block = readJsonFileSync<{
+      render?: unknown;
+      viewScript?: unknown;
+      viewScriptModule?: unknown;
+    }>(path.join(projectDir, STANDALONE_BLOCK_JSON_FILE), {
+      context: 'create-block template metadata',
+    });
+    if (block.render === 'file:./render.php') {
+      entries.delete('save');
+      if (!hasSource('render.php')) missing.push(path.join('src', 'render.php'));
+    }
+    const scripts = [block.viewScript, block.viewScriptModule].flat();
+    for (const name of ['view', 'interactivity']) {
+      if (scripts.includes(`file:./${name}.js`)) entries.add(name);
+    }
+  } catch {
+    // The package check reports missing or unreadable block metadata.
+  }
+  for (const name of entries) {
+    if (!CREATE_BLOCK_EXTENSIONS.some((ext) => hasSource(`${name}.${ext}`))) {
+      missing.push(
+        path.join('src', `${name}.{${CREATE_BLOCK_EXTENSIONS.join(',')}}`),
+      );
+    }
+  }
+  return missing;
+}
+
 function getSourceLayoutCheck(
   project: StandaloneScaffoldProject,
   parsedConfig: ParsedStandaloneSyncConfig,
@@ -3743,15 +3787,21 @@ function getSourceLayoutCheck(
   } else if (requiresInteractivity) {
     featureSourceFiles = STANDALONE_INTERACTIVITY_SOURCE_FILES;
   }
+  const fromCreateBlock = !parsedRestConfig.requiresRest &&
+    project.packageJson.wpTypiaTemplate === 'create-block-subset';
   const requiredFiles = new Set([
-    ...STANDALONE_COMMON_SOURCE_FILES,
-    ...featureSourceFiles,
+    ...(fromCreateBlock
+      ? STANDALONE_SYNC_FILES
+      : [...STANDALONE_COMMON_SOURCE_FILES, ...featureSourceFiles]),
     ...bootstrapLocalIncludes,
   ]);
   const missingFiles = [...requiredFiles].filter(
     (relativePath) =>
       !fs.existsSync(path.join(project.projectDir, relativePath)),
   );
+  if (fromCreateBlock) {
+    missingFiles.push(...getMissingCreateBlockEntries(project.projectDir));
+  }
   const syncProjectProblem = getSyncProjectDelegationProblem(
     project,
     parsedRestConfig.requiresRest,
