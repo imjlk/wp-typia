@@ -64,6 +64,36 @@ describe('readRuleMetadata', () => {
     expect(metadata.renameMap).toEqual([
       { currentPath: 'content', legacyPath: 'headline' },
     ]);
-    expect(metadata.unresolved).toEqual(["a: it's unresolved", 'b: type-change']);
+    expect(metadata.unresolved).toEqual([
+      "a: it's unresolved",
+      'b: type-change',
+    ]);
+  });
+  test('skips commented-out entries but keeps // inside strings', () => {
+    const metadata = readRule(
+      [
+        'export const renameMap: RenameMap = {',
+        "  // summary: 'subtitle',",
+        "  /* body: 'text', */",
+        "  link: 'https://example.com/a',",
+        '};',
+        'export const transforms: TransformMap = {',
+        '  // count: (legacyValue) => legacyValue,',
+        '};',
+        'export const unresolved = [',
+        "  // 'count: type-change',",
+        "  /* 'body: rename candidate', */",
+        "  'url: see https://example.com // docs',",
+        '] as const;',
+      ].join('\n'),
+    );
+
+    expect(metadata.renameMap).toEqual([
+      { currentPath: 'link', legacyPath: 'https://example.com/a' },
+    ]);
+    expect(metadata.transforms).toEqual([]);
+    expect(metadata.unresolved).toEqual([
+      'url: see https://example.com // docs',
+    ]);
   });
 });
