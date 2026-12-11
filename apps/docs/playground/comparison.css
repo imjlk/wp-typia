@@ -1,0 +1,37 @@
+.wp-block-wp-typia-demo-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+
+.wp-block-wp-typia-demo-comparison > div {
+  border-radius: 8px;
+  padding: 18px 22px;
+  background: #f0f2f5;
+  color: #303a48;
+}
+
+.wp-block-wp-typia-demo-comparison > div:last-child {
+  background: #e0f5ec;
+  color: #075842;
+}
+
+.wp-block-wp-typia-demo-comparison code {
+  display: block;
+  margin-top: 8px;
+  font:
+    15px/1.6 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+}
+
+/* A v1 draft saved with isVisible=false must still be editable. Keep the
+   front-end hidden style intact, including in the post preview. */
+.editor-styles-wrapper .wp-block-wp-typia-e2e-migration-fixture.is-hidden {
+  display: block;
+  border: 1px dashed #667785;
+  background: #fafbfc;
+}
