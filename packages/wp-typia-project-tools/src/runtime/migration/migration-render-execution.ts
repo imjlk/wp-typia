@@ -25,49 +25,51 @@ console.log(
 `;
   }
 
+  // The script does not import ./deprecated: that module loads the legacy
+  // save components and the WordPress editor packages, which do not run in
+  // Node. `wp-typia migrate doctor` checks that the generated files agree.
   const imports = [
     `import { validators } from ${quoteTypeScriptString(entries[0]?.validatorImport ?? './validators')};`,
-    "import { deprecated } from './deprecated';",
   ];
   const checks: string[] = [];
 
   entries.forEach((entry, index) => {
     imports.push(
-      `import fixture_${index} from ${quoteTypeScriptString(entry.fixtureImport)} with { type: 'json' };`,
+      `import fixture${index} from ${quoteTypeScriptString(entry.fixtureImport)} with { type: 'json' };`,
     );
     imports.push(
-      `import * as rule_${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
+      `import * as rule${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
     );
     checks.push(
       `if (selectedMigrationVersions.length === 0 || selectedMigrationVersions.includes(`,
       `  ${quoteTypeScriptString(entry.fromVersion)},`,
       ')) {',
     );
-    checks.push(`  if (rule_${index}.unresolved.length > 0) {`);
+    checks.push(`  if (rule${index}.unresolved.length > 0) {`);
     checks.push(
       '    throw new Error(',
       `      ${quoteTypeScriptString(`Unresolved migration TODOs remain for ${entry.fromVersion} -> ${entry.toVersion}: `)} +`,
-      `        rule_${index}.unresolved.join(', '),`,
+      `        rule${index}.unresolved.join(', '),`,
       '    );',
     );
     checks.push('  }');
     checks.push(
-      `  const cases_${index} = Array.isArray(fixture_${index}.cases) ? fixture_${index}.cases : [];`,
+      `  const cases${index} = Array.isArray(fixture${index}.cases) ? fixture${index}.cases : [];`,
     );
-    checks.push(`  for (const fixtureCase of cases_${index}) {`);
+    checks.push(`  for (const fixtureCase of cases${index}) {`);
     checks.push(
-      `    const migrated_${index} = rule_${index}.migrate(fixtureCase.input ?? {});`,
+      `    const migrated${index} = rule${index}.migrate(fixtureCase.input ?? {});`,
     );
     checks.push(
-      `    const validation_${index} = validators.validate(migrated_${index});`,
+      `    const validation${index} = validators.validate(migrated${index});`,
     );
-    checks.push(`    if (!isValidationSuccess(validation_${index})) {`);
+    checks.push(`    if (!isValidationSuccess(validation${index})) {`);
     checks.push(
       '      throw new Error(',
       `        ${quoteTypeScriptString(`Current validator rejected migrated fixture for ${entry.fromVersion} case `)} +`,
       `          String(fixtureCase.name ?? 'unknown') +`,
       "          ': ' +",
-      `          JSON.stringify(getValidationErrors(validation_${index})),`,
+      `          JSON.stringify(getValidationErrors(validation${index})),`,
       '      );',
     );
     checks.push('    }');
@@ -75,7 +77,7 @@ console.log(
     checks.push(
       '  console.log(',
       `    ${quoteTypeScriptString(`Verified ${entry.fromVersion} -> ${entry.toVersion} (`)} +`,
-      `      cases_${index}.length +`,
+      `      cases${index}.length +`,
       "      ' case(s))',",
       '  );',
     );
@@ -107,18 +109,9 @@ function getValidationErrors(result: unknown): unknown[] {
 }
 
 const args = process.argv.slice(2);
+// \`--all\` and no arguments both select every legacy version.
 const selectedMigrationVersions =
-  args[0] === '--all'
-    ? []
-    : args[0] === '--from-migration-version' && args[1]
-      ? [args[1]]
-      : [];
-
-if (deprecated.length !== ${entries.length}) {
-  throw new Error(
-    'Generated deprecated entries are out of sync with migration registry.',
-  );
-}
+  args[0] === '--from-migration-version' && args[1] ? [args[1]] : [];
 
 ${checks.join('\n')}
 
@@ -150,21 +143,21 @@ console.log(
 
   entries.forEach(({ entry, fuzzPlan }, index) => {
     imports.push(
-      `import fixture_${index} from ${quoteTypeScriptString(entry.fixtureImport)} with { type: 'json' };`,
+      `import fixture${index} from ${quoteTypeScriptString(entry.fixtureImport)} with { type: 'json' };`,
     );
     imports.push(
-      `import manifest_${index} from ${quoteTypeScriptString(entry.manifestImport)} with { type: 'json' };`,
+      `import manifest${index} from ${quoteTypeScriptString(entry.manifestImport)} with { type: 'json' };`,
     );
     imports.push(
-      `import * as rule_${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
+      `import * as rule${index} from ${quoteTypeScriptString(entry.ruleImport)};`,
     );
     const renderedPlan = renderTypeScriptValue(fuzzPlan);
     edgeDefinitions.push(`  {
     fromMigrationVersion: ${quoteTypeScriptString(entry.fromVersion)},
     toMigrationVersion: ${quoteTypeScriptString(entry.toVersion)},
-    fixture: fixture_${index},
-    legacyManifest: manifest_${index},
-    rule: rule_${index},
+    fixture: fixture${index},
+    legacyManifest: manifest${index},
+    rule: rule${index},
     plan: ${renderedPlan.replace(/\n/gu, '\n    ')},
   },`);
   });
@@ -183,6 +176,7 @@ type ManifestAttribute = {
 \t\titems?: ManifestAttribute | null;
 \t\tkind?: string | null;
 \t\tproperties?: Record<string, ManifestAttribute> | null;
+\t\trequired?: boolean;
 \t\tunion?: {
 \t\t\tbranches?: Record<string, ManifestAttribute> | null;
 \t\t\tdiscriminator?: string | null;
@@ -305,12 +299,19 @@ function createDefaultValue(attribute: ManifestAttribute): JsonValue | Record<st
 \t}
 }
 
+function isOmittableAttribute(attribute: ManifestAttribute): boolean {
+\treturn (
+\t\tattribute?.ts?.required === false &&
+\t\tattribute?.typia?.hasDefault !== true &&
+\t\tattribute?.wp?.hasDefault !== true
+\t);
+}
+
 function createDefaultInput(manifest: ManifestDocument): Record<string, unknown> {
 \treturn Object.fromEntries(
-\t\tObject.entries(manifest?.attributes ?? {}).map(([key, attribute]) => [
-\t\t\tkey,
-\t\t\tcreateDefaultValue(attribute),
-\t\t]),
+\t\tObject.entries(manifest?.attributes ?? {})
+\t\t\t.filter(([, attribute]) => !isOmittableAttribute(attribute))
+\t\t\t.map(([key, attribute]) => [key, createDefaultValue(attribute)]),
 \t);
 }
 
@@ -442,11 +443,17 @@ function assertValidMigration(
 }
 
 const parsed = parseArgs(process.argv.slice(2));
-const selectedMigrationVersions = parsed.all
-\t? []
-\t: parsed.fromMigrationVersion
-\t\t? [parsed.fromMigrationVersion]
-\t\t: edges.map((edge) => edge.fromMigrationVersion);
+function resolveSelectedMigrationVersions(): string[] {
+\tif (parsed.all) {
+\t\treturn [];
+\t}
+\tif (parsed.fromMigrationVersion) {
+\t\treturn [parsed.fromMigrationVersion];
+\t}
+\treturn edges.map((edge) => edge.fromMigrationVersion);
+}
+
+const selectedMigrationVersions = resolveSelectedMigrationVersions();
 const baseSeed = typeof parsed.seed === 'number' ? parsed.seed : Date.now();
 
 if (!Number.isInteger(parsed.seed)) {

@@ -407,6 +407,12 @@ jobs:
             template: interactivity
             package_manager: pnpm
             project_name: smoke-interactivity-pnpm
+          - runtime: node
+            template: basic
+            package_manager: npm
+            project_name: smoke-basic-migration-release-npm
+            with_migration_ui: true
+            with_migration_release: true
           - runtime: bun
             template: persistence
             data_storage: custom-table
@@ -517,6 +523,9 @@ jobs:
           fi
           if [ "${{ matrix.with_migration_ui || false }}" = "true" ]; then
             args+=(--with-migration-ui)
+          fi
+          if [ "${{ matrix.with_migration_release || false }}" = "true" ]; then
+            args+=(--with-migration-release)
           fi
           if [ -n "${{ matrix.add_block_name || '' }}" ]; then
             args+=(--add-block-name "${{ matrix.add_block_name }}")

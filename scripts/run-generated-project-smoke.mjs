@@ -17,6 +17,7 @@ import {
   run,
   runLocalDoctor,
   runLocalMigrationDoctor,
+  runMigrationReleaseScenario,
   runScaffoldRefreshScripts,
   runFreshScaffoldSyncCheck,
 } from './lib/generated-project-smoke-core.mjs';
@@ -59,6 +60,7 @@ function parseArgs(argv) {
     template: undefined,
     textDomain: undefined,
     variant: undefined,
+    withMigrationRelease: false,
     withMigrationUi: false,
     localPresetFlags: [],
   };
@@ -200,6 +202,10 @@ function parseArgs(argv) {
       parsed.withMigrationUi = true;
       continue;
     }
+    if (arg === '--with-migration-release') {
+      parsed.withMigrationRelease = true;
+      continue;
+    }
 
     throw new Error(`Unknown argument: ${arg}`);
   }
@@ -312,6 +318,7 @@ function main() {
     addTemplate,
     addVariationBlock,
     addVariationName,
+    withMigrationRelease,
     withMigrationUi,
     localPresetFlags,
   } = parseArgs(process.argv.slice(2));
@@ -324,7 +331,7 @@ function main() {
     (template && exampleProject)
   ) {
     throw new Error(
-      'Usage: node scripts/run-generated-project-smoke.mjs --runtime <node|bun> (--template <id> | --example-project <slug>) [--variant <name>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--php-version <major.minor>] [--data-storage <post-meta|custom-table>] [--persistence-policy <authenticated|public>] [--with-migration-ui] [--with-wp-env] [--with-test-preset] [--add-block-name <name> --add-template <basic|interactivity|persistence|compound> [--add-data-storage <post-meta|custom-table>] [--add-persistence-policy <authenticated|public>]] [--add-variation-name <name> --add-variation-block <block-slug>] [--add-pattern-name <name>] [--add-binding-source-name <name>] [--add-editor-plugin-name <name> [--add-editor-plugin-slot <sidebar|document-setting-panel>]] [--add-hooked-block-slug <block-slug> --add-hooked-block-anchor <anchor-block-name> --add-hooked-block-position <before|after|firstChild|lastChild>] --package-manager <id> --project-name <name>',
+      'Usage: node scripts/run-generated-project-smoke.mjs --runtime <node|bun> (--template <id> | --example-project <slug>) [--variant <name>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--php-version <major.minor>] [--data-storage <post-meta|custom-table>] [--persistence-policy <authenticated|public>] [--with-migration-ui [--with-migration-release]] [--with-wp-env] [--with-test-preset] [--add-block-name <name> --add-template <basic|interactivity|persistence|compound> [--add-data-storage <post-meta|custom-table>] [--add-persistence-policy <authenticated|public>]] [--add-variation-name <name> --add-variation-block <block-slug>] [--add-pattern-name <name>] [--add-binding-source-name <name>] [--add-editor-plugin-name <name> [--add-editor-plugin-slot <sidebar|document-setting-panel>]] [--add-hooked-block-slug <block-slug> --add-hooked-block-anchor <anchor-block-name> --add-hooked-block-position <before|after|firstChild|lastChild>] --package-manager <id> --project-name <name>',
     );
   }
 
@@ -536,6 +543,15 @@ function main() {
     ) {
       refreshCurrentMigrationSnapshot(projectDir, runtime);
       runLocalMigrationDoctor(projectDir, runtime);
+    }
+
+    if (withMigrationRelease) {
+      if (!withMigrationUi) {
+        throw new Error('--with-migration-release requires --with-migration-ui.');
+      }
+      phaseTimer.measureSync('release a second migration version', () => {
+        runMigrationReleaseScenario(projectDir, runtime, packageManager);
+      });
     }
 
     const [buildCommand, buildArgs] = getRunCommand(packageManager);

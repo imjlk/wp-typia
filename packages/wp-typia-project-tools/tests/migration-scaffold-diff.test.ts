@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import {
   cleanupMigrationTempRoot,
   createAmbiguousRenameProject,
+  createManifestAttribute,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
   createNestedRenameProject,
@@ -14,6 +15,9 @@ import {
   entryPath,
   runCli,
   typecheckMigrationProject,
+  writeCurrentSnapshot,
+  writeFile,
+  writeJson,
 } from './helpers/migration-test-harness.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
@@ -57,7 +61,7 @@ test('scaffold and verify generate auto-migration artifacts for additive schema 
 	const phpRegistrySource = fs.readFileSync(phpRegistryPath, 'utf8');
 	expect(ruleSource).not.toContain('TODO MIGRATION:');
 	expect(ruleSource).toContain('isVisible');
-	expect(deprecatedSource).toContain('deprecated_0');
+	expect(deprecatedSource).toContain('deprecated0');
 	expect(Array.isArray(fixtureSource.cases)).toBe(true);
 	expect(fixtureSource.cases[0].name).toBe('default');
 	expect(phpRegistrySource).toContain("if ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}");
@@ -99,16 +103,194 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 	expect(ruleSource).toContain(
 		[
 			'content: resolveMigrationAttribute(',
-			'      currentManifest.attributes.content,',
+			'      currentAttributes.content,',
 			"      'content',",
 		].join('\n'),
 	);
 	expect(fixture.cases.some((entry: { name: string }) => entry.name === 'rename:headline->content')).toBe(true);
 
+	// The rule types the current manifest instead of using the widened JSON import.
+	expect(ruleSource).toContain(
+		'parseManifestDocument<ManifestDocument>(rawCurrentManifest).attributes ?? {}',
+	);
+
+	// The legacy `headline` attribute lets a block with valid markup migrate.
+	const deprecatedSource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'deprecated.ts'),
+		'utf8',
+	);
+	expect(deprecatedSource).toContain(
+		"const legacyOnlyAttributes: readonly string[] = ['headline'];",
+	);
+	expect(deprecatedSource).toContain(
+		'return selectLegacyVersion(attributes) === 0;',
+	);
+	expect(deprecatedSource).not.toMatch(/\b[a-z]+_\d+\b/);
+
+	// verify runs in Node, so it must not load the legacy save components.
+	const verifySource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'verify.ts'),
+		'utf8',
+	);
+	expect(verifySource).not.toContain("from './deprecated'");
+
 	const verifyOutput = runCli('node', [entryPath, 'migrate', 'verify', '--all'], {
 		cwd: projectDir,
 	});
 	expect(verifyOutput).toContain('Verified v1 -> v3');
+	typecheckMigrationProject(projectDir);
+}, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
+
+test('only one legacy version is eligible for a saved block', () => {
+	// v1 stores `headline`; v2 stores `headline` and `summary`; v3 stores
+	// `content` and `summary`. WordPress checks every deprecation against the
+	// same saved attributes, so if v1 were eligible too, it would replace the
+	// v2 result and lose `summary`.
+	const projectDir = path.join(tempRoot, 'eligibility-project');
+	createRenameCandidateProject(projectDir);
+	writeFile(
+		path.join(projectDir, 'src', 'types.ts'),
+		`export interface RenameAttributes {\n\tcontent: string;\n\tsummary: string;\n}\n`,
+	);
+	writeJson(path.join(projectDir, 'block.json'), {
+		apiVersion: 3,
+		attributes: {
+			content: { type: 'string' },
+			summary: { type: 'string' },
+		},
+		name: 'create-block/rename-smoke',
+		title: 'Rename Smoke',
+	});
+	writeJson(path.join(projectDir, 'typia.manifest.json'), {
+		attributes: {
+			content: createManifestAttribute('string', { required: true }),
+			summary: createManifestAttribute('string', { required: true }),
+		},
+		manifestVersion: 2,
+		sourceType: 'RenameAttributes',
+	});
+	writeCurrentSnapshot(projectDir);
+	// v1 declares `align` itself; v3 gets it from `supports.align`.
+	writeJson(
+		path.join(projectDir, 'src', 'migrations', 'versions', 'v1', 'block.json'),
+		{
+			apiVersion: 3,
+			attributes: {
+				align: { type: 'string' },
+				headline: { type: 'string' },
+			},
+			name: 'create-block/rename-smoke',
+			title: 'Rename Smoke',
+		},
+	);
+	const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
+	fs.writeFileSync(
+		configPath,
+		fs
+			.readFileSync(configPath, 'utf8')
+			.replace('["v1", "v3"]', '["v1", "v2", "v3"]'),
+	);
+	const v2Dir = path.join(projectDir, 'src', 'migrations', 'versions', 'v2');
+	writeJson(path.join(v2Dir, 'block.json'), {
+		apiVersion: 3,
+		attributes: {
+			headline: { type: 'string' },
+			summary: { type: 'string' },
+		},
+		name: 'create-block/rename-smoke',
+		title: 'Rename Smoke',
+	});
+	writeJson(path.join(v2Dir, 'typia.manifest.json'), {
+		attributes: {
+			headline: createManifestAttribute('string', { required: true }),
+			summary: createManifestAttribute('string', { required: true }),
+		},
+		manifestVersion: 2,
+		sourceType: 'RenameAttributes',
+	});
+	// The same markup as v1's save.
+	writeFile(
+		path.join(v2Dir, 'save.tsx'),
+		`export default function Save({ attributes }: { attributes: any }) {\n\treturn attributes.headline ?? null;\n}\n`,
+	);
+	for (const version of ['v1', 'v2']) {
+		runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', version], {
+			cwd: projectDir,
+		});
+	}
+
+	const deprecatedSource = fs.readFileSync(
+		path.join(projectDir, 'src', 'migrations', 'generated', 'deprecated.ts'),
+		'utf8',
+	);
+	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 0;');
+	expect(deprecatedSource).toContain('return selectLegacyVersion(attributes) === 1;');
+	// `align` comes from block supports, so it is no evidence of v1.
+	expect(deprecatedSource).toContain(
+		"const legacyOnlyAttributes: readonly string[] = ['headline'];",
+	);
+	expect(deprecatedSource).toContain(
+		[
+			'const schemaAttributeNames: readonly string[] = [',
+			"  'content',",
+			"  'headline',",
+			"  'summary',",
+			'];',
+		].join('\n'),
+	);
+
+	// Run the generated selection against the two snapshots' attributes:
+	// entry 0 is v2, entry 1 is v1.
+	const selectionStart = deprecatedSource.indexOf('const legacyOnlyAttributes');
+	const selectionEnd =
+		deprecatedSource.indexOf(
+			'\n}\n',
+			deprecatedSource.indexOf('function selectLegacyVersion'),
+		) + 3;
+	const selectionSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+		deprecatedSource.slice(selectionStart, selectionEnd),
+	);
+	const selectLegacyVersion = new Function(
+		'block0',
+		'block1',
+		`${selectionSource}\nreturn selectLegacyVersion;`,
+	)(
+		{ attributes: { headline: {}, summary: {} } },
+		{ attributes: { headline: {} } },
+	) as (attributes: Record<string, unknown>) => number;
+
+	const saved = { headline: 'Hello', summary: 'Keep me' };
+	expect(selectLegacyVersion(saved)).toBe(0);
+	// Both versions define `headline` alone: the newer one wins.
+	expect(selectLegacyVersion({ headline: 'Hi' })).toBe(0);
+	// Attributes that block supports add do not decide the version.
+	expect(selectLegacyVersion({ ...saved, align: 'wide' })).toBe(0);
+	expect(selectLegacyVersion({ headline: 'Hi', align: 'wide' })).toBe(0);
+	// A block saved by the current version matches none, with or without
+	// `align`, so opening it keeps `content`.
+	expect(selectLegacyVersion({ content: 'Hi', summary: 'Keep me' })).toBe(-1);
+	expect(selectLegacyVersion({ content: 'Keep me', align: 'wide' })).toBe(-1);
+
+	// The selected v2 migration keeps `summary`.
+	const checkPath = path.join(projectDir, 'check-summary.ts');
+	fs.writeFileSync(
+		checkPath,
+		[
+			"import { migrate } from './src/migrations/rules/v2-to-v3';",
+			`console.log(JSON.stringify(migrate(${JSON.stringify(saved)})));`,
+		].join('\n'),
+	);
+	const migratedOutput = runCli(
+		path.join(projectDir, 'node_modules', '.bin', 'ttsx'),
+		[checkPath],
+		{ cwd: projectDir },
+	);
+	fs.rmSync(checkPath);
+	const outputLines = migratedOutput.trim().split('\n');
+	expect(JSON.parse(outputLines[outputLines.length - 1] ?? '')).toEqual({
+		content: 'Hello',
+		summary: 'Keep me',
+	});
 	typecheckMigrationProject(projectDir);
 }, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
 
@@ -134,7 +316,7 @@ test('scaffold auto-applies nested leaf rename candidates', () => {
 	expect(ruleSource).toContain(
 		[
 			'settings: resolveMigrationAttribute(',
-			'      currentManifest.attributes.settings,',
+			'      currentAttributes.settings,',
 			"      'settings',",
 		].join('\n'),
 	);

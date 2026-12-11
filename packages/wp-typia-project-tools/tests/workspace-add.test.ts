@@ -3189,7 +3189,7 @@ test('add compound block backfills a missing manifest-defaults wrapper during le
   );
 
   expect(manifestDefaultsWrapperSource).toContain(
-    "import rawCurrentManifest from './typia.manifest.json';",
+    "import rawCurrentManifest from './typia.manifest.json' with { type: 'json' };",
   );
   expect(manifestDefaultsWrapperSource).toContain(
     'defineManifestDefaultsDocument( rawCurrentManifest )',
