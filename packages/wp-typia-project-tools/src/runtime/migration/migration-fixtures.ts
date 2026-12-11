@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { stringFormatExample } from '../shared/string-format-examples.js';
 import {
   getProjectPaths,
   getFixtureFilePath,
@@ -7,6 +8,7 @@ import {
 } from './migration-project.js';
 import {
   defaultValueForManifestAttribute,
+  fixtureInputForManifestAttribute,
   getAttributeByCurrentPath,
   isOmittableManifestAttribute,
 } from './migration-manifest.js';
@@ -85,7 +87,7 @@ export function createEdgeFixtureDocument(
     if (isOmittableManifestAttribute(attribute)) {
       continue;
     }
-    attributes[key] = defaultValueForManifestAttribute(attribute) ?? null;
+    attributes[key] = fixtureInputForManifestAttribute(attribute);
   }
 
   const addedDefaults = readAddedDefaults(projectDir, block, toVersion, diff);
@@ -279,7 +281,7 @@ export function createDistinctFixtureValue(
       return undefined;
     }
     case 'string': {
-      if (constraints.format || constraints.pattern) {
+      if (constraints.pattern) {
         return undefined;
       }
       const minLength = typeof constraints.minLength === 'number'
@@ -288,6 +290,15 @@ export function createDistinctFixtureValue(
       const maxLength = typeof constraints.maxLength === 'number'
         ? constraints.maxLength
         : undefined;
+      if (constraints.format) {
+        const sample = stringFormatExample(constraints.format);
+        return sample !== undefined &&
+          sample !== currentValue &&
+          sample.length >= minLength &&
+          (maxLength === undefined || sample.length <= maxLength)
+          ? sample
+          : undefined;
+      }
       const value = 'renamed value'.padEnd(minLength, 'x').slice(0, maxLength);
       return value !== currentValue && value.length >= minLength
         ? value
@@ -363,7 +374,7 @@ function createUnionBranchFixtureValue(
 	branchKey: string,
 	branchAttribute: ManifestAttribute,
 ): Record<string, JsonValue> {
-  const branchValue = defaultValueForManifestAttribute(branchAttribute);
+  const branchValue = fixtureInputForManifestAttribute(branchAttribute);
   if (typeof branchValue === 'object' && branchValue !== null && !Array.isArray(
     branchValue,
   )) {

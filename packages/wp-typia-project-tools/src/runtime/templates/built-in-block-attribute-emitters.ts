@@ -4,6 +4,7 @@ import type {
   ManifestConstraints,
   ManifestDocument,
 } from '../migration/migration-types.js';
+import { stringFormatExample } from '../shared/string-format-examples.js';
 import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
 
 /**
@@ -11,19 +12,6 @@ import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
  */
 export const DEFAULT_COMPOUND_CHILD_BODY_PLACEHOLDER =
 	'Add supporting details for this internal item.';
-
-const EXAMPLE_UUID = '00000000-0000-4000-8000-000000000000';
-const STRING_EXAMPLES_BY_FORMAT: Readonly<Record<string, string>> = {
-  date: '2026-01-01',
-  'date-time': '2026-01-01T00:00:00.000Z',
-  email: 'example@example.com',
-  hostname: 'example.com',
-  ipv4: '192.0.2.1',
-  ipv6: '2001:db8::1',
-  time: '00:00:00Z',
-  uri: 'https://example.com/',
-  uuid: EXAMPLE_UUID,
-};
 
 type StarterManifestSourceType = NonNullable<ManifestAttribute['wp']['type']>;
 type WordPressAttributeSource = NonNullable<ManifestAttribute['wp']['source']>;
@@ -139,10 +127,7 @@ function createBlockJsonExampleValue(
     return null;
   }
 
-  const format = constraints?.format;
-  const formattedExample = format
-    ? STRING_EXAMPLES_BY_FORMAT[format]
-    : undefined;
+  const formattedExample = stringFormatExample(constraints?.format);
   if (formattedExample) {
     return formattedExample;
   }
