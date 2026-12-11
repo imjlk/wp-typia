@@ -241,7 +241,7 @@ test('only one legacy version is eligible for a saved block', () => {
 
 	// Run the generated selection against the two snapshots' attributes:
 	// entry 0 is v2, entry 1 is v1.
-	const selectionStart = deprecatedSource.indexOf('const legacyOnlyAttributes');
+	const selectionStart = deprecatedSource.indexOf('const schemaAttributeNames');
 	const selectionEnd =
 		deprecatedSource.indexOf(
 			'\n}\n',
@@ -250,14 +250,27 @@ test('only one legacy version is eligible for a saved block', () => {
 	const selectionSource = new Bun.Transpiler({ loader: 'ts' }).transformSync(
 		deprecatedSource.slice(selectionStart, selectionEnd),
 	);
-	const selectLegacyVersion = new Function(
+	const { keepSupportAttributes, selectLegacyVersion } = new Function(
 		'block0',
 		'block1',
-		`${selectionSource}\nreturn selectLegacyVersion;`,
+		`${selectionSource}\nreturn { keepSupportAttributes, selectLegacyVersion };`,
 	)(
+		// The snapshots' attributes: v2, then v1, which declares `align` itself.
 		{ attributes: { headline: {}, summary: {} } },
-		{ attributes: { headline: {} } },
-	) as (attributes: Record<string, unknown>) => number;
+		{ attributes: { align: {}, headline: {} } },
+	) as {
+		keepSupportAttributes: (
+			attributes: Record<string, unknown>,
+		) => Record<string, unknown>;
+		selectLegacyVersion: (attributes: Record<string, unknown>) => number;
+	};
+
+	// `migrate` keeps the attributes that block supports add, which the rules
+	// do not return.
+	expect(
+		keepSupportAttributes({ headline: 'Hi', lock: { move: true }, align: 'wide' }),
+	).toEqual({ align: 'wide', lock: { move: true } });
+	expect(deprecatedSource).toContain('...keepSupportAttributes(attributes),');
 
 	const saved = { headline: 'Hello', summary: 'Keep me' };
 	expect(selectLegacyVersion(saved)).toBe(0);
@@ -363,7 +376,11 @@ test('scaffold suggests transform bodies for semantic coercion', () => {
 	expect(ruleSource).toContain(
 		"//   const numericValue = typeof legacyValue === 'number'",
 	);
-	expect(ruleSource).toContain('clickCount: transform suggested from clickCount');
+	// The type change and its transform suggestion are one unresolved item.
+	expect(ruleSource).toContain(
+		"'clickCount: type-change (string -> number); transform suggested',",
+	);
+	expect(ruleSource).not.toContain('clickCount: transform suggested from');
 	typecheckMigrationProject(projectDir);
 }, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
 

@@ -7,6 +7,7 @@ import {
   createAmbiguousRenameProject,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
+  createTypeCoercionProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
@@ -191,6 +192,96 @@ test('doctor fails when unresolved migration markers remain', () => {
 			cwd: projectDir,
 		}),
 	).toThrow(/Migration doctor failed/);
+});
+
+test('doctor fails while a rule lists unresolved items', () => {
+	const projectDir = path.join(tempRoot, 'doctor-unresolved-list-project');
+	createAmbiguousRenameProject(projectDir);
+
+	runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'], {
+		cwd: projectDir,
+	});
+	// Clear the TODO markers so that only the `unresolved` list remains.
+	const rulePath = path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v3.ts');
+	const ruleSource = fs.readFileSync(rulePath, 'utf8');
+	fs.writeFileSync(
+		rulePath,
+		ruleSource
+			.split('\n')
+			.filter((line) => !line.includes('TODO MIGRATION'))
+			.join('\n'),
+	);
+
+	const lines: string[] = [];
+	expect(() =>
+		doctorProjectMigrations(projectDir, {
+			all: true,
+			renderLine: (line) => lines.push(line),
+		}),
+	).toThrow(/Migration doctor failed/);
+	expect(lines.join('\n')).toContain('PASS Rule TODOs v1:');
+	expect(lines.join('\n')).toMatch(/FAIL Rule unresolved v1: .*rename candidate/);
+});
+
+test('doctor fails on a rule that passes the untyped manifest import', () => {
+	const projectDir = path.join(tempRoot, 'doctor-untyped-manifest-project');
+	createVersionedMigrationProject(projectDir);
+
+	runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'], {
+		cwd: projectDir,
+	});
+	// Rewrite the rule as `migrate scaffold` wrote it before the manifest was typed.
+	const rulePath = path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v3.ts');
+	const ruleSource = fs.readFileSync(rulePath, 'utf8');
+	fs.writeFileSync(
+		rulePath,
+		ruleSource
+			.replace(/^.*parseManifestDocument.*$/gm, '')
+			.replace(/currentAttributes\./g, 'currentManifest.attributes.'),
+	);
+
+	const lines: string[] = [];
+	expect(() =>
+		doctorProjectMigrations(projectDir, {
+			all: true,
+			renderLine: (line) => lines.push(line),
+		}),
+	).toThrow(/Migration doctor failed/);
+	expect(lines.join('\n')).toContain(
+		'FAIL Rule manifest v1: src/migrations/rules/v1-to-v3.ts passes the untyped JSON manifest',
+	);
+});
+
+test('doctor notes a type change that valid markup cannot migrate', () => {
+	const projectDir = path.join(tempRoot, 'doctor-type-change-note-project');
+	createTypeCoercionProject(projectDir);
+
+	runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'], {
+		cwd: projectDir,
+	});
+	const rulePath = path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v3.ts');
+	fs.writeFileSync(
+		rulePath,
+		fs
+			.readFileSync(rulePath, 'utf8')
+			.split('\n')
+			.filter((line) => !line.includes('TODO MIGRATION'))
+			.join('\n')
+			.replace(/export const unresolved = \[[\s\S]*?\] as const;/, 'export const unresolved = [] as const;'),
+	);
+	// The generated registry reads the rule, so regenerate it.
+	runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'], {
+		cwd: projectDir,
+	});
+
+	const lines: string[] = [];
+	doctorProjectMigrations(projectDir, {
+		all: true,
+		renderLine: (line) => lines.push(line),
+	});
+	expect(lines.join('\n')).toContain(
+		'NOTE Valid markup v1: no attribute is unique to v1',
+	);
 });
 
 test('doctor fails when generated deprecated files drift from discovered edges', () => {

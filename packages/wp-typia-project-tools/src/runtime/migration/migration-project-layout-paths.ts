@@ -11,9 +11,7 @@ import {
   RULES_DIR,
   SNAPSHOT_DIR,
 } from './migration-constants.js';
-import {
-	compareMigrationVersionLabels,
-} from './migration-utils.js';
+import { compareMigrationVersionLabels } from './migration-utils.js';
 import {
   ensureRelativePath,
   normalizeRelativePath,
@@ -27,7 +25,11 @@ import type {
   RuleMetadata,
 } from './migration-types.js';
 
-function toImportPath(fromDir: string, targetPath: string, stripExtension = false): string {
+function toImportPath(
+  fromDir: string,
+  targetPath: string,
+  stripExtension = false,
+): string {
   let relativePath = normalizeRelativePath(path.relative(fromDir, targetPath));
   if (!relativePath.startsWith('.')) {
     relativePath = `./${relativePath}`;
@@ -61,9 +63,9 @@ export function getProjectPaths(projectDir: string): MigrationProjectPaths {
  * @returns The absolute snapshot root directory for the requested block/version pair.
  */
 export function getSnapshotRoot(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	version: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  version: string,
 ): string {
   if ('layout' in block && block.layout === 'legacy') {
     return path.join(projectDir, SNAPSHOT_DIR, version);
@@ -80,9 +82,9 @@ export function getSnapshotRoot(
  * @returns The absolute snapshot `block.json` path.
  */
 export function getSnapshotBlockJsonPath(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	version: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  version: string,
 ): string {
   return path.join(
     getSnapshotRoot(projectDir, block, version),
@@ -99,9 +101,9 @@ export function getSnapshotBlockJsonPath(
  * @returns The absolute snapshot manifest path.
  */
 export function getSnapshotManifestPath(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	version: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  version: string,
 ): string {
   return path.join(getSnapshotRoot(projectDir, block, version), ROOT_MANIFEST);
 }
@@ -113,13 +115,15 @@ export function getSnapshotManifestPath(
  * for the provided block, or an empty array when none exist.
  */
 export function getAvailableSnapshotVersionsForBlock(
-	projectDir: string,
-	supportedMigrationVersions: string[],
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  projectDir: string,
+  supportedMigrationVersions: string[],
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
 ): string[] {
   return supportedMigrationVersions
-		.filter((version) => fs.existsSync(getSnapshotManifestPath(projectDir, block, version)))
-		.sort(compareMigrationVersionLabels);
+    .filter((version) =>
+      fs.existsSync(getSnapshotManifestPath(projectDir, block, version)),
+    )
+    .sort(compareMigrationVersionLabels);
 }
 
 /**
@@ -129,16 +133,16 @@ export function getAvailableSnapshotVersionsForBlock(
  * versions or explains that no snapshots exist yet for the block.
  */
 export function createMissingBlockSnapshotMessage(
-	blockName: string,
-	fromVersion: string,
-	availableSnapshotVersions: string[],
+  blockName: string,
+  fromVersion: string,
+  availableSnapshotVersions: string[],
 ): string {
   return availableSnapshotVersions.length === 0
-		? `Snapshot manifest for ${blockName} @ ${fromVersion} does not exist. ` +
-				`No snapshots exist yet for ${blockName}. Run \`wp-typia migrate snapshot --migration-version ${fromVersion}\` first.`
-		: `Snapshot manifest for ${blockName} @ ${fromVersion} does not exist. ` +
-				`Available snapshot versions for ${blockName}: ${availableSnapshotVersions.join(', ')}. ` +
-				`Run \`wp-typia migrate snapshot --migration-version ${fromVersion}\` first if you want to preserve that release.`;
+    ? `Snapshot manifest for ${blockName} @ ${fromVersion} does not exist. ` +
+        `No snapshots exist yet for ${blockName}. Run \`wp-typia migrate snapshot --migration-version ${fromVersion}\` first.`
+    : `Snapshot manifest for ${blockName} @ ${fromVersion} does not exist. ` +
+        `Available snapshot versions for ${blockName}: ${availableSnapshotVersions.join(', ')}. ` +
+        `Run \`wp-typia migrate snapshot --migration-version ${fromVersion}\` first if you want to preserve that release.`;
 }
 
 /**
@@ -150,9 +154,9 @@ export function createMissingBlockSnapshotMessage(
  * @returns The absolute snapshot `save.tsx` path.
  */
 export function getSnapshotSavePath(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	version: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  version: string,
 ): string {
   return path.join(getSnapshotRoot(projectDir, block, version), 'save.tsx');
 }
@@ -165,8 +169,8 @@ export function getSnapshotSavePath(
  * @returns The absolute generated directory for the block.
  */
 export function getGeneratedDirForBlock(
-	paths: MigrationProjectPaths,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  paths: MigrationProjectPaths,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
 ): string {
   if ('layout' in block && block.layout === 'legacy') {
     return paths.generatedDir;
@@ -184,10 +188,10 @@ export function getGeneratedDirForBlock(
  * @returns The absolute migration rule file path.
  */
 export function getRuleFilePath(
-	paths: MigrationProjectPaths,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	fromVersion: string,
-	toVersion: string,
+  paths: MigrationProjectPaths,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  fromVersion: string,
+  toVersion: string,
 ): string {
   if ('layout' in block && block.layout === 'legacy') {
     return path.join(paths.rulesDir, `${fromVersion}-to-${toVersion}.ts`);
@@ -209,10 +213,10 @@ export function getRuleFilePath(
  * @returns The absolute migration fixture file path.
  */
 export function getFixtureFilePath(
-	paths: MigrationProjectPaths,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	fromVersion: string,
-	toVersion: string,
+  paths: MigrationProjectPaths,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  fromVersion: string,
+  toVersion: string,
 ): string {
   if ('layout' in block && block.layout === 'legacy') {
     return path.join(paths.fixturesDir, `${fromVersion}-to-${toVersion}.json`);
@@ -233,9 +237,9 @@ export function getFixtureFilePath(
  * @returns A relative module import path without a file extension.
  */
 export function getValidatorsImportPath(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	fromDir: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  fromDir: string,
 ): string {
   const validatorPath = path.join(
     projectDir,
@@ -251,7 +255,10 @@ export function getValidatorsImportPath(
  * @param blocks Optional block targets whose scoped rule/fixture directories should be created.
  * @returns Nothing.
  */
-export function ensureMigrationDirectories(projectDir: string, blocks?: MigrationBlockConfig[]): void {
+export function ensureMigrationDirectories(
+  projectDir: string,
+  blocks?: MigrationBlockConfig[],
+): void {
   const paths = getProjectPaths(projectDir);
   fs.mkdirSync(paths.fixturesDir, { recursive: true });
   fs.mkdirSync(paths.generatedDir, { recursive: true });
@@ -275,7 +282,9 @@ export function ensureMigrationDirectories(projectDir: string, blocks?: Migratio
  * @param state Loaded migration project state.
  * @returns Sorted migration registry entries for every available block/version edge.
  */
-export function discoverMigrationEntries(state: MigrationProjectState): MigrationEntry[] {
+export function discoverMigrationEntries(
+  state: MigrationProjectState,
+): MigrationEntry[] {
   const entries: MigrationEntry[] = [];
   const currentVersion = state.config.currentMigrationVersion;
 
@@ -305,11 +314,11 @@ export function discoverMigrationEntries(state: MigrationProjectState): Migratio
         currentVersion,
       );
       if (
-				!fs.existsSync(manifestPath) ||
-				!fs.existsSync(blockJsonPath) ||
-				!fs.existsSync(savePath) ||
-				!fs.existsSync(rulePath)
-			) {
+        !fs.existsSync(manifestPath) ||
+        !fs.existsSync(blockJsonPath) ||
+        !fs.existsSync(savePath) ||
+        !fs.existsSync(rulePath)
+      ) {
         continue;
       }
 
@@ -358,10 +367,10 @@ export function discoverMigrationEntries(state: MigrationProjectState): Migratio
  * @throws Error When the rule file is missing or still contains TODO markers.
  */
 export function assertRuleHasNoTodos(
-	projectDir: string,
-	block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
-	fromMigrationVersion: string,
-	toMigrationVersion: string,
+  projectDir: string,
+  block: MigrationBlockConfig | ResolvedMigrationBlockTarget,
+  fromMigrationVersion: string,
+  toMigrationVersion: string,
 ): void {
   const rulePath = getRuleFilePath(
     getProjectPaths(projectDir),
@@ -388,8 +397,42 @@ export function assertRuleHasNoTodos(
  * @param rulePath Absolute path to the migration rule source file.
  * @returns Parsed unresolved paths, rename mappings, and transform keys.
  */
+const STRING_LITERAL_SOURCE = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"`;
+const OBJECT_KEY_SOURCE = String.raw`${STRING_LITERAL_SOURCE}|[A-Za-z_$][\w$]*`;
+const STRING_LITERAL_PATTERN = new RegExp(STRING_LITERAL_SOURCE, 'g');
+
+function readStringLiteral(literal: string): string {
+  return literal
+    .slice(1, -1)
+    .replace(/\\(.)/g, (_match, character: string) =>
+      character === 'n' ? '\n' : character,
+    );
+}
+
+const COMMENT_OR_STRING_PATTERN = new RegExp(
+  String.raw`(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|${STRING_LITERAL_SOURCE}`,
+  'g',
+);
+
+/**
+ * Removes comments from rule source, leaving string literals intact so a `//`
+ * inside a string is not mistaken for a comment.
+ */
+function stripComments(source: string): string {
+  return source.replace(COMMENT_OR_STRING_PATTERN, (match, comment?: string) =>
+    comment === undefined ? match : comment.replace(/[^\n]/g, ''),
+  );
+}
+
+function readObjectKey(key: string): string {
+  return key.startsWith("'") || key.startsWith('"')
+    ? readStringLiteral(key)
+    : key;
+}
+
 export function readRuleMetadata(rulePath: string): RuleMetadata {
-  const source = fs.readFileSync(rulePath, 'utf8');
+  // Rules are TypeScript, so a resolved item may be commented out, not deleted.
+  const source = stripComments(fs.readFileSync(rulePath, 'utf8'));
   const unresolvedBlock = source.match(
     /export const unresolved = \[([\s\S]*?)\] as const;/,
   );
@@ -400,21 +443,31 @@ export function readRuleMetadata(rulePath: string): RuleMetadata {
     /export const transforms: TransformMap = \{([\s\S]*?)\};/,
   );
 
+  // Accept both quote styles and bare object keys.
   const unresolved: string[] = unresolvedBlock
-    ? [...unresolvedBlock[1].matchAll(/"([^"]+)"/g)].map((match) => match[1])
+    ? [...unresolvedBlock[1].matchAll(STRING_LITERAL_PATTERN)].map((match) =>
+        readStringLiteral(match[0]),
+      )
     : [];
   const renameMap: RuleMetadata['renameMap'] = renameMapBlock
-    ? [...renameMapBlock[1].matchAll(/^\s*"([^"]+)":\s*"([^"]+)"/gm)].map(
-        (match) => ({
-          currentPath: match[1],
-          legacyPath: match[2],
-        }),
-      )
+    ? [
+        ...renameMapBlock[1].matchAll(
+          new RegExp(
+            `^\\s*(${OBJECT_KEY_SOURCE})\\s*:\\s*(${STRING_LITERAL_SOURCE})`,
+            'gm',
+          ),
+        ),
+      ].map((match) => ({
+        currentPath: readObjectKey(match[1]),
+        legacyPath: readStringLiteral(match[2]),
+      }))
     : [];
   const transforms: string[] = transformsBlock
-    ? [...transformsBlock[1].matchAll(/^\s*"([^"]+)":\s*\(/gm)].map(
-        (match) => match[1],
-      )
+    ? [
+        ...transformsBlock[1].matchAll(
+          new RegExp(`^\\s*(${OBJECT_KEY_SOURCE})\\s*:\\s*\\(`, 'gm'),
+        ),
+      ].map((match) => readObjectKey(match[1]))
     : [];
 
   return { renameMap, transforms, unresolved };
@@ -426,7 +479,9 @@ export function readRuleMetadata(rulePath: string): RuleMetadata {
  * @param block Migration block config with project-relative file paths.
  * @returns A normalized migration block config with ensured relative paths.
  */
-export function createMigrationBlockConfig(block: MigrationBlockConfig): MigrationBlockConfig {
+export function createMigrationBlockConfig(
+  block: MigrationBlockConfig,
+): MigrationBlockConfig {
   return {
     blockJsonFile: ensureRelativePath(process.cwd(), block.blockJsonFile),
     blockName: block.blockName,

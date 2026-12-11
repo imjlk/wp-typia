@@ -44,6 +44,7 @@ import {
   createMigrationRiskSummary,
   formatMigrationRiskSummary,
 } from './migration-risk.js';
+import { collectLegacyOnlyAttributeNames } from './migration-render-generated.js';
 import { getLocalTtsxBinary, readJson } from './migration-utils.js';
 import { readWorkspaceInventory } from '../workspace/workspace-inventory.js';
 import {
@@ -462,6 +463,23 @@ export function doctorProjectMigrations(
         );
       }
 
+      // Rules scaffolded before @wp-typia/project-tools typed the manifest
+      // import pass the widened JSON to resolveMigrationAttribute(), which
+      // fails `check:code`. `migrate scaffold` does not rewrite them.
+      const ruleSource = fs.readFileSync(rulePath, 'utf8');
+      const usesUntypedManifest =
+        ruleSource.includes('currentManifest.attributes.') &&
+        !ruleSource.includes('parseManifestDocument');
+      recordCheck(
+        usesUntypedManifest ? 'fail' : 'pass',
+        legacySingleBlock
+          ? `Rule manifest ${version}`
+          : `Rule manifest ${block.blockName} @ ${version}`,
+        usesUntypedManifest
+          ? `${path.relative(projectDir, rulePath)} passes the untyped JSON manifest to resolveMigrationAttribute(), which fails type checking. Delete it and run \`wp-typia migrate scaffold --from-migration-version ${version}\`, or parse the manifest with parseManifestDocument().`
+          : 'Uses a typed manifest',
+      );
+
       try {
         const fixtureDocument = readJson<{ cases?: Array<{ name?: string }> }>(
           fixturePath,
@@ -514,6 +532,30 @@ export function doctorProjectMigrations(
             : `Risk summary ${block.blockName} @ ${version}`,
           formatMigrationRiskSummary(createMigrationRiskSummary(diff)),
         );
+
+        // A block with valid markup migrates only through `isEligible`, which
+        // needs an attribute that this version stores and the current one
+        // does not. A change that keeps the attribute name gives it none.
+        const keepsNamesOnly =
+          collectLegacyOnlyAttributeNames(block.currentBlockJson, [
+            readJson<Record<string, unknown>>(
+              getSnapshotBlockJsonPath(projectDir, block, version),
+            ),
+          ]).length === 0;
+        const changesSameName =
+          diff.summary.manualItems.some(
+            (item) => item.kind !== 'required-addition',
+          ) ||
+          diff.summary.transformSuggestions.some(
+            (suggestion) =>
+              (suggestion.legacyPath ?? suggestion.currentPath) ===
+              suggestion.currentPath,
+          );
+        if (keepsNamesOnly && changesSameName) {
+          renderLine(
+            `NOTE Valid markup ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: no attribute is unique to ${version}, so a ${version} block whose markup is still valid, such as a dynamic block, does not run this migration. See "What this does not cover yet" in the migrations guide.`,
+          );
+        }
       } catch (error) {
         recordCheck(
           'fail',

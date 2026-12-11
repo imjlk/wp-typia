@@ -50,6 +50,8 @@ function getArtifactEntries() {
 	return entries;
 }
 
+const MIGRATIONS_DIR = path.resolve(process.cwd(), 'src', 'migrations');
+
 function findArtifactFiles(directory) {
 	const artifactFiles = [];
 
@@ -59,7 +61,10 @@ function findArtifactFiles(directory) {
 		const entryPath = path.join(directory, entry.name);
 
 		if (entry.isDirectory()) {
-			artifactFiles.push(...findArtifactFiles(entryPath));
+			// Migration snapshots are for the migration tooling, not the plugin.
+			if (entryPath !== MIGRATIONS_DIR) {
+				artifactFiles.push(...findArtifactFiles(entryPath));
+			}
 			continue;
 		}
 		if (entry.isFile() && isGeneratedArtifact(entry.name)) {

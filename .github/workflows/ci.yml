@@ -598,6 +598,17 @@ jobs:
           name: compound-patterns-build
           path: examples/compound-patterns/build
 
+      - name: Download generated smoke package artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: generated-smoke-package-dist
+          path: packages
+
+      # Scaffolds a block with the local CLI, releases a second schema version
+      # and adds it to the test environment, for migration-deprecations.spec.ts.
+      - name: Build migration e2e fixture
+        run: node scripts/build-migration-e2e-fixture.mjs
+
       # Restored wp-env homes can keep a stale plugin activation state across runs.
       - name: Cache wp-env home
         uses: actions/cache@v6
@@ -625,6 +636,8 @@ jobs:
 
       - name: Run example E2E tests
         run: bun run examples:test:e2e:ci
+        env:
+          WP_TYPIA_REQUIRE_MIGRATION_FIXTURE: '1'
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7

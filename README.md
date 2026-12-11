@@ -5,11 +5,55 @@
 [![npm version](https://badge.fury.io/js/wp-typia.svg)](https://www.npmjs.com/package/wp-typia)
 [![codecov](https://codecov.io/gh/imjlk/wp-typia/branch/main/graph/badge.svg)](https://codecov.io/gh/imjlk/wp-typia)
 
-Build WordPress blocks that can evolve safely.
+Build WordPress blocks that can change their attributes without breaking
+saved content.
 
-`wp-typia` is a type-first toolkit for WordPress block development. Use `src/types.ts` as the source of truth, then generate `block.json`, `typia.manifest.json`, `typia-validator.php`, and optional schema artifacts from the same contract.
+`wp-typia` is a type-first toolkit for WordPress block development. Use
+`src/types.ts` as the source of truth, then generate `block.json`,
+`typia.manifest.json`, `typia-validator.php`, and optional schema artifacts
+from the same contract. When the contract changes after release, `wp-typia`
+generates the Gutenberg deprecations, the migration rules and the tests that
+keep old posts opening cleanly.
 
-It is built for projects where block attributes change over time, saved content must stay compatible, and data-backed or multi-block patterns should not turn into one-off glue code.
+## Change a released block in 30 seconds
+
+Version 1 of a block stores `isVisible`. Version 2 renames it to `show`:
+
+```bash
+npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
+cd my-block
+# edit src/types.ts: isVisible -> show, then update save.tsx and edit.tsx
+npm run migration:snapshot -- --migration-version v2
+npm run migration:scaffold -- --from-migration-version v1
+npm run migration:doctor && npm run migration:verify
+```
+
+```text
+Auto-applied renames:
+  - show <- isVisible (high-confidence compatible field, score 0.90)
+Scaffolded src/migrations/rules/my-block/v1-to-v2.ts
+PASS Migration doctor summary: 23/23 checks passed
+Verified v1 -> v2 (3 case(s))
+```
+
+Posts saved with version 1 now open in the version 2 editor with `show` set
+from `isVisible`, whether or not their markup changed. The
+[Migration Tutorial](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
+walks through a full release.
+
+| Change                                       | What `wp-typia` does                                    |
+| -------------------------------------------- | ------------------------------------------------------- |
+| Added attribute with a default               | Fills in the default                                    |
+| Removed attribute                            | Drops it and lists it in the diff                       |
+| Rename with the same type and a similar name | Applies it; you check it in the diff                    |
+| Less certain rename                          | Suggests it; you accept it in `renameMap`               |
+| Type change, such as `number` to `string`    | Suggests a transform; you review it                     |
+| Stricter enum or format                      | Lists it as unresolved; you write the transform         |
+| Type change of a block with valid markup     | Not migrated in the editor; `migration:doctor` notes it |
+| Inner blocks                                 | Not supported: migrations return attributes only        |
+
+`migration:verify` and `migration:doctor` fail while a rule still has
+unresolved items, so an unreviewed change cannot ship by accident.
 
 ## Who this is for
 

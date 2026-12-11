@@ -11,6 +11,11 @@ That opt-in scaffold mode:
 - keeps the CLI migration commands as the public workflow
 - stays optional, so default scaffolds remain lightweight
 
+For a walkthrough of one release, from changing `src/types.ts` to opening old
+content in the editor, start with the
+[Migration Tutorial](../tutorials/migration-tutorial.md). This guide is the
+reference for each step.
+
 From the repository root, treat the example app as the reference target and use `examples:*` commands for build/dev/test flows.
 
 The `migration:*` and `sync-types` commands shown below are run inside `examples/my-typia-block` (or inside your own generated project root after scaffolding), not from the repository root `package.json`.
@@ -143,48 +148,50 @@ wp-typia migrate plan --from-migration-version v1
 
 ## New schema version
 
+A snapshot records the block as it is when you run `migration:snapshot`. Take
+one each time you release: the snapshot of the version you are about to
+replace must already exist, and the new version is snapshotted after you edit
+`src/types.ts`. If you change a version before it ships, snapshot it again
+under the same label.
+
 When the block schema changes:
 
-1. Update `src/types.ts`.
-2. Regenerate metadata.
-3. Preview the edge you want to preserve.
-4. Snapshot the new release.
-5. Scaffold a direct migration edge from the old migration version.
-6. Verify the generated rule and fixture set.
+1. Change `src/types.ts`, and the code that reads renamed attributes.
+2. Snapshot the new version. This runs `sync-types` first, so `block.json`,
+   `typia.manifest.json` and `typia-validator.php` match the new types.
+3. Preview each edge from an older version with `migration:diff`, or with
+   `wp-typia migrate wizard` / `wp-typia migrate plan`.
+4. Scaffold each edge. This writes the rule and the fixture, and regenerates
+   `src/migrations/generated/`.
+5. Review the rule: check the auto-applied renames, accept or reject suggested
+   renames, review suggested transforms, and adjust nested paths such as
+   `settings.label` if object or union fields moved.
+6. Adjust the fixture cases to match real legacy payloads.
+7. Run `migration:scaffold` again after editing a rule, so the generated
+   registry reflects it.
+8. Run `migration:doctor`, `migration:verify` and `migration:fuzz`.
+9. Use the dashboard dry-run before a batch migration.
 
-Example:
+For a release from `v1` to `v2`:
 
 ```bash
-bun run sync-types
-wp-typia migrate plan --from-migration-version v1
-bun run migration:snapshot -- --migration-version v3
-bun run migration:doctor
-bun run migration:diff -- --from-migration-version v1
-bun run migration:scaffold -- --from-migration-version v1
-bun run migration:fixtures -- --all --force
-bun run migration:verify
-bun run migration:fuzz -- --all --iterations 25 --seed 1
+npm run migration:snapshot -- --migration-version v2
+npm run migration:diff -- --from-migration-version v1
+npm run migration:scaffold -- --from-migration-version v1
+npm run migration:doctor
+npm run migration:verify
+npm run migration:fuzz -- --iterations 25 --seed 1
 ```
 
-When omitted, `verify`, `doctor`, `fixtures`, and `fuzz` target the first legacy
-migration version only. Add `--all` to run across every configured legacy migration version and,
-for multi-block projects, every configured block target in the workspace.
+For a later release, snapshot `v3`, then scaffold an edge from each older
+version you still support: `--from-migration-version v1` and
+`--from-migration-version v2`. Each edge migrates directly to the current
+version.
 
-The intended authoring flow is:
-
-1. change `src/types.ts`
-2. regenerate metadata with `bun run sync-types`
-3. preview the selected legacy migration edge with `wp-typia migrate wizard` or `wp-typia migrate plan --from-migration-version <label>`
-4. snapshot the release you want to preserve
-5. scaffold the edge from the old snapshot to the current schema
-6. review auto-applied renames
-7. fill in any suggested semantic transforms
-8. adjust nested leaf paths like `settings.label` or `linkTarget.url.href` if object or union-branch fields moved
-9. adjust the generated fixture cases to match real legacy payloads
-10. run `migration:doctor`
-11. run `migration:verify`
-12. run `migration:fuzz`
-13. use the admin dashboard dry-run before batch migration
+The generated project scripts run `wp-typia migrate …` through the version of
+`wp-typia` pinned in `package.json`, and `migration:doctor`, `migration:verify`
+and `migration:fuzz` pass `--all`. Run `wp-typia migrate <command>` directly to
+target one legacy version with `--from-migration-version <label>`.
 
 ## Generated rule files
 
@@ -224,7 +231,7 @@ Automatic cases are filled for you:
 
 Manual work is still required for:
 
-- field renames
+- renames the diff is not sure of: they are suggested, not applied
 - primitive type changes
 - stricter enums or format constraints
 - semantic transforms
@@ -245,9 +252,15 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - snapshot directories and required files
 - generated `registry.ts`, `deprecated.ts`, `verify.ts`, and `fuzz.ts`
 - missing or empty edge fixtures
-- unresolved `TODO MIGRATION:` markers
+- unresolved `TODO MIGRATION:` markers and entries left in a rule's `unresolved`
+- rules written before the manifest import was typed, which fail type checking
 - deprecated / generated registry drift
 - fixture coverage for default, rename, transform, and supported union-branch cases
+
+`migration:doctor` also prints a `NOTE` when a version changes the type or the
+value of an attribute but keeps every attribute name. A block from that
+version whose markup is still valid does not migrate in the editor; see
+[Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
 `migration:fixtures` is the explicit refresh path for edge fixtures. Without
 `--force`, existing fixture files are preserved and reported as skipped. Use
@@ -321,15 +334,25 @@ What this does not cover yet:
 - a change of attribute type or value that keeps the attribute names
 - changes to inner blocks: `migrate()` returns attributes only
 
+The rules return only the block's own attributes, and WordPress replaces the
+attributes of a migrated block with what `migrate` returns. The generated
+`migrate` therefore keeps the attributes that block supports add, such as
+`lock`, `metadata` or `style`, as the block stored them.
+
+The repository's end-to-end tests open blocks saved by a legacy version in the
+block editor and check these paths: invalid markup, valid markup migrated
+through `isEligible`, and a current block that must stay as it is.
+
 The generated `verify.ts` and `fuzz.ts` run in Node. They import the rules,
 fixtures and validators, but not `deprecated.ts`, which loads the legacy save
 components and the WordPress editor packages.
 
 `migrate scaffold` does not rewrite a rule or fixture file that exists. A rule
 written before `@wp-typia/project-tools` typed its manifest import fails
-`check:code` with TS2345 on `resolveMigrationAttribute()`. Delete that rule and
-run `migrate scaffold` again, or wrap its manifest import in
-`parseManifestDocument()` the way new rules do.
+`check:code` with TS2345 on `resolveMigrationAttribute()`, and
+`migration:doctor` reports it. Delete that rule and run `migrate scaffold`
+again, or wrap its manifest import in `parseManifestDocument()` the way new
+rules do.
 
 ## Dashboard and site scan
 
