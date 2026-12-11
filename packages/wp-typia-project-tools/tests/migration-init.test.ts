@@ -338,8 +338,15 @@ test('migrate init fails with actionable guidance when no supported retrofit lay
 });
 
 test('migrate help text explains retrofit auto-detection, read-only planning, and --all workspace scope', () => {
-	expect(formatMigrationHelpText()).toMatch(
-		/`migrate init` auto-detects supported single-block and `src\/blocks\/\*` multi-block layouts[\s\S]*`migrate init` only retrofits migration support into projects that already match those layouts\.[\s\S]*A broader project-level `wp-typia init` path remains future work\.[\s\S]*Migration versions use strict schema labels like `v1`, `v2`, and `v3`[\s\S]*`migrate wizard` is TTY-only[\s\S]*`migrate plan` and `migrate wizard` are read-only previews[\s\S]*--all runs across every configured legacy migration version and every configured block target\.[\s\S]*Existing fixture files are preserved and reported as skipped unless you pass `--force`\.[\s\S]*Use `migrate fixtures --force` as the explicit refresh path/,
-	);
+	const help = formatMigrationHelpText();
+	expect(help).toContain('`migrate init` auto-detects supported single-block and `src/blocks/*` multi-block layouts');
+	expect(help).toContain('`wp-typia init` previews typed sync');
+	expect(help).toContain('`migrate init` does not discover `src/<slug>/`');
+	expect(help).toContain('Migration versions use strict schema labels like `v1`, `v2`, and `v3`');
+	expect(help).toContain('`migrate wizard` is TTY-only');
+	expect(help).toContain('`migrate plan` and `migrate wizard` are read-only previews');
+	expect(help).toContain('--all runs across every configured legacy migration version and every configured block target.');
+	expect(help).toContain('Existing fixture files are preserved and reported as skipped unless you pass `--force`.');
+	expect(help).toContain('Use `migrate fixtures --force` as the explicit refresh path');
 });
 });
