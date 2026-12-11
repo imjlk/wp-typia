@@ -532,6 +532,10 @@ export function snapshotProjectVersion(
       getSnapshotSavePath(projectDir, block, migrationVersion),
       sanitizeSaveSnapshotSource(
         fs.readFileSync(path.join(projectDir, block.saveFile), 'utf8'),
+        {
+          snapshotDir: snapshotRoot,
+          sourceDir: path.dirname(path.join(projectDir, block.saveFile)),
+        },
       ),
       'utf8',
     );
@@ -857,6 +861,7 @@ function describeSnapshotChanges(
     currentMigrationVersion,
   );
 
+  let unchangedBlocks = 0;
   for (const block of state.blocks) {
     const sourceAttributes = readManifestAttributes(
       path.join(state.projectDir, block.manifestFile),
@@ -878,21 +883,21 @@ function describeSnapshotChanges(
       );
     }
 
-    if (order > 0) {
-      const previous = readManifestAttributes(
-        getSnapshotManifestPath(
-          state.projectDir,
-          block,
-          currentMigrationVersion,
-        ),
-      );
-      if (previous !== undefined && previous === sourceAttributes) {
-        lines.push(
-          `NOTE Snapshot ${label}: the attributes match ${currentMigrationVersion}. ` +
-            'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
-        );
-      }
+    const previous = readManifestAttributes(
+      getSnapshotManifestPath(state.projectDir, block, currentMigrationVersion),
+    );
+    if (previous !== undefined && previous === sourceAttributes) {
+      unchangedBlocks += 1;
     }
+  }
+
+  // In a multi-block project some blocks stay the same between versions; a
+  // version where none changed has nothing to migrate.
+  if (order > 0 && unchangedBlocks === state.blocks.length) {
+    lines.push(
+      `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
+        'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
+    );
   }
 
   return lines;

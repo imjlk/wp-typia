@@ -470,7 +470,11 @@ export function readRuleMetadata(rulePath: string): RuleMetadata {
       ].map((match) => readObjectKey(match[1]))
     : [];
 
-  return { renameMap, transforms, unresolved };
+  const migratesInnerBlocks = /^export function migrateInnerBlocks\s*\(/m.test(
+    source,
+  );
+
+  return { migratesInnerBlocks, renameMap, transforms, unresolved };
 }
 
 /**

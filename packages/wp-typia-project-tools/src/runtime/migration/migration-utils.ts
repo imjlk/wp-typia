@@ -151,9 +151,39 @@ export function copyFile(sourcePath: string, targetPath: string): void {
   fs.copyFileSync(sourcePath, targetPath);
 }
 
-export function sanitizeSaveSnapshotSource(source: string): string {
-  return source
-    .replace(/^import\s+\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm, '')
+/**
+ * Prepares a save component for a migration snapshot.
+ *
+ * The snapshot types its attributes as `any`, so imports from `./types` are
+ * dropped. Other relative imports, such as a block's metadata or shared
+ * helpers, are rewritten to point from the snapshot back to the source file
+ * when `paths` is given.
+ */
+export function sanitizeSaveSnapshotSource(
+  source: string,
+  paths?: { snapshotDir: string; sourceDir: string },
+): string {
+  const withoutTypes = source.replace(
+    /^import\s+(?:type\s+)?\{[^}]+\}\s+from\s+['"]\.\/types['"];?\n?/gm,
+    '',
+  );
+  const relinked = paths
+    ? withoutTypes.replace(
+        /(^import\s[^'"]*?from\s+)(['"])(\.{1,2}\/[^'"]+)\2/gm,
+        (_match, prefix: string, quote: string, specifier: string) => {
+          const target = path.resolve(paths.sourceDir, specifier);
+          let relative = path
+            .relative(paths.snapshotDir, target)
+            .split(path.sep)
+            .join('/');
+          if (!relative.startsWith('.')) {
+            relative = `./${relative}`;
+          }
+          return `${prefix}${quote}${relative}${quote}`;
+        },
+      )
+    : withoutTypes;
+  return relinked
     .replace(/^interface\s+SaveProps\s*\{[\s\S]*?\}\n?/m, '')
     .replace(/: SaveProps/g, ': { attributes: any }')
     .replace(/attributes:\s*[A-Za-z0-9_<>{}\[\]|&,\s]+;/g, 'attributes: any;')

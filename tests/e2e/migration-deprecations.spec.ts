@@ -3,13 +3,20 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
 /**
  * Opens blocks saved by an earlier schema version in the block editor and
  * checks that the deprecations `wp-typia migrate scaffold` generated migrate
- * them. The block comes from `scripts/build-migration-e2e-fixture.mjs`: v2
- * renames `isVisible` to `show` and `schemaVersion` to `schemaRevision`.
+ * them. The blocks come from `scripts/build-migration-e2e-fixture.mjs`:
+ *
+ * - `migration-fixture`: v2 renames `isVisible` to `show` and `schemaVersion`
+ *   to `schemaRevision`.
+ * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
+ *   migrates the item blocks inside it.
  */
 const BLOCK_NAME = 'wp-typia-e2e/migration-fixture';
+const COMPOUND_NAME = 'wp-typia-e2e/migration-compound';
+const COMPOUND_ITEM_NAME = 'wp-typia-e2e/migration-compound-item';
 
 interface ParsedBlock {
   attributes: Record<string, unknown>;
+  innerBlocks: Array<{ attributes: Record<string, unknown>; name: string }>;
   isValid: boolean;
   serialized: string;
 }
@@ -25,9 +32,16 @@ async function renderSavedBlock(
   version: 'legacy' | 'current',
   attributes: Record<string, unknown>,
   commentAttributes: Record<string, unknown>,
+  {
+    blockName = BLOCK_NAME,
+    innerBlocks = [],
+  }: {
+    blockName?: string;
+    innerBlocks?: Array<{ attributes: Record<string, unknown>; name: string }>;
+  } = {},
 ): Promise<string> {
   return wpPage.page.evaluate(
-    ({ blockName, version, attributes, commentAttributes }) => {
+    ({ blockName, version, attributes, commentAttributes, innerBlocks }) => {
       const { blocks } = (window as any).wp;
       const blockType = blocks.getBlockType(blockName);
       const deprecation = blockType.deprecated[0];
@@ -40,10 +54,16 @@ async function renderSavedBlock(
               supports: deprecation.supports ?? {},
             }
           : blockType;
-      const html = blocks.getSaveContent(versionType, attributes);
+      const html = blocks.getSaveContent(
+        versionType,
+        attributes,
+        innerBlocks.map((inner: { attributes: object; name: string }) =>
+          blocks.createBlock(inner.name, inner.attributes),
+        ),
+      );
       return `<!-- wp:${blockName} ${JSON.stringify(commentAttributes)} -->\n${html}\n<!-- /wp:${blockName} -->`;
     },
-    { blockName: BLOCK_NAME, version, attributes, commentAttributes },
+    { blockName, version, attributes, commentAttributes, innerBlocks },
   );
 }
 
@@ -51,6 +71,7 @@ async function renderSavedBlock(
 async function openSavedContent(
   wpPage: WordPressPage,
   content: string,
+  blockName = BLOCK_NAME,
 ): Promise<ParsedBlock> {
   const postId = await wpPage.page.evaluate(async (postContent) => {
     const post = await (window as any).wp.apiFetch({
@@ -70,10 +91,14 @@ async function openSavedContent(
       .find((candidate: any) => candidate.name === blockName);
     return {
       attributes: block.attributes,
+      innerBlocks: block.innerBlocks.map((inner: any) => ({
+        attributes: inner.attributes,
+        name: inner.name,
+      })),
       isValid: block.isValid,
       serialized: blocks.serialize([block]),
     };
-  }, BLOCK_NAME);
+  }, blockName);
 }
 
 test.describe('generated block deprecations', () => {
@@ -86,15 +111,19 @@ test.describe('generated block deprecations', () => {
     await wpPage.login();
     await wpPage.createPost('Migration fixture');
     const registered = await page.evaluate(
-      (blockName) =>
-        Boolean((window as any).wp.blocks.getBlockType(blockName)),
-      BLOCK_NAME,
+      (blockNames) =>
+        blockNames.every((blockName) =>
+          Boolean((window as any).wp.blocks.getBlockType(blockName)),
+        ),
+      [BLOCK_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
     );
     const hint =
       'Run `node scripts/build-migration-e2e-fixture.mjs` before starting wp-env.';
-    // CI builds the fixture, so a missing block there is a failure.
+    // CI builds the fixtures, so a missing block there is a failure.
     if (!registered && process.env.WP_TYPIA_REQUIRE_MIGRATION_FIXTURE === '1') {
-      throw new Error(`${BLOCK_NAME} is not registered. ${hint}`);
+      throw new Error(
+        `The migration fixture blocks are not registered. ${hint}`,
+      );
     }
     test.skip(!registered, hint);
   });
@@ -159,5 +188,43 @@ test.describe('generated block deprecations', () => {
       schemaRevision: 3,
       show: false,
     });
+  });
+  test('a rule migrates the inner blocks of a compound block', async () => {
+    // v1 saved `data-show-dividers="false"`; v2 renders it from `dividers`,
+    // so the v1 parent is invalid and its deprecation runs. The rule's
+    // `migrateInnerBlocks()` prefixes each item title.
+    const content = await renderSavedBlock(
+      wpPage,
+      'legacy',
+      { heading: 'Steps', intro: 'Intro', showDividers: false },
+      { showDividers: false },
+      {
+        blockName: COMPOUND_NAME,
+        innerBlocks: [
+          {
+            attributes: { body: 'One', title: 'First' },
+            name: COMPOUND_ITEM_NAME,
+          },
+          {
+            attributes: { body: 'Two', title: 'Second' },
+            name: COMPOUND_ITEM_NAME,
+          },
+        ],
+      },
+    );
+
+    const block = await openSavedContent(wpPage, content, COMPOUND_NAME);
+
+    expect(block.isValid).toBe(true);
+    expect(block.attributes).toMatchObject({
+      dividers: false,
+      heading: 'Steps',
+    });
+    expect(block.attributes).not.toHaveProperty('showDividers');
+    expect(block.innerBlocks.map((inner) => inner.attributes.title)).toEqual([
+      'Plain: First',
+      'Plain: Second',
+    ]);
+    expect(block.serialized).toContain('Plain: First');
   });
 });

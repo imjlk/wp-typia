@@ -124,6 +124,8 @@ export interface MigrationEntry {
 }
 
 export interface RuleMetadata {
+  /** Whether the rule exports `migrateInnerBlocks()`. */
+  migratesInnerBlocks: boolean;
   renameMap: Array<{ currentPath: string; legacyPath: string }>;
   transforms: string[];
   unresolved: string[];

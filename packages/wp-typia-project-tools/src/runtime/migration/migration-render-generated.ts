@@ -273,10 +273,15 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
 `;
   }
 
+  const migratesInnerBlocks = entries.map(
+    (entry) =>
+      fs.existsSync(entry.rulePath) &&
+      readRuleMetadata(entry.rulePath).migratesInnerBlocks,
+  );
   const imports = [
 		`import type {
   BlockConfiguration,
-  BlockDeprecationList,
+  BlockDeprecationList,${migratesInnerBlocks.some(Boolean) ? '\n  BlockInstance,' : ''}
 } from '@wp-typia/block-types/blocks/registration';`,
 		...(hasNamedCurrentType
 			? [
@@ -394,12 +399,29 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
             ]
           : []),
         '',
-        '  migrate(attributes: Record<string, unknown>) {',
-        '    return {',
-        '      ...keepSupportAttributes(attributes),',
-        `      ...rule${index}.migrate(attributes),`,
-        '    };',
-        '  },',
+        ...(migratesInnerBlocks[index]
+          ? [
+              '  migrate(',
+              '    attributes: Record<string, unknown>,',
+              '    innerBlocks: BlockInstance[],',
+              `  ): [${currentTypeName}, BlockInstance[]] {`,
+              '    return [',
+              '      {',
+              '        ...keepSupportAttributes(attributes),',
+              `        ...rule${index}.migrate(attributes),`,
+              '      },',
+              `      rule${index}.migrateInnerBlocks(innerBlocks, attributes),`,
+              '    ];',
+              '  },',
+            ]
+          : [
+              '  migrate(attributes: Record<string, unknown>) {',
+              '    return {',
+              '      ...keepSupportAttributes(attributes),',
+              `      ...rule${index}.migrate(attributes),`,
+              '    };',
+              '  },',
+            ]),
         '};',
       ].join('\n'),
     );

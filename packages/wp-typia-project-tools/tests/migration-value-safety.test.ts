@@ -10,6 +10,7 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  typecheckMigrationProject,
   writeJson,
 } from './helpers/migration-test-harness.js';
 
@@ -187,4 +188,83 @@ describe('migration value safety', () => {
     expect(output).not.toContain('Auto-applied renames:');
     expect(output).toContain('Suggested renames:\n  - caption <- summary');
   });
+  test(
+    'a rule can migrate inner blocks through the generated deprecation',
+    () => {
+      const projectDir = path.join(tempRoot, 'inner-blocks-project');
+      createVersionedMigrationProject(projectDir);
+      // The rule offers the hook when the block's save renders inner blocks.
+      fs.writeFileSync(
+        path.join(projectDir, 'src', 'save.tsx'),
+        [
+          '// A real block renders <InnerBlocks.Content /> here.',
+          'export default function Save({ attributes }: { attributes: any }) {',
+          '  return attributes.content ?? null;',
+          '}',
+          '',
+        ].join('\n'),
+      );
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+
+      const rulePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'rules',
+        'v1-to-v3.ts',
+      );
+      const ruleSource = fs.readFileSync(rulePath, 'utf8');
+      expect(ruleSource).toContain('// export function migrateInnerBlocks(');
+      const deprecatedPath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'generated',
+        'deprecated.ts',
+      );
+      expect(fs.readFileSync(deprecatedPath, 'utf8')).not.toContain(
+        'migrateInnerBlocks',
+      );
+
+      fs.writeFileSync(
+        rulePath,
+        [
+          'import type {',
+          '  BlockInstance,',
+          "} from '@wp-typia/block-types/blocks/registration';",
+          ruleSource,
+          'export function migrateInnerBlocks(',
+          '  innerBlocks: BlockInstance[],',
+          '  input: Record<string, unknown>,',
+          '): BlockInstance[] {',
+          '  return input.content === undefined ? [] : innerBlocks;',
+          '}',
+          '',
+        ].join('\n'),
+      );
+      runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], {
+        cwd: projectDir,
+      });
+
+      const deprecatedSource = fs.readFileSync(deprecatedPath, 'utf8');
+      expect(deprecatedSource).toContain('  BlockInstance,');
+      expect(deprecatedSource).toContain(
+        [
+          '  migrate(',
+          '    attributes: Record<string, unknown>,',
+          '    innerBlocks: BlockInstance[],',
+          '  ): [MigrationAttributes, BlockInstance[]] {',
+        ].join('\n'),
+      );
+      expect(deprecatedSource).toContain(
+        '      rule0.migrateInnerBlocks(innerBlocks, attributes),',
+      );
+      typecheckMigrationProject(projectDir);
+    },
+    { timeout: TIMEOUT_MS },
+  );
 });

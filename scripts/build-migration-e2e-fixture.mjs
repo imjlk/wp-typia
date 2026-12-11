@@ -1,23 +1,27 @@
 #!/usr/bin/env node
 /**
- * Build the WordPress plugin that `tests/e2e/migration-deprecations.spec.ts`
- * opens in the block editor.
+ * Build the WordPress plugins that `tests/e2e/migration-deprecations.spec.ts`
+ * opens in the block editor. Each is scaffolded with the local CLI and
+ * released twice with `wp-typia migrate release`, so the e2e test runs the
+ * generated `deprecated.ts` in a real editor.
  *
- * The plugin is a basic block scaffolded with the local CLI and released twice:
- * v2 renames `isVisible` to `show` and `schemaVersion` to `schemaRevision`.
- * `wp-typia migrate release` applies the first rename and only suggests the
- * second, so the script accepts it the way a maintainer would. The
- * deprecations come from the generated rule, so the e2e test runs the
- * generated `deprecated.ts` in a real editor:
+ * `migration-fixture` is a basic block. v2 renames `isVisible` to `show` and
+ * `schemaVersion` to `schemaRevision`. The release applies the first rename
+ * and only suggests the second, so the script accepts it the way a maintainer
+ * would.
  *
  * - `isVisible` changes the saved markup, so a hidden v1 block is invalid in v2
  *   and WordPress tries the deprecations.
  * - `schemaVersion` does not change the markup, so a v1 block that stores it is
  *   valid in v2 and only migrates through `isEligible`.
  *
- * The script writes the project to `.e2e/migration-fixture` and adds it to the
- * test environment through `.wp-env.test.override.json`. Both are ignored by
- * git. Run it after `bun run packages:build` and before starting wp-env.
+ * `migration-compound` is a compound block whose parent saves its items as
+ * inner blocks. v2 renames `showDividers` to `dividers`, and the parent's rule
+ * exports `migrateInnerBlocks()` to prefix each item's title.
+ *
+ * The script writes the projects to `.e2e/` and adds them to the test
+ * environment through `.wp-env.test.override.json`. Both are ignored by git.
+ * Run it after `bun run packages:build` and before starting wp-env.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,22 +38,52 @@ import {
 
 const entryPath = path.join(repoRoot, 'packages/wp-typia/bin/wp-typia.js');
 const fixtureRoot = path.join(repoRoot, '.e2e');
-const projectDir = path.join(fixtureRoot, 'migration-fixture');
 const packageManager = 'npm';
 const runtime = 'node';
 
-const RENAMES = [
-  ['isVisible', 'show'],
-  ['schemaVersion', 'schemaRevision'],
+const INNER_BLOCKS_HOOK = `
+export function migrateInnerBlocks(
+  innerBlocks: BlockInstance[],
+  input: Record<string, unknown>,
+): BlockInstance[] {
+  const prefix = input.showDividers === false ? 'Plain' : 'Migrated';
+  return innerBlocks.map((block) => ({
+    ...block,
+    attributes: {
+      ...block.attributes,
+      title: \`\${prefix}: \${String(block.attributes.title ?? '')}\`,
+    },
+  }));
+}
+`;
+
+const FIXTURES = [
+  {
+    renames: [
+      ['isVisible', 'show'],
+      ['schemaVersion', 'schemaRevision'],
+    ],
+    ruleKey: 'migration-fixture',
+    slug: 'migration-fixture',
+    template: 'basic',
+  },
+  {
+    // The release applies this rename; the hook needs a second scaffold.
+    reviewRule(ruleSource) {
+      return [
+        'import type {',
+        '  BlockInstance,',
+        "} from '@wp-typia/block-types/blocks/registration';",
+        ruleSource.trimEnd(),
+        INNER_BLOCKS_HOOK,
+      ].join('\n');
+    },
+    renames: [['showDividers', 'dividers']],
+    ruleKey: 'migration-compound',
+    slug: 'migration-compound',
+    template: 'compound',
+  },
 ];
-
-function runCli(args) {
-  run(runtime, [entryPath, ...args], { cwd: projectDir });
-}
-
-function runScript(scriptName) {
-  run('npm', ['run', scriptName], { cwd: projectDir });
-}
 
 function listSourceFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -62,12 +96,49 @@ function listSourceFiles(directory) {
   });
 }
 
-// Rename the attributes in the source the maintainer edits. `sync` then
-// regenerates block.json, the manifest and the PHP validator.
-function renameAttributes() {
+function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
+  const projectDir = path.join(fixtureRoot, slug);
+  const runCli = (args) =>
+    run(runtime, [entryPath, ...args], { cwd: projectDir });
+  const rulePath = path.join(
+    projectDir,
+    'src',
+    'migrations',
+    'rules',
+    ruleKey,
+    'v1-to-v2.ts',
+  );
+
+  fs.rmSync(projectDir, { force: true, recursive: true });
+  run(runtime, [
+    entryPath,
+    projectDir,
+    '--template',
+    template,
+    '--namespace',
+    'wp-typia-e2e',
+    '--with-migration-ui',
+    '--yes',
+    '--no-install',
+    '--package-manager',
+    packageManager,
+  ]);
+
+  rewriteWorkspaceDependencies(projectDir, packageManager);
+  const [installCommand, installArgs] = getInstallCommand(packageManager);
+  run(installCommand, installArgs, { cwd: projectDir });
+
+  const packageJson = JSON.parse(
+    fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
+  );
+  runScaffoldRefreshScripts(projectDir, packageManager, packageJson);
+  refreshCurrentMigrationSnapshot(projectDir, runtime);
+
+  // Rename the attributes in the source the maintainer edits. `sync` then
+  // regenerates block.json, the manifest and the PHP validator.
   for (const filePath of listSourceFiles(path.join(projectDir, 'src'))) {
     const source = fs.readFileSync(filePath, 'utf8');
-    const renamed = RENAMES.reduce(
+    const renamed = renames.reduce(
       (text, [from, to]) => text.replace(new RegExp(`\\b${from}\\b`, 'gu'), to),
       source,
     );
@@ -75,29 +146,27 @@ function renameAttributes() {
       fs.writeFileSync(filePath, renamed, 'utf8');
     }
   }
-}
+  run('npm', ['run', 'sync'], { cwd: projectDir });
 
-function findRulePath() {
-  const rulesDir = path.join(projectDir, 'src', 'migrations', 'rules');
-  const rulePath = fs
-    .readdirSync(rulesDir, { recursive: true })
-    .map((entry) => path.join(rulesDir, String(entry)))
-    .find((entry) => entry.endsWith('v1-to-v2.ts'));
-  if (!rulePath) {
-    throw new Error(`migrate release did not write a v1-to-v2 rule in ${rulesDir}.`);
+  let released = true;
+  try {
+    runCli(['migrate', 'release', '--migration-version', 'v2']);
+  } catch {
+    released = false;
   }
-  return rulePath;
-}
+  if (!fs.existsSync(rulePath)) {
+    throw new Error(`migrate release did not write ${rulePath}.`);
+  }
 
-/**
- * Review the rule as a maintainer would: accept the suggested renames, delete
- * the TODO comments and empty `unresolved`.
- */
-function acceptSuggestedRenames() {
-  const rulePath = findRulePath();
+  // Review the rule as a maintainer would: accept the suggested renames,
+  // delete the TODO comments, empty `unresolved`, and add what the release
+  // cannot generate.
   let ruleSource = fs.readFileSync(rulePath, 'utf8');
-  for (const [from, to] of RENAMES) {
-    ruleSource = ruleSource.replace(`  // ${to}: '${from}',`, `  ${to}: '${from}',`);
+  for (const [from, to] of renames) {
+    ruleSource = ruleSource.replace(
+      `  // ${to}: '${from}',`,
+      `  ${to}: '${from}',`,
+    );
   }
   ruleSource = ruleSource
     .split('\n')
@@ -107,79 +176,47 @@ function acceptSuggestedRenames() {
       /export const unresolved = \[[\s\S]*?\] as const;/,
       'export const unresolved = [] as const;',
     );
+  ruleSource = reviewRule ? reviewRule(ruleSource) : ruleSource;
   fs.writeFileSync(rulePath, ruleSource);
-}
+  if (!released || reviewRule) {
+    runCli(['migrate', 'scaffold', '--all']);
+  }
 
-function assertRuleRenames() {
-  const rulePath = findRulePath();
-  const ruleSource = fs.readFileSync(rulePath, 'utf8');
-  for (const [from, to] of RENAMES) {
+  for (const [from, to] of renames) {
     if (!ruleSource.includes(`${to}: '${from}',`)) {
       throw new Error(
         `Expected ${rulePath} to rename ${from} to ${to} in renameMap.\n${ruleSource}`,
       );
     }
   }
+  runCli(['migrate', 'doctor', '--all']);
+  runCli(['migrate', 'verify', '--all']);
+
+  const [buildCommand, buildArgs] = getRunCommand(packageManager);
+  run(buildCommand, buildArgs, { cwd: projectDir });
+  console.log(`Built the migration e2e fixture in ${projectDir}`);
+  return projectDir;
 }
 
-function writeWpEnvOverride() {
-  const testConfig = JSON.parse(
-    fs.readFileSync(path.join(repoRoot, '.wp-env.test.json'), 'utf8'),
-  );
-  const fixturePlugin = `./${path.relative(repoRoot, projectDir)}`;
-  fs.writeFileSync(
-    path.join(repoRoot, '.wp-env.test.override.json'),
-    `${JSON.stringify(
-      { plugins: [...testConfig.plugins, fixturePlugin] },
-      null,
-      2,
-    )}\n`,
-    'utf8',
-  );
-}
-
-fs.rmSync(projectDir, { force: true, recursive: true });
 fs.mkdirSync(fixtureRoot, { recursive: true });
+const projectDirs = FIXTURES.map(buildFixture);
 
-run(runtime, [
-  entryPath,
-  projectDir,
-  '--template',
-  'basic',
-  '--namespace',
-  'wp-typia-e2e',
-  '--with-migration-ui',
-  '--yes',
-  '--no-install',
-  '--package-manager',
-  packageManager,
-]);
-
-rewriteWorkspaceDependencies(projectDir, packageManager);
-const [installCommand, installArgs] = getInstallCommand(packageManager);
-run(installCommand, installArgs, { cwd: projectDir });
-
-const packageJson = JSON.parse(
-  fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
+const testConfig = JSON.parse(
+  fs.readFileSync(path.join(repoRoot, '.wp-env.test.json'), 'utf8'),
 );
-runScaffoldRefreshScripts(projectDir, packageManager, packageJson);
-refreshCurrentMigrationSnapshot(projectDir, runtime);
-
-renameAttributes();
-runScript('sync');
-try {
-  runCli(['migrate', 'release', '--migration-version', 'v2']);
-} catch {
-  // The release stops while a rule needs review; review it and regenerate.
-  acceptSuggestedRenames();
-  runCli(['migrate', 'scaffold', '--all']);
-}
-assertRuleRenames();
-runCli(['migrate', 'doctor', '--all']);
-runCli(['migrate', 'verify', '--all']);
-
-const [buildCommand, buildArgs] = getRunCommand(packageManager);
-run(buildCommand, buildArgs, { cwd: projectDir });
-
-writeWpEnvOverride();
-console.log(`Built the migration e2e fixture in ${projectDir}`);
+fs.writeFileSync(
+  path.join(repoRoot, '.wp-env.test.override.json'),
+  `${JSON.stringify(
+    {
+      plugins: [
+        ...testConfig.plugins,
+        ...projectDirs.map(
+          (projectDir) => `./${path.relative(repoRoot, projectDir)}`,
+        ),
+      ],
+    },
+    null,
+    2,
+  )}\n`,
+  'utf8',
+);
