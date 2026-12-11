@@ -431,6 +431,10 @@ export async function isOfficialWorkspaceTemplateSeedAsync(
 }
 
 export async function assertNoSymlinks(sourceDir: string): Promise<void> {
+  await checkTemplateTree(sourceDir);
+}
+
+async function checkTemplateTree(sourceDir: string, deferredDir?: string): Promise<void> {
   const stats = await fsp.lstat(sourceDir);
   if (stats.isSymbolicLink()) {
     throw new Error(
@@ -438,13 +442,38 @@ export async function assertNoSymlinks(sourceDir: string): Promise<void> {
     );
   }
 
-  if (!stats.isDirectory()) {
+  if (!stats.isDirectory() || sourceDir === deferredDir) {
     return;
   }
 
   for (const entry of await fsp.readdir(sourceDir)) {
-    await assertNoSymlinks(path.join(sourceDir, entry));
+    await checkTemplateTree(path.join(sourceDir, entry), deferredDir);
   }
+}
+
+/**
+ * A local create-block project contributes just its src/<slug> block. Check
+ * the entire source first, deferring only the contents of the root install
+ * directory. The directory itself, including a symlink there, is checked.
+ */
+export async function resolveLocalTemplateSeed(
+  templatePath: string,
+  cwd: string,
+  findProjectBlock?: (root: string) => Promise<string | null>,
+): Promise<SeedSource> {
+  const rootDir = path.resolve(cwd, templatePath);
+  if (!(await pathExists(rootDir))) {
+    throw new Error(`Template path does not exist: ${rootDir}`);
+  }
+  const installDir = findProjectBlock
+    ? path.join(rootDir, 'node_modules')
+    : undefined;
+  await checkTemplateTree(rootDir, installDir);
+  const blockDir = await findProjectBlock?.(rootDir);
+  if (!blockDir && installDir && (await pathExists(installDir))) {
+    await assertNoSymlinks(installDir);
+  }
+  return { blockDir: blockDir ?? rootDir, rootDir };
 }
 
 function runGitTemplateCommand(
@@ -835,15 +864,7 @@ export async function resolveTemplateSeed(
   cwd: string,
 ): Promise<SeedSource> {
   if (locator.kind === 'path') {
-    const sourceDir = path.resolve(cwd, locator.templatePath);
-    if (!(await pathExists(sourceDir))) {
-      throw new Error(`Template path does not exist: ${sourceDir}`);
-    }
-    await assertNoSymlinks(sourceDir);
-    return {
-      blockDir: sourceDir,
-      rootDir: sourceDir,
-    };
+    return resolveLocalTemplateSeed(locator.templatePath, cwd);
   }
 
   if (locator.kind === 'github') {
