@@ -38,6 +38,7 @@ const prettierMode = process.argv.includes('--write') ? '--write' : '--check';
 
 const patterns = [
   'README.md',
+  'README.ko.md',
   'CONTRIBUTING.md',
   'UPGRADE.md',
   'SECURITY.md',
@@ -45,6 +46,8 @@ const patterns = [
   'apps/docs/package.json',
   'apps/docs/tsconfig.json',
   'apps/docs/astro.config.mjs',
+  'apps/docs/markdown-links.mjs',
+  'apps/docs/playground/*.{js,css}',
   'examples/EXAMPLES.md',
   'packages/*/README.md',
   'package.json',
@@ -60,6 +63,7 @@ const patterns = [
   '.github/**/*.yml',
   '.sampo/changesets/*.md',
   'scripts/audit-public-docs.mjs',
+  'scripts/build-migration-playground.mjs',
   'scripts/check-repo-format.mjs',
   'scripts/sync-generated-ttsc-lint-compat.mjs',
   'scripts/validate-formatting-toolchain-policy.mjs',

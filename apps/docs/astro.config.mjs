@@ -1,8 +1,12 @@
+import { satteri } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { createStarlightTypeDocPlugin } from 'starlight-typedoc';
 
 import typedocPublicConfig from '../../typedoc.public.json' with { type: 'json' };
+import { docsLinks } from './markdown-links.mjs';
+
+const base = '/wp-typia';
 
 const {
   $schema: _schema,
@@ -49,7 +53,10 @@ const sharedTypeDocOptions = {
 
 export default defineConfig({
   site: 'https://imjlk.github.io',
-  base: '/wp-typia',
+  base,
+  markdown: {
+    processor: satteri({ mdastPlugins: [docsLinks(base)] }),
+  },
   integrations: [
     starlight({
       title: 'wp-typia',
@@ -97,6 +104,15 @@ export default defineConfig({
           label: 'Start Here',
           items: [
             { label: 'Overview', link: '/' },
+            {
+              label: 'Migrate a block',
+              link: '/tutorials/migration-tutorial/',
+            },
+            {
+              label: 'Build a block',
+              link: '/tutorials/basic-block-tutorial/',
+            },
+            { label: 'Adopt create-block', link: '/guides/create-block/' },
             { label: 'API Overview', link: '/reference/api/' },
           ],
         },
@@ -106,6 +122,8 @@ export default defineConfig({
             { label: 'Architecture Guide', link: '/guides/architecture/' },
             { label: 'Interactivity Guide', link: '/guides/interactivity/' },
             { label: 'Migration Guide', link: '/guides/migrations/' },
+            { label: 'Migration FAQ', link: '/guides/migration-faq/' },
+            { label: 'Choose a Template', link: '/guides/templates/' },
             {
               label: 'Retrofit an Existing Project',
               link: '/guides/retrofit-init/',
@@ -149,6 +167,7 @@ export default defineConfig({
         {
           label: 'Reference',
           items: [
+            { label: 'Compatibility', link: '/reference/compatibility/' },
             {
               label: 'CLI Reference',
               link: '/reference/cli/',

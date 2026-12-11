@@ -1,0 +1,140 @@
+---
+title: Choose between create-block and wp-typia
+description: Start a new WordPress block, adopt a create-block plugin in place, or reuse an external template.
+---
+
+The [official WordPress scaffolder](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-create-block/)
+is a good starting point for a plugin that owns its build and registration.
+Use `wp-typia create` when you want TypeScript to drive block metadata from
+the first commit. If the plugin already exists, preview `wp-typia init` in its
+root.
+
+| Goal                                             | Command                                                             | What changes                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Follow a WordPress tutorial with the stock files | `npx @wordpress/create-block team-card --typescript`                | Generates a plugin that you maintain with `wp-scripts`                              |
+| Keep attributes, validation and defaults in sync | `npx wp-typia create team-card --template basic`                    | Generates a block with a TypeScript contract and sync scripts                       |
+| Prepare for future schema changes                | Add `--with-migration-ui` to a supported `wp-typia create` template | Captures v1 and adds migration scripts and an editor dashboard                      |
+| Adopt an existing plugin in place                | `npx wp-typia init`, then `npx wp-typia init --apply`               | Adds the typed sync layer while preserving the plugin's registration and components |
+| Reuse one block in a new project                 | `npx wp-typia create another-card --template ./team-card`           | Seeds a new scaffold from the source block                                          |
+
+## Start a new versioned block
+
+Use Node.js 24 or later and npm 10 or later. The release shortcut requires
+`wp-typia` 0.30.0 or later.
+
+```bash
+npx wp-typia create team-card --template basic --with-migration-ui --package-manager npm --yes
+cd team-card
+npm run sync -- --check
+npm run build
+```
+
+Keep the generated v1 snapshot. Change the current attributes in `src/types.ts`
+and the code that reads them. The [migration tutorial](../tutorials/migration-tutorial.md)
+walks through a rename, a removed value and the generated fixtures. See the
+[template matrix](./templates.md) for other starting points.
+
+## Adopt a create-block plugin
+
+Work on a clean branch so you can review the generated changes. For a
+reproducible example, create a TypeScript plugin with the version used by the
+compatibility tests. In an existing project, start in the directory containing
+`package.json` and skip this command.
+
+```bash
+npx @wordpress/create-block@5.3.0 team-card --typescript
+cd team-card
+```
+
+For this example, add an `attributes` entry to `src/team-card/block.json`.
+Keep the rest of the file intact.
+
+```json
+{
+  "attributes": {
+    "message": { "type": "string", "default": "Hello" }
+  }
+}
+```
+
+### 1. Preview the changes
+
+```bash
+npx wp-typia init
+```
+
+Check the block names, target files and proposed dependency changes. Each
+`src/<slug>/` folder needs a `block.json` and an `index` entry point.
+JavaScript and TypeScript blocks can coexist. An existing `types.ts` is kept.
+
+If a block has no `types.ts` and the adapter cannot preserve its attributes,
+the plan stops before writing. For example, `source: "attribute"`, query
+attributes and object defaults need manual attention. Read the
+[attribute mapping table](./retrofit-init.md#projects-made-with-wordpresscreate-block)
+before changing the contract of a released block.
+
+### 2. Apply and review
+
+```bash
+npx wp-typia init --apply
+npm install
+npm run sync
+```
+
+The new `src/team-card/types.ts` declares the existing default.
+
+```ts
+import type { tags } from '@wp-typia/block-runtime/typia-tags';
+
+export interface TeamCardAttributes {
+  message?: string & tags.Default<'Hello'>;
+}
+```
+
+Review `scripts/block-config.ts` and the sync scripts. The original plugin
+PHP, `edit` and `save` stay in place. You can keep JavaScript components while
+using a typed attribute contract.
+
+### 3. Check the result
+
+Change `'Hello'` to `'Welcome'` in the type. Run the following from the plugin
+root and check the new default in `src/team-card/block.json`.
+
+```bash
+npm run sync
+npm run sync -- --check
+npx wp-typia doctor
+npm run check:code
+npm run build
+```
+
+Commit the contract and its generated artifacts together. In CI,
+`npm run sync -- --check` reports drift without writing files.
+
+`migrate init` does not yet discover `src/<slug>/`. For automatic migration
+setup, use the [supported migration layouts](./migrations.md) or start a new
+versioned scaffold. Applying `init` to a released plugin does not reconstruct
+its historical saves.
+
+## Use an external template
+
+The two commands accept different template contracts.
+
+- [`@wordpress/create-block --template`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-create-block/packages-create-block-external-template/) uses the official generator and its template configuration. Choose it when you need the original plugin layout and template behavior.
+- `wp-typia create --template` can use a supported create-block template or a block folder as a starting point. It generates the wp-typia package setup, typed sync scripts and runtime helpers. Review the generated plugin, especially custom PHP and build steps.
+
+For a create-block project with exactly one block, pass the project root. If it
+has several blocks, select a folder such as `./news/src/team-card`. To keep
+all blocks in the existing plugin, use `init` instead.
+
+```bash
+npx wp-typia create another-card --template ./team-card --package-manager npm --yes
+npx wp-typia create feature-card --template ./news/src/team-card --package-manager npm --yes
+```
+
+Use `--variant` when the external configuration offers variants. Local paths,
+`github:owner/repo/path#ref` locators and npm package specs are supported.
+External JavaScript configuration can run code. Use sources you trust.
+
+See [template inputs and cache controls](./templates.md#external-template-inputs)
+and the [full retrofit guide](./retrofit-init.md).

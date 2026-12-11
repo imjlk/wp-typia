@@ -46,6 +46,7 @@ const FAST_TEST_PATHS = Object.freeze([
   'tests/unit/block-attributes.contract.test.ts',
   'tests/unit/api-contract-adapter-poc.test.ts',
   'tests/unit/my-typia-block-reference-app.test.tsx',
+  'tests/unit/migration-docs.test.ts',
   'packages/wp-typia-api-client/tests',
   'packages/wp-typia-dataviews/tests/data-form.test.ts',
   'packages/wp-typia-dataviews/tests/define-data-views.test.ts',
