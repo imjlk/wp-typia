@@ -41,6 +41,11 @@ import {
 } from '../shared/ttsc-lint-config.js';
 import { hasCurrentTtscLintCompatFile } from '../cli/cli-init-templates.js';
 import {
+  findAdoptedCreateBlockTargets,
+  readCreateBlockSyncConfigs,
+} from './cli-doctor-create-block.js';
+import type { RetrofitInitBlockTarget } from '../cli/cli-init-types.js';
+import {
   createDoctorCheck,
   createDoctorScopeCheck,
 } from './cli-doctor-workspace-shared.js';
@@ -275,6 +280,7 @@ type StandaloneMetadataCoreModule = Pick<
 
 /** A safely detected type-derived standalone wp-typia block project. */
 export interface StandaloneScaffoldProject {
+  createBlockTargets?: RetrofitInitBlockTarget[];
   packageJson: StandalonePackageJson;
   packageName: string;
   projectDir: string;
@@ -386,8 +392,13 @@ export function tryResolveStandaloneScaffoldProject(
         packageJsonPath,
         { context: 'standalone scaffold package manifest' },
       );
-      if (isStandaloneScaffoldCandidate(currentDir, packageJson)) {
+      const createBlockTargets = findAdoptedCreateBlockTargets(
+        currentDir,
+        packageJson,
+      );
+      if (createBlockTargets || isStandaloneScaffoldCandidate(currentDir, packageJson)) {
         return {
+          ...(createBlockTargets ? { createBlockTargets } : {}),
           packageJson,
           packageName:
             typeof packageJson.name === 'string' &&
@@ -3826,6 +3837,11 @@ function getDependenciesCheck(
     ...(requiresRest ? REQUIRED_REST_INSTALLED_PACKAGES : []),
   ];
   const missingPackages = requiredInstalledPackages
+    .filter(({ packageName }) =>
+      !project.createBlockTargets ||
+      !packageName.startsWith('@wordpress/') ||
+      getDeclaredDependency(project.packageJson, packageName) !== undefined,
+    )
     .filter(
       ({ packageName, resolutionSpecifier }) =>
         !canResolveFromProject(
@@ -3841,7 +3857,9 @@ function getDependenciesCheck(
   );
 
   return createDoctorCheck(
-    'Standalone dependencies',
+    project.createBlockTargets
+      ? 'Create Block dependencies'
+      : 'Standalone dependencies',
     missingPackages.length === 0 ? 'pass' : 'fail',
     missingPackages.length === 0
       ? 'Project-local wp-typia runtime, TypeScript, and script-runner dependencies are installed'
@@ -4032,10 +4050,58 @@ async function getGeneratedArtifactsCheck(
   );
 }
 
+async function getAdoptedCreateBlockChecks(
+  project: StandaloneScaffoldProject,
+  targets: RetrofitInitBlockTarget[],
+): Promise<DoctorCheck[]> {
+  const dependencies = getDependenciesCheck(project, false, false);
+  const checks = [
+    createDoctorScopeCheck(
+      'pass',
+      `Scope: adopted @wordpress/create-block project ${project.packageName}. Checking the typed block inventory, dependencies and generated metadata. The plugin owns its registration and build scripts.`,
+    ),
+    dependencies,
+  ];
+  let configs;
+  try {
+    configs = await readCreateBlockSyncConfigs(project.projectDir, project.packageJson, targets);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    checks.push(
+      createDoctorCheck(
+        'Create Block source layout',
+        'fail',
+        sanitizeProjectPaths(message, project.projectDir),
+        STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+      ),
+    );
+    return checks;
+  }
+  checks.push(createDoctorCheck(
+    'Create Block source layout',
+    'pass',
+    `scripts/block-config.ts matches ${configs.length} block(s) in src/<slug>/.`,
+    STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+  ));
+  for (const { blockName, options } of configs) {
+    const row = await getGeneratedArtifactsCheck(
+      project,
+      { options, problem: null },
+      { artifactPaths: [], manifest: null, problem: null, requiresRest: false },
+      dependencies.status === 'pass',
+    );
+    checks.push({ ...row, label: `Generated artifacts for ${blockName}` });
+  }
+  return checks;
+}
+
 /** Collect project-scoped checks for one supported standalone scaffold. */
 export async function getStandaloneScaffoldDoctorChecks(
   project: StandaloneScaffoldProject,
 ): Promise<DoctorCheck[]> {
+  if (project.createBlockTargets) {
+    return getAdoptedCreateBlockChecks(project, project.createBlockTargets);
+  }
   const parsedConfig = parseStandaloneSyncConfig(project);
   const requiresRest = standaloneProjectRequiresRest(
     project.projectDir,

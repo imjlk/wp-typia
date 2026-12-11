@@ -82,6 +82,8 @@ export const BLOCK_INVENTORY_SECTION: InventorySectionDescriptor = {
       fields: [
         { key: 'apiTypesFile' },
         { key: 'attributeTypeName' },
+        { key: 'blockJsonFile' },
+        { key: 'manifestFile' },
         { key: 'openApiFile' },
         { key: 'slug', required: true },
         { key: 'typesFile', required: true },

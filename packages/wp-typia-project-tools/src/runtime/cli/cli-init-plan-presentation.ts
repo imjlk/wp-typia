@@ -70,6 +70,7 @@ export function buildInitPlanNextSteps(options: {
   hasPlannedChanges: boolean;
   layoutKind: InitPlanLayoutKind;
   packageManager: PackageManagerId;
+  scaffoldedBy?: RetrofitInitPlan['detectedLayout']['scaffoldedBy'];
 }): string[] {
   const cliSpecifier = getWpTypiaCliSpecifier();
   const syncTypesRun = formatRunScript(options.packageManager, 'sync-types');
@@ -79,11 +80,15 @@ export function buildInitPlanNextSteps(options: {
     cliSpecifier,
     'doctor',
   );
-  const migrationInitRun = formatPackageExecCommand(
-    options.packageManager,
-    cliSpecifier,
-    'migrate init --current-migration-version v1',
-  );
+  const followUp = [syncRun, doctorRun];
+  if (options.scaffoldedBy !== 'create-block') {
+    const migrationInitRun = formatPackageExecCommand(
+      options.packageManager,
+      cliSpecifier,
+      'migrate init --current-migration-version v1',
+    );
+    followUp.push(`Optional migration bootstrap: ${migrationInitRun}`);
+  }
   const dependencyInstallCommand = formatAddDevDependenciesCommand(
     options.packageManager,
     options.dependencyChanges.map(
@@ -114,11 +119,7 @@ export function buildInitPlanNextSteps(options: {
     if (requiresDirectCompatibilityRun) {
       nextSteps.push(TTSC_LINT_COMPAT_HELPER_COMMAND);
     }
-    nextSteps.push(
-      syncRun,
-      doctorRun,
-      `Optional migration bootstrap: ${migrationInitRun}`,
-    );
+    nextSteps.push(...followUp);
     return nextSteps;
   }
 
@@ -134,11 +135,7 @@ export function buildInitPlanNextSteps(options: {
       nextSteps.push(TTSC_LINT_COMPAT_HELPER_COMMAND);
     }
   }
-  nextSteps.push(
-    syncRun,
-    doctorRun,
-    `Optional migration bootstrap: ${migrationInitRun}`,
-  );
+  nextSteps.push(...followUp);
   return nextSteps;
 }
 

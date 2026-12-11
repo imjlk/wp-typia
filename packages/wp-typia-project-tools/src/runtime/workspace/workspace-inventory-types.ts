@@ -3,6 +3,8 @@ import type { ScaffoldCompatibilityConfig } from '../templates/scaffold-compatib
 export interface WorkspaceBlockInventoryEntry {
   apiTypesFile?: string;
   attributeTypeName?: string;
+  blockJsonFile?: string;
+  manifestFile?: string;
   openApiFile?: string;
   slug: string;
   typesFile: string;
