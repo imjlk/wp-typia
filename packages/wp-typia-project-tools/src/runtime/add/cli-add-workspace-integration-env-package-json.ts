@@ -10,6 +10,8 @@ import {
 import { DEFAULT_WORDPRESS_ENV_VERSION } from '../shared/package-versions.js';
 
 interface IntegrationEnvPackageJson {
+  files?: string[];
+  name: string;
   devDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
 }
@@ -142,6 +144,35 @@ export function addIntegrationEnvPackageJsonEntries({
   }
 
   if (withReleaseZip) {
+    // wp-scripts defaults omit the PHP entrypoints loaded from src and inc.
+    // Keep a project's own release allowlist intact.
+    packageJson.files ??= [
+      'admin/**',
+      'build/!(migrations)',
+      'build/migrations/!(versions)',
+      'inc/**/*.php',
+      'inc/rest-schemas/**/*.json',
+      'includes/**',
+      'languages/**',
+      'public/**',
+      `${packageJson.name.split('/').pop()}.php`,
+      'uninstall.php',
+      'typia-migration-registry.php',
+      'block.json',
+      'changelog.*',
+      'license.*',
+      'readme.*',
+      'src/blocks/wp-typia-modules.php',
+      'src/blocks/*/server.php',
+      'src/blocks/*/inc/**/*.php',
+      'src/bindings/**/*.php',
+      'src/patterns/**/*.php',
+      'src/post-meta/*/meta.schema.json',
+      'src/abilities/*/ability.config.json',
+      'src/abilities/*/*.schema.json',
+      'src/ai-features/*/*-schemas/*.schema.json',
+      'src/typia-llm/*.llm.application.json',
+    ];
     addScriptIfMissing({
       scriptName: 'release:zip',
       scriptValue: `${formatRunScript(packageManager, 'sync-rest:package')} && ${formatRunScript(packageManager, 'build')} && wp-scripts plugin-zip`,

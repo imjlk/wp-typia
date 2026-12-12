@@ -232,13 +232,15 @@ describe('@wp-typia/project-tools workspace add', () => {
     cleanupScaffoldTempRoot(tempRoot);
   });
 
-test('a single-word workspace namespace passes ttsc', async () => {
+test('a single-word workspace namespace and plugin-qa smoke pass ttsc', async () => {
   const targetDir = path.join(tempRoot, 'plain-namespace');
   await scaffoldProject({
     projectDir: targetDir,
     templateId: workspaceTemplatePackageManifest.name,
     packageManager: 'npm',
     noInstall: true,
+    profile: 'plugin-qa',
+    withMigrationUi: true,
     answers: {
       author: 'Test Runner',
       description: 'Collection namespace without a hyphen',
@@ -247,7 +249,80 @@ test('a single-word workspace namespace passes ttsc', async () => {
       title: "Editor's Picks",
     },
   });
+  expect(
+    fs.existsSync(path.join(targetDir, 'scripts/integration-smoke/local-smoke.mjs')),
+  ).toBe(true);
   typecheckGeneratedProject(targetDir);
+}, GENERATED_PROJECT_BUILD_TIMEOUT_MS);
+
+test('plugin-qa ZIP includes workspace PHP modules and schemas without snapshot history', async () => {
+  const targetDir = path.join(tempRoot, 'release-check');
+  await scaffoldProject({
+    projectDir: targetDir,
+    templateId: workspaceTemplatePackageManifest.name,
+    packageManager: 'npm',
+    noInstall: true,
+    profile: 'plugin-qa',
+    withMigrationUi: true,
+    answers: {
+      author: 'Test Runner',
+      description: 'Release archive',
+      namespace: 'acme',
+      slug: 'release-check',
+      title: 'Release Check',
+    },
+  });
+  linkWorkspaceNodeModules(targetDir);
+  const required = [
+    'build/blocks/notice/block.json',
+    'build/blocks-manifest.php',
+    'build/editor-plugins/index.js',
+    'build/migrations/registry.js',
+    'inc/rest-schemas/manifest.json',
+    'inc/abilities/wp-typia-modules.php',
+    'src/blocks/notice/server.php',
+    'src/blocks/notice/inc/rest-auth.php',
+    'src/bindings/rating/server.php',
+    'src/patterns/hero/banner.php',
+    'src/post-meta/rating/meta.schema.json',
+    'src/abilities/query/ability.config.json',
+    'src/abilities/query/output.schema.json',
+    'src/ai-features/query/api-schemas/result.schema.json',
+    'src/ai-features/query/ai-schemas/feature-result.ai.schema.json',
+    'src/typia-llm/query.llm.application.json',
+    'typia-migration-registry.php',
+  ];
+  const excluded = [
+    '.env',
+    'debug.php',
+    'src/blocks/notice/edit.tsx',
+    'src/migrations/versions/v1/notice/block.json',
+    'build/migrations/versions/v1/notice/block.json',
+  ];
+  for (const file of [...required, ...excluded]) {
+    const dest = path.join(targetDir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, 'test');
+  }
+  runCli(path.join(targetDir, 'node_modules/.bin/wp-scripts'), ['plugin-zip'], {
+    cwd: targetDir,
+  });
+  const files = runCli('unzip', ['-Z1', 'release-check.zip'], {
+    cwd: targetDir,
+  }).split(/\r?\n/);
+  for (const file of [
+    'release-check.php',
+    'inc/rest-schema.php',
+    'src/blocks/wp-typia-modules.php',
+    'src/bindings/wp-typia-modules.php',
+    'src/patterns/wp-typia-modules.php',
+    ...required,
+  ]) {
+    expect(files).toContain(`release-check/${file}`);
+  }
+  for (const file of excluded) {
+    expect(files).not.toContain(`release-check/${file}`);
+  }
 }, GENERATED_PROJECT_BUILD_TIMEOUT_MS);
 
 test('canonical CLI can add a basic block to an official workspace template', async () => {
@@ -2396,7 +2471,7 @@ test('canonical CLI can add an integration environment starter to an official wo
   ).toContain('release:zip');
 });
 
-test('canonical CLI preserves an existing wp-env dependency when adding an integration environment', async () => {
+test('canonical CLI preserves the wp-env version and custom files list with --release-zip', async () => {
   const targetDir = path.join(
     tempRoot,
     'demo-workspace-add-integration-env-existing-wp-env',
@@ -2413,7 +2488,9 @@ test('canonical CLI preserves an existing wp-env dependency when adding an integ
     fs.readFileSync(packageJsonPath, 'utf8'),
   ) as {
     devDependencies?: Record<string, string>;
+    files?: string[];
   };
+  packageJson.files = ['custom-build/'];
   packageJson.devDependencies = {
     ...(packageJson.devDependencies ?? {}),
     '@wordpress/env': '^10.0.0',
@@ -2425,7 +2502,7 @@ test('canonical CLI preserves an existing wp-env dependency when adding an integ
   );
 
   linkWorkspaceNodeModules(targetDir);
-  runCli('node', [entryPath, 'add', 'integration-env', 'local-smoke', '--wp-env'], {
+  runCli('node', [entryPath, 'add', 'integration-env', 'local-smoke', '--wp-env', '--release-zip'], {
     cwd: targetDir,
   });
 
@@ -2433,7 +2510,9 @@ test('canonical CLI preserves an existing wp-env dependency when adding an integ
     fs.readFileSync(packageJsonPath, 'utf8'),
   ) as {
     devDependencies: Record<string, string>;
+    files: string[];
   };
+  expect(updatedPackageJson.files).toEqual(['custom-build/']);
   expect(updatedPackageJson.devDependencies['@wordpress/env']).toBe('^10.0.0');
   expect(fs.existsSync(path.join(targetDir, '.wp-env.json'))).toBe(true);
 }, 20_000);
