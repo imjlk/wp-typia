@@ -16,8 +16,10 @@ import {
 import {
   initProjectMigrations,
   releaseProjectVersion,
+  scaffoldProjectMigrations,
   snapshotProjectVersion,
 } from '../src/runtime/migrations.js';
+import { writeMigrationConfig } from '../src/runtime/migration-project.js';
 
 const RELEASE_TIMEOUT_MS = 120_000;
 
@@ -160,6 +162,30 @@ describe('wp-typia migrate release', () => {
     );
   });
 
+  test('scaffold supplies missing rule helpers and respects an existing module', () => {
+    const dir = path.join(tempRoot, 'missing-rule-helpers');
+    createVersionedMigrationProject(dir);
+    const root = path.join(dir, 'src/migrations');
+    const helper = path.join(root, 'helpers.ts');
+    const scaffold = () => scaffoldProjectMigrations(dir, {
+      fromMigrationVersion: 'v1',
+      renderLine() {},
+    });
+    fs.appendFileSync(helper, '\n// Project-specific transformation.\n');
+    const original = fs.readFileSync(helper, 'utf8');
+    scaffold();
+    expect(fs.readFileSync(helper, 'utf8')).toBe(original);
+    const rule = path.join(root, 'rules/v1-to-v3.ts');
+    const savedRule = fs.readFileSync(rule, 'utf8');
+    fs.renameSync(helper, path.join(root, 'helpers.js'));
+    scaffold();
+    expect(fs.existsSync(helper)).toBe(false);
+    fs.unlinkSync(path.join(root, 'helpers.js'));
+    scaffold();
+    expect(fs.readFileSync(helper, 'utf8')).toContain('export function resolveMigrationAttribute');
+    expect(fs.readFileSync(rule, 'utf8')).toBe(savedRule);
+  });
+
   test('snapshot preserves older files unless explicitly refreshed and keeps the current label', () => {
     const projectDir = path.join(tempRoot, 'snapshot-warning-project');
     createVersionedMigrationProject(projectDir);
@@ -299,12 +325,35 @@ describe('wp-typia migrate release', () => {
     expect(fs.existsSync(v1)).toBe(false);
   });
 
+  test('an empty workspace cannot release a version or relabel populated history', () => {
+    const dir = path.join(tempRoot, 'empty-release');
+    createMultiBlockMigrationProject(dir);
+    const root = path.join(dir, 'src/migrations');
+    writeMigrationConfig(dir, {
+      blocks: [],
+      currentMigrationVersion: 'v3',
+      snapshotDir: 'src/migrations/versions',
+      supportedMigrationVersions: ['v1', 'v3'],
+    });
+    const config = fs.readFileSync(path.join(root, 'config.ts'), 'utf8');
+    expect(() => releaseProjectVersion(dir, 'v4')).toThrow('Add a block');
+    expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('existing files');
+    expect(fs.readFileSync(path.join(root, 'config.ts'), 'utf8')).toBe(config);
+    expect(fs.existsSync(path.join(root, 'versions/v3/empty-workspace.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'versions/v4'))).toBe(false);
+  });
+
   test('an empty version folder cannot make every block look newly introduced', () => {
     const dir = path.join(tempRoot, 'empty-older-folder');
     createMultiBlockMigrationProject(dir, { includeLegacyChild: false });
     const versions = path.join(dir, 'src/migrations/versions');
     fs.rmSync(path.join(versions, 'v1/multi-parent'), { recursive: true });
     expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1');
+    const record = path.join(versions, 'v1/empty-workspace.json');
+    for (const invalid of ['{', '{"version":"v2","blocks":[]}', '{"version":"v1","blocks":["a"]}']) {
+      fs.writeFileSync(record, invalid);
+      expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1');
+    }
     expect(fs.existsSync(path.join(versions, 'v4'))).toBe(false);
   });
 

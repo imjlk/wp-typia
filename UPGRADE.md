@@ -40,8 +40,13 @@ A breaking change then requires a major version.
 
 The 0.30.1 CLI and project-tools 0.31.1 preserve existing older snapshots
 by default. Older CLIs could replace them on a repeated initialization,
-an explicit snapshot or a workspace block addition. Check the version
-pinned in your project's `migration:*` scripts before relying on the guard.
+an explicit snapshot or a workspace block addition.
+
+Before running `migration:init` again, update every generated `migration:*`
+script in `package.json`, including `migration:init`, from `wp-typia@0.30.0`
+to `wp-typia@0.30.1`. Keep any custom flags and review the diff. Running
+the newer doctor once does not update those pins. The old initialization
+script can still reset a v2 project to v1 and overwrite the v1 snapshot.
 
 Run `npx wp-typia@0.30.1 migrate doctor --all` and compare any suspect files
 with the source that shipped. Restore missing history from version control

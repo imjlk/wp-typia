@@ -3906,6 +3906,27 @@ test('add block updates migration config in a migration-enabled workspace templa
   expect(doctorOutput).toContain('PASS Migration doctor summary');
 }, 60_000);
 
+test('an empty v1 workspace can add its first block at v2 and advance to v3', async () => {
+  const cwd = path.join(tempRoot, 'demo-empty-version');
+  await scaffoldOfficialWorkspace(cwd, { withMigrationUi: true });
+  linkWorkspaceNodeModules(cwd);
+  const cli = (...args: string[]) => runCli('node', [entryPath, ...args], { cwd });
+  const versions = path.join(cwd, 'src/migrations/versions');
+  cli('migrate', 'snapshot', '--migration-version', 'v2');
+  expect(JSON.parse(fs.readFileSync(
+    path.join(versions, 'v1/empty-workspace.json'), 'utf8',
+  ))).toEqual({ version: 'v1', blocks: [] });
+  cli('add', 'block', 'first-card', '--template', 'basic');
+  expect(fs.existsSync(path.join(versions, 'v1/first-card'))).toBe(false);
+  expect(fs.existsSync(path.join(versions, 'v2/first-card/save.tsx'))).toBe(true);
+  const release = cli('migrate', 'release', '--migration-version', 'v3');
+  expect(release).toContain('1 edge(s): v2 -> v3');
+  expect(fs.existsSync(path.join(versions, 'v2/empty-workspace.json'))).toBe(false);
+  expect(fs.existsSync(path.join(versions, 'v3/first-card/save.tsx'))).toBe(true);
+  expect(cli('migrate', 'doctor', '--all')).toContain('PASS Migration doctor summary');
+  expect(fs.existsSync(path.join(versions, 'v1/first-card'))).toBe(false);
+}, 120_000);
+
 test('canonical CLI can add a pattern to an official workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-pattern');
 

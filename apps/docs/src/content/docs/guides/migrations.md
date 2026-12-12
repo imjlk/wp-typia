@@ -172,6 +172,17 @@ the folder from that release. In a multi-block project, keep the rules
 and fixtures too. They help the CLI distinguish a deleted snapshot from
 a block that was introduced later.
 
+If you advance an empty workspace from v1 to v2 with `snapshot`, the
+CLI records `src/migrations/versions/v1/empty-workspace.json`. Commit that
+file. It tells the CLI that a block first added at v2 has no v1 definition.
+An empty folder alone cannot establish that. Add a block before using
+`migrate release` so there is a definition to migrate.
+
+If an older CLI did not write this file, check the original v1 release.
+Only if its migration config had `blocks: []` and no blocks shipped,
+record `{"version":"v1","blocks":[]}` in the file above. For a release
+that had blocks, restore the snapshots from that release.
+
 With wp-typia 0.30.1 or later, targeting an existing **older** version
 prints a warning and keeps its files. If that version never shipped and
 you intentionally need to replace it, commit a backup, check out its
@@ -195,7 +206,10 @@ When the block schema changes:
 
    This snapshots `v2`, scaffolds an edge from every older version to `v2`,
    regenerates `src/migrations/generated/`, and runs `doctor` and `verify`.
-   Existing rules and fixtures are kept.
+   Existing rules and fixtures are kept. If the project has no migration
+   helpers, scaffolding also supplies `src/migrations/helpers.ts`. To fix
+   a missing helper import in an older workspace, run
+   `npm run migration:scaffold -- --all` with the updated CLI.
 
 3. If the release stops because a rule needs review, review it: check the
    auto-applied renames, accept or reject suggested renames, review suggested

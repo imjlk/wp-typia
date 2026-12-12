@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 
+import { wasEmptyWorkspace } from './migration-empty-workspace.js';
 import {
   discoverMigrationEntries,
   getAvailableSnapshotVersionsForBlock,
@@ -105,7 +106,7 @@ export function isSnapshotOptionalForBlockVersion(
   const hasAnyBlock = state.blocks.some((target) =>
     hasSnapshotForVersion(state, target, version),
   );
-  if (!hasAnyBlock) {
+  if (!hasAnyBlock && !wasEmptyWorkspace(state, version)) {
     return false;
   }
   // A saved edge is evidence that this block existed, even if its folder is gone.

@@ -3,4 +3,4 @@ npm/@wp-typia/project-tools: patch
 npm/wp-typia: patch
 ---
 
-Preserve migration history on repeated initialization and workspace block additions. An existing older snapshot now requires an explicit `--force` to replace it. Before advancing a version, check the saved files and report missing or damaged history without writing the new snapshot.
+Preserve migration history on repeated initialization and workspace block additions. Replacing an existing older snapshot requires `--force`. Validate saved files before advancing, record empty workspace versions and supply missing rule helpers when scaffolding.

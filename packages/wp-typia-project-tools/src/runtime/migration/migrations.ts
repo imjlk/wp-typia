@@ -12,10 +12,10 @@ import {
   WizardOptions,
 } from './migration-command-surface.js';
 import { formatRunScript } from '../shared/package-managers.js';
-import {
-	SNAPSHOT_DIR,
-} from './migration-constants.js';
+import { getMigrationUiTemplateRoot } from '../templates/template-package-root.js';
+import { MIGRATIONS_DIR, SNAPSHOT_DIR } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
+import { recordEmptyWorkspace } from './migration-empty-workspace.js';
 import { ensureEdgeFixtureFile } from './migration-fixtures.js';
 import { previewMigrationUpgrades } from './migration-upgrade.js';
 import {
@@ -565,6 +565,7 @@ export function snapshotProjectVersion(
   if (!skipConfigUpdate) {
     if (compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) > 0) {
       assertSnapshotHistory(state);
+      if (state.blocks.length === 0) recordEmptyWorkspace(state);
     }
     for (const line of describeSnapshotChanges(state, migrationVersion)) {
       renderLine(line);
@@ -697,6 +698,34 @@ export function diffProjectMigrations(
   return diffs.length === 1 ? diffs[0].diff : diffs;
 }
 
+/** Workspace and retrofit projects can have a config without the UI template. */
+function ensureRuleHelpers(projectDir: string) {
+  const stem = path.join(projectDir, MIGRATIONS_DIR, 'helpers');
+  // Do not shadow an existing module or a project-owned helpers directory.
+  const extensions = [
+    '',
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mts',
+    '.mjs',
+    '.cts',
+    '.cjs',
+  ];
+  if (extensions.some((ext) => fs.existsSync(stem + ext))) return;
+  fs.copyFileSync(
+    path.join(
+      getMigrationUiTemplateRoot(),
+      'common',
+      MIGRATIONS_DIR,
+      'helpers.ts',
+    ),
+    stem + '.ts',
+    fs.constants.COPYFILE_EXCL,
+  );
+}
+
 /**
  * Scaffolds migration rule and fixture files for a selected legacy-to-target edge.
  *
@@ -756,6 +785,7 @@ export function scaffoldProjectMigrations(
       targetMigrationVersion,
     );
 
+    if (eligibleBlocks === 1) ensureRuleHelpers(projectDir);
     if (!fs.existsSync(rulePath)) {
       fs.mkdirSync(path.dirname(rulePath), { recursive: true });
       fs.writeFileSync(
@@ -867,8 +897,8 @@ export function releaseProjectVersion(
   { renderLine = console.log as RenderLine }: CommandRenderOptions = {},
 ) {
   assertMigrationVersionLabel(migrationVersion, 'migration version');
-  const previousVersion =
-    loadMigrationProject(projectDir).config.currentMigrationVersion;
+  const current = loadMigrationProject(projectDir);
+  const previousVersion = current.config.currentMigrationVersion;
   if (compareMigrationVersionLabels(migrationVersion, previousVersion) <= 0) {
     throw new Error(
       `\`migrate release\` needs a version newer than the current migration version ${previousVersion}. ` +
@@ -876,6 +906,11 @@ export function releaseProjectVersion(
     );
   }
 
+  if (current.blocks.length === 0) {
+    throw new Error(
+      'Add a block before running `migrate release`. An empty workspace has no block definitions to migrate.',
+    );
+  }
   snapshotProjectVersion(projectDir, migrationVersion, { renderLine });
   const edges = scaffoldAllProjectMigrations(projectDir, { renderLine });
 
@@ -974,7 +1009,7 @@ function describeSnapshotChanges(
 
   // In a multi-block project some blocks stay the same between versions; a
   // version where none changed has nothing to migrate.
-  if (order > 0 && unchangedBlocks === state.blocks.length) {
+  if (order > 0 && unchangedBlocks > 0 && unchangedBlocks === state.blocks.length) {
     lines.push(
       `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
         'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
