@@ -541,6 +541,27 @@ test('generated builds isolate temporary webpack sessions and clean up afterward
 	expect(os.tmpdir()).toBe(parent);
 });
 
+test('plugin smoke rejects copied migration snapshots', () => {
+  const projectDir = fs.mkdtempSync(join(os.tmpdir(), 'wp-typia-check-build-'));
+  tempDirs.push(projectDir);
+  writeFixtureFile(
+    projectDir,
+    'package.json',
+    JSON.stringify({ scripts: { build: 'node -e "process.exit(0)"' } }),
+  );
+  writeFixtureFile(projectDir, 'build/blocks/notice/block.json', '{}');
+  writeFixtureFile(projectDir, 'build/typia-migration-registry.php', '<?php');
+  runGeneratedProjectBuild(projectDir, 'bun');
+  writeFixtureFile(
+    projectDir,
+    'build/migrations/versions/v1/notice/block.json',
+    '{}',
+  );
+  expect(() => runGeneratedProjectBuild(projectDir, 'bun')).toThrow(
+    'build/migrations/versions',
+  );
+});
+
 test('workspace dependency rewrite seeds local runtime packages for linked Bun reference examples', async () => {
 	const projectDir = fs.mkdtempSync(
 		join(os.tmpdir(), 'wp-typia-generated-smoke-reference-'),

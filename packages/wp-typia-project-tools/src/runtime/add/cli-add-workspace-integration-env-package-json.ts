@@ -10,6 +10,8 @@ import {
 import { DEFAULT_WORDPRESS_ENV_VERSION } from '../shared/package-versions.js';
 
 interface IntegrationEnvPackageJson {
+  files?: string[];
+  name?: string;
   devDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
 }
@@ -74,6 +76,7 @@ export async function mutateIntegrationEnvPackageJson(
  * @param options.integrationEnvSlug Normalized integration environment slug.
  * @param options.packageManager Package manager used for generated run scripts.
  * @param options.packageJson Mutable parsed workspace package manifest.
+ * @param options.packageName Workspace name resolved from the manifest or directory.
  * @param options.service Selected optional local service starter.
  * @param options.withReleaseZip Whether release zip package scripts should be added.
  * @param options.warnings Mutable warning collection for preserved script values.
@@ -83,6 +86,7 @@ export function addIntegrationEnvPackageJsonEntries({
 	integrationEnvSlug,
 	packageManager,
 	packageJson,
+	packageName,
 	withReleaseZip,
 	service,
 	warnings,
@@ -91,6 +95,7 @@ export function addIntegrationEnvPackageJsonEntries({
   integrationEnvSlug: string;
   packageManager: PackageManagerId;
   packageJson: IntegrationEnvPackageJson;
+  packageName: string;
   service: IntegrationEnvServiceId;
   withReleaseZip: boolean;
   warnings: string[];
@@ -142,9 +147,44 @@ export function addIntegrationEnvPackageJsonEntries({
   }
 
   if (withReleaseZip) {
+    // wp-scripts names the archive after the package. WordPress needs one root folder.
+    packageJson.name ??= packageName;
+    const slug = packageName.split('/').pop() ?? packageName;
+    const zipRoot = slug !== packageName && /^[a-z0-9][a-z0-9._-]*$/iu.test(slug)
+      ? ` --root-folder=${slug}`
+      : '';
+    // wp-scripts defaults omit the PHP entrypoints loaded from src and inc.
+    // Keep a project's own release allowlist intact.
+    packageJson.files ??= [
+      'admin/**',
+      'build/!(migrations)',
+      'build/migrations/!(versions)',
+      'inc/**/*.php',
+      'inc/rest-schemas/**/*.json',
+      'includes/**',
+      'languages/**',
+      'public/**',
+      `${slug}.php`,
+      'uninstall.php',
+      'typia-migration-registry.php',
+      'block.json',
+      'changelog.*',
+      'license.*',
+      'readme.*',
+      'src/blocks/wp-typia-modules.php',
+      'src/blocks/*/server.php',
+      'src/blocks/*/inc/**/*.php',
+      'src/bindings/**/*.php',
+      'src/patterns/**/*.php',
+      'src/post-meta/*/meta.schema.json',
+      'src/abilities/*/ability.config.json',
+      'src/abilities/*/*.schema.json',
+      'src/ai-features/*/*-schemas/*.schema.json',
+      'src/typia-llm/*.llm.application.json',
+    ];
     addScriptIfMissing({
       scriptName: 'release:zip',
-      scriptValue: `${formatRunScript(packageManager, 'sync-rest:package')} && ${formatRunScript(packageManager, 'build')} && wp-scripts plugin-zip`,
+      scriptValue: `${formatRunScript(packageManager, 'sync-rest:package')} && ${formatRunScript(packageManager, 'build')} && wp-scripts plugin-zip${zipRoot}`,
       scripts,
       warnings,
     });

@@ -136,6 +136,9 @@ function findMetadataFiles(directory) {
 		const entryPath = path.join(directory, entry.name);
 
 		if (entry.isDirectory()) {
+			if (entryPath === path.resolve('src/migrations/versions')) {
+				continue;
+			}
 			metadataFiles.push(...findMetadataFiles(entryPath));
 			continue;
 		}
@@ -164,6 +167,27 @@ function resolveOptionalEntry(name, candidates) {
 
 function isModuleConfig(config) {
 	return config?.output?.module === true;
+}
+
+// wp-scripts copies every block.json under src, including each old release.
+// Keep the live block entries and the migration registry in the plugin.
+function ignoreMigrationSnapshots(config) {
+	for (const plugin of config.plugins ?? []) {
+		if (!Array.isArray(plugin?.patterns)) {
+			continue;
+		}
+		for (const pattern of plugin.patterns) {
+			if (pattern?.from === '**/block.json') {
+				const options = (pattern.globOptions ??= {});
+				const snapshots = '**/migrations/versions/**';
+				const excludes = [].concat(options.ignore ?? []);
+				if (!excludes.includes(snapshots)) {
+					options.ignore = [...excludes, snapshots];
+				}
+			}
+		}
+	}
+	return config;
 }
 
 module.exports = async () => {
@@ -246,5 +270,6 @@ module.exports = async () => {
 		],
 	}));
 
+	configs.forEach(ignoreMigrationSnapshots);
 	return configs.length === 1 ? configs[0] : configs;
 };

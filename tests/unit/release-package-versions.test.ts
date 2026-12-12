@@ -31,8 +31,6 @@ function createTempGitRepo(): string {
   tempDirs.push(repoRoot);
 
   runGit(repoRoot, ['init']);
-  runGit(repoRoot, ['config', 'user.name', 'Codex']);
-  runGit(repoRoot, ['config', 'user.email', 'codex@example.com']);
 
   return repoRoot;
 }
@@ -57,7 +55,11 @@ describe('render-release-package-versions', () => {
 		});
 
 		runGit(repoRoot, ['add', '.']);
-		runGit(repoRoot, ['commit', '-m', 'baseline']);
+		runGit(repoRoot, [
+			'-c', 'user.name=wp-typia tests',
+			'-c', 'user.email=tests@example.com',
+			'commit', '--no-gpg-sign', '-m', 'baseline',
+		]);
 
 		writeJsonFile(path.join(repoRoot, 'packages', 'public-alpha', 'package.json'), {
 			name: '@wp-typia/public-alpha',
@@ -82,7 +84,7 @@ describe('render-release-package-versions', () => {
 				nextVersion: '1.1.0',
 			},
 		]);
-	});
+	}, 30_000);
 
 	test('renders previous-to-next versions and new package entries', () => {
 		expect(

@@ -71,6 +71,39 @@ For an unpublished label, recover the last reviewed migration directory and
 registry from version control and reapply any custom rules or fixtures.
 Keep the history of any label that has shipped.
 
+### Check compound and workspace builds for old block metadata
+
+Older multi-block builds can include `build/migrations/versions/*/block.json`
+or the same file inside a block subfolder. That metadata belongs to the
+migration history. A plugin should register only the current blocks.
+
+With CLI 0.31.0, project-tools 0.32.0 and the workspace template 0.21.4,
+new compound and workspace projects exclude the snapshot directories from
+the WordPress copy step. For an existing project, generate a matching
+scaffold in a separate folder. Compare `ignoreMigrationSnapshots` and its
+call site in `webpack.config.js`. On a workspace, also compare
+`src/collection.ts` if a one-word namespace causes a `dot-notation` error.
+In a generated `plugin-qa` project, `npm run smoke:local-smoke` runs
+`<workspace>/scripts/integration-smoke/local-smoke.mjs`. Compare the
+last line and use `process.stdout.write` for the success message to
+satisfy the generated `no-console` rule.
+Keep your custom entries and restore the original configuration from version
+control if they stop building.
+
+For `plugin-qa` or `add integration-env --release-zip`, compare the
+`package.json` files list with a fresh workspace using the same profile.
+Earlier ZIPs could omit required `src/blocks/wp-typia-modules.php` and
+related PHP modules even when the development copy worked. Merge the
+runtime entries into your own list. The generator preserves custom lists.
+For a workspace without a package name, the release preset fills in the
+directory name. Scoped npm packages use the unscoped plugin name for the
+folder inside the ZIP.
+
+Rebuild with a clean output folder. Check the plugin ZIP for the active
+`build/blocks/<slug>/block.json` files. When using the migration dashboard,
+check that the ZIP still includes `typia-migration-registry.php`. Keep
+`src/migrations/versions` in source control.
+
 ### Update a 0.30.0 project to ttsc 0.40
 
 The old `^15.5.0` range now includes typia 15.6, which requires ttsc

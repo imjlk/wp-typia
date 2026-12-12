@@ -62,6 +62,11 @@ export function runGeneratedProjectBuild(
       env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root },
     });
   });
+  assert.equal(
+    fs.existsSync(path.join(projectDir, 'build/migrations/versions')),
+    false,
+    'Plugin build contains snapshot metadata under build/migrations/versions.',
+  );
 }
 
 export function addMigrationReleaseAttribute(projectDir: string): void {
@@ -278,10 +283,6 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);
   runScript('check:code');
   runGeneratedProjectBuild(cwd, 'npm');
-  assert.equal(
-    fs.existsSync(path.join(cwd, 'build/migrations/versions')),
-    false,
-  );
 }
 
 export function smokePublishedMigration(argv: readonly string[]): void {

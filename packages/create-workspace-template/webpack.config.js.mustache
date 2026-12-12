@@ -239,6 +239,27 @@ function getOptionalModuleEntries() {
 	return Object.fromEntries(entries);
 }
 
+// wp-scripts copies every block.json under src, including each old release.
+// Keep the live block entries and the migration registry in the plugin.
+function ignoreMigrationSnapshots(config) {
+	for (const plugin of config.plugins ?? []) {
+		if (!Array.isArray(plugin?.patterns)) {
+			continue;
+		}
+		for (const pattern of plugin.patterns) {
+			if (pattern?.from === '**/block.json') {
+				const options = (pattern.globOptions ??= {});
+				const snapshots = '**/migrations/versions/**';
+				const excludes = [].concat(options.ignore ?? []);
+				if (!excludes.includes(snapshots)) {
+					options.ignore = [...excludes, snapshots];
+				}
+			}
+		}
+	}
+	return config;
+}
+
 module.exports = async () => {
 	const { loadCompatibleTypiaWebpackPlugin } =
 		await import('@wp-typia/block-runtime/blocks');
@@ -273,5 +294,6 @@ module.exports = async () => {
 		],
 	}));
 
+	configs.forEach(ignoreMigrationSnapshots);
 	return configs.length === 1 ? configs[0] : configs;
 };

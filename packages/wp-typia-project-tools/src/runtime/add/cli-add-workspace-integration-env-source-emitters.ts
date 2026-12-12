@@ -182,7 +182,7 @@ if (serviceUrl.length > 0) {
 	);
 }
 
-console.log("wp-typia integration smoke passed: ${integrationEnvSlug}");
+process.stdout.write("wp-typia integration smoke passed: ${integrationEnvSlug}\\n");
 `;
 }
 
