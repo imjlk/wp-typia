@@ -45,9 +45,8 @@ restore_package_state() {
 
 publish_package() {
   local package_dir="$1"
+  local package_spec="$2"
   local package_json="$package_dir/package.json"
-  local package_name
-  local package_version
   local package_main
   local publish_manifest_script="$package_dir/scripts/publish-manifest.mjs"
   local publish_runtime_maps_script="$package_dir/scripts/publish-runtime-maps.mjs"
@@ -56,17 +55,15 @@ publish_package() {
   local manifest_prepared=0
   local restore_status=0
 
-  package_name="$(read_package_field "$package_json" "name")"
-  package_version="$(read_package_field "$package_json" "version")"
   package_main="$(read_package_field "$package_json" "main")"
 
   if [[ "$package_main" == dist/* && ! -f "${package_dir}/${package_main}" ]]; then
-    echo "Refusing to publish ${package_name}@${package_version}; missing ${package_main}. Run build first."
+    echo "Refusing to publish ${package_spec}; missing ${package_main}. Run build first."
     return 1
   fi
 
-  if npm view "${package_name}@${package_version}" version >/dev/null 2>&1; then
-    echo "Skipping ${package_name}@${package_version}; version already exists on npm."
+  if npm view "$package_spec" version --prefer-online >/dev/null 2>&1; then
+    echo "Skipping ${package_spec}; version already exists on npm."
     return
   fi
 
@@ -79,7 +76,7 @@ publish_package() {
     manifest_prepared=1
   fi
 
-  echo "Publishing ${package_name}@${package_version}..."
+  echo "Publishing ${package_spec}..."
   publish_log="$(mktemp)"
 
   if (
@@ -97,7 +94,7 @@ publish_package() {
   cat "$publish_log"
 
   if grep -q "previously published versions" "$publish_log"; then
-    echo "Skipping ${package_name}@${package_version}; version was already published."
+    echo "Skipping ${package_spec}; version was already published."
     rm -f "$publish_log"
     return "$restore_status"
   fi
@@ -106,6 +103,39 @@ publish_package() {
   return 1
 }
 
+# npm can list a version before its tarball is available. Check what a new
+# consumer can download, including on reruns that skip an existing version.
+wait_for_download() (
+  local spec="$1"
+  local cache attempt output
+  local max_attempts=31
+  cache="$(mktemp -d)"
+  trap 'rm -rf -- "$cache"' EXIT
+
+  for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+    if output="$(npm pack "$spec" --dry-run --ignore-scripts --cache "$cache" \
+      --prefer-online --fetch-retries=0 --fetch-timeout=15000 --loglevel=error 2>&1)"; then
+      return 0
+    fi
+    if [[ "$output" != *"code ETARGET"* && "$output" != *"code E404"* ]]; then
+      break
+    fi
+    if (( attempt < max_attempts )); then
+      echo "Waiting for npm to serve $spec (attempt $attempt/$max_attempts)..."
+      sleep 30
+    fi
+  done
+
+  printf 'Could not download %s from npm. Stopping before the next package.\n%s\n' "$spec" "$output" >&2
+  return 1
+)
+
 for package_path in "${PACKAGES[@]}"; do
-  publish_package "${ROOT_DIR}/${package_path}"
+  manifest="${ROOT_DIR}/${package_path}/package.json"
+  name="$(read_package_field "$manifest" name)"
+  version="$(read_package_field "$manifest" version)"
+  publish_package "${ROOT_DIR}/${package_path}" "$name@$version"
+  if [[ "$DRY_RUN" != "1" ]]; then
+    wait_for_download "$name@$version"
+  fi
 done

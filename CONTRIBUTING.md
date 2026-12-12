@@ -218,6 +218,13 @@ GitHub release automation is split into two workflows:
 5. `.github/workflows/publish.yml` publishes packages with npm OIDC from the merged release commit's `main` push
 6. `.github/workflows/create-release.yml` dispatches `.github/workflows/release-standalone-assets.yml` for the new release tag so standalone archives are attached to the GitHub Release
 
+The npm workflow checks each exact version with `npm pack --dry-run --ignore-scripts`
+before publishing the next package. The registry can list a version before it
+serves its tarball. On `ETARGET` or `E404`, the workflow retries the download
+every 30 seconds for up to 30 retries. If it stops, check the reported version
+and rerun the publish job on the same release commit once the download works.
+The job skips uploads for existing versions and checks their tarballs again.
+
 `workflow_dispatch` remains available as a manual fallback if package publishing or standalone asset generation needs to be rerun.
 
 ### Check a published migration
