@@ -3869,6 +3869,21 @@ test('add block updates migration config in a migration-enabled workspace templa
     ),
   ).toBe(true);
 
+  const priorSave = path.join(
+    targetDir, 'src/migrations/versions/v1/release-note/save.tsx',
+  );
+  fs.appendFileSync(priorSave, '\n// Saved when the first block shipped.\n');
+  const original = fs.readFileSync(priorSave, 'utf8');
+  runCli(
+    'node',
+    [entryPath, 'add', 'block', 'second-note', '--template', 'basic'],
+    { cwd: targetDir },
+  );
+  expect(fs.readFileSync(priorSave, 'utf8')).toBe(original);
+  expect(fs.existsSync(path.join(
+    targetDir, 'src/migrations/versions/v1/second-note/save.tsx',
+  ))).toBe(true);
+
   const doctorOutput = runCli(
     'node',
     [entryPath, 'migrate', 'doctor', '--all'],
@@ -3890,6 +3905,27 @@ test('add block updates migration config in a migration-enabled workspace templa
   ).toBe('pass');
   expect(doctorOutput).toContain('PASS Migration doctor summary');
 }, 60_000);
+
+test('an empty v1 workspace can add its first block at v2 and advance to v3', async () => {
+  const cwd = path.join(tempRoot, 'demo-empty-version');
+  await scaffoldOfficialWorkspace(cwd, { withMigrationUi: true });
+  linkWorkspaceNodeModules(cwd);
+  const cli = (...args: string[]) => runCli('node', [entryPath, ...args], { cwd });
+  const versions = path.join(cwd, 'src/migrations/versions');
+  cli('migrate', 'snapshot', '--migration-version', 'v2');
+  expect(JSON.parse(fs.readFileSync(
+    path.join(versions, 'v1/empty-workspace.json'), 'utf8',
+  ))).toEqual({ version: 'v1', blocks: [] });
+  cli('add', 'block', 'first-card', '--template', 'basic');
+  expect(fs.existsSync(path.join(versions, 'v1/first-card'))).toBe(false);
+  expect(fs.existsSync(path.join(versions, 'v2/first-card/save.tsx'))).toBe(true);
+  const release = cli('migrate', 'release', '--migration-version', 'v3');
+  expect(release).toContain('1 edge(s): v2 -> v3');
+  expect(fs.existsSync(path.join(versions, 'v2/empty-workspace.json'))).toBe(false);
+  expect(fs.existsSync(path.join(versions, 'v3/first-card/save.tsx'))).toBe(true);
+  expect(cli('migrate', 'doctor', '--all')).toContain('PASS Migration doctor summary');
+  expect(fs.existsSync(path.join(versions, 'v1/first-card'))).toBe(false);
+}, 120_000);
 
 test('canonical CLI can add a pattern to an official workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-pattern');
@@ -6114,7 +6150,7 @@ test('sync-rest package check flags stale packaged schemas after REST resources 
   runCli('npm', ['run', 'sync-rest:package'], { cwd: targetDir });
   expect(fs.existsSync(staleSchemaPath)).toBe(false);
   runCli('npm', ['run', 'sync-rest:package:check'], { cwd: targetDir });
-}, 30_000);
+}, 60_000); // Four npm commands each start a TypeScript runner.
 
 test('canonical CLI can add a generated REST resource with custom route and controller hooks', async () => {
   const targetDir = path.join(

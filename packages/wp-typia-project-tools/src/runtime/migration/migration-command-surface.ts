@@ -50,7 +50,7 @@ export type WizardOptions = CommandRenderOptions & {
 export function formatMigrationHelpText(): string {
   return `Usage:
   wp-typia migrate init --current-migration-version <label>
-  wp-typia migrate snapshot --migration-version <label>
+  wp-typia migrate snapshot --migration-version <label> [--force]
   wp-typia migrate plan --from-migration-version <label> [--to-migration-version current]
   wp-typia migrate wizard
   wp-typia migrate diff --from-migration-version <label> [--to-migration-version current]
@@ -64,6 +64,8 @@ export function formatMigrationHelpText(): string {
 
 Notes:
   \`migrate init\` auto-detects supported single-block and \`src/blocks/*\` multi-block layouts.
+  Repeating \`migrate init\` keeps the configured history. Snapshot the released source before editing it.
+  \`migrate snapshot\` preserves an existing older version unless you explicitly pass \`--force\`.
   For @wordpress/create-block projects, \`wp-typia init\` previews typed sync.
   \`migrate init\` does not discover \`src/<slug>/\` blocks.
   Migration versions use strict schema labels like \`v1\`, \`v2\`, and \`v3\`.

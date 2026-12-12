@@ -75,7 +75,7 @@ describe('@wp-typia/project-tools cli-add-workspace ability', () => {
 
 	afterAll(() => {
 		cleanupScaffoldTempRoot(tempRoot);
-	});
+	}, 30_000);
 
 	test('ability add validates names before mutating the workspace', async () => {
 		const targetDir = path.join(tempRoot, 'demo-workspace-add-ability-invalid');

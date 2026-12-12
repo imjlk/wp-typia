@@ -36,6 +36,34 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Install dependencies after using the 0.30.0 standalone CLI
+
+The 0.30.0 standalone download could write `"@wp-typia/block-types": "^0.0.0"`
+to a new plugin's `devDependencies`. If npm reports `ETARGET` for that
+range, change only that entry to `"@wp-typia/block-types": "^0.5.5"`.
+Run `npm install`, `npm run sync` and `npm run check:code` in the plugin
+directory. Keep your existing source files. Install the 0.30.1 standalone
+release before creating another plugin.
+
+### Keep migration history when upgrading from 0.30.0
+
+The 0.30.1 CLI and project-tools 0.31.1 preserve existing older snapshots
+by default. Older CLIs could replace them on a repeated initialization,
+an explicit snapshot or a workspace block addition.
+
+Before running `migration:init` again, update every generated `migration:*`
+script in `package.json`, including `migration:init`, from `wp-typia@0.30.0`
+to `wp-typia@0.30.1`. Keep any custom flags and review the diff. Running
+the newer doctor once does not update those pins. The old initialization
+script can still reset a v2 project to v1 and overwrite the v1 snapshot.
+
+Run `npx wp-typia@0.30.1 migrate doctor --all` and compare any suspect files
+with the source that shipped. Restore missing history from version control
+before advancing. Repeating `migrate init` keeps the existing configuration.
+Use `snapshot --force` only for a deliberate refresh of an unpublished older
+version. The current label can still be refreshed without that flag.
+See [how to protect saved versions](apps/docs/src/content/docs/guides/migrations.md#protect-saved-versions).
+
 ### Wide and full alignment in basic blocks
 
 Basic scaffolds from `wp-typia` 0.30.0 and earlier could declare wide and

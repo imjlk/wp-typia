@@ -12,12 +12,18 @@ import {
   WizardOptions,
 } from './migration-command-surface.js';
 import { formatRunScript } from '../shared/package-managers.js';
-import {
-	SNAPSHOT_DIR,
-} from './migration-constants.js';
+import { getMigrationUiTemplateRoot } from '../templates/template-package-root.js';
+import { MIGRATIONS_DIR, SNAPSHOT_DIR } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
+import { recordEmptyWorkspace } from './migration-empty-workspace.js';
 import { ensureEdgeFixtureFile } from './migration-fixtures.js';
 import { previewMigrationUpgrades } from './migration-upgrade.js';
+import {
+  assertSnapshotHistory,
+  assertSnapshotSources,
+  existingMigrationProject,
+  preserveSnapshot,
+} from './migration-snapshot-guard.js';
 import {
 	regenerateGeneratedArtifacts,
 } from './migration-generated-artifacts.js';
@@ -27,6 +33,7 @@ import {
   createMissingProjectSnapshotMessage,
   formatEdgeCommand,
   hasSnapshotForVersion,
+  isSnapshotOptionalForBlockVersion,
   listPreviewableLegacyVersions,
   resolveLegacyVersions,
 } from './migration-planning.js';
@@ -132,6 +139,7 @@ export function runMigrationCommand(
         );
       }
       return snapshotProjectVersion(cwd, command.flags.migrationVersion, {
+        force: command.flags.force,
         renderLine,
       });
     case 'plan':
@@ -420,11 +428,27 @@ export function initProjectMigrations(
     'current migration version',
   );
   assertNoLegacySemverMigrationWorkspace(projectDir);
+  const existing = existingMigrationProject(projectDir, renderLine);
+  if (existing) return existing;
   const discoveredLayout = discoverMigrationInitLayout(projectDir);
   const configuredBlocks = discoveredLayout.mode === 'multi'
     ? discoveredLayout.blocks
     : undefined;
   ensureAdvancedMigrationProject(projectDir, configuredBlocks);
+  renderLine(
+    `NOTE Initial snapshot ${currentMigrationVersion} captures the current source. If the block has already changed, take the first snapshot from its original release before migrating saved posts.`,
+  );
+  syncSnapshotSource(
+    projectDir,
+    currentMigrationVersion,
+    'init --current-migration-version',
+  );
+  assertSnapshotSources(
+    projectDir,
+    discoveredLayout.mode === 'single'
+      ? [discoveredLayout.block]
+      : discoveredLayout.blocks,
+  );
   ensureMigrationDirectories(projectDir, configuredBlocks);
   writeMigrationConfig(projectDir, {
 		blockName:
@@ -445,6 +469,7 @@ export function initProjectMigrations(
   snapshotProjectVersion(projectDir, currentMigrationVersion, {
     renderLine,
     skipConfigUpdate: true,
+    skipSyncTypes: true,
   });
   regenerateGeneratedArtifacts(projectDir);
 
@@ -468,6 +493,28 @@ export function initProjectMigrations(
   return loadMigrationProject(projectDir);
 }
 
+function syncSnapshotSource(
+  projectDir: string,
+  migrationVersion: string,
+  retryCommand: string,
+) {
+  try {
+    runProjectScriptIfPresent(projectDir, 'sync-types');
+  } catch (error) {
+    const syncTypesCommand = formatRunScript(
+      detectPackageManagerId(projectDir),
+      'sync-types',
+    );
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+				`Could not capture migration snapshot ${migrationVersion} because \`${syncTypesCommand}\` failed first. ` +
+					`Install project dependencies if needed, rerun \`${syncTypesCommand}\` in the project root to inspect the underlying error, ` +
+					`then retry \`wp-typia migrate ${retryCommand} ${migrationVersion}\`.\n` +
+					`Original error: ${reason}`,
+			);
+  }
+}
+
 /**
  * Captures the current project state as a named migration snapshot and refreshes generated artifacts.
  *
@@ -481,40 +528,66 @@ export function snapshotProjectVersion(
 	projectDir: string,
 	migrationVersion: string,
 	{
+		force = false,
 		renderLine = console.log as RenderLine,
+		seedBlockKeys,
 		skipConfigUpdate = false,
 		skipSyncTypes = false,
-	}: CommandRenderOptions & { skipConfigUpdate?: boolean; skipSyncTypes?: boolean } = {},
+	}: CommandRenderOptions & {
+    force?: boolean;
+    seedBlockKeys?: ReadonlySet<string>;
+    skipConfigUpdate?: boolean;
+    skipSyncTypes?: boolean;
+  } = {},
 ) {
   ensureAdvancedMigrationProject(projectDir);
   assertMigrationVersionLabel(migrationVersion, 'migration version');
+  if (!skipConfigUpdate) {
+    const preserved = preserveSnapshot(
+      projectDir,
+      migrationVersion,
+      force,
+      renderLine,
+    );
+    if (preserved) return preserved;
+  }
   if (!skipSyncTypes) {
-    try {
-      runProjectScriptIfPresent(projectDir, 'sync-types');
-    } catch (error) {
-      const syncTypesCommand = formatRunScript(
-        detectPackageManagerId(projectDir),
-        'sync-types',
-      );
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(
-				`Could not capture migration snapshot ${migrationVersion} because \`${syncTypesCommand}\` failed first. ` +
-					`Install project dependencies if needed, rerun \`${syncTypesCommand}\` in the project root to inspect the underlying error, ` +
-					`then retry \`wp-typia migrate snapshot --migration-version ${migrationVersion}\`.\n` +
-					`Original error: ${reason}`,
-			);
-    }
+    syncSnapshotSource(
+      projectDir,
+      migrationVersion,
+      'snapshot --migration-version',
+    );
   }
 
   const state = loadMigrationProject(projectDir, {
     allowMissingConfig: skipConfigUpdate,
   });
   if (!skipConfigUpdate) {
+    if (compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) > 0) {
+      assertSnapshotHistory(state);
+      if (state.blocks.length === 0) recordEmptyWorkspace(state);
+    }
     for (const line of describeSnapshotChanges(state, migrationVersion)) {
       renderLine(line);
     }
   }
-  for (const block of state.blocks) {
+  const targets = state.blocks.filter((block) => {
+    const root = getSnapshotRoot(projectDir, block, migrationVersion);
+    if (skipConfigUpdate && seedBlockKeys) {
+      return seedBlockKeys.has(block.key) && !fs.existsSync(root);
+    }
+    if (
+      force &&
+      state.config.supportedMigrationVersions.includes(migrationVersion) &&
+      !fs.existsSync(root) &&
+      isSnapshotOptionalForBlockVersion(state, block, migrationVersion)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  assertSnapshotSources(projectDir, targets);
+  for (const block of targets) {
     const snapshotRoot = getSnapshotRoot(projectDir, block, migrationVersion);
     fs.mkdirSync(snapshotRoot, { recursive: true });
 
@@ -625,6 +698,34 @@ export function diffProjectMigrations(
   return diffs.length === 1 ? diffs[0].diff : diffs;
 }
 
+/** Workspace and retrofit projects can have a config without the UI template. */
+function ensureRuleHelpers(projectDir: string) {
+  const stem = path.join(projectDir, MIGRATIONS_DIR, 'helpers');
+  // Do not shadow an existing module or a project-owned helpers directory.
+  const extensions = [
+    '',
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mts',
+    '.mjs',
+    '.cts',
+    '.cjs',
+  ];
+  if (extensions.some((ext) => fs.existsSync(stem + ext))) return;
+  fs.copyFileSync(
+    path.join(
+      getMigrationUiTemplateRoot(),
+      'common',
+      MIGRATIONS_DIR,
+      'helpers.ts',
+    ),
+    stem + '.ts',
+    fs.constants.COPYFILE_EXCL,
+  );
+}
+
 /**
  * Scaffolds migration rule and fixture files for a selected legacy-to-target edge.
  *
@@ -684,6 +785,7 @@ export function scaffoldProjectMigrations(
       targetMigrationVersion,
     );
 
+    if (eligibleBlocks === 1) ensureRuleHelpers(projectDir);
     if (!fs.existsSync(rulePath)) {
       fs.mkdirSync(path.dirname(rulePath), { recursive: true });
       fs.writeFileSync(
@@ -795,8 +897,8 @@ export function releaseProjectVersion(
   { renderLine = console.log as RenderLine }: CommandRenderOptions = {},
 ) {
   assertMigrationVersionLabel(migrationVersion, 'migration version');
-  const previousVersion =
-    loadMigrationProject(projectDir).config.currentMigrationVersion;
+  const current = loadMigrationProject(projectDir);
+  const previousVersion = current.config.currentMigrationVersion;
   if (compareMigrationVersionLabels(migrationVersion, previousVersion) <= 0) {
     throw new Error(
       `\`migrate release\` needs a version newer than the current migration version ${previousVersion}. ` +
@@ -804,6 +906,11 @@ export function releaseProjectVersion(
     );
   }
 
+  if (current.blocks.length === 0) {
+    throw new Error(
+      'Add a block before running `migrate release`. An empty workspace has no block definitions to migrate.',
+    );
+  }
   snapshotProjectVersion(projectDir, migrationVersion, { renderLine });
   const edges = scaffoldAllProjectMigrations(projectDir, { renderLine });
 
@@ -902,7 +1009,7 @@ function describeSnapshotChanges(
 
   // In a multi-block project some blocks stay the same between versions; a
   // version where none changed has nothing to migrate.
-  if (order > 0 && unchangedBlocks === state.blocks.length) {
+  if (order > 0 && unchangedBlocks > 0 && unchangedBlocks === state.blocks.length) {
     lines.push(
       `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
         'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
@@ -942,6 +1049,9 @@ export function seedProjectMigrations(
     currentMigrationVersion,
     'current migration version',
   );
+  const existing = existingMigrationProject(projectDir, renderLine);
+  if (existing) return existing;
+  assertSnapshotSources(projectDir, blocks);
   ensureMigrationDirectories(projectDir, blocks);
   writeMigrationConfig(projectDir, {
     blocks,

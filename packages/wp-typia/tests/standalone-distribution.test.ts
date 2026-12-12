@@ -220,6 +220,26 @@ describe('wp-typia standalone distribution', () => {
 		expect(versionOutput).toBe(`wp-typia ${packageManifest.version}`);
 	});
 
+	test('reading an existing migration config does not require standalone templates', async () => {
+		const { binaryPath, outdir } = await ensureNativeStandaloneBuild();
+		const cwd = writeFixtureFiles(path.join(outdir, 'existing-workspace'), {
+			'package.json': '{"name":"empty-workspace","version":"0.1.0"}',
+			'src/migrations/config.ts': `export const migrationConfig = {
+				currentMigrationVersion: 'v2',
+				supportedMigrationVersions: ['v2'],
+				snapshotDir: 'src/migrations/versions',
+				blocks: [],
+			} as const;
+`,
+		});
+		const result = runUtf8Command(
+			binaryPath,
+			['migrate', 'init', '--current-migration-version', 'v1', '--format', 'text'],
+			{ cwd },
+		);
+		expect(result).toContain('already initialized at v2');
+	});
+
 	test('prepares release assets and installs from the POSIX installer contract', async () => {
 		if (process.platform === 'win32') {
 			return;
@@ -359,6 +379,15 @@ describe('wp-typia standalone distribution', () => {
 		expect(fs.existsSync(path.join(createdProjectDir, 'node_modules'))).toBe(
 			false,
 		);
+		// The archive must resolve workspace:* ranges without a monorepo installation.
+		const generated = JSON.parse(
+			fs.readFileSync(path.join(createdProjectDir, 'package.json'), 'utf8'),
+		);
+		for (const name of ['block-runtime', 'block-types']) {
+			const manifest = path.join(repoRoot, 'packages', 'wp-typia-' + name, 'package.json');
+			const { version } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+			expect(generated.devDependencies['@wp-typia/' + name]).toBe('^' + version);
+		}
 		checkInstalledPackageExports(installedBinaryPath, createdProjectDir);
 
 		const persistenceDryRunOutput = runUtf8Command(
