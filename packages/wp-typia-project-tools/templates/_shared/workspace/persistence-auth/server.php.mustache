@@ -200,6 +200,11 @@ function {{phpPrefix}}_record_rendered_block_instance( $post_id, $block_name, $r
 		return;
 	}
 
+	// Core provides the REST settings for this visitor outside the block data.
+	if ( is_user_logged_in() ) {
+		wp_enqueue_script( 'wp-api-request' );
+	}
+
 	set_transient(
 		{{phpPrefix}}_get_rendered_block_instance_key( $post_id, $block_name, $resource_key ),
 		1,

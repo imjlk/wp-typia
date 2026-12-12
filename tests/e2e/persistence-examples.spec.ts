@@ -21,7 +21,6 @@ interface CounterBootstrapContext {
 interface LikeContext {
   postId: number;
   resourceKey: string;
-  restNonce?: string;
 }
 
 function createRequestId(): string {
@@ -91,7 +90,6 @@ async function getLikeContext(previewPage: Awaited<ReturnType<WordPressPage['pre
     const context = JSON.parse(rawContext) as {
       postId?: unknown;
       resourceKey?: unknown;
-      restNonce?: unknown;
     };
 
     if (typeof context.postId !== 'number' || context.postId <= 0) {
@@ -104,7 +102,6 @@ async function getLikeContext(previewPage: Awaited<ReturnType<WordPressPage['pre
     return {
       postId: context.postId,
       resourceKey: context.resourceKey,
-      restNonce: typeof context.restNonce === 'string' ? context.restNonce : undefined,
     };
   });
 }
@@ -143,15 +140,11 @@ async function writeCounter(
 async function toggleLikeDirect(
   previewPage: Awaited<ReturnType<WordPressPage['previewPost']>>,
   context: LikeContext,
-  withNonce: boolean,
 ) {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
-  if (withNonce && typeof context.restNonce === 'string') {
-    headers['X-WP-Nonce'] = context.restNonce;
-  }
 
   return requestWordPressRest(previewPage, {
     routePath: '/persistence-examples/v1/likes',
@@ -316,14 +309,13 @@ test.describe('Persistence examples', () => {
     await expect(loggedOutButton).toBeDisabled();
 
     const loggedOutContext = await getLikeContext(loggedOutPreview);
-    const loggedOutPost = await toggleLikeDirect(loggedOutPreview, loggedOutContext, false);
+    const loggedOutPost = await toggleLikeDirect(loggedOutPreview, loggedOutContext);
     expect([401, 403]).toContain(loggedOutPost.status);
     await loggedOutPreview.close();
 
     const previewPage = await wpPage.previewPost();
     const likeButton = previewPage.getByRole('button', { name: 'Like this' });
     const likeCount = previewPage.locator('.persistence-like-button-frontend__count');
-    const likeContext = await getLikeContext(previewPage);
 
     await previewPage.waitForFunction(
       () => document.documentElement.dataset.persistenceLikeButtonHydrated === 'true',
@@ -333,52 +325,21 @@ test.describe('Persistence examples', () => {
     await expect(likeButton).toBeVisible();
     await expect(likeCount).toHaveText('0');
 
-    const editorRestNonce = await wpPage.page.evaluate(() => {
-      const wpApiSettings = (window as typeof window & {
-        wpApiSettings?: { nonce?: unknown };
-      }).wpApiSettings;
-
-      return typeof wpApiSettings?.nonce === 'string' ? wpApiSettings.nonce : '';
-    });
-    if (editorRestNonce.length === 0) {
-      throw new Error('Missing editor REST nonce for authenticated like-button test.');
-    }
-
-    const likePost = await toggleLikeDirect(
-      wpPage.page,
-      {
-        ...likeContext,
-        restNonce: editorRestNonce,
-      },
-      true,
-    );
-    expect(likePost.status).toBe(200);
+    await expect(likeButton).toBeEnabled();
+    await likeButton.click();
+    await expect(likeCount).toHaveText('1');
+    const unlike = previewPage.getByRole('button', { name: 'Unlike' });
+    await expect(unlike).toBeEnabled();
     await previewPage.reload({ waitUntil: 'domcontentloaded' });
-    await previewPage.waitForFunction(
-      () => document.documentElement.dataset.persistenceLikeButtonHydrated === 'true',
-      undefined,
-      { timeout: 10_000 },
-    );
-    await expect(previewPage.locator('.persistence-like-button-frontend__count')).toHaveText('1');
+    await expect(unlike).toBeEnabled();
+    await expect(likeCount).toHaveText('1');
 
-    const unlikePost = await toggleLikeDirect(
-      wpPage.page,
-      {
-        ...likeContext,
-        restNonce: editorRestNonce,
-      },
-      true,
-    );
-    expect(unlikePost.status).toBe(200);
-
+    await unlike.click();
+    await expect(likeCount).toHaveText('0');
+    await expect(likeButton).toBeEnabled();
     await previewPage.reload({ waitUntil: 'domcontentloaded' });
-    await previewPage.waitForFunction(
-      () => document.documentElement.dataset.persistenceLikeButtonHydrated === 'true',
-      undefined,
-      { timeout: 10_000 },
-    );
-    await expect(previewPage.getByRole('button', { name: 'Like this' })).toBeVisible();
-    await expect(previewPage.locator('.persistence-like-button-frontend__count')).toHaveText('0');
+    await expect(likeButton).toBeEnabled();
+    await expect(likeCount).toHaveText('0');
 
     await previewPage.close();
   });

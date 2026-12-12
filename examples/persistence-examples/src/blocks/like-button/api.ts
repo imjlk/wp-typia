@@ -21,9 +21,13 @@ export const likeStatusEndpoint = {
 
 export const likeBootstrapEndpoint = {
   ...getPersistenceLikeBootstrapEndpoint,
-  buildRequestOptions: () => ({
-    url: resolveRestRouteUrl(getPersistenceLikeBootstrapEndpoint.path),
-  }),
+  buildRequestOptions: () => {
+    const url = resolveRestRouteUrl(getPersistenceLikeBootstrapEndpoint.path);
+    const nonce = new URL(url).origin === window.location.origin
+      ? resolveRestNonce()
+      : undefined;
+    return nonce ? { url, headers: { 'X-WP-Nonce': nonce } } : { url };
+  },
 };
 
 export const toggleLikeEndpoint = {

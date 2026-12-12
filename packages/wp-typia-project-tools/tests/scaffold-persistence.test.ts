@@ -703,7 +703,7 @@ test(
   expect(generatedInteractivity).toContain("'restNonce' in result.data");
   expect(generatedTransport).toContain('resolveRestNonce');
   expect(generatedTransport).toContain('includeRestNonce: true');
-  expect(generatedTransport).toContain('includeRestNonce: false');
+  expect(pluginBootstrap).toContain("wp_enqueue_script( 'wp-api-request' )");
   expect(pluginBootstrap).toContain(
     "define( 'DEMO_PERSISTENCE_AUTHENTICATED_DATA_STORAGE_MODE', 'custom-table' );",
   );
@@ -874,6 +874,9 @@ const editorWrite = resolveTransportCallOptions('editor', 'write', endpoint, und
 restNonce: 'explicit-nonce',
 transportTarget: 'editor',
 });
+const publicBootstrap = resolveTransportCallOptions('frontend', 'read', {
+  path: '/create-block/v1/demo-persistence-public-transport/bootstrap',
+});
 const frontendWrite = resolveTransportCallOptions('frontend', 'write', endpoint, undefined, {
 restNonce: 'explicit-nonce',
 transportTarget: 'frontend',
@@ -881,17 +884,20 @@ transportTarget: 'frontend',
 
 console.log(JSON.stringify({
 editorWrite: editorWrite.requestOptions,
+publicBootstrap: publicBootstrap.requestOptions,
 frontendWrite: frontendWrite.requestOptions,
 }));
 		`,
   ) as {
     editorWrite?: { headers?: Record<string, string>; url?: string };
+    publicBootstrap?: { headers?: Record<string, string> };
     frontendWrite?: { headers?: Record<string, string>; url?: string };
   };
 
   expect(transportChecks.editorWrite?.url).toBeUndefined();
   expect(transportChecks.frontendWrite?.url).toBeUndefined();
   expect(transportChecks.editorWrite?.headers).toBeUndefined();
+  expect(transportChecks.publicBootstrap?.headers).toBeUndefined();
   expect(transportChecks.frontendWrite?.headers).toBeUndefined();
 });
 
@@ -940,10 +946,19 @@ restNonce: 'ignored-nonce',
 transportTarget: 'frontend',
 });
 const frontendWrite = resolveTransportCallOptions('frontend', 'write', endpoint);
+const bootstrap = { path: '/create-block/v1/demo-persistence-auth-transport/bootstrap' };
+const sameOrigin = resolveTransportCallOptions('frontend', 'read', bootstrap);
+window.wpApiSettings.root = 'https://other.test/wp-json/';
+const otherOrigin = resolveTransportCallOptions('frontend', 'read', bootstrap);
+delete window.wpApiSettings;
+const guest = resolveTransportCallOptions('frontend', 'read', bootstrap);
 
 console.log(JSON.stringify({
 editorReadDefault: editorReadDefault.requestOptions,
 editorReadExplicit: editorReadExplicit.requestOptions,
+sameOrigin: sameOrigin.requestOptions,
+otherOrigin: otherOrigin.requestOptions,
+guest: guest.requestOptions,
 frontendRead: frontendRead.requestOptions,
 frontendWrite: frontendWrite.requestOptions,
 }));
@@ -951,6 +966,9 @@ frontendWrite: frontendWrite.requestOptions,
   ) as {
     editorReadDefault?: { headers?: Record<string, string>; url?: string };
     editorReadExplicit?: { headers?: Record<string, string>; url?: string };
+    sameOrigin?: { headers?: Record<string, string> };
+    otherOrigin?: { headers?: Record<string, string> };
+    guest?: { headers?: Record<string, string> };
     frontendRead?: { headers?: Record<string, string>; url?: string };
     frontendWrite?: { headers?: Record<string, string>; url?: string };
   };
@@ -964,10 +982,36 @@ frontendWrite: frontendWrite.requestOptions,
   );
   expect(transportChecks.frontendRead?.url).toBeUndefined();
   expect(transportChecks.frontendRead?.headers).toBeUndefined();
+  expect(transportChecks.sameOrigin?.headers?.['X-WP-Nonce']).toBe(
+    'wp-fallback-nonce',
+  );
+  expect(transportChecks.otherOrigin?.headers).toBeUndefined();
+  expect(transportChecks.guest?.headers).toBeUndefined();
   expect(transportChecks.frontendWrite?.url).toBeUndefined();
   expect(transportChecks.frontendWrite?.headers?.['X-WP-Nonce']).toBe(
     'wp-fallback-nonce',
   );
+
+  replaceGeneratedTransportBaseUrls(
+    path.join(targetDir, 'src/transport.ts'),
+    'https://proxy.example.test/',
+  );
+  const routed = runGeneratedJsonScript(
+    targetDir,
+    'verify-authenticated-proxy.ts',
+    `
+import { resolveTransportCallOptions } from './src/transport';
+globalThis.window = {
+  location: { origin: 'https://example.test' },
+  wpApiSettings: { nonce: 'wp-fallback-nonce', root: 'https://example.test/wp-json/' },
+};
+const bootstrap = { path: '/create-block/v1/demo-persistence-auth-transport/bootstrap' };
+const options = resolveTransportCallOptions('frontend', 'read', bootstrap);
+console.log(JSON.stringify(options.requestOptions));
+`,
+  ) as { headers?: Record<string, string>; url?: string };
+  expect(routed.url).toContain('https://proxy.example.test/');
+  expect(routed.headers).toBeUndefined();
 });
 
 test('generated persistence transport preserves proxy subpaths when overriding base URLs', async () => {

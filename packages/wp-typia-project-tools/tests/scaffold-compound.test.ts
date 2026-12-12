@@ -953,7 +953,10 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       );
       expect(generatedTransport).toContain('resolveTransportCallOptions');
       expect(generatedTransport).toContain('includeRestNonce: true');
-      expect(generatedTransport).toContain('includeRestNonce: false');
+      expect(pluginBootstrap).toContain("wp_enqueue_script( 'wp-api-request' )");
+      expect(generatedTransport).toContain(
+        "endpoint.path.endsWith('/bootstrap')",
+      );
       expect(parentIndex).toContain('buildScaffoldBlockRegistration');
       expect(parentIndex).toContain(
         "import metadata from './block-metadata';",
