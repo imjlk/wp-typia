@@ -2,7 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { getNpmCommand, withTempDir } from "../publish-package-utils.mjs";
+import {
+	addMigrationReleaseAttribute,
+	getRunScriptCommand,
+	run,
+	runGeneratedProjectBuild,
+} from "./migration-smoke.mts";
+
+export {
+	addMigrationReleaseAttribute,
+	getRunScriptCommand,
+	run,
+	runGeneratedProjectBuild,
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,13 +47,6 @@ export function normalizeBlockSlug(input) {
 		.toLowerCase();
 }
 
-export function run(command, args, options = {}) {
-	return execFileSync(command, args, {
-		stdio: "inherit",
-		...options,
-	});
-}
-
 export function cleanupTemporaryProjectRoot(tempRoot) {
 	fs.rmSync(tempRoot, {
 		force: true,
@@ -66,38 +71,6 @@ export function hasPhpBinary() {
 		return true;
 	} catch {
 		return false;
-	}
-}
-
-export function runGeneratedProjectBuild(projectDir, packageManager) {
-	const [command, args] = getRunScriptCommand(packageManager, "build");
-	// Generated projects can resolve a different @ttsc/unplugin version than
-	// the checkout. Keep their webpack session records private to this build.
-	withTempDir("wp-typia-webpack-", (tempDir) => {
-		const root = fs.realpathSync(tempDir);
-		run(command, args, {
-			cwd: projectDir,
-			env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root },
-		});
-	});
-}
-
-export function getRunScriptCommand(packageManager, scriptName, extraArgs = []) {
-	const scriptArgs = [
-		scriptName,
-		...(packageManager === "npm" && extraArgs.length > 0 ? ["--"] : []),
-		...extraArgs,
-	];
-
-	switch (packageManager) {
-		case "bun":
-			return ["bun", ["run", ...scriptArgs]];
-		case "npm":
-			return [getNpmCommand(), ["run", ...scriptArgs]];
-		case "pnpm":
-			return ["corepack", ["pnpm", "run", ...scriptArgs]];
-		default:
-			return ["corepack", ["yarn", "run", ...scriptArgs]];
 	}
 }
 
@@ -162,32 +135,6 @@ export function refreshCurrentMigrationSnapshot(projectDir, runtime) {
 	run(runtime, [entryPath, "migrate", "snapshot", "--migration-version", match[1]], {
 		cwd: projectDir,
 	});
-}
-
-/** Make the same v2 edit in the workspace and published CLI smoke tests. */
-export function addMigrationReleaseAttribute(projectDir) {
-	const typesPath = path.join(projectDir, "src", "types.ts");
-	if (!fs.existsSync(typesPath)) {
-		throw new Error(
-			`The migration release scenario expects a single-block project with ${typesPath}.`,
-		);
-	}
-
-	const typesSource = fs.readFileSync(typesPath, "utf8");
-	const interfacePattern = /(export interface \w+Attributes \{\n)([\s\S]*?)(\n\})/u;
-	if (!interfacePattern.test(typesSource) || !typesSource.includes("tags")) {
-		throw new Error(
-			`Expected ${typesPath} to declare one *Attributes interface that uses typia tags.`,
-		);
-	}
-	fs.writeFileSync(
-		typesPath,
-		typesSource.replace(
-			interfacePattern,
-			"$1$2\n  /**\n   * Added in the second schema version.\n   */\n  releaseNote?: string & tags.Default<''>;$3",
-		),
-		"utf8",
-	);
 }
 
 /** Use the local CLI until the version pinned by the scripts is on npm. */
