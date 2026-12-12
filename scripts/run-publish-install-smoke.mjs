@@ -20,6 +20,7 @@ import {
 	validatePublishPackageFootprint,
 } from "./lib/publish-package-footprint.mjs";
 import { createCiPhaseTimer } from "./lib/ci-phase-timing.mjs";
+import { smokeCreateBlockTemplate } from "./lib/create-block-smoke.mts";
 
 const GENERATED_PROJECT_OVERRIDE_PACKAGES = PUBLISH_PACKAGE_CHAIN.filter(
 	([, packageName]) => packageName !== "@wp-typia/create-workspace-template",
@@ -777,6 +778,15 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	phaseTimer.measureSync("install and typecheck basic scaffold", () => {
 		installGeneratedProject(basicDir, tarballs);
 		checkGeneratedProjectCode(basicDir, ttscCacheDir);
+	});
+
+	phaseTimer.measureSync("build the packed create-block template", () => {
+		smokeCreateBlockTemplate(
+			defaultCliDir,
+			packedManifests.get("wp-typia").version,
+			(directory) => installGeneratedProject(directory, tarballs),
+			createTtscSmokeEnv(ttscCacheDir),
+		);
 	});
 
 	const adminViewDir = path.join(projectDir, "demo-admin-view");

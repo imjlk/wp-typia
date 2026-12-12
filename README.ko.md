@@ -28,6 +28,18 @@ npm run build
 
 0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
+## Create Block으로 새 블록 만들기
+
+`wp-typia` 0.31.0부터는 WordPress 공식 생성기에서 같은 npm 패키지를 외부 템플릿으로 쓸 수 있습니다.
+
+```bash
+npx @wordpress/create-block@5.3.0 typed-notice --template wp-typia
+cd typed-notice
+npm run migration:doctor
+```
+
+첫 빌드에서 `src/migrations/versions/v1`에 원본을 저장합니다. 공지 블록의 **Show on site**를 끄고 초안을 저장한 뒤, 생성한 README를 따라 `isVisible`을 `show`로 바꿔 보세요. 기존 글을 다시 저장해도 공지가 숨겨져 있어야 합니다. [생성기별 사용법](https://imjlk.github.io/wp-typia/guides/create-block/)에서 대시보드가 포함된 구성과 비교할 수 있습니다.
+
 ## 기존 프로젝트에 도입하기
 
 0.30.0 이하로 만든 기본 블록은 예전 글을 다시 저장하기 전에 [폭 설정 복구 가이드](https://imjlk.github.io/wp-typia/guides/recover-block-width/)를 확인하세요. `alignwide` 클래스가 남아 있어도 블록 주석에서 `"align":"wide"`가 사라질 수 있습니다. 본문 정렬을 나타내는 `alignment`는 별도 속성입니다.

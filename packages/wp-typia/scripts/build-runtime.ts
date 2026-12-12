@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { assertDistImportsDeclared } from '../../../scripts/lib/dist-bare-imports.mjs';
+import { buildCreateBlockTemplate } from './build-create-block-template';
 import {
   ensureRuntimeBuildDependencies,
   packageRoot,
@@ -36,6 +37,7 @@ if (!result.success) {
 }
 
 await fs.access(path.join(outdir, 'cli.js'));
+await buildCreateBlockTemplate(outdir);
 
 // `packages: 'external'` leaves every npm import as a bare specifier, so each
 // one must be a declared dependency or strict installers (pnpm, Bun isolated,

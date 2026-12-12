@@ -1,0 +1,81 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { packageRoot } from './runtime-build-dependencies';
+
+interface SharedTemplate {
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+}
+
+async function version(directory: string): Promise<string> {
+  const file = path.resolve(packageRoot, '..', directory, 'package.json');
+  return JSON.parse(await fs.readFile(file, 'utf8')).version;
+}
+
+/** Package the same sync and Webpack helpers used by the basic scaffold. */
+export async function buildCreateBlockTemplate(outdir: string) {
+  const shared = path.resolve(
+    packageRoot,
+    '../wp-typia-project-tools/templates/_shared/base',
+  );
+  const template: SharedTemplate = JSON.parse(
+    await fs.readFile(path.join(shared, 'package.json.mustache'), 'utf8'),
+  );
+  const dev = template.devDependencies;
+  for (const directory of [
+    'wp-typia-block-runtime',
+    'wp-typia-block-types',
+    'ttsc-lint-plugin-wp',
+  ]) {
+    const name = directory.replace(/^wp-typia-/u, '');
+    dev['@wp-typia/' + name] = `^${await version(directory)}`;
+  }
+  dev['wp-typia'] = await version('wp-typia');
+
+  const specs = (deps: Record<string, string>) =>
+    Object.entries(deps).map(([name, range]) => {
+      if (range.includes('{{') || range.startsWith('workspace:')) {
+        throw new Error(`Unresolved create-block dependency ${name}@${range}`);
+      }
+      return `${name}@${range}`;
+    });
+
+  // Bundling folds module.path to the build machine's source directory.
+  // Keep the CommonJS lookup relative to the installed package instead.
+  const transpiler = new Bun.Transpiler({
+    loader: 'ts',
+    target: 'node',
+    define: {
+      BLOCK_DEPENDENCIES: JSON.stringify(specs(template.dependencies)),
+      BLOCK_DEV_DEPENDENCIES: JSON.stringify(specs(dev)),
+    },
+  });
+  const source = await fs.readFile(
+    path.join(packageRoot, 'src/create-block.cts'),
+    'utf8',
+  );
+  await fs.writeFile(
+    path.join(outdir, 'create-block.cjs'),
+    transpiler.transformSync(source),
+  );
+
+  // create-block reads these files before discarding the temporary download.
+  // Let it own block.json and package.json to preserve its CLI options.
+  const target = path.join(outdir, 'create-block');
+  await fs.cp(path.join(packageRoot, 'templates/create-block'), target, {
+    recursive: true,
+  });
+  for (const file of [
+    '{{slugKebabCase}}.php',
+    'lint.config.mts',
+    'scripts/apply-ttsc-lint-compat.mjs',
+    'scripts/sync-types-to-block-json.ts',
+    'scripts/sync-project.ts',
+    'tsconfig.json',
+    'webpack.config.js',
+  ]) {
+    const destination = path.join(target, 'plugin', file + '.mustache');
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.copyFile(path.join(shared, file + '.mustache'), destination);
+  }
+}

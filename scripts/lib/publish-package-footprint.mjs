@@ -55,7 +55,8 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 		maxUnpackedBytes: 90_000,
 	}),
 	"wp-typia": Object.freeze({
-		maxFileCount: 8,
+		// The CLI also ships a CommonJS entry and 15 create-block templates.
+		maxFileCount: 24,
 		maxUnpackedBytes: 320_000,
 	}),
 });

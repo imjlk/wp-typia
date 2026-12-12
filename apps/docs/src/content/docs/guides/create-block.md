@@ -9,13 +9,14 @@ Use `wp-typia create` when you want TypeScript to drive block metadata from
 the first commit. If the plugin already exists, preview `wp-typia init` in its
 root.
 
-| Goal                                             | Command                                                             | What changes                                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Follow a WordPress tutorial with the stock files | `npx @wordpress/create-block team-card --typescript`                | Generates a plugin that you maintain with `wp-scripts`                              |
-| Keep attributes, validation and defaults in sync | `npx wp-typia create team-card --template basic`                    | Generates a block with a TypeScript contract and sync scripts                       |
-| Prepare for future schema changes                | Add `--with-migration-ui` to a supported `wp-typia create` template | Captures v1 and adds migration scripts and an editor dashboard                      |
-| Adopt an existing plugin in place                | `npx wp-typia init`, then `npx wp-typia init --apply`               | Adds the typed sync layer while preserving the plugin's registration and components |
-| Reuse one block in a new project                 | `npx wp-typia create another-card --template ./team-card`           | Seeds a new scaffold from the source block                                          |
+| Goal                                             | Command                                                              | What changes                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Follow a WordPress tutorial with the stock files | `npx @wordpress/create-block team-card --typescript`                 | Generates a plugin that you maintain with `wp-scripts`                              |
+| Use Create Block with migration tests            | `npx @wordpress/create-block@5.3.0 typed-notice --template wp-typia` | Generates one TypeScript block, then snapshots v1 on the first build                |
+| Keep attributes, validation and defaults in sync | `npx wp-typia create team-card --template basic`                     | Generates a block with a TypeScript contract and sync scripts                       |
+| Prepare for future schema changes                | Add `--with-migration-ui` to a supported `wp-typia create` template  | Captures v1 and adds migration scripts and an editor dashboard                      |
+| Adopt an existing plugin in place                | `npx wp-typia init`, then `npx wp-typia init --apply`                | Adds the typed sync layer while preserving the plugin's registration and components |
+| Reuse one block in a new project                 | `npx wp-typia create another-card --template ./team-card`            | Seeds a new scaffold from the source block                                          |
 
 ## Start a new versioned block
 
@@ -33,6 +34,49 @@ Keep the generated v1 snapshot. Change the current attributes in `src/types.ts`
 and the code that reads them. The [migration tutorial](../tutorials/migration-tutorial.md)
 walks through a rename, a removed value and the generated fixtures. See the
 [template matrix](./templates.md) for other starting points.
+
+## Use wp-typia as a Create Block template
+
+Starting with `wp-typia` 0.31.0, the npm package also works as an
+[external template](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-create-block/packages-create-block-external-template/)
+for the official generator. Use Node.js 24 and npm 10 or later.
+
+```bash
+npx @wordpress/create-block@5.3.0 typed-notice --template wp-typia --namespace acme
+cd typed-notice
+npm run migration:doctor
+```
+
+Create Block writes the plugin and installs its dependencies. The plugin pins
+the CLI as a development dependency. Its first build captures
+`src/migrations/versions/v1`. Commit that snapshot with the sources and lockfile.
+If you used `--no-wp-scripts`, run `npm install` and `npm run build` before
+making any edits.
+
+1. Run `npm run plugin-zip` after the default setup. Install the ZIP on a test
+   site. Insert **Typed Notice**, write a message, choose a wide width and turn
+   off **Show on site**. Save the draft.
+2. Rename `isVisible` to `show` in `src/types.ts`, `src/edit.tsx` and
+   `src/save.tsx`. Leave the v1 files unchanged.
+3. Run the commands below. Check the rule in `src/migrations/rules/v1-to-v2.ts`
+   and the matching fixture. It should expect `show: false`.
+
+```bash
+npm run migration:release -- --migration-version v2
+npm run migration:verify
+npm run migration:fuzz -- --iterations 25 --seed 1
+npm run check:code
+npm run build
+npm run plugin-zip
+```
+
+Replace the plugin with the new ZIP. Open the draft, change another paragraph,
+save and reopen. The notice should keep its text, width and hidden state.
+Check for `"show":false` in the block comment in the code editor.
+
+This template uses the single-block `src/` layout. It requires the TypeScript
+plugin options. Omit `--no-plugin` and `--no-typescript`. For the editor
+migration dashboard, use the `wp-typia create` example above.
 
 ## Adopt a create-block plugin
 

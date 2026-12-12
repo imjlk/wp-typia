@@ -77,12 +77,13 @@ before resaving wide or full-width posts.
 
 ## Who this is for
 
-| If you want to…                           | Start with                                                          | What you get                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Follow the official WordPress starter     | `npx @wordpress/create-block my-block --typescript`                 | A plugin that uses the standard WordPress build tools         |
-| Ship a block whose attributes will change | `npx wp-typia create my-block --template basic --with-migration-ui` | Typed metadata, validation, a v1 snapshot and migration tools |
-| Keep an existing create-block plugin      | `npx wp-typia init`                                                 | A preview of the typed sync layer for your existing files     |
-| Reuse a block in a new plugin             | `npx wp-typia create new-card --template ./team-card`               | A new scaffold seeded from the project's single block         |
+| If you want to…                           | Start with                                                          | What you get                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Follow the official WordPress starter     | `npx @wordpress/create-block my-block --typescript`                 | A plugin that uses the standard WordPress build tools           |
+| Start a versioned block with Create Block | `npx @wordpress/create-block@5.3.0 my-block --template wp-typia`    | A typed notice block that saves v1 on its first build (0.31.0+) |
+| Ship a block whose attributes will change | `npx wp-typia create my-block --template basic --with-migration-ui` | Typed metadata, validation, a v1 snapshot and migration tools   |
+| Keep an existing create-block plugin      | `npx wp-typia init`                                                 | A preview of the typed sync layer for your existing files       |
+| Reuse a block in a new plugin             | `npx wp-typia create new-card --template ./team-card`               | A new scaffold seeded from the project's single block           |
 
 [Compare the two generators](https://imjlk.github.io/wp-typia/guides/create-block/)
 and follow an example using a JavaScript or TypeScript plugin.

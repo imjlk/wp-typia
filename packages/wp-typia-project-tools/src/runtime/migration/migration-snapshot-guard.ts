@@ -27,6 +27,9 @@ export function existingMigrationProject(projectDir: string, renderLine: RenderL
   const { configFile, snapshotDir } = getProjectPaths(projectDir);
   if (fs.existsSync(configFile)) {
     const state = loadMigrationProject(projectDir, { allowSyncTypes: false });
+    // A previous init may have stopped after writing the config but before
+    // it finished the first snapshot. Never rebuild that history from HEAD.
+    assertSnapshotHistory(state);
     renderLine(
       `NOTE Migrations already initialized at ${state.config.currentMigrationVersion}. Kept the existing config and snapshots. Run \`wp-typia migrate doctor --all\` to check them.`,
     );

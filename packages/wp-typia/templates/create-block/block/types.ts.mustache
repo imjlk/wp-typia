@@ -1,0 +1,6 @@
+import type { tags } from '@wp-typia/block-runtime/typia-tags';
+
+export interface BlockAttributes {
+  content: string & tags.Default<''>;
+  isVisible?: boolean & tags.Default<true>;
+}
