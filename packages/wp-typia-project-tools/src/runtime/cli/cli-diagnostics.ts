@@ -130,7 +130,7 @@ const DEFAULT_CLI_FAILURE_SUMMARIES: Record<string, string> = {
   create: 'Unable to complete the requested create workflow.',
   doctor: 'One or more doctor checks failed.',
   init: 'Unable to preview the requested retrofit init plan.',
-  mcp: 'Unable to inspect or sync MCP metadata.',
+  mcp: 'Unable to complete the requested MCP command.',
   migrate: 'Unable to complete the requested migration command.',
   sync: 'Unable to complete the requested sync workflow.',
   templates: 'Unable to inspect scaffold templates.',

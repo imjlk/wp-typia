@@ -125,7 +125,7 @@ describe('Gunshi public CLI surfaces', () => {
         subcommands: ['list', 'sync'],
       });
       expect(commands.find((command) => command.name === 'mcp')).toMatchObject({
-        subcommands: ['list', 'sync'],
+        subcommands: ['list', 'sync', 'call'],
       });
       expect(commands.find((command) => command.name === 'add')?.options).toContain(
         'tags',

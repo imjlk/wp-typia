@@ -141,8 +141,9 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   mcp: {
     bodyLines: [
       'Inspect or sync schema-driven MCP metadata from configured mcp.schemaSources. The default sync output is .wp-typia/mcp; pass --output-dir for a custom path.',
+      'Use mcp call --tool migration-plan --from-migration-version v1 --format json to preview a migration. Only migration-scaffold writes files.',
     ],
-    heading: 'Usage: wp-typia mcp <list|sync>',
+    heading: 'Usage: wp-typia mcp <list|sync|call>',
     optionMetadata: MCP_OPTION_METADATA,
   },
   init: {

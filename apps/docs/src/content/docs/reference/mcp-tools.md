@@ -31,7 +31,14 @@ Generates TypeScript type definitions and a registry JSON from all tool groups (
 
 ## Built-in tools
 
-The `wp-typia` namespace exposes three migration tools:
+Run the following commands from a migration-enabled project with a saved `v1`
+snapshot and a newer current schema. Use wp-typia 0.30.0 or later. Older CLI
+versions can list these tools but reject the `--tool` flag.
+
+`migration-plan` and `migration-diff` read the project without running sync
+scripts. `migration-scaffold` writes files. Only the three built-in tools in
+the `wp-typia` namespace can be called. External schemas are available for
+discovery and sync.
 
 ### migration-diff
 
@@ -41,10 +48,13 @@ Shows the migration diff between two schema versions.
 wp-typia mcp call \
   --tool migration-diff \
   --from-migration-version v1 \
-  --to-migration-version v3
+  --to-migration-version current \
+  --format json
 ```
 
-Returns auto/manual items, rename candidates, and risk summary as JSON.
+Read `result.summaries` for one entry per block. Each entry contains
+`blockName`, `diff` and `riskSummary`. For example,
+`diff.summary.renameCandidates` lists proposed attribute renames.
 
 ### migration-plan
 
@@ -53,10 +63,13 @@ Previews the migration plan for a workspace.
 ```bash
 wp-typia mcp call \
   --tool migration-plan \
-  --from-migration-version v1
+  --from-migration-version v1 \
+  --format json
 ```
 
-Lists which blocks need migration and their risk summaries.
+Check `result.includedBlocks` and `result.skippedBlocks` before scaffolding.
+The plan includes the same per-block summaries as the diff, the target version
+and the next CLI commands.
 
 ### migration-scaffold
 
@@ -66,10 +79,15 @@ Scaffolds migration rule files for a specific version transition.
 wp-typia mcp call \
   --tool migration-scaffold \
   --from-migration-version v1 \
-  --to-migration-version v3
+  --to-migration-version current \
+  --format json
 ```
 
-Generates rename maps, transform stubs, and verify/fuzz harnesses.
+Review the plan first. This call generates missing rules and fixtures and
+refreshes the verification and fuzz scripts. Existing rules and fixtures stay
+in place. `result.scaffolded` lists each block and its project-relative
+`rulePath`. Review the files and run `wp-typia migrate doctor --all` before
+verification.
 
 ## External schema sources
 
