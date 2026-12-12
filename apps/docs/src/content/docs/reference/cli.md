@@ -518,6 +518,12 @@ Common flags:
 `migrate` is the canonical command. The older `migrations` alias is no longer
 supported.
 
+For an existing project, `wp-typia migrate upgrade-rules --all --format text`
+previews a patch for legacy imports and missing fixture assertions.
+Use `--from-migration-version v1` in place of `--all` to inspect one source
+version. [Review and test the changes](../guides/migrations.md#upgrade-older-rules-and-fixtures)
+before releasing another version.
+
 ## Node-first utility commands
 
 These commands run through the published Node-first CLI runtime and do not

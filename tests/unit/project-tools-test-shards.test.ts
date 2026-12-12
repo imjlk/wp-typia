@@ -58,20 +58,19 @@ describe('Project Tools test shard manifest', () => {
     }
   });
 
-  test('keeps the package scaffold-core wrapper aligned with its CI shard', () => {
-    const packageScript = packageManifest.scripts?.['test:scaffold-core'] ?? '';
-    const packageTestFiles = Array.from(
-      packageScript.matchAll(/\btests\/([a-z0-9-]+\.test\.ts)\b/g),
-      (match) => match[1],
-    );
-    const expectedTestFiles = PROJECT_TOOLS_TEST_SHARDS[
-      'scaffold-core'
-    ].filter(
-      (testFile) => testFile !== 'scaffold-test-workspace-prebuilt.test.ts',
-    );
-
-    expect(packageTestFiles).toEqual(expectedTestFiles);
-  });
+  for (const [shard, files] of Object.entries(PROJECT_TOOLS_TEST_SHARDS)) {
+    test(`keeps the package ${shard} wrapper aligned with its CI shard`, () => {
+      const packageScript = packageManifest.scripts?.[`test:${shard}`] ?? '';
+      const packageTestFiles = Array.from(
+        packageScript.matchAll(/\btests\/([a-z0-9-]+\.test\.ts)\b/g),
+        (match) => match[1],
+      );
+      const expectedTestFiles = files.filter(
+        (name) => name !== 'scaffold-test-workspace-prebuilt.test.ts',
+      );
+      expect(packageTestFiles).toEqual(expectedTestFiles);
+    });
+  }
 
   test('keeps generated workspace builds on the cold-build timeout', () => {
     expect(workspaceAddTestSource).toContain(

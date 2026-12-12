@@ -37,7 +37,7 @@ export function formatHelpText(): string {
   wp-typia add ai-feature <name> [--namespace <vendor/v1>]
   wp-typia add editor-plugin <name> [--slot <sidebar|document-setting-panel>]
   wp-typia add hooked-block <block-slug> --anchor <anchor-block-name> --position <before|after|firstChild|lastChild>
-  wp-typia migrate <init|snapshot|diff|scaffold|verify|doctor|fixtures|fuzz> [...]
+  wp-typia migrate <init|snapshot|diff|scaffold|release|upgrade-rules|plan|wizard|verify|doctor|fixtures|fuzz> [...]
   wp-typia templates list
   wp-typia templates inspect <id>
   wp-typia doctor [--wp-version-check]

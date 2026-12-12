@@ -50,6 +50,7 @@ export const WP_TYPIA_COMMAND_REGISTRY = [
       'diff',
       'scaffold',
       'release',
+      'upgrade-rules',
       'plan',
       'wizard',
       'verify',

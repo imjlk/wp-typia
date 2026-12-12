@@ -39,6 +39,24 @@ styles, direct `window`/`document`/`parent`/`top` access, and missing
 `useBlockProps` or `useInnerBlocksProps` wrappers. They do not depend on
 the selected WordPress target.
 
+### Existing migration rules from wp-typia 0.29.4
+
+In 0.30.0, `migrate doctor` reports missing current manifests without running
+project scripts. Run `npm run sync-types` yourself if a current manifest is
+missing. Keep the released snapshots unchanged.
+
+Before editing your types, save your work in Git and run
+`npx wp-typia@0.30.0 migrate upgrade-rules --all --format text`. Review the
+proposed changes to the rule imports, manifest wrappers and fixture cases.
+Missing JSON import attributes can cause `ERR_IMPORT_ATTRIBUTE_MISSING`
+during verification even after refreshing the generated registry.
+
+Compare `src/migrations/helpers.ts` and `webpack.config.js` with a new project
+using the same template. Merge your customizations and check that the plugin
+build excludes `migrations/versions/`. The preview leaves those two files
+alone. Follow the [review and verification steps](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures)
+before starting another block version.
+
 ### Node.js 24, TypeScript 7, typia 15, and ttsc 0.38
 
 Published packages and newly generated projects now require Node.js 24 or

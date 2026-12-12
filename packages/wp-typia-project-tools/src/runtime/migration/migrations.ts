@@ -17,6 +17,7 @@ import {
 } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { ensureEdgeFixtureFile } from './migration-fixtures.js';
+import { previewMigrationUpgrades } from './migration-upgrade.js';
 import {
 	regenerateGeneratedArtifacts,
 } from './migration-generated-artifacts.js';
@@ -177,6 +178,8 @@ export function runMigrationCommand(
         renderLine,
         toMigrationVersion: command.flags.toMigrationVersion ?? 'current',
       });
+    case 'upgrade-rules':
+      return previewMigrationUpgrades(cwd, command.flags, renderLine);
     case 'release':
       if (!command.flags.migrationVersion) {
         throw new Error(

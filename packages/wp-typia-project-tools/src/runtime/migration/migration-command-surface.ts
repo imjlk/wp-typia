@@ -56,6 +56,7 @@ export function formatMigrationHelpText(): string {
   wp-typia migrate diff --from-migration-version <label> [--to-migration-version current]
   wp-typia migrate scaffold (--from-migration-version <label>|--all) [--to-migration-version current]
   wp-typia migrate release --migration-version <label>
+  wp-typia migrate upgrade-rules (--from-migration-version <label>|--all)
   wp-typia migrate verify [--from-migration-version <label>|--all]
   wp-typia migrate doctor [--from-migration-version <label>|--all]
   wp-typia migrate fixtures [--from-migration-version <label>|--all] [--to-migration-version current] [--force]
@@ -71,6 +72,7 @@ Notes:
   --all runs across every configured legacy migration version and every configured block target.
   \`migrate release\` snapshots a new version, scaffolds an edge from every older version, then runs doctor and verify.
   \`migrate release\` keeps existing rules and fixtures, and fails while a rule still needs review.
+  \`migrate upgrade-rules\` previews a patch for older rules, JSON imports and fixture assertions without writing files.
   Existing fixture files are preserved and reported as skipped unless you pass \`--force\`.
   Use \`migrate fixtures --force\` as the explicit refresh path for generated fixture files.
   In TTY usage, \`migrate fixtures --force\` asks before overwriting existing fixture files.

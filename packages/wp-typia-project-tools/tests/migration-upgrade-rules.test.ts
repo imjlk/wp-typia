@@ -1,0 +1,174 @@
+import { afterAll, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  addLegacyVersion,
+  cleanupMigrationTempRoot,
+  createMigrationTempRoot,
+  createMultiBlockMigrationProject,
+  createVersionedMigrationProject,
+  entryPath,
+  runCli,
+  writeJson,
+} from './helpers/migration-test-harness.js';
+import { doctorProjectMigrations } from '../src/runtime/migrations.js';
+
+const temp = createMigrationTempRoot('wp-typia-upgrade-rules-');
+afterAll(() => cleanupMigrationTempRoot(temp));
+
+function migrate(cwd: string, ...args: string[]) {
+  return runCli('node', [entryPath, 'migrate', ...args, '--format', 'text'], {
+    cwd,
+  });
+}
+
+function snapshot(root: string) {
+  return fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .sort()
+    .filter((name) => fs.lstatSync(path.join(root, name)).isFile())
+    .map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]);
+}
+
+test('preview repairs 0.29.4 imports and adds expectations without replacing custom work', () => {
+  const cwd = path.join(temp, 'old project');
+  createVersionedMigrationProject(cwd);
+  const src = path.join(cwd, 'src');
+  for (const name of ['block.json', 'typia.manifest.json']) {
+    fs.renameSync(path.join(cwd, name), path.join(src, name));
+  }
+  const wrappers = ['manifest-document.ts', 'manifest-defaults-document.ts'];
+  for (const name of wrappers) {
+    fs.writeFileSync(path.join(src, name), [
+      '// This project keeps its own file header.',
+      "import rawCurrentManifest from './typia.manifest.json';",
+      'export default rawCurrentManifest;',
+      '',
+    ].join('\n'));
+  }
+  migrate(cwd, 'scaffold', '--all');
+  const rule = path.join(src, 'migrations/rules/v1-to-v3.ts');
+  const fixtures = path.join(src, 'migrations/fixtures/v1-to-v3.json');
+  const source = fs.readFileSync(rule, 'utf8')
+    .replace(/import type \{\n  ManifestAttribute,[\s\S]*?import rawCurrentManifest from/u, 'import currentManifest from')
+    .replace(/const currentAttributes:[\s\S]*?;\n\n/u, '')
+    .replace(/currentAttributes\./gu, 'currentManifest.attributes.')
+    .replace('transforms: TransformMap = {};', 'transforms: TransformMap = { content: () => "custom" };');
+  fs.writeFileSync(rule, source);
+  const original = [
+    { input: { content: 'Saved' }, name: 'default' },
+    { expected: { content: 'custom' }, input: { content: 'User' }, name: 'custom' },
+  ];
+  writeJson(fixtures, { cases: original, fromVersion: 'v1', toVersion: 'v3' });
+  const before = snapshot(cwd);
+  const lines: string[] = [];
+  expect(() => doctorProjectMigrations(cwd, {
+    all: true,
+    renderLine: (line) => lines.push(line),
+  })).toThrow(/Migration doctor failed/);
+  const report = lines.join('\n');
+  expect(report).toContain('FAIL JSON import');
+  expect(report).toContain('migrate upgrade-rules --from-migration-version v1');
+  expect(report).toContain('NOTE Fixture assertions');
+  expect(report).not.toContain('Delete it');
+
+  const preview = migrate(cwd, 'upgrade-rules', '--all');
+  expect(snapshot(cwd)).toEqual(before);
+  expect(preview).toContain('parseManifestDocument');
+  expect(preview).toContain("with { type: 'json' }");
+  expect(preview).not.toContain('versions/v1/');
+  // Apply only to the disposable project, exactly as a maintainer could after review.
+  execFileSync('git', ['apply', '-'], { cwd, input: preview });
+  for (const name of wrappers) {
+    expect(fs.readFileSync(path.join(src, name), 'utf8')).toContain("with { type: 'json' }");
+  }
+  expect(fs.readFileSync(rule, 'utf8')).toContain('content: () => "custom"');
+  const { cases } = JSON.parse(fs.readFileSync(fixtures, 'utf8'));
+  expect(cases.slice(0, 2)).toEqual(original);
+  expect(cases[2].expected).toEqual({ isVisible: false });
+  expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
+  migrate(cwd, 'scaffold', '--all');
+  expect(migrate(cwd, 'doctor', '--all')).toContain('PASS Migration doctor summary');
+  expect(migrate(cwd, 'verify', '--all')).toContain('Verified v1 -> v3 (3 case(s))');
+}, { timeout: 120_000 });
+
+test('preview respects a single version and preserves existing assertions', () => {
+  const cwd = path.join(temp, 'versions');
+  createVersionedMigrationProject(cwd);
+  addLegacyVersion(cwd, 'v2');
+  migrate(cwd, 'scaffold', '--all');
+  const fixtures = path.join(cwd, 'src/migrations/fixtures/v2-to-v3.json');
+  const fixture = JSON.parse(fs.readFileSync(fixtures, 'utf8'));
+  delete fixture.cases[0].expected;
+  writeJson(fixtures, fixture);
+  const before = snapshot(cwd);
+  expect(migrate(cwd, 'upgrade-rules', '--from-migration-version', 'v1')).toContain(
+    'No legacy changes',
+  );
+  const output = migrate(cwd, 'upgrade-rules', '--all');
+  expect(output).toContain('v2-to-v3.json');
+  expect(output).not.toContain('v1-to-v3.json');
+  expect(() => migrate(cwd, 'upgrade-rules', '--all', '--force')).toThrow(
+    /read-only/,
+  );
+  expect(() => migrate(cwd, 'upgrade-rules', '--from-migration-version', 'v9')).toThrow(
+    /Unsupported migration version/,
+  );
+  expect(snapshot(cwd)).toEqual(before);
+}, { timeout: 60_000 });
+
+test('preview skips absent block histories and never creates missing rules or fixtures', () => {
+  const cwd = path.join(temp, 'partial');
+  createMultiBlockMigrationProject(cwd, { includeLegacyChild: false });
+  const before = snapshot(cwd);
+  const preview = migrate(cwd, 'upgrade-rules', '--all');
+  expect(preview).toContain('migrate scaffold');
+  expect(preview).not.toContain('multi-parent-item/');
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('doctor and upgrade-rules never run project scripts to fill a missing manifest', () => {
+  const cwd = path.join(temp, 'missing-manifest');
+  createVersionedMigrationProject(cwd);
+  fs.unlinkSync(path.join(cwd, 'typia.manifest.json'));
+  const pkg = path.join(cwd, 'package.json');
+  fs.writeFileSync(
+    path.join(cwd, 'sync.cjs'),
+    "require('node:fs').writeFileSync('ran-sync', 'yes');",
+  );
+  writeJson(pkg, {
+    ...JSON.parse(fs.readFileSync(pkg, 'utf8')),
+    scripts: { 'sync-types': 'node sync.cjs' },
+  });
+  const before = snapshot(cwd);
+  expect(() => migrate(cwd, 'upgrade-rules', '--all')).toThrow(/read-only/);
+  expect(() => migrate(cwd, 'doctor', '--all')).toThrow(
+    /Migration doctor failed/,
+  );
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('preserves literal JSON and leaves unrecognized custom rule imports for review', () => {
+  const cwd = path.join(temp, 'custom');
+  createVersionedMigrationProject(cwd);
+  migrate(cwd, 'scaffold', '--all');
+  const rule = path.join(cwd, 'src/migrations/rules/v1-to-v3.ts');
+  const fixture = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+  const custom = "import currentManifest from '../../custom';\nexport const content = currentManifest.attributes.content;\n";
+  fs.writeFileSync(rule, custom);
+  const input = '{"name":"default","input":{"id":9007199254740993,"content":"\\u0041"}}';
+  fs.writeFileSync(
+    fixture,
+    `{"cases":[${input}],"fromVersion":"v1","toVersion":"v3"}\n`,
+  );
+  const preview = migrate(cwd, 'upgrade-rules', '--all');
+  expect(preview).toContain('Review src/migrations/rules/v1-to-v3.ts manually');
+  expect(preview).not.toContain('+++ b/src/migrations/rules/');
+  execFileSync('git', ['apply', '-'], { cwd, input: preview });
+  expect(fs.readFileSync(rule, 'utf8')).toBe(custom);
+  expect(fs.readFileSync(fixture, 'utf8')).toContain(input);
+  fs.writeFileSync(fixture, '{"cases":null}');
+  expect(() => migrate(cwd, 'upgrade-rules', '--all')).toThrow(
+    /Expected named cases.*v1-to-v3.json/,
+  );
+});
