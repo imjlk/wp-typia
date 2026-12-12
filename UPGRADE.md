@@ -36,6 +36,22 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Signed-in persistence buttons in CLI 0.31.0
+
+In earlier generated plugins, an authenticated counter could stay disabled
+for a signed-in visitor. WordPress treated the initial REST request as
+anonymous. New authenticated persistence and compound blocks generated with
+`wp-typia` 0.31.0 and `@wp-typia/project-tools` 0.32.0 load core REST settings
+when rendering the block and send a nonce on the local bootstrap request.
+
+To update a customized block, generate the same template in a separate folder
+and compare its PHP `_record_rendered_block_instance()` helper and the frontend
+read handler in `transport.ts`. Keep any custom proxy authentication. Rebuild,
+then click the button on a published post while signed in. Reload and check
+the count. Check that the button stays disabled in a signed-out browser.
+Restore your previous files from version control if the changes conflict with
+your site's authentication setup.
+
 ### Skip unchanged migration releases in CLI 0.31.0
 
 Earlier CLIs could create a v3 snapshot and request another review of the

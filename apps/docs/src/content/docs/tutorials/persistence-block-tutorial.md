@@ -508,9 +508,16 @@ Data stored in a dedicated table:
 
 ### Authenticated
 
-- Requires logged-in user
-- Uses WordPress REST nonce for CSRF protection
-- User context available in handlers
+WordPress needs a [REST nonce for cookie authentication](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/).
+When a signed-in visitor opens a post containing this block, the plugin loads
+WordPress's `wp-api-request` script. The first same-origin `/bootstrap` request
+uses its nonce to identify the visitor. The server checks write access and
+returns a nonce for the next write. Saved block attributes contain no nonce.
+
+Test both sessions on the front end. A signed-in visitor should be able to
+click the button, reload the page and see the new value. A signed-out visitor
+can read the value and sees a disabled button. If you configure a separate
+read proxy, supply the proxy's own authentication for bootstrap requests.
 
 ### Public
 

@@ -39,6 +39,11 @@ persistence_examples_record_rendered_block_instance(
 	$resource_key
 );
 
+// Use core's logged-in REST settings without storing a nonce in block data.
+if ( is_user_logged_in() ) {
+	wp_enqueue_script( 'wp-api-request' );
+}
+
 $context      = array(
 	'bootstrapReady' => false,
 	'buttonLabel'    => $like_label,

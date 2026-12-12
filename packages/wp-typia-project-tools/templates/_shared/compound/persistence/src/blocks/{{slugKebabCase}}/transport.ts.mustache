@@ -224,7 +224,12 @@ export const persistenceTransportTargets: Record<
       buildCallOptions({
         baseUrl: FRONTEND_READ_BASE_URL,
         endpoint,
-        includeRestNonce: false,
+        includeRestNonce: {{isAuthenticatedPersistencePolicy}} &&
+          !FRONTEND_READ_BASE_URL &&
+          endpoint.path.endsWith('/bootstrap') &&
+          typeof window !== 'undefined' &&
+          Boolean(resolveRestNonce()) &&
+          new URL(resolveRestRouteUrl(endpoint.path)).origin === window.location.origin,
         operation: 'read',
         options,
         request,
