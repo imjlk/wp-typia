@@ -8,15 +8,15 @@ onboarding expectations.
 ## API Tiers
 
 - Core API
-  The primary [`/api/readme/`](/api/readme/) reference for application-facing
+  The primary [API reference](https://imjlk.github.io/wp-typia/api/readme/) for application-facing
   helpers, generated project runtime entrypoints, and the main happy-path
   imports.
 - Advanced Helpers
-  The [`/api/advanced/readme/`](/api/advanced/readme/) reference for
+  The [advanced reference](https://imjlk.github.io/wp-typia/api/advanced/readme/) for
   lower-level `block-runtime` helper subpaths such as metadata parsing,
   projection, PHP rendering, and inspector building blocks.
 - Internal APIs
-  The [`/api/internal/readme/`](/api/internal/readme/) reference for
+  The [internal reference](https://imjlk.github.io/wp-typia/api/internal/readme/) for
   `@wp-typia/api-client/internal/*` utilities that are published for advanced
   composition but are not positioned as the default app-facing import path.
 

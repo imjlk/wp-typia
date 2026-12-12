@@ -1,8 +1,28 @@
 # `wp-typia`
 
-Canonical CLI package for `wp-typia`.
+Build WordPress blocks from TypeScript. When attributes change, `wp-typia`
+generates Gutenberg deprecations, migration rules and test cases for saved posts.
 
-Use this package for new projects:
+## Start with a block
+
+Use Node.js 24 or later. This creates a block with a v1 snapshot.
+
+```bash
+npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
+cd my-block
+# Rename isVisible to show in src/types.ts, src/edit.tsx and src/save.tsx.
+npm run migration:release -- --migration-version v2
+npm run migration:verify
+```
+
+If a rule needs review, the release stops after writing the snapshot.
+[Review the rule and verify the result](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/#step-4-review-the-rule).
+
+Already using `@wordpress/create-block`? Run `npx wp-typia init` in the plugin
+directory to preview the changes. [Compare the workflows](https://imjlk.github.io/wp-typia/guides/create-block/)
+and check [runtime compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/).
+
+## More ways to start
 
 - `npx wp-typia create my-block`
 - `bunx wp-typia create my-block`
@@ -57,7 +77,7 @@ Configuration files:
 Compatibility notes:
 
 - `@wp-typia/project-tools` is the canonical programmatic project orchestration package
-- the published CLI ships a built `dist` runtime, and the canonical Node bin supports `create`, `add`, `migrate`, `doctor`, `sync`, `skills`, `complete`, the legacy `completions` alias, `mcp`, `--version`, `--help`, and template inspection without requiring a locally installed Bun binary
+- the published CLI ships a built `dist` runtime, and the canonical Node bin supports `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `skills`, `complete`, the legacy `completions` alias, `mcp`, `--version`, `--help`, and template inspection without requiring a locally installed Bun binary
 - Bun remains supported for repository development, tests, and builds, while Node is the canonical npm runtime for the published CLI
 - when you request machine-readable output with `--format json`, CLI failures now include a stable `error.code` field so wrappers and CI can branch without parsing English text
 - the stable machine-handled branching key is `error.code`. Structured context like `error.command`, `error.kind`, and `error.tag` may also be useful to consumers, while free-form text like `error.message`, `error.summary`, and `error.detailLines` stays human-facing guidance and can evolve without notice

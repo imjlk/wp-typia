@@ -499,7 +499,22 @@ reproducible across npm caches, CI runners, and repository worktrees.
 
 ## `migrate`
 
-Run migration workflows for migration-capable projects.
+For a block that already has a v1 snapshot, edit the current types and
+components, then run the release shortcut. It snapshots v2, scaffolds rules
+and fixtures from older versions and verifies the result. Review the generated
+changes before shipping. If the command stops for review, resolve the rule and
+rerun verification. [Follow the release tutorial](../tutorials/migration-tutorial.md).
+
+```bash
+wp-typia migrate release --migration-version v2
+wp-typia migrate doctor --all
+wp-typia migrate verify --all
+wp-typia migrate fuzz --all --iterations 25 --seed 1
+```
+
+Use the individual commands below as needed. Keep the last released schema
+intact when capturing the initial snapshot. Review any fixture edits before
+using `--force`, which can replace your custom cases.
 
 ```bash
 wp-typia migrate init --current-migration-version v1
@@ -508,24 +523,22 @@ wp-typia migrate wizard
 wp-typia migrate plan --from-migration-version v1
 wp-typia migrate diff --from-migration-version v1
 wp-typia migrate scaffold --from-migration-version v1
-wp-typia migrate verify --all
-wp-typia migrate doctor --all
-wp-typia migrate fixtures --all --force
-wp-typia migrate fuzz --all --iterations 25 --seed 1
+wp-typia migrate scaffold --all
+wp-typia migrate fixtures --all
 ```
 
 Common flags:
 
-| Flag                                  | Description                                                     |
-| ------------------------------------- | --------------------------------------------------------------- |
-| `--current-migration-version <label>` | Current migration version label for `migrate init`.             |
-| `--migration-version <label>`         | Version label to capture with `migrate snapshot`.               |
-| `--from-migration-version <label>`    | Source migration version label.                                 |
-| `--to-migration-version <label>`      | Target migration version label.                                 |
-| `--all`                               | Run across every configured migration version and block target. |
-| `--force`                             | Force overwrite behavior where supported.                       |
-| `--iterations <count>`                | Iteration count for `migrate fuzz`.                             |
-| `--seed <value>`                      | Deterministic fuzz seed.                                        |
+| Flag                                  | Description                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `--current-migration-version <label>` | Current migration version label for `migrate init`.                    |
+| `--migration-version <label>`         | Version label to capture with `migrate snapshot` or `migrate release`. |
+| `--from-migration-version <label>`    | Source migration version label.                                        |
+| `--to-migration-version <label>`      | Target migration version label.                                        |
+| `--all`                               | Run across every configured migration version and block target.        |
+| `--force`                             | Force overwrite behavior where supported.                              |
+| `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
+| `--seed <value>`                      | Deterministic fuzz seed.                                               |
 
 `migrate` is the canonical command. The older `migrations` alias is no longer
 supported.
@@ -554,6 +567,17 @@ wp-typia complete zsh
 downstream tooling. `mcp sync` writes to `.wp-typia/mcp` by default, and
 `skills` plus `complete` are first-party CLI surfaces. `completions` remains
 available as a legacy alias for `complete`.
+
+With CLI 0.30.0 or later, an agent can preview a migration in a project
+with a v1 snapshot and a newer schema.
+
+```bash
+wp-typia mcp call --tool migration-plan --from-migration-version v1 --format json
+```
+
+Review `result.includedBlocks` and `result.summaries` before generating
+files. The [MCP tools reference](./mcp-tools.md) covers the read-only plan
+and diff, plus the separate `migration-scaffold` call that writes files.
 
 `skills sync` installs global skills by default. `skills sync --local` writes
 project-local skill files, adds the generated universal skill path

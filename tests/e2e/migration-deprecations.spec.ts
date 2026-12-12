@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test, expect, WordPressPage } from './fixtures/wordpress';
 
 /**
@@ -234,6 +235,19 @@ test.describe('generated block deprecations', () => {
       schemaRevision: 5,
     });
     expect(block.serialized).toContain('"schemaRevision":5');
+    expect(block.serialized).not.toContain('schemaVersion');
+  });
+
+  test('the published Playground example opens with both v1 values intact', async () => {
+    const source = fs.readFileSync('apps/docs/playground/v1.html', 'utf8');
+    const block = await openSavedContent(wpPage, source);
+    expect(block.isValid).toBe(true);
+    expect(block.attributes).toMatchObject({
+      content: 'This sentence was written in version 1.',
+      schemaRevision: 5,
+      show: false,
+    });
+    expect(block.serialized).not.toContain('isVisible');
     expect(block.serialized).not.toContain('schemaVersion');
   });
 

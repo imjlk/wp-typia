@@ -253,7 +253,11 @@ describe('repository DX baseline', () => {
 
     expect(packageJson.license).toBe('GPL-2.0-or-later');
     expect(fs.existsSync(path.join(repoRoot, 'LICENSE'))).toBe(true);
-    expect(licenseContents).toContain(
+    // Keep the project-specific grant outside GitHub's standard GPLv2 text.
+    expect(licenseContents.trimStart()).toStartWith('GNU GENERAL PUBLIC LICENSE');
+    expect(licenseContents).toContain('Version 2, June 1991');
+    expect(licenseContents).toContain('How to Apply These Terms to Your New Programs');
+    expect(fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8')).toContain(
       'SPDX-License-Identifier: GPL-2.0-or-later',
     );
     expect(fs.existsSync(path.join(repoRoot, 'UPGRADE.md'))).toBe(true);

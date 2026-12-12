@@ -19,6 +19,7 @@ const TARGET_DOCS = [
   'README.md',
   'packages/wp-typia/README.md',
   'apps/docs/src/content/docs/reference/cli.md',
+  'apps/docs/src/content/docs/reference/compatibility.md',
   'apps/docs/src/content/docs/reference/ai-scaffold-compatibility.md',
 ];
 
@@ -35,6 +36,25 @@ function targetPassages(source: string) {
 }
 
 describe('scaffold WordPress target docs', () => {
+  test('the compatibility guide identifies the pinned editor test lane', () => {
+    const workflow = fs.readFileSync(
+      path.join(repoRoot, '.github/workflows/test-matrix.yml'),
+      'utf8',
+    );
+    const guide = fs.readFileSync(
+      path.join(repoRoot, 'apps/docs/src/content/docs/reference/compatibility.md'),
+      'utf8',
+    );
+    const { jobs } = Bun.YAML.parse(workflow) as {
+      jobs: Record<string, { strategy: { matrix: { wordpress: { name: string }[] } } }>;
+    };
+    const versions = jobs['test-matrix'].strategy.matrix.wordpress;
+    const row = guide.split('\n').find((line) => line.includes('Weekly and manual E2E'));
+    for (const version of versions) {
+      expect(row).toContain(version.name);
+    }
+  });
+
   for (const doc of TARGET_DOCS) {
     test(`${doc} names the default and every supported target`, () => {
       const passages = targetPassages(

@@ -640,6 +640,18 @@ jobs:
         env:
           WP_TYPIA_REQUIRE_MIGRATION_FIXTURE: '1'
 
+      - name: Package the tested migration plugin for Playground
+        run: node scripts/build-migration-playground.mjs
+
+      - name: Upload the Playground Blueprint
+        uses: actions/upload-artifact@v7
+        with:
+          name: migration-playground
+          path: .e2e/playground/migration.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
         if: failure()
@@ -724,10 +736,12 @@ jobs:
       - test-project-tools
       - test-project-tools-coverage
       - build
+      - e2e
     if: |
       always() &&
       github.ref == 'refs/heads/main' &&
       needs.build.result == 'success' &&
+      needs.e2e.result == 'success' &&
       needs.test-project-tools.result == 'success' &&
       (needs.test-project-tools-coverage.result == 'success' || needs.test-project-tools-coverage.result == 'skipped')
     permissions:
@@ -749,6 +763,12 @@ jobs:
 
       - name: Build documentation site
         run: bun run docs:build:site
+
+      - name: Include this commit's Playground Blueprint
+        uses: actions/download-artifact@v8
+        with:
+          name: migration-playground
+          path: apps/docs/dist/playground
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

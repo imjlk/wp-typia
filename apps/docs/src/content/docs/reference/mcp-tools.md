@@ -108,8 +108,22 @@ Projects can define additional MCP tool groups via `package.json`:
 }
 ```
 
-External groups that reuse the reserved `wp-typia` namespace are filtered out. Malformed external sources are skipped gracefully without affecting built-in tools.
+For example, save the following array in `mcp-tools.json` next to `package.json`
+and run `wp-typia mcp list --format json`. Look for `ping` in the `my-plugin`
+group. The tool is listed for discovery. `mcp call` accepts only the built-in
+migration tools.
+
+```json
+[{ "name": "ping", "description": "Check the plugin connection" }]
+```
+
+The `wp-typia` namespace is reserved. If one external source fails to load,
+the CLI lists only the built-in group. Check all paths and JSON files if
+an external group is missing.
 
 ## sync-typia-llm integration
 
-Projects with a `sync-typia-llm` script in `package.json` will have it executed as part of the default `wp-typia sync` chain, ordered after `sync-rest` and before `sync-ai`. This allows generation of `*.llm.application.json` artifacts during sync.
+If your project defines a `sync` script, `wp-typia sync` runs that script.
+Include `sync-typia-llm` there to generate `*.llm.application.json` artifacts.
+Otherwise, the CLI runs `sync-types` followed by any configured `sync-rest`,
+`sync-typia-llm` and `sync-ai` scripts in that order.
