@@ -604,7 +604,7 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
     'src/edit.tsx': '85f8f14eae17c5b7',
     'src/editor.scss': 'd0287f8349249da4',
     'src/hooks.ts': 'e95dea31e16a6ec7',
-    'src/index.tsx': '0acf1831bfb24ac1',
+    'src/index.tsx': 'f79fa9a4eec17340',
     'src/manifest-defaults-document.ts': '3cdd2d03d54e2405',
     'src/manifest-document.ts': '72d84597a2dbbf1d',
     'src/render.php': 'cfa163e5806011fb',
