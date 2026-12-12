@@ -147,8 +147,9 @@ bun run examples:wp-env:stop:test
 
 The flag fails the suite if a fixture is missing. Both PR CI and the scheduled
 WordPress matrix set it. The editor tests cover saved HTML, a comment-only
-dynamic block and a parent with inner blocks. They edit and save each draft,
-read the stored post content and reopen it.
+dynamic block, a scalar type change with unchanged markup and a parent
+with inner blocks. They edit and save drafts, read the stored post content
+and reopen it.
 
 ## Documentation
 

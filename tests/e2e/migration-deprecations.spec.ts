@@ -10,11 +10,14 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
  *   to `schemaRevision`.
  * - `migration-dynamic`: v3 reads both `isVisible` (v1) and `show` (v2)
  *   directly into `visible` without any saved HTML.
+ * - `migration-type`: v2 reads a numeric v1 attribute as a string, with
+ *   identical names and save markup.
  * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
  *   migrates the item blocks inside it.
  */
 const BLOCK_NAME = 'wp-typia-e2e/migration-fixture';
 const DYNAMIC_NAME = 'wp-typia-e2e/migration-dynamic';
+const TYPE_NAME = 'wp-typia-e2e/migration-type';
 const COMPOUND_NAME = 'wp-typia-e2e/migration-compound';
 const COMPOUND_ITEM_NAME = 'wp-typia-e2e/migration-compound-item';
 
@@ -154,7 +157,7 @@ test.describe('generated block deprecations', () => {
         blockNames.every((blockName) =>
           Boolean((window as any).wp.blocks.getBlockType(blockName)),
         ),
-      [BLOCK_NAME, DYNAMIC_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
+      [BLOCK_NAME, DYNAMIC_NAME, TYPE_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
     );
     const hint =
       'Run `node scripts/build-migration-e2e-fixture.mjs` before starting wp-env.';
@@ -225,6 +228,32 @@ test.describe('generated block deprecations', () => {
       await expect(
         preview.locator('.wp-block-wp-typia-e2e-migration-dynamic'),
       ).toHaveText(`Hidden: ${text}`);
+    });
+  }
+
+  for (const [version, value] of [
+    ['legacy', 7],
+    ['current', 'already-current'],
+  ] as const) {
+    test(`the ${version} scalar survives unchanged markup and a second parse`, async () => {
+      const common = {
+        content: 'Versioned field',
+        align: 'wide',
+        lock: { move: true },
+      };
+      const attributes = { ...common, schemaVersion: value };
+      const content = await renderSavedBlock(
+        wpPage, version, attributes, attributes, { blockName: TYPE_NAME },
+      );
+      const block = await openSavedContent(wpPage, content, TYPE_NAME);
+      const expected = { ...common, schemaVersion: String(value) };
+      expect(block.isValid).toBe(true);
+      expect(block.attributes).toMatchObject(expected);
+      const { saved, block: reopened } = await saveAndReopen(wpPage, TYPE_NAME);
+      expect(saved).toContain(`"schemaVersion":"${String(value)}"`);
+      expect(saved).toContain('"align":"wide"');
+      expect(reopened.attributes).toMatchObject(expected);
+      expect(reopened.isValid).toBe(true);
     });
   }
 

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  addLegacyVersion,
   cleanupMigrationTempRoot,
   createAmbiguousRenameProject,
   createManifestAttribute,
@@ -356,6 +357,69 @@ test('ambiguous rename candidates stay unresolved', () => {
 
 	expect(ruleSource).toContain("// content: 'headline',");
 	expect(ruleSource).toContain('rename candidate from');
+});
+
+async function eligibleVersions(cwd: string) {
+  runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd });
+  const module = path.join(cwd, 'src/migrations/generated/deprecated.ts');
+  const { deprecated }: {
+    deprecated: Array<{ isEligible?: (attributes: Record<string, unknown>) => boolean }>;
+  } = await import(module);
+  return (attributes: Record<string, unknown>) =>
+    deprecated.map((entry) => entry.isEligible?.(attributes) ?? false);
+}
+
+test('a saved scalar type can select exactly one deprecation without a rename', async () => {
+  const cwd = path.join(tempRoot, 'saved-kind');
+  createTypeCoercionProject(cwd);
+  addLegacyVersion(cwd, 'v2', 'v1');
+  const dir = path.join(cwd, 'src/migrations/versions/v2');
+  writeJson(path.join(dir, 'block.json'), {
+    apiVersion: 3,
+    name: 'create-block/coercion-smoke',
+    attributes: { clickCount: { type: 'boolean' } },
+  });
+  writeJson(path.join(dir, 'typia.manifest.json'), {
+    attributes: { clickCount: createManifestAttribute('boolean') },
+    manifestVersion: 2,
+    sourceType: 'CoercionAttributes',
+  });
+  const eligible = await eligibleVersions(cwd);
+  expect(eligible({ clickCount: false, lock: { move: true } })).toEqual([true, false]);
+  expect(eligible({ clickCount: '42', align: 'wide' })).toEqual([false, true]);
+  expect(eligible({ clickCount: '' })).toEqual([false, true]);
+  for (const value of [0, 42, null, [], {}, undefined]) {
+    expect(eligible({ clickCount: value })).toEqual([false, false]);
+  }
+  expect(eligible({})).toEqual([false, false]);
+});
+
+test('a type shared by two historical versions is ambiguous', async () => {
+  const cwd = path.join(tempRoot, 'ambiguous-kind');
+  createTypeCoercionProject(cwd);
+  addLegacyVersion(cwd, 'v2', 'v1');
+  const eligible = await eligibleVersions(cwd);
+  expect(eligible({ clickCount: '42' })).toEqual([false, false]);
+  expect(eligible({ clickCount: 42 })).toEqual([false, false]);
+});
+
+test('markup attributes and inconsistent snapshots cannot trigger a type-only migration', async () => {
+  for (const [name, attribute] of [
+    ['html', { type: 'string', source: 'html', selector: 'span' }],
+    ['local', { type: 'string', role: 'local' }],
+    ['mismatch', { type: 'boolean' }],
+  ] as const) {
+    const cwd = path.join(tempRoot, 'unsupported-' + name);
+    createTypeCoercionProject(cwd);
+    writeJson(path.join(cwd, 'src/migrations/versions/v1/block.json'), {
+      apiVersion: 3,
+      name: 'create-block/coercion-smoke',
+      attributes: { clickCount: attribute },
+    });
+    const eligible = await eligibleVersions(cwd);
+    expect(eligible({ clickCount: '42' })).toEqual([false]);
+    expect(eligible({ clickCount: false })).toEqual([false]);
+  }
 });
 
 test('scaffold suggests transform bodies for semantic coercion', () => {

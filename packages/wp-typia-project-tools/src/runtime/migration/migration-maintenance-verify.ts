@@ -594,9 +594,8 @@ export function doctorProjectMigrations(
           );
         }
 
-        // A block with valid markup migrates only through `isEligible`, which
-        // needs an attribute that this version stores and the current one
-        // does not. A change that keeps the attribute name gives it none.
+        // Even a scalar type change leaves no evidence if an older block
+        // omitted the attribute. Ask authors to test real saved content.
         const keepsNamesOnly =
           collectLegacyOnlyAttributeNames(block.currentBlockJson, [
             readJson<Record<string, unknown>>(
@@ -614,7 +613,7 @@ export function doctorProjectMigrations(
           );
         if (keepsNamesOnly && changesSameName) {
           renderLine(
-            `NOTE Valid markup ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: no attribute is unique to ${version}, so a ${version} block whose markup is still valid, such as a dynamic block, does not run this migration. See "What this does not cover yet" in the migrations guide.`,
+            `NOTE Valid markup ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: no attribute name is unique to ${version}. The editor needs a stored scalar type that distinguishes a single older version. Test saved posts, including omitted defaults, before resaving.`,
           );
         }
       } catch (error) {

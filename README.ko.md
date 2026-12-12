@@ -26,7 +26,7 @@ npm run build
 
 릴리즈 명령은 v2 스냅샷을 저장하고 이전 버전별 규칙과 테스트 데이터를 만든 뒤 검증합니다. 자동으로 판단하기 어려운 변경은 검토를 요청합니다. 기존 글의 값이 사라진다는 경고가 있으면 `renameMap`과 `transforms`를 확인하세요. 배포 전에는 예전 글을 열어 본문을 수정하고 저장한 뒤 다시 열어 보세요.
 
-마크업과 이름이 그대로인 타입 변경은 에디터에서 자동 변환되지 않을 수 있습니다. 자식 블록의 변환도 에디터에서 직접 확인해야 합니다. 자세한 예시는 [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)을 참고하세요.
+0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
 ## 기존 프로젝트에 도입하기
 
