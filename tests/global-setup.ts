@@ -1,5 +1,6 @@
 import { chromium, FullConfig } from '@playwright/test';
 import wpEnvUtils from '../scripts/wp-env-utils.cjs';
+import { requiredMigrationPlugins } from './helpers/migration-plugins';
 
 const EXAMPLE_PLUGIN_SLUGS = [
   'my-typia-block',
@@ -81,8 +82,12 @@ function ensureWordPressInstalled(baseURL: string) {
 }
 
 function ensureExamplePluginsActive() {
-	// wp-env cache can restore a DB where example plugins are mounted but inactive.
-  for (const pluginSlug of EXAMPLE_PLUGIN_SLUGS) {
+  // A cached wp-env config can skip activation on a fresh database.
+  const fixtures = requiredMigrationPlugins(
+    wpEnvUtils.ROOT_DIR,
+    process.env.WP_TYPIA_REQUIRE_MIGRATION_FIXTURE === '1',
+  );
+  for (const pluginSlug of [...EXAMPLE_PLUGIN_SLUGS, ...fixtures]) {
     try {
       runWpCli(['plugin', 'is-active', pluginSlug], {
         configPath: TEST_WP_ENV_CONFIG,

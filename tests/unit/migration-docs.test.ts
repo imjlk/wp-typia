@@ -3,8 +3,42 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { requiredMigrationPlugins } from '../helpers/migration-plugins';
 
 const repoRoot = path.resolve(import.meta.dir, '../..');
+
+test('the editor gate activates this build’s migration plugins on a cached wp-env home', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-mounts-'));
+  try {
+    expect(requiredMigrationPlugins(cwd, false)).toEqual([]);
+    expect(() => requiredMigrationPlugins(cwd, true)).toThrow(
+      'Missing migration plugin mounts',
+    );
+    const plugins = [
+      './examples/my-typia-block',
+      './.e2e/migration-fixture',
+      './.e2e/migration-compound',
+      './.e2e/migration-fixture',
+      './.e2e/migration-invalid/other',
+    ];
+    const file = path.join(cwd, '.wp-env.test.override.json');
+    fs.writeFileSync(file, JSON.stringify({ plugins }));
+    expect(requiredMigrationPlugins(cwd, true)).toEqual([
+      'migration-fixture',
+      'migration-compound',
+    ]);
+    plugins.push('./.e2e\\migration-dynamic');
+    fs.writeFileSync(file, JSON.stringify({ plugins }));
+    expect(requiredMigrationPlugins(cwd, true)).toEqual([
+      'migration-fixture',
+      'migration-compound',
+      'migration-dynamic',
+    ]);
+    expect(requiredMigrationPlugins(cwd, false)).toEqual([]);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
 
 test('site links resolve Markdown files against the source document and keep anchors', async () => {
   const { docsLinks } = await import(
