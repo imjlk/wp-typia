@@ -1,5 +1,11 @@
 # @wp-typia/ttsc-lint-plugin-wp
 
+## 0.6.3 — 2026-12-12
+
+### Patch changes
+
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Support the ttsc 0.40 toolchain. Keep the earlier lint contributor peer ranges and check that typia 15.6 uses a matching compiler and Webpack plugin before building. — Thanks @imjlk!
+
 ## 0.6.2 — 2026-11-28
 
 ### Patch changes

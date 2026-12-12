@@ -1,5 +1,11 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.3 — 2026-12-12
+
+### Patch changes
+
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Use ttsc and @ttsc/unplugin 0.40 with typia 15.6.0 for new and retrofitted projects. Pin typia so a future minor release cannot silently raise the compiler requirement. This fixes npm ERESOLVE on fresh installations. See UPGRADE.md before updating an existing project. — Thanks @imjlk!
+
 ## 0.21.2 — 2026-11-29
 
 ### Patch changes
