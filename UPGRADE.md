@@ -36,14 +36,63 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Update a 0.30.0 project to ttsc 0.40
+
+The old `^15.5.0` range now includes typia 15.6, which requires ttsc
+0.40 or later. With ttsc 0.38, npm can stop at `ERESOLVE` and Bun can fail
+to build the native typia plugin during sync.
+
+Keep the working lockfile and start on a clean branch. Preview the toolchain
+upgrade in the plugin directory. For a generated basic block, check that the
+plan keeps your sync scripts, block source and migration history.
+
+```bash
+npx --yes wp-typia@0.30.1 init
+```
+
+If the preview lists the expected changes, apply them together. Use your
+project's package manager for the install and checks.
+
+```bash
+npx --yes wp-typia@0.30.1 init --apply
+npm install
+npm run check:code
+npm run build
+```
+
+The generated toolchain pairs `typia@15.6.0` with `ttsc@^0.40.0` and
+`@ttsc/unplugin@^0.40.0`. The install hook targets `@ttsc/lint@0.40.0`
+exactly. Keep the hook and lint version together. Review any project-owned
+hook before changing it. Updated projects use the WordPress lint contributor
+from 0.6.3 and the Webpack compatibility check from block-runtime 0.11.4.
+Update the generated `migration:*` pins separately as described below.
+
+For a generated workspace, `init` also recognizes the original `typia`
+and `@wp-typia/block-runtime` ranges. Check any custom versions against
+the pair above. If your workspace runs the local CLI, update `wp-typia`
+to 0.30.1 and `@wp-typia/project-tools` to 0.31.1 in the workspace and
+its lockfile before using the new migration commands.
+
+The Query Loop variation has no standalone block for `init` to adopt.
+To update its lint tools, create a reference scaffold in a temporary
+directory with `npx --yes wp-typia@0.30.1 create reference-query --template query-loop --no-install --yes`.
+Compare the `ttsc`, `@ttsc/lint`, `@wp-typia/ttsc-lint-plugin-wp` and
+`@wp-typia/block-types` entries and `scripts/apply-ttsc-lint-compat.mjs`.
+Apply those changes together, reinstall and run the checks above.
+Keep the variation source and its existing build scripts.
+
+If you need to stay on ttsc 0.38 for now, use the original lockfile or
+pin the existing `typia` entry to `15.5.0` before reinstalling. Leave the
+0.38.1 lint hook in place on that toolchain.
+
 ### Install dependencies after using the 0.30.0 standalone CLI
 
 The 0.30.0 standalone download could write `"@wp-typia/block-types": "^0.0.0"`
 to a new plugin's `devDependencies`. If npm reports `ETARGET` for that
-range, change only that entry to `"@wp-typia/block-types": "^0.5.5"`.
-Run `npm install`, `npm run sync` and `npm run check:code` in the plugin
-directory. Keep your existing source files. Install the 0.30.1 standalone
-release before creating another plugin.
+range, change that entry to `"@wp-typia/block-types": "^0.5.6"`. Check
+the typia version above before running `npm install`, `npm run sync` and
+`npm run check:code`. Keep your existing source files. Install the 0.30.1
+standalone release before creating another plugin.
 
 ### Keep migration history when upgrading from 0.30.0
 
@@ -144,7 +193,7 @@ build excludes `migrations/versions/`. The preview leaves those two files
 alone. Follow the [review and verification steps](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures)
 before starting another block version.
 
-### Node.js 24, TypeScript 7, typia 15, and ttsc 0.38
+### Node.js 24, TypeScript 7, typia 15, and ttsc 0.40
 
 Published packages and newly generated projects now require Node.js 24 or
 newer. Upgrade local development, CI, and deployment runtimes before updating
@@ -155,7 +204,7 @@ Generated TypeScript workflows now use `ttsc` and `ttsx`:
 - replace direct `tsc`, `tspc`, and `ts-patch` build or typecheck commands with
   `ttsc`
 - replace transform-dependent `tsx` commands with `ttsx`
-- upgrade `typia` to 15.5 and use matching `ttsc` and `@ttsc/unplugin` 0.38 for Webpack
+- upgrade `typia` to 15.6 and use matching `ttsc` and `@ttsc/unplugin` 0.40 for Webpack
 - remove `@typia/unplugin`, `ts-patch`, and other superseded transformer wiring
 
 Typia has counted Unicode code points since 14.x for `MinLength` and `MaxLength`. Generated
@@ -170,7 +219,7 @@ migrates standard `webpack.config.*` imports to `@ttsc/unplugin/webpack` on
 supported retrofit layouts. Unsupported layouts and project-owned lint configs
 stop the write. See
 [Retrofitting an Existing Project](https://imjlk.github.io/wp-typia/guides/retrofit-init/).
-New and retrofitted projects pin `@ttsc/lint@0.38.1` and run the generated
+New and retrofitted projects pin `@ttsc/lint@0.40.0` and run the generated
 `scripts/apply-ttsc-lint-compat.mjs` install hook until an unpatched upstream
 release passes the mapped/`infer` formatter regression. The hook affects only
 the development compiler plugin; it is not a WordPress runtime dependency.
@@ -261,5 +310,5 @@ When upgrading maintainers or generated project docs, verify:
 3. Runtime helper imports use `@wp-typia/block-runtime/*`.
 4. Removed package shells are not suggested for new installs.
 5. Local, CI, and deployment runtimes use Node.js 24 or newer.
-6. Generated TypeScript commands use `ttsc`/`ttsx` 0.38 with typia 15.
+6. Generated TypeScript commands use `ttsc`/`ttsx` 0.40 with typia 15.
 7. Release/process changes still match [`CONTRIBUTING.md`](./CONTRIBUTING.md).

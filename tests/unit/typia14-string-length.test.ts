@@ -54,7 +54,7 @@ test('typia, PHP without mbstring, and migration checks count Unicode code point
     );
     fs.writeFileSync(
       path.join(root, 'package.json'),
-      JSON.stringify({ type: 'module', dependencies: { typia: '15.5.0' } }),
+      JSON.stringify({ type: 'module', dependencies: { typia: '15.6.0' } }),
     );
     fs.writeFileSync(
       path.join(root, 'tsconfig.json'),

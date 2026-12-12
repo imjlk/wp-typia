@@ -14,7 +14,10 @@ const compatibilityBySource = new Map(
 
 assert.equal(compatibilityManifest.schemaVersion, 2);
 assert.equal(compatibilityManifest.namespace, 'wordpress');
-assert.equal(compatibilityManifest.ttscRange, '>=0.23.0 <0.31.0 || ^0.38.1');
+assert.equal(
+  compatibilityManifest.ttscRange,
+  '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
+);
 assert.equal(baselinePackage.version, '0.23.0');
 assert.equal(compatibilityManifest.wordpressRules.length, 35);
 assert.ok(compatibilityManifest.compiledPresets.recommended.entries.length > 0);

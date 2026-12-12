@@ -3,6 +3,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { quoteTsString } from '../add/cli-add-shared.js';
+import { discoverMigrationInitLayout } from '../migration/migration-project.js';
 import {
   findManagedWordPressSourcePaths,
   hasWordPressTtscLintConfigSource,
@@ -10,6 +11,7 @@ import {
 } from '../shared/ttsc-lint-config.js';
 import {
   SHARED_BASE_TEMPLATE_ROOT,
+  SHARED_PERSISTENCE_TEMPLATE_ROOT,
   SHARED_TEMPLATE_ROOT,
 } from '../templates/template-registry.js';
 import {
@@ -267,6 +269,7 @@ export function getCurrentManagedTtsconfigSource(): string {
  */
 export function resolveRetrofitTextDomain(options: {
   blockTargets: readonly RetrofitInitBlockTarget[];
+  generatedProject?: boolean;
   packageJson: ProjectPackageJson | null;
   projectDir: string;
 }): string {
@@ -279,14 +282,23 @@ export function resolveRetrofitTextDomain(options: {
     return configuredTextDomain;
   }
 
+  const files = options.blockTargets.map((target) => target.blockJsonFile);
+  if (!files.length && options.generatedProject) {
+    // A generated attributes alias can block retrofit type inference even
+    // though the editor and managed lint config already share a text domain.
+    try {
+      const layout = discoverMigrationInitLayout(options.projectDir);
+      const blocks = layout.mode === 'multi' ? layout.blocks : [layout.block];
+      files.push(...blocks.map((block) => block.blockJsonFile));
+    } catch {
+      // Custom layouts without readable block metadata use the package name.
+    }
+  }
   const blockTextDomains = new Set<string>();
-  for (const target of options.blockTargets) {
+  for (const file of files) {
     try {
       const blockJson = JSON.parse(
-        fs.readFileSync(
-          path.join(options.projectDir, target.blockJsonFile),
-          'utf8',
-        ),
+        fs.readFileSync(path.join(options.projectDir, file), 'utf8'),
       ) as { textdomain?: unknown };
       if (
         typeof blockJson.textdomain === 'string' &&
@@ -459,6 +471,40 @@ main().catch( ( error ) => {
 `;
 }
 
+/** Single-block scaffolds can put the target directly in the sync helper. */
+export function hasGeneratedSingleBlockSync(projectDir: string): boolean {
+  const name = 'sync-types-to-block-json.ts';
+  const file = path.join(projectDir, 'scripts', name);
+  if (
+    !fs.existsSync(path.join(projectDir, 'src', 'block.json')) ||
+    !fs.existsSync(path.join(projectDir, 'src', 'types.ts')) ||
+    hasUnsafeExistingParent(projectDir, file)
+  ) {
+    return false;
+  }
+  try {
+    if (!fs.lstatSync(file).isFile()) return false;
+    const source = normalizeLineEndings(fs.readFileSync(file, 'utf8'));
+    const typeName = /sourceTypeName: '([\w$]+)Attributes'/u.exec(source);
+    if (!typeName) return false;
+    return [
+      SHARED_BASE_TEMPLATE_ROOT,
+      path.join(SHARED_PERSISTENCE_TEMPLATE_ROOT, 'core'),
+    ].some((root) => {
+      const template = fs.readFileSync(
+        path.join(root, 'scripts', name + '.mustache'),
+        'utf8',
+      );
+      return source === normalizeLineEndings(template).replace(
+        '{{pascalCase}}',
+        () => typeName[1],
+      );
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Read the canonical managed ttsc lint compatibility helper source. */
 export function getTtscLintCompatSource(): string {
   const templatePath = path.join(
@@ -475,9 +521,11 @@ export function getTtscLintCompatSource(): string {
   return source;
 }
 
+const PREVIOUS_TTSC_LINT_VERSIONS = ['0.23.0', '0.30.4', '0.38.1'] as const;
+
 /** Read the exact helper emitted by a previous managed release. */
 export function getPreviousTtscLintCompatSource(
-  version: '0.23.0' | '0.30.4' = '0.23.0',
+  version: (typeof PREVIOUS_TTSC_LINT_VERSIONS)[number] = '0.23.0',
 ): string {
   return fs.readFileSync(
     path.join(
@@ -551,8 +599,7 @@ export function inspectTtscLintCompatFile(
     if (current) {
       return { conflictPath: null, current: true };
     }
-    const previousVersions = ['0.23.0', '0.30.4'] as const;
-    const precedingManaged = previousVersions.some(
+    const precedingManaged = PREVIOUS_TTSC_LINT_VERSIONS.some(
       (version) =>
         source === normalizeLineEndings(getPreviousTtscLintCompatSource(version)),
     );

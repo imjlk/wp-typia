@@ -135,8 +135,8 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.65.1",
     "@samchon/graph": "0.1.0",
-    "@ttsc/lint": "0.38.1",
-    "@ttsc/unplugin": "0.38.1",
+    "@ttsc/lint": "0.40.0",
+    "@ttsc/unplugin": "0.40.0",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -160,11 +160,11 @@
     "prettier": "3.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ttsc": "0.38.1",
+    "ttsc": "0.40.0",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "typia": "15.5.0"
+    "typia": "15.6.0"
   },
   "engines": {
     "node": ">=24.0.0",
@@ -224,7 +224,7 @@
     }
   },
   "patchedDependencies": {
-    "@ttsc/lint@0.38.1": "patches/@ttsc%2Flint@0.38.1.patch",
+    "@ttsc/lint@0.40.0": "patches/@ttsc%2Flint@0.40.0.patch",
     "@wordpress/env@12.2.0": "patches/@wordpress%2Fenv@12.2.0.patch",
     "typedoc@0.28.20": "patches/typedoc@0.28.20.patch"
   }

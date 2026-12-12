@@ -9,8 +9,11 @@ allowing each package to assemble a different lint stack.
 
 - the repository root owns TypeScript `7.0.2`
 - the repository root owns `ttsc`, `@ttsc/lint`, and `@ttsc/unplugin` at
-  `0.38.1`
-- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.6.2`
+  `0.40.0`
+- the repository, generated projects and retrofit plans pin typia to
+  `15.6.0` where they use it. A typia minor can raise the ttsc peer
+  requirement, so check a clean npm install when changing this version.
+- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.6.3`
 - the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
   `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate
@@ -97,13 +100,17 @@ and built workspace packages are shared with downstream project-tool and
 generated-project jobs. Large Go build caches are runner-local and are not
 uploaded for every matrix entry.
 
-`ttsc` 0.38.1 resolves its launcher and native TypeScript compiler from the
+The WordPress preparation fixture loads both `typia/lib/transform` and
+`@ttsc/lint` with the WordPress contributor. ttsc 0.40 links them into
+a combined native plugin. Preparing only the lint plugin would start a
+cold Go build inside the first generated block test on each runner.
+
+`ttsc` 0.40.0 resolves its launcher and native TypeScript compiler from the
 project that owns the lint config. CI therefore exercises normal project
 resolution and does not inject `TTSC_TSGO_BINARY`; environment overrides would
 hide regressions in the same resolution path generated projects use. Contributor
-parity runs against the minimum supported ttsc release, the previous 0.30 baseline,
-and the repository's installed release. A local parity run defaults to the installed release rather
-than silently falling back to the minimum compatibility lane.
+parity runs against ttsc 0.23.0, 0.30.4, 0.38.1 and 0.40.0. A local run
+defaults to the installed release.
 
 Generated smoke coverage is intentionally representative rather than a full
 Cartesian product. Unit and template-source tests cover deterministic manifest
@@ -112,11 +119,11 @@ boundary, and workspace add workflow at least once.
 
 ## Compatibility patches
 
-The root Bun workspace patches `@ttsc/lint@0.38.1`. The formatter skips the
+The root Bun workspace patches `@ttsc/lint@0.40.0`. The formatter skips the
 declaration-list lookup for mapped and `infer` type parameters. Explicit Buffer
 annotations let executable lint configs compile with Node 24 typings in the
 TypeScript source, distributed loader, and embedded TypeScript sidecar. Typia
-15.5 forwards compiler CLI arguments through its native backend.
+15.6 forwards compiler CLI arguments through its native backend.
 
 The root workspace also patches `@wordpress/env@12.2.0`. Its WordPress and
 CLI Dockerfiles copy Composer from the official `composer/composer:2.11.3-bin`
@@ -130,8 +137,8 @@ patch for `typedoc@0.28.20` uses minimatch 11's public partial-match API to
 discover nested entry points. Directory traversal follows the pattern prefix
 even for negated file patterns.
 
-Registry `@ttsc/lint@0.38.1` still reproduces both lint-host failures. Generated
-and retrofitted projects therefore exact-pin that version and run
+Registry `@ttsc/lint@0.40.0` still reports a trailing-comma rule panic on
+mapped types. Generated and retrofitted projects pin that version and run
 `scripts/apply-ttsc-lint-compat.mjs` from `postinstall`. The helper verifies the
 package version and expected source/runtime/sidecar files, applies the same narrow
 repairs atomically per file, preserves file permissions, cleans abandoned

@@ -35,6 +35,11 @@ A project created by 0.30.0 can still pin that version in its
 without changing those scripts. Look for `NOTE Supports` even when the
 summary says all checks passed.
 
+Keep your existing lockfile for this repair. If a new install reports
+`ERESOLVE` between typia 15.6 and ttsc 0.38, pin typia to `15.5.0` for
+the old compiler or follow the [ttsc 0.40 upgrade steps](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#update-a-0300-project-to-ttsc-040)
+before continuing.
+
 - If a file is missing or damaged, restore it from the release that wrote
   it. Do not run `migrate init` or recreate v1 from v2 types.
 - If a note mentions `supports.align`, compare the named file with the

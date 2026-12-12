@@ -55,7 +55,7 @@ export interface CompatibilityManifest {
     Record<string, Readonly<Record<string, 'enabled' | 'mixed' | 'off'>>>
   >;
   schemaVersion: 2;
-  ttscRange: '>=0.23.0 <0.31.0 || ^0.38.1';
+  ttscRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
   upstream: {
     integrity: string;
     package: '@wordpress/eslint-plugin';

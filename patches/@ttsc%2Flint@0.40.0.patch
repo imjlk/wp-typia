@@ -1,6 +1,6 @@
 --- a/src/createTtscPlugin.ts
 +++ b/src/createTtscPlugin.ts
-@@ -893,7 +893,7 @@
+@@ -1041,7 +1041,7 @@
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -9,7 +9,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -911,7 +911,7 @@
+@@ -1059,7 +1059,7 @@
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -18,7 +18,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = fs.readlinkSync(
-@@ -2570,7 +2570,7 @@
+@@ -2751,7 +2751,7 @@
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -27,7 +27,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -2590,7 +2590,7 @@
+@@ -2771,7 +2771,7 @@
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -38,7 +38,7 @@
            target = fs.readlinkSync(
 --- a/lib/createTtscPlugin.js
 +++ b/lib/createTtscPlugin.js
-@@ -759,7 +759,7 @@
+@@ -912,7 +912,7 @@
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -47,7 +47,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -777,7 +777,7 @@
+@@ -930,7 +930,7 @@
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -58,7 +58,7 @@
            target = fs.readlinkSync(
 --- a/linthost/config.go
 +++ b/linthost/config.go
-@@ -4402,7 +4402,7 @@
+@@ -5035,7 +5035,7 @@
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -67,7 +67,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -4420,7 +4420,7 @@
+@@ -5053,7 +5053,7 @@
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -78,7 +78,7 @@
            target = fs.readlinkSync(
 --- a/linthost/rules_format_trailing_comma.go
 +++ b/linthost/rules_format_trailing_comma.go
-@@ -237,6 +237,20 @@
+@@ -238,6 +238,20 @@
      if node.Parent == nil {
        return
      }

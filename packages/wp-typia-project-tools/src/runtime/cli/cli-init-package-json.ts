@@ -43,6 +43,7 @@ import type {
   RetrofitInitPlan,
 } from './cli-init-types.js';
 import { parseWorkspacePackageManagerId } from '../workspace/workspace-project.js';
+import { hasGeneratedSingleBlockSync } from './cli-init-templates.js';
 
 export const TTSC_LINT_COMPAT_HELPER_PATH =
   'scripts/apply-ttsc-lint-compat.mjs';
@@ -474,14 +475,25 @@ export function buildDependencyChanges(
   );
 }
 
-/** Build only dependencies owned by official-workspace lint adoption. */
+/** Keep the compiler paired with the generated 0.30.0 workspace dependencies. */
 export function buildOfficialWorkspaceLintDependencyChanges(
   packageJson: ProjectPackageJson | null,
 ): InitDependencyChange[] {
-  return buildDependencyChangesForNames(
-    packageJson,
-    OFFICIAL_WORKSPACE_LINT_DEV_DEPENDENCIES,
-  );
+  const names: (typeof BASE_RETROFIT_DEV_DEPENDENCIES)[number][] = [
+    ...OFFICIAL_WORKSPACE_LINT_DEV_DEPENDENCIES,
+  ];
+  // A lockfile can retain the 0.38-native plugin or the old Webpack check.
+  // Only replace the ranges shipped by the previous workspace template.
+  if (getExistingDependencyVersion(packageJson, 'typia') === '^15.5.0') {
+    names.push('typia');
+  }
+  if (
+    getExistingDependencyVersion(packageJson, '@wp-typia/block-runtime') ===
+    '^0.11.3'
+  ) {
+    names.push('@wp-typia/block-runtime');
+  }
+  return buildDependencyChangesForNames(packageJson, names);
 }
 
 function buildOptionalScriptChange(
@@ -1162,7 +1174,6 @@ export function hasExistingWpTypiaProjectSurface(
   const hasSyncSurface =
 		typeof scripts.sync === 'string' || typeof scripts['sync-types'] === 'string';
   const hasHelperFiles = [
-		path.join('scripts', 'block-config.ts'),
 		path.join('scripts', 'sync-project.ts'),
 		path.join('scripts', 'sync-types-to-block-json.ts'),
 	].every((relativePath) => fs.existsSync(path.join(projectDir, relativePath)));
@@ -1178,7 +1189,13 @@ export function hasExistingWpTypiaProjectSurface(
     ) ===
 			'string';
 
-  return hasSyncSurface && hasHelperFiles && hasRuntimeDeps;
+  return (
+    hasSyncSurface &&
+    hasHelperFiles &&
+    hasRuntimeDeps &&
+    (fs.existsSync(path.join(projectDir, 'scripts', 'block-config.ts')) ||
+      hasGeneratedSingleBlockSync(projectDir))
+  );
 }
 
 function setDependencyVersion(

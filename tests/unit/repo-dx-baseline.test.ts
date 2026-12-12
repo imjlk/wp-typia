@@ -466,6 +466,11 @@ describe('repository DX baseline', () => {
     const wordpressPrepareCompilerOptions =
       wordpressPrepareTsconfig.compilerOptions as Record<string, unknown>;
     expect(wordpressPrepareCompilerOptions.strict).toBe(true);
+    // ttsc builds a combined native plugin for Typia and the WordPress rules.
+    expect(wordpressPrepareCompilerOptions.plugins).toEqual([
+      { transform: 'typia/lib/transform' },
+      { configFile: './lint.config.cjs', transform: '@ttsc/lint' },
+    ]);
     const wordpressPrepareConfig = fs.readFileSync(
       path.join(
         repoRoot,
@@ -759,8 +764,8 @@ describe('repository DX baseline', () => {
       '`@wp-typia/project-tools` keeps `@typescript/typescript6` in `dependencies`',
     );
     expect(contributing).toContain('`typia` 15.x');
-    expect(contributing).toContain('`ttsc` 0.38.x');
-    expect(contributing).toContain('`@ttsc/unplugin` 0.38.x');
+    expect(contributing).toContain('`ttsc` 0.40.x');
+    expect(contributing).toContain('`@ttsc/unplugin` 0.40.x');
     expect(contributing).toContain('`@wordpress/scripts` 35.x');
     expect(cliReadme).toMatch(
       /https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^/]+\/UPGRADE\.md/,

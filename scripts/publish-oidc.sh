@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DRY_RUN="${DRY_RUN:-0}"
 
+# Publish the CLI last. It resolves the workspace alias from the npm registry.
 PACKAGES=(
   "packages/ttsc-lint-plugin-wp"
   "packages/wp-typia-block-types"
@@ -13,8 +14,8 @@ PACKAGES=(
   "packages/wp-typia-rest"
   "packages/wp-typia-block-runtime"
   "packages/wp-typia-project-tools"
-  "packages/wp-typia"
   "packages/create-workspace-template"
+  "packages/wp-typia"
 )
 
 read_package_field() {

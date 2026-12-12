@@ -22,8 +22,8 @@
 		"format": "ttsc format --singleThreaded && prettier --write --no-error-on-unmatched-pattern \"**/*.{css,json,md,scss,yaml,yml}\" \"*.{cjs,js,jsx,mjs}\" \"scripts/**/*.{cjs,js,jsx,mjs}\" \"src/**/*.{cjs,js,jsx,mjs}\""
 	},
 	"devDependencies": {
-		"@ttsc/lint": "^0.38.1",
-		"@ttsc/unplugin": "^0.38.1",
+		"@ttsc/lint": "^0.40.0",
+		"@ttsc/unplugin": "^0.40.0",
 		"@wp-typia/api-client": "workspace:*",
 		"@wp-typia/block-runtime": "workspace:*",
 		"@wp-typia/project-tools": "workspace:*",
@@ -37,9 +37,9 @@
 		"@wp-typia/rest": "workspace:*",
 		"@wp-typia/ttsc-lint-plugin-wp": "workspace:*",
 		"prettier": "3.10.1",
-		"ttsc": "^0.38.1",
+		"ttsc": "^0.40.0",
 		"typescript": "^7.0.2",
-		"typia": "^15.5.0"
+		"typia": "15.6.0"
 	},
 	"dependencies": {
 		"@wordpress/api-fetch": "^7.57.0",
