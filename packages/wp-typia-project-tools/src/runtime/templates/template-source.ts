@@ -22,6 +22,7 @@ import {
 } from './template-source-normalization.js';
 import {
   isOfficialWorkspaceTemplateSeedAsync,
+  resolveLocalTemplateSeed,
   resolveTemplateSeed,
 } from './template-source-seeds.js';
 import {
@@ -71,13 +72,17 @@ export async function resolveTemplateSource(
 
   const locator = parseTemplateLocator(templateId);
   const context = getTemplateVariableContext(variables);
-  const seed = await resolveTemplateSeed(locator, cwd);
-  try {
-    seed.blockDir =
-      (await findCreateBlockProjectBlockDir(seed.blockDir)) ?? seed.blockDir;
-  } catch (error) {
-    await seed.cleanup?.();
-    throw error;
+  const seed = locator.kind === 'path'
+    ? await resolveLocalTemplateSeed(locator.templatePath, cwd, findCreateBlockProjectBlockDir)
+    : await resolveTemplateSeed(locator, cwd);
+  if (locator.kind !== 'path') {
+    try {
+      seed.blockDir =
+        (await findCreateBlockProjectBlockDir(seed.blockDir)) ?? seed.blockDir;
+    } catch (error) {
+      await seed.cleanup?.();
+      throw error;
+    }
   }
   const isOfficialWorkspaceTemplate =
     templateId === OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE ||

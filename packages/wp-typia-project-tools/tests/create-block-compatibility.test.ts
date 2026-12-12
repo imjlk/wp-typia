@@ -23,6 +23,10 @@ import {
   CREATE_BLOCK_TYPESCRIPT_ADOPTION_TSCONFIG_SOURCE,
 } from '../src/runtime/cli/cli-init-create-block.js';
 import { DEFAULT_WORDPRESS_BLOCKS_VERSION } from '../src/runtime/shared/package-versions.js';
+import {
+  parseTemplateLocator,
+  resolveTemplateSeed,
+} from '../src/runtime/template-source.js';
 import { buildCreateBlockBlockJson } from '../src/runtime/template-source-external.js';
 import {
   buildBlockAttributesTypesSource,
@@ -182,6 +186,46 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
   });
 
   describe('project and block folders as template sources', () => {
+    test('an installed local project seeds only the block, without walking dependency links', async () => {
+      const source = copyFixture(createBlockTypeScriptProjectFixturePath, 'installed-source');
+      const bin = path.join(source, 'node_modules', '.bin');
+      fs.mkdirSync(bin, { recursive: true });
+      fs.writeFileSync(path.join(bin, 'tool.js'), 'throw new Error("never run");');
+      fs.symlinkSync('tool.js', path.join(bin, 'tool'));
+      const { projectDir } = await scaffoldFromTemplate(source, 'installed-copy');
+      expect(listFiles(path.join(projectDir, 'src'))).toContain('edit.tsx');
+      expect(fs.existsSync(path.join(projectDir, 'node_modules'))).toBe(false);
+
+      // The generic seed resolver is also used for layers and stays strict.
+      await expect(resolveTemplateSeed(parseTemplateLocator(source), tempRoot))
+        .rejects.toThrow('Template sources may not include symbolic links');
+      const block = path.join(source, 'src', 'typescript-block');
+      fs.symlinkSync('edit.tsx', path.join(block, 'linked.tsx'));
+      await expect(scaffoldFromTemplate(source, 'linked-source'))
+        .rejects.toThrow('linked.tsx');
+    });
+
+    test('dependency links are still rejected in external template configs', async () => {
+      const source = copyFixture(createBlockTypeScriptExternalFixturePath, 'linked-config');
+      fs.mkdirSync(path.join(source, 'node_modules'), { recursive: true });
+      fs.symlinkSync('../index.js', path.join(source, 'node_modules', 'link'));
+      await expect(scaffoldFromTemplate(source, 'linked-external'))
+        .rejects.toThrow('Template sources may not include symbolic links');
+    });
+
+    test('rejects a linked install directory and nested links inside the block', async () => {
+      const source = copyFixture(createBlockJavaScriptProjectFixturePath, 'linked-install');
+      const nested = path.join(source, 'src', 'javascript-block', 'node_modules');
+      fs.mkdirSync(nested);
+      fs.symlinkSync(nested, path.join(source, 'node_modules'), 'dir');
+      await expect(scaffoldFromTemplate(source, 'linked-install-copy'))
+        .rejects.toThrow('Template sources may not include symbolic links');
+      fs.renameSync(path.join(source, 'node_modules'), path.join(tempRoot, 'moved-link'));
+      fs.symlinkSync('../edit.jsx', path.join(nested, 'linked.jsx'));
+      await expect(scaffoldFromTemplate(source, 'nested-link-copy'))
+        .rejects.toThrow('linked.jsx');
+    });
+
     test('a create-block project root scaffolds its only block', async () => {
       const { projectDir } = await scaffoldFromTemplate(
         createBlockTypeScriptProjectFixturePath,
