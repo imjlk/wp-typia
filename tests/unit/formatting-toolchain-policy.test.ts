@@ -41,6 +41,7 @@ function createFormattingPolicyRepo() {
     },
     devDependencies: {
       '@ttsc/lint': policy.ttscLintVersion,
+      '@ttsc/unplugin': policy.ttscVersion,
       '@typescript/typescript6': policy.typescript6Version,
       '@eslint/js': policy.eslintJsVersion,
       'eslint-config-prettier': policy.eslintConfigPrettierVersion,
@@ -80,6 +81,10 @@ function createFormattingPolicyRepo() {
     writeJson(path.join(repoRoot, relativePath), {
       devDependencies: {
         '@ttsc/lint': `^${policy.ttscLintVersion}`,
+        typia: policy.typiaVersion,
+        ...(relativePath === 'examples/api-contract-adapter-poc/package.json'
+          ? {}
+          : { '@ttsc/unplugin': `^${policy.ttscVersion}` }),
         prettier: policy.prettierVersion,
         ttsc: `^${policy.ttscVersion}`,
       },
@@ -161,6 +166,12 @@ export default {
       scripts,
       devDependencies: {
         '@ttsc/lint': policy.ttscLintVersion,
+        ...(relativePath.includes('/query-loop/')
+          ? {}
+          : {
+              '@ttsc/unplugin': `^${policy.ttscVersion}`,
+              typia: policy.typiaVersion,
+            }),
         '@wp-typia/ttsc-lint-plugin-wp':
           policy.generatedWordPressTtscLintPluginVersion,
         '@types/react': policy.generatedReactTypesVersion,
@@ -298,14 +309,14 @@ describe('validateFormattingToolchainPolicy', () => {
     const repoRoot = createFormattingPolicyRepo();
     const packageJsonPath = path.join(repoRoot, 'package.json');
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-    delete packageJson.patchedDependencies['@ttsc/lint@0.38.1'];
+    delete packageJson.patchedDependencies['@ttsc/lint@0.40.0'];
     writeJson(packageJsonPath, packageJson);
 
     const result = validateFormattingToolchainPolicy(repoRoot);
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain(
-      'package.json must declare patchedDependencies["@ttsc/lint@0.38.1"]="patches/@ttsc%2Flint@0.38.1.patch", found null.',
+      'package.json must declare patchedDependencies["@ttsc/lint@0.40.0"]="patches/@ttsc%2Flint@0.40.0.patch", found null.',
     );
   });
 
@@ -316,7 +327,7 @@ describe('validateFormattingToolchainPolicy', () => {
     packageJson.dependencies.typia = '13.2.1';
     packageJson.patchedDependencies['typia@13.2.1'] =
       'patches/typia@13.2.1.patch';
-    packageJson.patchedDependencies['@ttsc/lint@0.38.1'] =
+    packageJson.patchedDependencies['@ttsc/lint@0.40.0'] =
       'patches/lint.patch';
     writeJson(packageJsonPath, packageJson);
 
@@ -324,10 +335,10 @@ describe('validateFormattingToolchainPolicy', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain(
-      'package.json must declare dependencies.typia="15.5.0", found "13.2.1".',
+      'package.json must declare dependencies.typia="15.6.0", found "13.2.1".',
     );
     expect(result.errors).toContain(
-      'package.json must declare patchedDependencies["@ttsc/lint@0.38.1"]="patches/@ttsc%2Flint@0.38.1.patch", found "patches/lint.patch".',
+      'package.json must declare patchedDependencies["@ttsc/lint@0.40.0"]="patches/@ttsc%2Flint@0.40.0.patch", found "patches/lint.patch".',
     );
     expect(result.errors).toContain(
       'package.json must not declare undocumented compatibility patch "typia@13.2.1".',
@@ -336,19 +347,19 @@ describe('validateFormattingToolchainPolicy', () => {
 
   test('fails when a required compatibility patch file is missing', () => {
     const repoRoot = createFormattingPolicyRepo();
-    fs.rmSync(path.join(repoRoot, 'patches/@ttsc%2Flint@0.38.1.patch'));
+    fs.rmSync(path.join(repoRoot, 'patches/@ttsc%2Flint@0.40.0.patch'));
 
     const result = validateFormattingToolchainPolicy(repoRoot);
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain(
-      'patches/@ttsc%2Flint@0.38.1.patch must exist as the compatibility patch for "@ttsc/lint@0.38.1".',
+      'patches/@ttsc%2Flint@0.40.0.patch must exist as the compatibility patch for "@ttsc/lint@0.40.0".',
     );
   });
 
   test('fails when a compatibility patch digest drifts', () => {
     const repoRoot = createFormattingPolicyRepo();
-    const patchPath = 'patches/@ttsc%2Flint@0.38.1.patch';
+    const patchPath = 'patches/@ttsc%2Flint@0.40.0.patch';
     fs.appendFileSync(path.join(repoRoot, patchPath), 'unexpected patch hunk\n');
 
     const result = validateFormattingToolchainPolicy(repoRoot);
@@ -357,10 +368,37 @@ describe('validateFormattingToolchainPolicy', () => {
     expect(
       result.errors.some((error) =>
         error.startsWith(
-          `${patchPath} must match the expected SHA-256 compatibility patch digest for "@ttsc/lint@0.38.1"`,
+          `${patchPath} must match the expected SHA-256 compatibility patch digest for "@ttsc/lint@0.40.0"`,
         ),
       ),
     ).toBe(true);
+  });
+
+  test('rejects typia minor drift and mismatched Webpack compiler plugins', () => {
+    const repoRoot = createFormattingPolicyRepo();
+    const template = 'packages/create-workspace-template/package.json.mustache';
+    const example = 'examples/my-typia-block/package.json';
+    for (const file of ['package.json', template, example]) {
+      const manifestPath = path.join(repoRoot, file);
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest.devDependencies['@ttsc/unplugin'] = '^0.38.1';
+      if (file !== 'package.json') {
+        manifest.devDependencies.typia = '^15.6.0';
+      }
+      writeJson(manifestPath, manifest);
+    }
+
+    const { errors } = validateFormattingToolchainPolicy(repoRoot);
+    for (const file of ['package.json', template, example]) {
+      expect(errors).toContain(
+        `${file} must declare devDependencies["@ttsc/unplugin"]="${file === 'package.json' ? '0.40.0' : '^0.40.0'}", found "^0.38.1".`,
+      );
+    }
+    for (const file of [template, example]) {
+      expect(errors).toContain(
+        `${file} must declare devDependencies.typia="15.6.0", found "^15.6.0".`,
+      );
+    }
   });
 
   test('fails when a generated ttsc lint compatibility hook drifts', () => {
@@ -370,7 +408,7 @@ describe('validateFormattingToolchainPolicy', () => {
       'packages/create-workspace-template/package.json.mustache',
     );
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    manifest.devDependencies['@ttsc/lint'] = '^0.38.1';
+    manifest.devDependencies['@ttsc/lint'] = '^0.40.0';
     delete manifest.scripts.postinstall;
     writeJson(manifestPath, manifest);
     fs.rmSync(
@@ -385,7 +423,7 @@ describe('validateFormattingToolchainPolicy', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain(
-      'packages/create-workspace-template/package.json.mustache must declare devDependencies["@ttsc/lint"]="0.38.1" while the generated compatibility hook targets that exact source, found "^0.38.1".',
+      'packages/create-workspace-template/package.json.mustache must declare devDependencies["@ttsc/lint"]="0.40.0" while the generated compatibility hook targets that exact source, found "^0.40.0".',
     );
     expect(result.errors).toContain(
       'packages/create-workspace-template/package.json.mustache must keep scripts.postinstall="node scripts/apply-ttsc-lint-compat.mjs", found null.',

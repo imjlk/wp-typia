@@ -889,7 +889,7 @@ export function getInitPlan(
 					? [buildProjectOwnedTtscLintCompatNote()]
 					: []),
 				...(javascriptCoverageIssue ? [javascriptCoverageIssue] : []),
-				...layout.notes,
+				...(hasExistingSurface && layout.kind === 'unsupported' ? [] : layout.notes),
 			]),
 		),
 		packageChanges: {

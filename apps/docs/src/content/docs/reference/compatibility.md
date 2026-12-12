@@ -31,7 +31,7 @@ with the plugin headers. It cannot check the behavior of a running editor.
 | npm                  | 10 or later                                                       | npm examples and `npx`                                                                                                    |
 | Bun                  | 1.4.5 in this repository                                          | Monorepo development and tests. npm users can run the CLI with Node.js.                                                   |
 | PHP                  | 8.0 for scaffold syntax checks, 8.1 for repository lint           | Generated plugins declare `Requires PHP: 8.0`. Check your plugins and WordPress installation for additional requirements. |
-| TypeScript and Typia | TypeScript 7, typia 15, matching `ttsc` and `@ttsc/unplugin` 0.38 | Current generated toolchain                                                                                               |
+| TypeScript and Typia | TypeScript 7, typia 15, matching `ttsc` and `@ttsc/unplugin` 0.40 | Current generated toolchain                                                                                               |
 | WordPress build      | `@wordpress/scripts` 35, Webpack 5                                | Current built-in scaffolds                                                                                                |
 | Create Block         | `@wordpress/create-block` 5.3.0 JS and TypeScript fixtures        | [Adoption and external template examples](../guides/create-block.md)                                                      |
 

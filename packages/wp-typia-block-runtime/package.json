@@ -145,8 +145,8 @@
   },
   "devDependencies": {
     "react": "^19.3.1",
-    "ttsc": "^0.38.1",
-    "typia": "^15.5.0",
+    "ttsc": "^0.40.0",
+    "typia": "15.6.0",
     "typescript": "^7.0.2"
   }
 }

@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from '@typescript/typescript6';
 
-const TTSC_LINT_VERSION = '0.38.1';
-const TYPIA_VERSION = '15.5.0';
+const TTSC_LINT_VERSION = '0.40.0';
+const TYPIA_VERSION = '15.6.0';
 const TTSC_LINT_FORMAT = Object.freeze({
   severity: 'error',
   printWidth: 80,
@@ -164,7 +164,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   rootTtscLintCompatSyncScript:
     'node scripts/sync-generated-ttsc-lint-compat.mjs --write',
   ttscLintVersion: TTSC_LINT_VERSION,
-  ttscVersion: '0.38.1',
+  ttscVersion: '0.40.0',
   typiaVersion: TYPIA_VERSION,
   compatibilityPatches: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]: `patches/@ttsc%2Flint@${TTSC_LINT_VERSION}.patch`,
@@ -173,7 +173,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   }),
   compatibilityPatchSha256: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]:
-      'b4b44cc9bb00e733ba428b98e1c27af49754a09ff021195a3d2ee15f0738ca5e',
+      'bc2bcf56048b8ed4cb0e7d08f29b844eb0453c5b2c42d20f446702cc080f6c7d',
     '@wordpress/env@12.2.0':
       '1e13dd5ec99d5e22e6913ef518a88103d5de20760b54d6e48ba39fc20be43df1',
     'typedoc@0.28.20':
@@ -609,6 +609,32 @@ function validateNoTypeScriptEslintDevDependencies(
   }
 }
 
+// A typia minor can raise the compiler peer floor (15.6 needs ttsc 0.40).
+// Validate the versions projects will install without a repository lockfile.
+function validateTypiaToolchain(relativePath, manifest, policy, errors) {
+  if (relativePath === QUERY_LOOP_PACKAGE_MANIFEST_PATH) return;
+  const root = relativePath === 'package.json';
+  const section = root ? 'dependencies' : 'devDependencies';
+  const typia = manifest[section]?.typia;
+  if (typia !== policy.typiaVersion) {
+    errors.push(
+      `${relativePath} must declare ${section}.typia="${policy.typiaVersion}", found ${JSON.stringify(typia ?? null)}.`,
+    );
+  }
+  if (
+    policy.workspaceExamplePackagePaths.includes(relativePath) &&
+    !policy.wpScriptsExamplePackagePaths.includes(relativePath)
+  )
+    return;
+  const plugin = manifest.devDependencies?.['@ttsc/unplugin'];
+  const expected = root ? policy.ttscVersion : `^${policy.ttscVersion}`;
+  if (plugin !== expected) {
+    errors.push(
+      `${relativePath} must declare devDependencies["@ttsc/unplugin"]="${expected}", found ${JSON.stringify(plugin ?? null)}.`,
+    );
+  }
+}
+
 function validateGeneratedTemplateManifest(
   relativePath,
   sourceText,
@@ -620,6 +646,7 @@ function validateGeneratedTemplateManifest(
   const expectedTtscRange = `^${policy.ttscVersion}`;
 
   validateNoTypeScriptEslintDevDependencies(relativePath, manifest, errors);
+  validateTypiaToolchain(relativePath, manifest, policy, errors);
 
   if (devDependencyPrettier === undefined) {
     errors.push(
@@ -996,11 +1023,7 @@ export function validateFormattingToolchainPolicy(
     );
   }
 
-  if (packageJson.dependencies?.typia !== policy.typiaVersion) {
-    errors.push(
-      `package.json must declare dependencies.typia="${policy.typiaVersion}", found ${JSON.stringify(packageJson.dependencies?.typia ?? null)}.`,
-    );
-  }
+  validateTypiaToolchain('package.json', packageJson, policy, errors);
 
   validateCompatibilityPatches(repoRoot, packageJson, policy, errors);
 
@@ -1134,6 +1157,7 @@ export function validateFormattingToolchainPolicy(
   for (const relativePath of policy.workspaceExamplePackagePaths) {
     const examplePackageJson = readRelativeJson(repoRoot, relativePath);
     const examplePrettier = examplePackageJson.devDependencies?.prettier;
+    validateTypiaToolchain(relativePath, examplePackageJson, policy, errors);
 
     validateNoTypeScriptEslintDevDependencies(
       relativePath,

@@ -348,6 +348,31 @@ describe('@wp-typia/block-runtime', () => {
 		}
 	});
 
+	test('Typia 15.6 requires both ttsc and the Webpack plugin on 0.40', async () => {
+		const { assertTypiaWebpackCompatibility } = await import('@wp-typia/block-runtime/blocks');
+		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-040-'));
+		try {
+			writeFileSync(resolve(projectRoot, 'package.json'), '{}');
+			writeMockPackage(projectRoot, 'typia', '15.6.0');
+			writeMockPackage(projectRoot, 'typescript', '7.0.2');
+			writeMockPackage(projectRoot, '@wordpress/scripts', '35.0.0');
+			writeMockPackage(projectRoot, 'webpack', '5.106.0');
+			writeMockPackage(projectRoot, 'ttsc', '0.38.5');
+			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.38.5');
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(/0\.40\.x/u);
+			writeMockPackage(projectRoot, 'ttsc', '0.40.1');
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(/matching ttsc/u);
+			writeMockPackage(projectRoot, '@ttsc/unplugin', '0.40.0');
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).resolves.toMatchObject({
+				typia: '15.6.0',
+				ttsc: '0.40.1',
+				'@ttsc/unplugin': '0.40.0',
+			});
+		} finally {
+			rmSync(projectRoot, { force: true, recursive: true });
+		}
+	});
+
 	test('Typia/Webpack compatibility preflight retains the patch-compatible 0.23 matrix', async () => {
 		const blocksModule = await import('@wp-typia/block-runtime/blocks');
 		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-023-'));
@@ -408,7 +433,7 @@ describe('@wp-typia/block-runtime', () => {
 			await expect(
 				blocksModule.assertTypiaWebpackCompatibility({ projectRoot }),
 			).rejects.toThrow(
-				/Installed versions: typia=11\.0\.0, ttsc=0\.30\.4, typescript=7\.0\.2, @ttsc\/unplugin=0\.30\.4, @wordpress\/scripts=30\.23\.0, webpack=5\.106\.0\..*Supported matrix: typia 15\.x with matching ttsc and @ttsc\/unplugin 0\.38\.x/s,
+				/Installed versions: typia=11\.0\.0, ttsc=0\.30\.4, typescript=7\.0\.2, @ttsc\/unplugin=0\.30\.4, @wordpress\/scripts=30\.23\.0, webpack=5\.106\.0\..*Supported matrix: typia 15\.x requires matching ttsc and @ttsc\/unplugin versions\..*0\.40\.x for typia 15\.6.*0\.38\.x/s,
 			);
 		} finally {
 			rmSync(projectRoot, { force: true, recursive: true });

@@ -459,6 +459,36 @@ main().catch( ( error ) => {
 `;
 }
 
+/** Basic blocks put the target in their sync helper instead of block-config.ts. */
+export function hasGeneratedSingleBlockSync(projectDir: string): boolean {
+  const name = 'sync-types-to-block-json.ts';
+  const file = path.join(projectDir, 'scripts', name);
+  if (
+    !fs.existsSync(path.join(projectDir, 'src', 'block.json')) ||
+    !fs.existsSync(path.join(projectDir, 'src', 'types.ts')) ||
+    hasUnsafeExistingParent(projectDir, file)
+  ) {
+    return false;
+  }
+  try {
+    if (!fs.lstatSync(file).isFile()) return false;
+    const source = normalizeLineEndings(fs.readFileSync(file, 'utf8'));
+    const template = fs.readFileSync(
+      path.join(SHARED_BASE_TEMPLATE_ROOT, 'scripts', name + '.mustache'),
+      'utf8',
+    );
+    const typeName = /sourceTypeName: '([\w$]+)Attributes'/u.exec(source);
+    if (!typeName) return false;
+    const expected = normalizeLineEndings(template).replace(
+      '{{pascalCase}}',
+      () => typeName[1],
+    );
+    return source === expected;
+  } catch {
+    return false;
+  }
+}
+
 /** Read the canonical managed ttsc lint compatibility helper source. */
 export function getTtscLintCompatSource(): string {
   const templatePath = path.join(
@@ -475,9 +505,11 @@ export function getTtscLintCompatSource(): string {
   return source;
 }
 
+const PREVIOUS_TTSC_LINT_VERSIONS = ['0.23.0', '0.30.4', '0.38.1'] as const;
+
 /** Read the exact helper emitted by a previous managed release. */
 export function getPreviousTtscLintCompatSource(
-  version: '0.23.0' | '0.30.4' = '0.23.0',
+  version: (typeof PREVIOUS_TTSC_LINT_VERSIONS)[number] = '0.23.0',
 ): string {
   return fs.readFileSync(
     path.join(
@@ -551,8 +583,7 @@ export function inspectTtscLintCompatFile(
     if (current) {
       return { conflictPath: null, current: true };
     }
-    const previousVersions = ['0.23.0', '0.30.4'] as const;
-    const precedingManaged = previousVersions.some(
+    const precedingManaged = PREVIOUS_TTSC_LINT_VERSIONS.some(
       (version) =>
         source === normalizeLineEndings(getPreviousTtscLintCompatSource(version)),
     );

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dir, '../..');
 
-// Exercise the real package order. Log only the dependency and its consumer.
+// Exercise the real package order, including the workspace template.
 function publish(mode: 'delayed' | 'timeout' | 'denied' | 'dry-run') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-registry-'));
   try {
@@ -47,7 +47,7 @@ case "$1" in
   pack)
     [[ " $* " == *" --dry-run "* && " $* " == *" --ignore-scripts "* ]]
     case "$2" in
-      @wp-typia/project-tools@1.2.3|wp-typia@1.2.3) ;;
+      @wp-typia/project-tools@1.2.3|@wp-typia/create-workspace-template@1.2.3|wp-typia@1.2.3) ;;
       *) exit 0 ;;
     esac
     echo "pack $2" >> "$LOG"
@@ -86,7 +86,7 @@ esac
   }
 }
 
-test('waits for the exact project-tools tarball before publishing the CLI', () => {
+test('waits for project-tools and the workspace template before publishing the CLI', () => {
   const { actions, status } = publish('delayed');
   expect(status).toBe(0);
   expect(actions).toEqual([
@@ -96,6 +96,7 @@ test('waits for the exact project-tools tarball before publishing the CLI', () =
     'pack @wp-typia/project-tools@1.2.3',
     'wait',
     'pack @wp-typia/project-tools@1.2.3',
+    'pack @wp-typia/create-workspace-template@1.2.3',
     'publish wp-typia',
     'pack wp-typia@1.2.3',
   ]);

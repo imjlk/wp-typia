@@ -4,6 +4,7 @@ import * as path from 'node:path';
 
 import { applyInitPlan } from '../src/runtime/cli-init-apply.js';
 import { runInitCommand } from '../src/runtime/cli-init.js';
+import { scaffoldProject } from '../src/runtime/index.js';
 import { getInitPlan } from '../src/runtime/cli-init-plan.js';
 import {
   buildOfficialWorkspaceLintScriptChanges,
@@ -577,19 +578,19 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '0.22.0',
 					name: '@ttsc/lint',
-					requiredValue: '0.38.1',
+					requiredValue: '0.40.0',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: '@ttsc/unplugin',
-					requiredValue: '^0.38.1',
+					requiredValue: '^0.40.0',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: 'ttsc',
-					requiredValue: '^0.38.1',
+					requiredValue: '^0.40.0',
 				},
 				{
 					action: 'update',
@@ -601,17 +602,17 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '^12.2.0',
 					name: 'typia',
-					requiredValue: '^15.5.0',
+					requiredValue: '15.6.0',
 				},
 			]),
 		);
 		expect(applied.status).toBe('applied');
 		expect(packageJson.devDependencies).toMatchObject({
-			'@ttsc/lint': '0.38.1',
-			'@ttsc/unplugin': '^0.38.1',
-			ttsc: '^0.38.1',
+			'@ttsc/lint': '0.40.0',
+			'@ttsc/unplugin': '^0.40.0',
+			ttsc: '^0.40.0',
 			typescript: '^7.0.2',
-			typia: '^15.5.0',
+			typia: '15.6.0',
 		});
 	});
 
@@ -4352,7 +4353,7 @@ let exports;
 		expect(fs.existsSync(sharedCompatPath)).toBe(false);
 	});
 
-	test.each(['0.23.0', '0.30.4'] as const)(
+	test.each(['0.23.0', '0.30.4', '0.38.1'] as const)(
 		'upgrades the exact managed ttsc compatibility helper from %s',
 		async (version) => {
 			const projectDir = path.join(
@@ -4582,6 +4583,62 @@ let exports;
 		expect(fs.readFileSync(jsonConfigPath, 'utf8')).toBe(jsonConfigSource);
 		expect(fs.existsSync(path.join(projectDir, 'lint.config.mts'))).toBe(true);
 	});
+
+	test('upgrades a 0.30.0 basic block without replacing its single-block sync helpers', async () => {
+		const projectDir = path.join(tempRoot, 'legacy-basic');
+		await scaffoldProject({
+			projectDir,
+			templateId: 'basic',
+			packageManager: 'npm',
+			noInstall: true,
+			answers: {
+				author: 'Test Runner',
+				description: 'Existing generated project',
+				namespace: 'test',
+				slug: 'legacy-basic',
+				title: 'Legacy Basic',
+			},
+		});
+		const read = (file: string) => fs.readFileSync(path.join(projectDir, file), 'utf8');
+		const manifest = JSON.parse(read('package.json'));
+		Object.assign(manifest.devDependencies, {
+			'@ttsc/lint': '0.38.1',
+			'@ttsc/unplugin': '^0.38.1',
+			ttsc: '^0.38.1',
+			typia: '^15.5.0',
+		});
+		fs.writeFileSync(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
+		const hook = 'scripts/apply-ttsc-lint-compat.mjs';
+		fs.writeFileSync(path.join(projectDir, hook), getPreviousTtscLintCompatSource('0.38.1'));
+		const sync = 'scripts/sync-types-to-block-json.ts';
+		const originalSync = read(sync);
+		fs.appendFileSync(path.join(projectDir, sync), '// project-specific changes\n');
+		expect(getInitPlan(projectDir).detectedLayout.kind).not.toBe('generated-project');
+		fs.writeFileSync(path.join(projectDir, sync), originalSync.replace(/\r?\n/g, '\r\n'));
+		const originals = [
+			'src/types.ts',
+			'src/edit.tsx',
+			'src/save.tsx',
+			'scripts/sync-project.ts',
+			sync,
+		];
+		const before = originals.map(read);
+		const plan = getInitPlan(projectDir);
+		expect(plan.detectedLayout.kind).toBe('generated-project');
+		expect(plan.plannedFiles.map((file) => file.path)).toEqual([hook]);
+		expect(plan.notes.join('\n')).not.toContain('Generic type references');
+		await applyInitPlan(projectDir);
+		expect(JSON.parse(read('package.json')).devDependencies).toMatchObject({
+			'@ttsc/lint': '0.40.0',
+			'@ttsc/unplugin': '^0.40.0',
+			ttsc: '^0.40.0',
+			typia: '15.6.0',
+		});
+		expect(read(hook)).toBe(getTtscLintCompatSource());
+		expect(originals.map(read)).toEqual(before);
+		expect(fs.existsSync(path.join(projectDir, 'scripts/block-config.ts'))).toBe(false);
+		expect(getInitPlan(projectDir).status).toBe('already-initialized');
+	}, 30_000);
 
 	test('preserves generated persistence helpers during lint-only upgrades', async () => {
 		const projectDir = path.join(tempRoot, 'generated-persistence-lint-upgrade');

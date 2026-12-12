@@ -43,6 +43,7 @@ import type {
   RetrofitInitPlan,
 } from './cli-init-types.js';
 import { parseWorkspacePackageManagerId } from '../workspace/workspace-project.js';
+import { hasGeneratedSingleBlockSync } from './cli-init-templates.js';
 
 export const TTSC_LINT_COMPAT_HELPER_PATH =
   'scripts/apply-ttsc-lint-compat.mjs';
@@ -1162,7 +1163,6 @@ export function hasExistingWpTypiaProjectSurface(
   const hasSyncSurface =
 		typeof scripts.sync === 'string' || typeof scripts['sync-types'] === 'string';
   const hasHelperFiles = [
-		path.join('scripts', 'block-config.ts'),
 		path.join('scripts', 'sync-project.ts'),
 		path.join('scripts', 'sync-types-to-block-json.ts'),
 	].every((relativePath) => fs.existsSync(path.join(projectDir, relativePath)));
@@ -1178,7 +1178,13 @@ export function hasExistingWpTypiaProjectSurface(
     ) ===
 			'string';
 
-  return hasSyncSurface && hasHelperFiles && hasRuntimeDeps;
+  return (
+    hasSyncSurface &&
+    hasHelperFiles &&
+    hasRuntimeDeps &&
+    (fs.existsSync(path.join(projectDir, 'scripts', 'block-config.ts')) ||
+      hasGeneratedSingleBlockSync(projectDir))
+  );
 }
 
 function setDependencyVersion(

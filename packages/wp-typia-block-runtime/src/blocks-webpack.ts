@@ -266,7 +266,9 @@ export async function assertTypiaWebpackCompatibility({
   const typiaMajor = parseMajorVersion(versionMatrix.typia);
   let supportedTtscMinors: number[] = [];
   if (typiaMajor === 15) {
-    supportedTtscMinors = [38];
+    // Typia 15.6 raised its ttsc peer floor within the same major version.
+    const typiaMinor = Number(versionMatrix.typia?.split('.')[1]);
+    supportedTtscMinors = typiaMinor >= 6 ? [40] : [38];
   } else if (typiaMajor === 14) {
     supportedTtscMinors = [23, 26, 30];
   }
@@ -294,7 +296,7 @@ export async function assertTypiaWebpackCompatibility({
     [
       'Unsupported Typia/Webpack toolchain for generated wp-typia projects.',
       `Installed versions: ${formatInstalledMatrix(versionMatrix)}.`,
-      'Supported matrix: typia 15.x with matching ttsc and @ttsc/unplugin 0.38.x, or typia 14.x with matching 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and webpack 5.x are required. Use @wordpress/scripts 30.x or 33.x, or 35.x with typia 15.x.',
+      'Supported matrix: typia 15.x requires matching ttsc and @ttsc/unplugin versions. Use 0.40.x for typia 15.6 and later in 15.x, or 0.38.x for earlier 15.x releases. For typia 14.x use 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and webpack 5.x are required. Use @wordpress/scripts 30.x or 33.x, or 35.x with typia 15.x.',
       'Generated project defaults were tested against this matrix.',
     ].join(' '),
   );
