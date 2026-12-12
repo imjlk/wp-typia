@@ -13,7 +13,7 @@ export function requiredMigrationPlugins(root: string, required: boolean): strin
   if (Array.isArray(plugins)) {
     for (const mount of plugins) {
       if (typeof mount !== 'string') continue;
-      const portable = mount.replaceAll('\\', '/');
+      const portable = mount.split('\\').join('/');
       const slug = /^\.\/\.e2e\/(migration-[a-z0-9-]+)$/u.exec(portable)?.[1];
       if (slug) slugs.add(slug);
     }
