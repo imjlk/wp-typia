@@ -13,7 +13,9 @@ import {
   STANDALONE_TARGETS,
 } from '../src/standalone-distribution';
 
+import { writeFixtureFiles } from '../../../tests/helpers/file-fixtures';
 import { runUtf8Command } from '../../../tests/helpers/process-utils';
+import { runCapturedCommand } from './cli-package-test-helpers';
 
 const packageRoot = path.resolve(import.meta.dir, '..');
 const repoRoot = path.resolve(packageRoot, '../..');
@@ -95,6 +97,39 @@ function ensureNativeStandaloneBuild() {
   }
 
   return nativeStandaloneBuildPromise;
+}
+
+function checkInstalledPackageExports(binaryPath: string, projectDir: string) {
+  // The entry point is available only through the package's exports map.
+  // Leave block-types missing so doctor must still report a dependency failure.
+  writeFixtureFiles(
+    path.join(projectDir, 'node_modules/@wp-typia/block-runtime'),
+    {
+      'package.json': JSON.stringify({
+        name: '@wp-typia/block-runtime',
+        exports: { './metadata-core': './dist/metadata-core.js' },
+      }),
+      'dist/metadata-core.js': 'export {};\n',
+    },
+  );
+  const output = runCapturedCommand(
+    binaryPath,
+    ['doctor', '--format', 'json'],
+    {
+      cwd: projectDir,
+    },
+  );
+  expect(output.status).toBe(1);
+  const { checks } = JSON.parse(output.stdout) as {
+    checks: Array<{ code?: string; detail: string }>;
+  };
+  const missing = checks.find(
+    (row) => row.code === 'wp-typia.standalone.dependencies',
+  );
+  expect(missing?.detail).toContain('@wp-typia/block-types');
+  expect(missing?.detail).not.toContain(
+    '@wp-typia/block-runtime/metadata-core',
+  );
 }
 
 describe('wp-typia standalone distribution', () => {
@@ -324,6 +359,7 @@ describe('wp-typia standalone distribution', () => {
 		expect(fs.existsSync(path.join(createdProjectDir, 'node_modules'))).toBe(
 			false,
 		);
+		checkInstalledPackageExports(installedBinaryPath, createdProjectDir);
 
 		const persistenceDryRunOutput = runUtf8Command(
 			installedBinaryPath,
