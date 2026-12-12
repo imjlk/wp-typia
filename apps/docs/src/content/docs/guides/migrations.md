@@ -325,8 +325,8 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 
 `migration:doctor` also prints a `NOTE Value loss` line for every removed
 attribute that no `renameMap` entry reads, and a `NOTE` when a version changes
-the type or the value of an attribute but keeps every attribute name. A block from that
-version whose markup is still valid does not migrate in the editor; see
+the type or the value of an attribute but keeps every attribute name.
+Use saved posts to check whether the editor can distinguish that version. See
 [Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
 `migration:fixtures` is the explicit refresh path for edge fixtures. Without
@@ -443,21 +443,27 @@ WordPress does not carry `supports` or `apiVersion` from the current block
 type into a deprecation, so the legacy values are needed to validate markup
 that supports added.
 
-WordPress only tries a deprecation when the saved markup no longer validates.
-A block whose markup is still valid, such as a dynamic block that saves
-`null`, would keep its legacy attributes. To cover it, the entry also gets
-`isEligible` when a legacy version stores attributes that the current version
-does not. WordPress checks every deprecation against the same saved attributes,
-even after one has migrated the block, so a saved block selects at most one
-version: the newest one that defines every attribute the block stores.
-Attributes that block supports add, such as `align` or `className`, do not
-count, even when a legacy version declares them. A block that stores no
-legacy-only attribute, or that stores an attribute only the current version
-defines, selects none.
+When the markup still validates, WordPress can run a deprecation through
+[`isEligible`](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-deprecation/).
+This matters for dynamic blocks that return `null` from `save` and for
+attributes stored in the block comment that never appear in the HTML.
 
-What this does not cover yet:
+The generated check selects at most one entry using the raw saved values.
+It ignores support attributes such as `align`, `lock` and `className`.
 
-- a change of attribute type or value that keeps the attribute names
+- With a legacy-only key, the newest matching definition wins. It must
+  include every stored schema key and match any distinguishable scalar types.
+- From CLI 0.31.0, a stored top-level number, string or boolean can also
+  identify an older version. The saved type must differ from today's type
+  and match a single legacy definition. The generator checks the manifest
+  and `block.json` together. A stored `false` or `0` counts.
+- A missing value, HTML-sourced field, local attribute, nested change or
+  constraint change alone cannot identify a version. If more than one
+  older version matches by type alone, the editor skips this selection.
+
+Regenerate the deprecations after upgrading the CLI. A matching entry still
+needs valid legacy markup and a reviewed transform. Check the saved block
+comment after reopening a draft from each version.
 
 `migrate()` returns attributes only. A rule for a block that saves inner
 blocks, such as a compound parent, can also export `migrateInnerBlocks()`.

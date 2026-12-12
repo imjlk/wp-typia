@@ -14,14 +14,19 @@ column follows the live v2 attributes.
 ## What if the saved HTML is still valid?
 
 WordPress can still run a [deprecation](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-deprecation/)
-when `isEligible` matches. The generated check looks for a stored attribute
-that only a legacy version declares. It ignores attributes from block
-supports, such as `lock` and `align`, when matching the schema.
+when `isEligible` matches. The generated check looks for a legacy attribute
+name or, from CLI 0.31.0, a stored scalar whose type identifies one older
+version. It ignores attributes from block supports, such as `lock` and `align`.
 
-A type-only change that keeps all the same names and leaves the markup valid
-does not trigger this generated check. Test a real saved post. Review the
-warning from `migration:doctor` and use the dashboard's dry run to inspect
-the planned changes before a batch migration.
+Suppose `schemaVersion` changed from a number to a string. A block comment
+containing `"schemaVersion":7` can select the old rule. A comment containing
+`"schemaVersion":"7"` is already current. An omitted attribute gives the
+check no evidence, even if the old default was a number. The same is true
+when two older versions could have stored the value.
+
+Review the transform, regenerate with `npm run migration:scaffold -- --all`
+and test a saved post from each version. Use the dashboard dry run to review
+ambiguous content before any batch migration.
 
 ## Why did a wide block lose its width setting?
 
