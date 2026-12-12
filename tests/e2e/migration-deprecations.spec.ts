@@ -8,7 +8,8 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
  *
  * - `migration-fixture`: v2 renames `isVisible` to `show` and `schemaVersion`
  *   to `schemaRevision`.
- * - `migration-dynamic`: v2 renames `isVisible` to `show` without saving HTML.
+ * - `migration-dynamic`: v3 reads both `isVisible` (v1) and `show` (v2)
+ *   directly into `visible` without any saved HTML.
  * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
  *   migrates the item blocks inside it.
  */
@@ -195,26 +196,37 @@ test.describe('generated block deprecations', () => {
     expect(reopened.attributes).toMatchObject({ align: 'wide', show: false });
   });
 
-  test('a comment-only dynamic block migrates and renders with its saved value', async () => {
-    // Both saves return null. A non-default value must survive isEligible,
-    // the editor save and PHP rendering without any legacy HTML to inspect.
-    const content = `<!-- wp:${DYNAMIC_NAME} {"content":"Server text","isVisible":false,"lock":{"move":true}} /-->`;
-    const block = await openSavedContent(wpPage, content, DYNAMIC_NAME);
-    const expected = { content: 'Server text', lock: { move: true }, show: false };
-    expect(block.isValid).toBe(true);
-    expect(block.attributes).toMatchObject(expected);
-    expect(block.attributes).not.toHaveProperty('isVisible');
+  // Each draft goes straight into the v3 editor. All three versions have
+  // a null save, so the stored key is the only evidence for isEligible.
+  for (const [version, key] of [
+    ['v1', 'isVisible'],
+    ['v2', 'show'],
+    ['v3', 'visible'],
+  ] as const) {
+    test(`a ${version} dynamic draft opens directly in v3 and stays hidden after saving`, async () => {
+      const text = `Server text from ${version}`;
+      const common = { content: text, lock: { move: true }, schemaVersion: 5 };
+      const attributes = JSON.stringify({ ...common, [key]: false });
+      const content = `<!-- wp:${DYNAMIC_NAME} ${attributes} /-->`;
+      const block = await openSavedContent(wpPage, content, DYNAMIC_NAME);
+      const expected = { ...common, visible: false };
+      expect(block.isValid).toBe(true);
+      expect(block.attributes).toMatchObject(expected);
+      expect(block.attributes).not.toHaveProperty('isVisible');
+      expect(block.attributes).not.toHaveProperty('show');
 
-    const { saved, block: reopened } = await saveAndReopen(wpPage, DYNAMIC_NAME);
-    expect(saved).toContain('"show":false');
-    expect(saved).not.toContain('isVisible');
-    expect(saved.trim()).toMatch(/\/-->$/);
-    expect(reopened.attributes).toMatchObject(expected);
-    const preview = await wpPage.previewPost();
-    await expect(
-      preview.locator('.wp-block-wp-typia-e2e-migration-dynamic'),
-    ).toHaveText('Hidden: Server text');
-  });
+      const { saved, block: reopened } = await saveAndReopen(wpPage, DYNAMIC_NAME);
+      expect(saved).toContain('"visible":false');
+      expect(saved).not.toContain('"isVisible"');
+      expect(saved).not.toContain('"show"');
+      expect(saved.trim()).toMatch(/\/-->$/);
+      expect(reopened.attributes).toMatchObject(expected);
+      const preview = await wpPage.previewPost();
+      await expect(
+        preview.locator('.wp-block-wp-typia-e2e-migration-dynamic'),
+      ).toHaveText(`Hidden: ${text}`);
+    });
+  }
 
   test('a block with valid markup migrates through isEligible', async () => {
     // `schemaVersion` is not part of the markup, so the v1 block is valid in
