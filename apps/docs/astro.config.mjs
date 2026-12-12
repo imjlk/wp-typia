@@ -123,6 +123,10 @@ export default defineConfig({
             { label: 'Interactivity Guide', link: '/guides/interactivity/' },
             { label: 'Migration Guide', link: '/guides/migrations/' },
             { label: 'Migration FAQ', link: '/guides/migration-faq/' },
+            {
+              label: 'Recover Block Width',
+              link: '/guides/recover-block-width/',
+            },
             { label: 'Choose a Template', link: '/guides/templates/' },
             {
               label: 'Retrofit an Existing Project',

@@ -30,6 +30,14 @@ npm run build
 
 ## 기존 프로젝트에 도입하기
 
+0.30.0 이하로 만든 기본 블록은 예전 글을 다시 저장하기 전에 [폭 설정 복구 가이드](https://imjlk.github.io/wp-typia/guides/recover-block-width/)를 확인하세요. `alignwide` 클래스가 남아 있어도 블록 주석에서 `"align":"wide"`가 사라질 수 있습니다. 본문 정렬을 나타내는 `alignment`는 별도 속성입니다.
+
+```bash
+npx --yes wp-typia@0.30.1 migrate doctor --all --format text
+```
+
+`NOTE Supports`가 뜨면 표시된 스냅샷과 당시의 `src/index.tsx`를 비교해 실제 제공했던 폭만 복원하세요. `package.json`의 `migration:*` 스크립트가 0.30.0에 고정돼 있다면 버전도 확인하세요. 이미 저장한 글은 이전 리비전에서 원래 폭을 확인한 뒤 편집기에서 복구해야 합니다.
+
 이미 `wp-typia` 0.29.4로 마이그레이션 규칙을 만들었다면 `npx wp-typia@0.30.0 migrate upgrade-rules --all --format text`로 수정안을 먼저 확인하세요. 이 명령은 파일을 변경하지 않습니다. 기존 변환 함수와 테스트 입력을 보존하는 방법은 [마이그레이션 가이드](https://imjlk.github.io/wp-typia/guides/migrations/)에 설명돼 있습니다.
 
 `@wordpress/create-block`으로 만든 플러그인이라면 루트에서 먼저 변경 계획을 확인하세요.

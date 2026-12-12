@@ -69,6 +69,10 @@ Review the rule and its fixture before shipping. `migration:release`,
 For dynamic blocks, valid markup or older rules, read the
 [migration FAQ](https://imjlk.github.io/wp-typia/guides/migration-faq/).
 
+If you created a basic block with 0.30.0 or earlier, [check its width
+settings](https://imjlk.github.io/wp-typia/guides/recover-block-width/)
+before resaving wide or full-width posts.
+
 ## Who this is for
 
 | If you want to…                           | Start with                                                          | What you get                                                  |
