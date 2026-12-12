@@ -250,9 +250,13 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(generatedIndex).toContain('registerScaffoldBlockType');
       expect(generatedIndex).not.toContain('type ScaffoldBlockMetadata');
       expect(generatedIndex).toContain("import metadata from './block-metadata';");
-      expect(generatedIndex).toContain('@wp-typia/block-types/blocks/supports');
+      expect(blockJson.supports).toEqual({
+        html: false,
+        multiple: true,
+        align: ['wide', 'full'],
+      });
+      expect(generatedIndex).not.toContain('supports:');
       expect(generatedIndex).toContain("import './editor.scss';");
-      expect(generatedIndex).toContain('} satisfies BlockSupports;');
       expect(generatedIndex).toContain('Typia-powered type-safe block');
       expect(generatedEdit).toContain(
         "import currentManifest from './manifest-document';",
@@ -490,6 +494,14 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(generatedIndex).not.toContain('as NonNullable<BlockConfiguration');
       expect(migrationConfig).toContain("key: 'demo-migration-ui'");
       expect(migrationConfig).toContain("blockJsonFile: 'src/block.json'");
+      const readSupports = (file: string) =>
+        JSON.parse(fs.readFileSync(path.join(targetDir, 'src', file), 'utf8'))
+          .supports;
+      const v1Supports = readSupports(
+        'migrations/versions/v1/demo-migration-ui/block.json',
+      );
+      expect(v1Supports.align).toEqual(['wide', 'full']);
+      expect(v1Supports).toEqual(readSupports('block.json'));
       expect(migrationIndex).toContain(
         'migrated as unknown as Record<string, unknown>',
       );

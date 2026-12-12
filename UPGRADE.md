@@ -36,6 +36,18 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Wide and full alignment in basic blocks
+
+Basic scaffolds from `wp-typia` 0.30.0 and earlier could declare wide and
+full alignment only in `src/index.tsx`. New scaffolds register the widths
+from `src/block.json` so migration snapshots record them too.
+
+Upgrading the CLI leaves existing snapshots untouched. Before resaving
+posts, back up the project, compare the original registration with each
+snapshot and follow the [alignment recovery steps](apps/docs/src/content/docs/guides/migration-faq.md#why-did-a-wide-block-lose-its-width-setting).
+Check that a saved wide block still has `"align":"wide"` after a round trip
+through the editor.
+
 ### CLI 0.30 and the migration release shortcut
 
 Check `package.json` before following the new migration tutorial. Projects

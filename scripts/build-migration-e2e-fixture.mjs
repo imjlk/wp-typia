@@ -69,13 +69,6 @@ function updateBlockMetadata(projectDir, update) {
 
 const FIXTURES = [
   {
-    prepareV1(projectDir) {
-      // The basic block declares alignment in index.tsx. Include it in the
-      // snapshot so WordPress can validate a saved v1 alignwide wrapper.
-      updateBlockMetadata(projectDir, (metadata) => {
-        metadata.supports.align = ['wide', 'full'];
-      });
-    },
     expectedReview: 'schemaRevision: rename candidate from schemaVersion',
     renames: [
       ['isVisible', 'show'],
