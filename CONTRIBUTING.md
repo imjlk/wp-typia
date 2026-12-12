@@ -76,7 +76,7 @@ Linting ownership is intentionally split:
 
 Formatting ownership is also explicit:
 
-- the repo root uses TypeScript `7.0.2`, `ttsc`/`@ttsc/lint` `0.40.0`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
+- the repo root uses TypeScript `7.0.2`, `ttsc`/`@ttsc/lint` `0.40.1`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
 - `ttsc` formats TypeScript/TSX at 80 columns, two spaces, semicolons, single quotes, trailing commas, and LF endings
 - the repo root uses Prettier `3.10.1` for repo-owned non-TypeScript docs, config, workflow, and policy files
 - example apps and built-in scaffold package manifests stay aligned on compatible `ttsc`/`@ttsc/lint` and Prettier ranges when they declare direct formatter dependencies

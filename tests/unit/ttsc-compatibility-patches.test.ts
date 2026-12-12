@@ -217,7 +217,7 @@ export function acceptsImplicitAny(value) {
     const projectDir = createTtscFixture('wp-typia-ttsc-lint-patch-');
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.40.0',
+        '@ttsc/lint': '0.40.1',
       },
       private: true,
       type: 'module',
@@ -354,8 +354,8 @@ export type Inferred<Value> =
     );
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.40.0',
-        ttsc: '0.40.0',
+        '@ttsc/lint': '0.40.1',
+        ttsc: '0.40.1',
         typescript: '7.0.2',
       },
       private: true,

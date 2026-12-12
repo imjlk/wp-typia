@@ -30,8 +30,8 @@
 		"format": "ttsc format --singleThreaded && prettier --write --no-error-on-unmatched-pattern \"**/*.{css,json,md,scss,yaml,yml}\" \"*.{cjs,js,jsx,mjs}\" \"scripts/**/*.{cjs,js,jsx,mjs}\" \"src/**/*.{cjs,js,jsx,mjs}\""
 	},
 	"devDependencies": {
-		"@ttsc/lint": "^0.40.0",
-		"@ttsc/unplugin": "^0.40.0",
+		"@ttsc/lint": "^0.40.1",
+		"@ttsc/unplugin": "^0.40.1",
 		"@wp-typia/block-runtime": "workspace:*",
 		"@types/react": "^19.3.3",
 		"@types/react-dom": "^19.3.0",
@@ -44,7 +44,7 @@
 		"@wp-typia/ttsc-lint-plugin-wp": "workspace:*",
 		"wp-typia": "workspace:*",
 		"prettier": "3.10.1",
-		"ttsc": "^0.40.0",
+		"ttsc": "^0.40.1",
 		"typescript": "^7.0.2",
 		"typia": "15.6.0"
 	},

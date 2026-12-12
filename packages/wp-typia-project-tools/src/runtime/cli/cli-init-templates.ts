@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,7 +13,6 @@ import {
 import {
   SHARED_BASE_TEMPLATE_ROOT,
   SHARED_PERSISTENCE_TEMPLATE_ROOT,
-  SHARED_TEMPLATE_ROOT,
 } from '../templates/template-registry.js';
 import {
   CLI_DIAGNOSTIC_CODES,
@@ -521,21 +521,14 @@ export function getTtscLintCompatSource(): string {
   return source;
 }
 
-const PREVIOUS_TTSC_LINT_VERSIONS = ['0.23.0', '0.30.4', '0.38.1'] as const;
-
-/** Read the exact helper emitted by a previous managed release. */
-export function getPreviousTtscLintCompatSource(
-  version: (typeof PREVIOUS_TTSC_LINT_VERSIONS)[number] = '0.23.0',
-): string {
-  return fs.readFileSync(
-    path.join(
-      SHARED_TEMPLATE_ROOT,
-      'history',
-      `apply-ttsc-lint-compat.${version}.mjs`,
-    ),
-    'utf8',
-  );
-}
+// Hash the exact LF-normalized scripts. Keep past releases in test fixtures
+// so init can recognize them without shipping or reading every previous copy.
+const PREVIOUS_TTSC_LINT_HELPERS = new Set([
+  '96d0ab208206d7101fa01032a87d42118f573eab8dfd2cc5f5d079949bc0b942', // 0.23.0
+  '5cdceab1095c66b8e861e38d931fa7848c5addb69d700caf1dc4e0d51285861a', // 0.30.4
+  '88d65280786e9cf88add5e75fa3ea0876e9643b983732e5f3f2378b2c6e31c33', // 0.38.1
+  '0f98989a934c43b0085c76d9bfc595c78d92b25cb1bd162f3859bec24f4f477d', // 0.40.0
+]);
 
 export interface TtscLintCompatFileState {
   conflictPath: string | null;
@@ -599,9 +592,8 @@ export function inspectTtscLintCompatFile(
     if (current) {
       return { conflictPath: null, current: true };
     }
-    const precedingManaged = PREVIOUS_TTSC_LINT_VERSIONS.some(
-      (version) =>
-        source === normalizeLineEndings(getPreviousTtscLintCompatSource(version)),
+    const precedingManaged = PREVIOUS_TTSC_LINT_HELPERS.has(
+      createHash('sha256').update(source).digest('hex'),
     );
     return {
       conflictPath: precedingManaged ? null : compatPath,
