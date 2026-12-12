@@ -58,34 +58,25 @@ function runArchiveCommand(command: string, args: string[], cwd: string) {
 
 async function copyStandaloneSupportTree(targetDir: string) {
   const supportRoot = path.join(targetDir, standaloneSupportRoot);
-  await fs.mkdir(supportRoot, { recursive: true });
-  await fs.mkdir(path.join(supportRoot, 'wp-typia'), {
-    recursive: true,
-  });
+  // Standalone installs resolve workspace dependencies from sibling manifests.
+  for (const name of [
+    'wp-typia',
+    'wp-typia-project-tools',
+    'wp-typia-block-runtime',
+    'wp-typia-block-types',
+  ]) {
+    const destination = path.join(supportRoot, name);
+    await fs.mkdir(destination, { recursive: true });
+    await fs.copyFile(
+      path.join(repoRoot, 'packages', name, 'package.json'),
+      path.join(destination, 'package.json'),
+    );
+  }
 
-  await fs.copyFile(
-    path.join(repoRoot, 'packages', 'wp-typia', 'package.json'),
-    path.join(supportRoot, 'wp-typia', 'package.json'),
-  );
-  await fs.mkdir(path.join(supportRoot, 'wp-typia-project-tools'), {
-    recursive: true,
-  });
-  await fs.copyFile(
-    path.join(repoRoot, 'packages', 'wp-typia-project-tools', 'package.json'),
-    path.join(supportRoot, 'wp-typia-project-tools', 'package.json'),
-  );
   await fs.cp(
     path.join(repoRoot, 'packages', 'wp-typia-project-tools', 'templates'),
     path.join(supportRoot, 'wp-typia-project-tools', 'templates'),
     { recursive: true },
-  );
-
-  await fs.mkdir(path.join(supportRoot, 'wp-typia-block-runtime'), {
-    recursive: true,
-  });
-  await fs.copyFile(
-    path.join(repoRoot, 'packages', 'wp-typia-block-runtime', 'package.json'),
-    path.join(supportRoot, 'wp-typia-block-runtime', 'package.json'),
   );
 
   await fs.cp(

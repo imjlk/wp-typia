@@ -36,6 +36,15 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Install dependencies after using the 0.30.0 standalone CLI
+
+The 0.30.0 standalone download could write `"@wp-typia/block-types": "^0.0.0"`
+to a new plugin's `devDependencies`. If npm reports `ETARGET` for that
+range, change only that entry to `"@wp-typia/block-types": "^0.5.5"`.
+Run `npm install`, `npm run sync` and `npm run check:code` in the plugin
+directory. Keep your existing source files. Install the 0.30.1 standalone
+release before creating another plugin.
+
 ### Keep migration history when upgrading from 0.30.0
 
 The 0.30.1 CLI and project-tools 0.31.1 preserve existing older snapshots

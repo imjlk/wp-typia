@@ -379,6 +379,15 @@ describe('wp-typia standalone distribution', () => {
 		expect(fs.existsSync(path.join(createdProjectDir, 'node_modules'))).toBe(
 			false,
 		);
+		// The archive must resolve workspace:* ranges without a monorepo installation.
+		const generated = JSON.parse(
+			fs.readFileSync(path.join(createdProjectDir, 'package.json'), 'utf8'),
+		);
+		for (const name of ['block-runtime', 'block-types']) {
+			const manifest = path.join(repoRoot, 'packages', 'wp-typia-' + name, 'package.json');
+			const { version } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+			expect(generated.devDependencies['@wp-typia/' + name]).toBe('^' + version);
+		}
 		checkInstalledPackageExports(installedBinaryPath, createdProjectDir);
 
 		const persistenceDryRunOutput = runUtf8Command(
