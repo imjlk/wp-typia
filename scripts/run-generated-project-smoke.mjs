@@ -10,11 +10,11 @@ import {
   ensureCorepackPackageManager,
   getInstallCommand,
   getPackageManager,
-  getRunCommand,
   getRunScriptCommand,
   refreshCurrentMigrationSnapshot,
   rewriteWorkspaceDependencies,
   run,
+  runGeneratedProjectBuild,
   runLocalDoctor,
   runLocalMigrationDoctor,
   runMigrationReleaseScenario,
@@ -554,9 +554,8 @@ function main() {
       });
     }
 
-    const [buildCommand, buildArgs] = getRunCommand(packageManager);
     phaseTimer.measureSync('build project', () => {
-      run(buildCommand, buildArgs, { cwd: projectDir });
+      runGeneratedProjectBuild(projectDir, packageManager);
     });
     if (typeof packageJson.scripts?.check === 'string') {
       const [checkCommand, checkArgs] = getRunScriptCommand(

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { getNpmCommand, withTempDir } from "../publish-package-utils.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,17 +69,17 @@ export function hasPhpBinary() {
 	}
 }
 
-export function getRunCommand(packageManager) {
-	switch (packageManager) {
-		case "bun":
-			return ["bun", ["run", "build"]];
-		case "npm":
-			return ["npm", ["run", "build"]];
-		case "pnpm":
-			return ["corepack", ["pnpm", "run", "build"]];
-		default:
-			return ["corepack", ["yarn", "run", "build"]];
-	}
+export function runGeneratedProjectBuild(projectDir, packageManager) {
+	const [command, args] = getRunScriptCommand(packageManager, "build");
+	// Generated projects can resolve a different @ttsc/unplugin version than
+	// the checkout. Keep their webpack session records private to this build.
+	withTempDir("wp-typia-webpack-", (tempDir) => {
+		const root = fs.realpathSync(tempDir);
+		run(command, args, {
+			cwd: projectDir,
+			env: { ...process.env, TEMP: root, TMP: root, TMPDIR: root },
+		});
+	});
 }
 
 export function getRunScriptCommand(packageManager, scriptName, extraArgs = []) {
@@ -92,7 +93,7 @@ export function getRunScriptCommand(packageManager, scriptName, extraArgs = []) 
 		case "bun":
 			return ["bun", ["run", ...scriptArgs]];
 		case "npm":
-			return ["npm", ["run", ...scriptArgs]];
+			return [getNpmCommand(), ["run", ...scriptArgs]];
 		case "pnpm":
 			return ["corepack", ["pnpm", "run", ...scriptArgs]];
 		default:
@@ -163,14 +164,8 @@ export function refreshCurrentMigrationSnapshot(projectDir, runtime) {
 	});
 }
 
-/**
- * Release a second schema version of a single-block project and run the
- * migration commands against it, as a maintainer would: add an attribute,
- * sync, snapshot the new version, scaffold the edge from the first version,
- * then doctor, verify and fuzz. The caller builds and checks the project
- * afterwards, which type-checks and lints the generated migration code.
- */
-export function runMigrationReleaseScenario(projectDir, runtime, packageManager) {
+/** Make the same v2 edit in the workspace and published CLI smoke tests. */
+export function addMigrationReleaseAttribute(projectDir) {
 	const typesPath = path.join(projectDir, "src", "types.ts");
 	if (!fs.existsSync(typesPath)) {
 		throw new Error(
@@ -193,13 +188,16 @@ export function runMigrationReleaseScenario(projectDir, runtime, packageManager)
 		),
 		"utf8",
 	);
+}
 
+/** Use the local CLI until the version pinned by the scripts is on npm. */
+export function runMigrationReleaseScenario(projectDir, runtime, packageManager) {
+	addMigrationReleaseAttribute(projectDir);
 	const [syncCommand, syncArgs] = getRunScriptCommand(packageManager, "sync");
 	run(syncCommand, syncArgs, { cwd: projectDir });
 
 	for (const args of [
-		["migrate", "snapshot", "--migration-version", "v2"],
-		["migrate", "scaffold", "--from-migration-version", "v1"],
+		["migrate", "release", "--migration-version", "v2"],
 		["migrate", "doctor", "--all"],
 		["migrate", "verify", "--all"],
 		["migrate", "fuzz", "--all"],

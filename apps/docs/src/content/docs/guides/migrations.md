@@ -394,10 +394,12 @@ attributes of a migrated block with what `migrate` returns. The generated
 `migrate` therefore keeps the attributes that block supports add, such as
 `lock`, `metadata` or `style`, as the block stored them.
 
-The repository's end-to-end tests open blocks saved by a legacy version in the
-block editor and check these paths: invalid markup, valid markup migrated
-through `isEligible`, a current block that must stay as it is, and a compound
-block whose rule migrates its inner blocks.
+Opening a post can migrate a block in memory without changing the stored post.
+To check persistence, edit the body, save the draft and reopen it. The
+repository's editor tests do this for a static block with wide alignment, a
+dynamic block saved as a single comment and a compound block with two items.
+They also check the dynamic block's PHP output, a valid block migrated through
+`isEligible` and a current block that must stay as it is.
 
 The generated `verify.ts` and `fuzz.ts` run in Node. They import the rules,
 fixtures and validators, but not `deprecated.ts`, which loads the legacy save

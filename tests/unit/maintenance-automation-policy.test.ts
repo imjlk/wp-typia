@@ -11,6 +11,41 @@ import { DEFAULT_SCAFFOLD_WORDPRESS_TARGET_VERSION } from '../../packages/wp-typ
 
 let tempDirs: string[] = [];
 
+test('PR and scheduled E2E build and require migration blocks before testing', () => {
+  for (const [workflow, job] of [
+    ['ci', 'e2e'],
+    ['test-matrix', 'test-matrix'],
+  ]) {
+    const source = fs.readFileSync(
+      path.resolve(import.meta.dir, `../../.github/workflows/${workflow}.yml`),
+      'utf8',
+    );
+    type Step = { env?: Record<string, string>; run?: string };
+    const { jobs } = Bun.YAML.parse(source) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    const { steps } = jobs[job];
+    const fixture = steps.findIndex(
+      (step) => step.run === 'node scripts/build-migration-e2e-fixture.mjs',
+    );
+    const startup = steps.findIndex((step) =>
+      step.run?.includes('bash scripts/start-wp-env-for-ci.sh'),
+    );
+    const e2e = steps.findIndex(
+      (step) => step.run === 'bun run examples:test:e2e:ci',
+    );
+    expect(fixture).toBeGreaterThanOrEqual(0);
+    expect(startup).toBeGreaterThan(fixture);
+    expect(e2e).toBeGreaterThan(startup);
+    expect(steps[e2e].env?.WP_TYPIA_REQUIRE_MIGRATION_FIXTURE).toBe('1');
+    if (workflow === 'ci') {
+      expect(jobs['ci-complete'].steps.some((step) =>
+        step.run?.includes('require_success "E2E Tests" "$E2E_RESULT"'),
+      )).toBe(true);
+    }
+  }
+});
+
 test('scheduled WordPress E2E and shared unit tests use the same build independently', () => {
   const source = fs.readFileSync(
     path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'), 'utf8',

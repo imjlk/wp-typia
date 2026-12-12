@@ -2,7 +2,7 @@
 /**
  * Build the WordPress plugins that `tests/e2e/migration-deprecations.spec.ts`
  * opens in the block editor. Each is scaffolded with the local CLI and
- * released twice with `wp-typia migrate release`, so the e2e test runs the
+ * upgraded from v1 to v2 with `wp-typia migrate release`, so the e2e test runs the
  * generated `deprecated.ts` in a real editor.
  *
  * `migration-fixture` is a basic block. v2 renames `isVisible` to `show` and
@@ -14,6 +14,9 @@
  *   and WordPress tries the deprecations.
  * - `schemaVersion` does not change the markup, so a v1 block that stores it is
  *   valid in v2 and only migrates through `isEligible`.
+ *
+ * `migration-dynamic` uses a PHP render file and saves only a block comment.
+ * Its v1 and v2 save functions both return null.
  *
  * `migration-compound` is a compound block whose parent saves its items as
  * inner blocks. v2 renames `showDividers` to `dividers`, and the parent's rule
@@ -28,11 +31,11 @@ import path from 'node:path';
 
 import {
   getInstallCommand,
-  getRunCommand,
   refreshCurrentMigrationSnapshot,
   repoRoot,
   rewriteWorkspaceDependencies,
   run,
+  runGeneratedProjectBuild,
   runScaffoldRefreshScripts,
 } from './lib/generated-project-smoke-core.mjs';
 
@@ -57,14 +60,54 @@ export function migrateInnerBlocks(
 }
 `;
 
+function updateBlockMetadata(projectDir, update) {
+  const file = path.join(projectDir, 'src', 'block.json');
+  const metadata = JSON.parse(fs.readFileSync(file, 'utf8'));
+  update(metadata);
+  fs.writeFileSync(file, JSON.stringify(metadata, null, '\t'));
+}
+
 const FIXTURES = [
   {
+    prepareV1(projectDir) {
+      // The basic block declares alignment in index.tsx. Include it in the
+      // snapshot so WordPress can validate a saved v1 alignwide wrapper.
+      updateBlockMetadata(projectDir, (metadata) => {
+        metadata.supports.align = ['wide', 'full'];
+      });
+    },
+    expectedReview: 'schemaRevision: rename candidate from schemaVersion',
     renames: [
       ['isVisible', 'show'],
       ['schemaVersion', 'schemaRevision'],
     ],
     ruleKey: 'migration-fixture',
     slug: 'migration-fixture',
+    template: 'basic',
+  },
+  {
+    prepareV1(projectDir) {
+      updateBlockMetadata(projectDir, (metadata) => {
+        metadata.render = 'file:./render.php';
+      });
+      fs.writeFileSync(
+        path.join(projectDir, 'src', 'save.tsx'),
+        'export default function Save() {\n  return null;\n}\n',
+      );
+      fs.writeFileSync(
+        path.join(projectDir, 'src', 'render.php'),
+        `<?php
+defined( 'ABSPATH' ) || exit;
+?>
+<p <?php echo get_block_wrapper_attributes(); ?>>
+  <?php echo esc_html( ( $attributes['show'] ? 'Visible: ' : 'Hidden: ' ) . $attributes['content'] ); ?>
+</p>
+`,
+      );
+    },
+    renames: [['isVisible', 'show']],
+    ruleKey: 'migration-dynamic',
+    slug: 'migration-dynamic',
     template: 'basic',
   },
   {
@@ -96,7 +139,15 @@ function listSourceFiles(directory) {
   });
 }
 
-function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
+function buildFixture({
+  expectedReview,
+  prepareV1,
+  renames,
+  reviewRule,
+  ruleKey,
+  slug,
+  template,
+}) {
   const projectDir = path.join(fixtureRoot, slug);
   const runCli = (args) =>
     run(runtime, [entryPath, ...args], { cwd: projectDir });
@@ -124,6 +175,7 @@ function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
     packageManager,
   ]);
 
+  prepareV1?.(projectDir);
   rewriteWorkspaceDependencies(projectDir, packageManager);
   const [installCommand, installArgs] = getInstallCommand(packageManager);
   run(installCommand, installArgs, { cwd: projectDir });
@@ -148,11 +200,32 @@ function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
   }
   run('npm', ['run', 'sync'], { cwd: projectDir });
 
-  let released = true;
-  try {
-    runCli(['migrate', 'release', '--migration-version', 'v2']);
-  } catch {
-    released = false;
+  const release = [
+    'migrate',
+    'release',
+    '--migration-version',
+    'v2',
+    '--format',
+    'text',
+  ];
+  if (expectedReview) {
+    try {
+      run(runtime, [entryPath, ...release], { cwd: projectDir, stdio: 'pipe' });
+      throw new Error(
+        `Expected migrate release to stop for ${expectedReview}.`,
+      );
+    } catch (error) {
+      const output = `${error.stdout}\n${error.stderr}`;
+      if (
+        error.status !== 1 ||
+        !output.includes(expectedReview) ||
+        !output.includes('Migration release v2 needs review.')
+      ) {
+        throw error;
+      }
+    }
+  } else {
+    runCli(release);
   }
   if (!fs.existsSync(rulePath)) {
     throw new Error(`migrate release did not write ${rulePath}.`);
@@ -178,7 +251,7 @@ function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
     );
   ruleSource = reviewRule ? reviewRule(ruleSource) : ruleSource;
   fs.writeFileSync(rulePath, ruleSource);
-  if (!released || reviewRule) {
+  if (expectedReview || reviewRule) {
     runCli(['migrate', 'scaffold', '--all']);
   }
 
@@ -192,8 +265,7 @@ function buildFixture({ renames, reviewRule, ruleKey, slug, template }) {
   runCli(['migrate', 'doctor', '--all']);
   runCli(['migrate', 'verify', '--all']);
 
-  const [buildCommand, buildArgs] = getRunCommand(packageManager);
-  run(buildCommand, buildArgs, { cwd: projectDir });
+  runGeneratedProjectBuild(projectDir, packageManager);
   console.log(`Built the migration e2e fixture in ${projectDir}`);
   return projectDir;
 }
