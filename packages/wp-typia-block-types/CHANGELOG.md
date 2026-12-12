@@ -1,5 +1,11 @@
 # @wp-typia/block-types
 
+## 0.5.5 — 2026-12-12
+
+### Patch changes
+
+- [b9935e11](https://github.com/imjlk/wp-typia/commit/b9935e111f1ea8cbec862bbbcf2b7fe9e527e61f) Accept `@wordpress/blocks` 16 and 17 as the optional peer. Projects from `@wordpress/create-block` 5.3 install the latest `@wordpress/blocks`, and npm refused to install `@wp-typia/block-types` next to it. The registration facade compiles against `@wordpress/blocks` 16.0 and 17.3. — Thanks @imjlk!
+
 ## 0.5.4 — 2026-11-28
 
 ### Patch changes
