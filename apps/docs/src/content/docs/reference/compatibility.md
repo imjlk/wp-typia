@@ -23,6 +23,25 @@ you support the Gutenberg plugin or an earlier core version. In an official
 workspace, `wp-typia doctor --wp-version-check` compares feature requirements
 with the plugin headers. It cannot check the behavior of a running editor.
 
+## Migration test results
+
+Open a [main branch run](https://github.com/imjlk/wp-typia/actions/workflows/ci.yml?query=branch%3Amain)
+and select **E2E Tests → Run example E2E tests**. Search the log for
+`migration-deprecations.spec.ts`. For example, [this editor run](https://github.com/imjlk/wp-typia/actions/runs/48999100676/job/150716255164)
+tested v1 and v2 drafts in the v3 editor, a number changing to a string
+without new markup, and a parent updating two child blocks.
+
+The [editor tests](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
+load saved posts in WordPress, edit the post, save and check the parsed result
+after reopening. A missing fixture fails the CI job. The documentation build
+uses the same plugin bundles to publish the [Playground examples](../guides/playground.md).
+
+For an npm release, select **Verify published migration** in the
+[publish workflow](https://github.com/imjlk/wp-typia/actions/workflows/publish.yml).
+That job installs the public CLI and exercises two renames, two additions, a
+removed field and a numeric field changing to a string. It checks a bad
+conversion fails before verifying the reviewed rule, fuzzing and building.
+
 ## Local tools
 
 | Tool                 | Baseline                                                          | Use                                                                                                                       |

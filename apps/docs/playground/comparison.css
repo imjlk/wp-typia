@@ -30,7 +30,8 @@
 
 /* A v1 draft saved with isVisible=false must still be editable. Keep the
    front-end hidden style intact, including in the post preview. */
-.editor-styles-wrapper .wp-block-wp-typia-e2e-migration-fixture.is-hidden {
+.editor-styles-wrapper .wp-block-wp-typia-e2e-migration-fixture.is-hidden,
+.editor-styles-wrapper .wp-block-wp-typia-e2e-migration-dynamic.is-hidden {
   display: block;
   border: 1px dashed #667785;
   background: #fafbfc;

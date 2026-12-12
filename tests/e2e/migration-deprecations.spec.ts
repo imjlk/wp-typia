@@ -300,6 +300,55 @@ test.describe('generated block deprecations', () => {
     expect(block.serialized).not.toContain('schemaVersion');
   });
 
+  test('the type Playground preserves the string and the original width', async () => {
+    const source = fs.readFileSync('apps/docs/playground/type.html', 'utf8');
+    const block = await openSavedContent(wpPage, source, TYPE_NAME);
+    expect(block.isValid).toBe(true);
+    expect(block.attributes).toMatchObject({
+      align: 'wide',
+      lock: { move: true },
+      schemaVersion: '7',
+    });
+    const { saved, block: reopened } = await saveAndReopen(wpPage, TYPE_NAME);
+    expect(saved).toContain('"schemaVersion":"7"');
+    expect(reopened.attributes).toMatchObject({
+      align: 'wide',
+      schemaVersion: '7',
+    });
+  });
+
+  test('both Playground comments migrate to v3 on the same page', async () => {
+    const source = fs.readFileSync('apps/docs/playground/dynamic.html', 'utf8');
+    const first = await openSavedContent(wpPage, source, DYNAMIC_NAME);
+    expect(first.isValid).toBe(true);
+    const { saved } = await saveAndReopen(wpPage, DYNAMIC_NAME);
+    expect(saved.match(/"visible":false/gu)).toHaveLength(2);
+    expect(saved).not.toContain('"isVisible":');
+    expect(saved).not.toContain('"show":');
+    const preview = await wpPage.previewPost();
+    await expect(
+      preview.locator('.wp-block-wp-typia-e2e-migration-dynamic'),
+    ).toHaveText([
+      'Hidden: First notice, saved in v1',
+      'Hidden: Second notice, saved in v2',
+    ]);
+    await preview.close();
+  });
+
+  test('the Playground parent updates its children exactly once', async () => {
+    const source = fs.readFileSync('apps/docs/playground/compound.html', 'utf8');
+    const first = await openSavedContent(wpPage, source, COMPOUND_NAME);
+    const { block } = await saveAndReopen(wpPage, COMPOUND_NAME);
+    for (const parent of [first, block]) {
+      expect(parent.isValid).toBe(true);
+      expect(parent.attributes.dividers).toBe(false);
+      expect(parent.innerBlocks.map((item) => item.attributes.title)).toEqual([
+        'Plain: First',
+        'Plain: Second',
+      ]);
+    }
+  });
+
   test('a block saved by the current version stays as it is', async () => {
     const content = await renderSavedBlock(
       wpPage,
