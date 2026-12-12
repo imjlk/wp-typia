@@ -6,6 +6,8 @@ Edit the notice in the block editor and turn off **Show on site**. Keep a draft 
 
 Use Node.js 24 and npm. If installation was skipped, run `npm install` and `npm run build` before editing the block. The first build captures v1. Commit the lockfile, sources and migration history.
 
+If a later build reports a missing snapshot, restore it from version control. If the very first build was interrupted, start over in a fresh folder using the same template version and compare your files before moving any edits.
+
 ## Rename a saved attribute
 
 1. Rename `isVisible` to `show` in `src/types.ts`, `src/edit.tsx` and `src/save.tsx`. Keep the v1 snapshot intact.

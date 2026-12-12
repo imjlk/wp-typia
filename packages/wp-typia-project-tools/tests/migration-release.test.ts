@@ -325,6 +325,26 @@ describe('wp-typia migrate release', () => {
     expect(fs.existsSync(config)).toBe(false);
   });
 
+  test('retrying init refuses incomplete history without recapturing it', () => {
+    const dir = path.join(tempRoot, 'partial-init');
+    createCurrentProjectFiles(dir);
+    const { renderLine } = captureLines();
+    initProjectMigrations(dir, 'v1', { renderLine });
+    const root = path.join(dir, 'src/migrations/versions/v1');
+    const metadata = path.join(root, 'block.json');
+    const manifest = path.join(root, 'typia.manifest.json');
+    const original = fs.readFileSync(metadata, 'utf8');
+    setCurrentAttribute(dir, 'subtitle', 'string', 'newer source');
+    fs.unlinkSync(manifest);
+    const retry = () => initProjectMigrations(dir, 'v1', { renderLine });
+    expect(retry).toThrow(/Restore .*typia\.manifest\.json/);
+    expect(fs.existsSync(manifest)).toBe(false);
+    expect(fs.readFileSync(metadata, 'utf8')).toBe(original);
+    fs.rmSync(root, { recursive: true });
+    expect(retry).toThrow(/Restore .*block\.json/);
+    expect(fs.existsSync(root)).toBe(false);
+  });
+
   test('a failed initial sync can be retried without a partially initialized project', () => {
     const dir = path.join(tempRoot, 'retry-init');
     createCurrentProjectFiles(dir);
