@@ -67,9 +67,10 @@ the WordPress copy step. For an existing project, generate a matching
 scaffold in a separate folder. Compare `ignoreMigrationSnapshots` and its
 call site in `webpack.config.js`. On a workspace, also compare
 `src/collection.ts` if a one-word namespace causes a `dot-notation` error.
-For an existing `plugin-qa` workspace, compare the final output line in
-`scripts/integration-smoke/local-smoke.mjs`. Use `process.stdout.write`
-for the success message to satisfy the generated `no-console` rule.
+In a generated `plugin-qa` project, `npm run smoke:local-smoke` runs
+`<workspace>/scripts/integration-smoke/local-smoke.mjs`. Compare the
+last line and use `process.stdout.write` for the success message to
+satisfy the generated `no-console` rule.
 Keep your custom entries and restore the original configuration from version
 control if they stop building.
 
