@@ -53,6 +53,10 @@ and the `align` value in the saved block comment. If a post was already
 resaved with only a CSS class, review its earlier revisions and restore the
 intended width in the editor.
 
+The [0.30.0 recovery walkthrough](./recover-block-width.md) includes
+the CLI version change, a metadata diff, a saved v1 block to paste into
+a draft and instructions for projects that have only v1.
+
 ## Does this work for a dynamic block?
 
 A block whose `save` returns `null` can use the same stored-key check.
