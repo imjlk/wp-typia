@@ -1257,6 +1257,38 @@ test('npm template tarballs that exceed the configured size limit fail early', a
   }
 });
 
+test('npm templates honor the npm script registry and explicit overrides', async () => {
+  const upper = process.env.NPM_CONFIG_REGISTRY;
+  const lower = process.env.npm_config_registry;
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  globalThis.fetch = (async (input) => {
+    requests.push(new Request(input).url);
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const locator = parseTemplateLocator('@demo/registry-source');
+    delete process.env.NPM_CONFIG_REGISTRY;
+    process.env.npm_config_registry = 'https://npm.example.test/mirror/';
+    await expect(resolveTemplateSeed(locator, tempRoot)).rejects.toThrow(/Unknown template/);
+    process.env.NPM_CONFIG_REGISTRY = 'https://override.example.test/';
+    await expect(resolveTemplateSeed(locator, tempRoot)).rejects.toThrow(/Unknown template/);
+    delete process.env.NPM_CONFIG_REGISTRY;
+    delete process.env.npm_config_registry;
+    await expect(resolveTemplateSeed(locator, tempRoot)).rejects.toThrow(/Unknown template/);
+    expect(requests).toEqual([
+      'https://npm.example.test/mirror/%40demo%2Fregistry-source',
+      'https://override.example.test/%40demo%2Fregistry-source',
+      'https://registry.npmjs.org/%40demo%2Fregistry-source',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnvValue('NPM_CONFIG_REGISTRY', upper);
+    restoreEnvValue('npm_config_registry', lower);
+  }
+});
+
 test('npm template tarballs reuse the external template cache until integrity changes', async () => {
   const packageName = '@demo/cache-template';
   const version = '1.0.0';
