@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  addLegacyVersion,
   addOfficialWorkspaceInventory,
   cleanupMigrationTempRoot,
   createAmbiguousRenameProject,
@@ -11,14 +12,130 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  writeJson,
 } from './helpers/migration-test-harness.js';
-import { doctorProjectMigrations } from '../src/runtime/migrations.js';
+import {
+  doctorProjectMigrations,
+  scaffoldProjectMigrations,
+} from '../src/runtime/migrations.js';
 
 describe('wp-typia migrate doctor', () => {
   const tempRoot = createMigrationTempRoot('wp-typia-migration-doctor-');
 
   afterAll(() => {
     cleanupMigrationTempRoot(tempRoot);
+  });
+
+  function supportsNotes(projectDir: string) {
+    const lines: string[] = [];
+    doctorProjectMigrations(projectDir, {
+      all: true,
+      renderLine: (line) => lines.push(line),
+    });
+    return lines.filter((line) => line.startsWith('NOTE Supports'));
+  }
+
+  test('doctor finds missing widths in pre-0.30.1 basic projects without running their editor code', () => {
+    const dir = path.join(tempRoot, 'old-basic');
+    createVersionedMigrationProject(dir);
+    const entry = path.join(dir, 'src/index.tsx');
+    fs.writeFileSync(entry, `
+      throw new Error('doctor must not execute the entry');
+      const scaffoldSupports = {
+        html: false, multiple: true, align: ['wide', 'full'],
+      } satisfies BlockSupports;
+      const registration = buildScaffoldBlockRegistration(
+        parseScaffoldBlockMetadata(metadata),
+        { supports: scaffoldSupports, edit: Edit, save: Save },
+      );
+    `);
+    scaffoldProjectMigrations(dir, { fromMigrationVersion: 'v1', renderLine() {} });
+    const v1 = path.join(dir, 'src/migrations/versions/v1/block.json');
+    const before = fs.readFileSync(v1, 'utf8');
+    const notes = supportsNotes(dir);
+    expect(notes.join('\n')).toContain('src/index.tsx');
+    expect(notes.join('\n')).toContain('supports.align');
+    expect(notes.join('\n')).toContain('src/migrations/versions/v1/block.json');
+    expect(notes.join('\n')).toContain('src/migrations/versions/v3/block.json');
+    expect(fs.readFileSync(v1, 'utf8')).toBe(before);
+
+    for (const file of [
+      'block.json',
+      'src/migrations/versions/v1/block.json',
+      'src/migrations/versions/v3/block.json',
+    ]) {
+      const target = path.join(dir, file);
+      writeJson(target, {
+        ...JSON.parse(fs.readFileSync(target, 'utf8')),
+        supports: { html: false, align: ['wide', 'full'] },
+      });
+    }
+    scaffoldProjectMigrations(dir, { fromMigrationVersion: 'v1', renderLine() {} });
+    expect(supportsNotes(dir)).toEqual([]);
+  });
+
+  test('doctor scopes metadata differences to the affected block and skips a later child', () => {
+    const dir = path.join(tempRoot, 'supports-multi');
+    createMultiBlockMigrationProject(dir, { includeLegacyChild: false });
+    for (const key of ['multi-parent', 'multi-parent-item']) {
+      for (const base of ['src/blocks', 'src/migrations/versions/v3']) {
+        const target = path.join(dir, base, key, 'block.json');
+        writeJson(target, {
+          ...JSON.parse(fs.readFileSync(target, 'utf8')),
+          supports: { align: ['wide'], anchor: true },
+        });
+      }
+    }
+    scaffoldProjectMigrations(dir, { fromMigrationVersion: 'v1', renderLine() {} });
+    const notes = supportsNotes(dir);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('create-block/multi-parent @ v1');
+    expect(notes[0]).toContain('supports.align');
+    expect(notes[0]).toContain('supports.anchor');
+    expect(notes[0]).toContain('src/migrations/versions/v1/multi-parent/block.json');
+    expect(notes[0]).toContain('original registration');
+  });
+
+  test('doctor ignores unreferenced, commented and dynamic registration settings', () => {
+    const dir = path.join(tempRoot, 'unrelated-supports');
+    createVersionedMigrationProject(dir);
+    fs.writeFileSync(path.join(dir, 'src/index.tsx'), `
+      const scaffoldSupports = { align: ['wide', 'full'] } satisfies BlockSupports;
+      // buildScaffoldBlockRegistration(metadata, { supports: scaffoldSupports });
+      const registration = buildScaffoldBlockRegistration(metadata, {
+        supports: { align: getWidths() }
+      });
+    `);
+    scaffoldProjectMigrations(dir, { fromMigrationVersion: 'v1', renderLine() {} });
+    expect(supportsNotes(dir)).toEqual([]);
+  });
+
+  test('doctor limits support notes to the selected history and still fails on broken metadata', () => {
+    const dir = path.join(tempRoot, 'selected-supports');
+    createVersionedMigrationProject(dir);
+    addLegacyVersion(dir, 'v2');
+    const v1 = path.join(dir, 'src/migrations/versions/v1/block.json');
+    writeJson(v1, {
+      ...JSON.parse(fs.readFileSync(v1, 'utf8')),
+      supports: { anchor: true },
+    });
+    for (const version of ['v1', 'v2']) {
+      scaffoldProjectMigrations(dir, {
+        fromMigrationVersion: version,
+        renderLine() {},
+      });
+    }
+    const lines: string[] = [];
+    const renderLine = (line: string) => lines.push(line);
+    doctorProjectMigrations(dir, { fromMigrationVersion: 'v2', renderLine });
+    expect(lines.join('\n')).not.toContain('NOTE Supports');
+    expect(supportsNotes(dir).join('\n')).toContain('supports.anchor');
+    fs.writeFileSync(v1, '{');
+    expect(() => doctorProjectMigrations(dir, { all: true, renderLine })).toThrow(
+      'Migration doctor failed.',
+    );
+    expect(lines.join('\n')).toContain('FAIL Snapshot metadata');
+    expect(fs.readFileSync(v1, 'utf8')).toBe('{');
   });
 
 test('doctor tolerates block targets that appear only in later versions', () => {

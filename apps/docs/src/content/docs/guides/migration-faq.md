@@ -31,6 +31,12 @@ could enable wide and full alignment while `src/block.json` omitted
 can keep the `alignwide` CSS class but drop `"align":"wide"` from the block
 comment when the editor saves the post.
 
+`wp-typia migrate doctor --all` reports `NOTE Supports` when a snapshot's
+settings differ from the current block metadata. It also checks literal
+alignment overrides in the older scaffold's `index.tsx` without running
+editor code. A note can reflect an intentional change between releases.
+The check leaves snapshots untouched and cannot infer dynamic settings.
+
 Before resaving affected posts, check the original registration for each
 version on a clean branch. If it enabled `align: ['wide', 'full']`, add
 `"align": ["wide", "full"]` inside `supports` in the matching

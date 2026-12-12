@@ -45,6 +45,7 @@ import {
   formatMigrationRiskSummary,
 } from './migration-risk.js';
 import { collectLegacyOnlyAttributeNames } from './migration-render-generated.js';
+import { inspectBlockSupports } from './migration-supports.js';
 import {
   legacyManifestImports,
   missingAssertionCases,
@@ -278,6 +279,12 @@ export function doctorProjectMigrations(
     );
   }
 
+  const compareSupports = new Map(
+    state.blocks.map((block) => [
+      block.key,
+      inspectBlockSupports(projectDir, block, renderLine),
+    ]),
+  );
   for (const version of snapshotVersions) {
     for (const block of state.blocks) {
       const snapshotRoot = getSnapshotRoot(projectDir, block, version);
@@ -320,6 +327,22 @@ export function doctorProjectMigrations(
             ? path.relative(projectDir, targetPath)
             : `Missing ${path.relative(projectDir, targetPath)}`,
         );
+      }
+      if (fs.existsSync(blockJsonPath)) {
+        try {
+          const metadata = readJson<Record<string, unknown>>(blockJsonPath);
+          compareSupports.get(block.key)?.(
+            version,
+            blockJsonPath,
+            metadata.supports,
+          );
+        } catch (error) {
+          recordCheck(
+            'fail',
+            `Snapshot metadata ${block.blockName} @ ${version}`,
+            error instanceof Error ? error.message : String(error),
+          );
+        }
       }
     }
   }
