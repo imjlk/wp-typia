@@ -36,6 +36,25 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Skip unchanged migration releases in CLI 0.31.0
+
+Earlier CLIs could create a v3 snapshot and request another review of the
+v1 rules even when v2 and v3 were identical. With `wp-typia` 0.31.0 and
+`@wp-typia/project-tools` 0.32.0, `migrate release` exits unsuccessfully
+when the saved block definitions are unchanged. It checks after `sync-types`
+and before advancing the migration label or writing rules and fixtures.
+
+Keep the current label for plugin-only releases. When updating a rule,
+run `npm run migration:scaffold -- --all` followed by
+`npm run migration:doctor` and `npm run migration:verify`. Update CI scripts
+that run a migration release for every plugin version. For a deliberate
+duplicate snapshot, use [the individual snapshot and scaffold commands](apps/docs/src/content/docs/guides/migrations.md#new-schema-version).
+
+If an earlier CLI already created an unwanted version, back up your work.
+For an unpublished label, recover the last reviewed migration directory and
+registry from version control and reapply any custom rules or fixtures.
+Keep the history of any label that has shipped.
+
 ### Update a 0.30.0 project to ttsc 0.40
 
 The old `^15.5.0` range now includes typia 15.6, which requires ttsc
