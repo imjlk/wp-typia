@@ -6129,7 +6129,7 @@ test('sync-rest package check flags stale packaged schemas after REST resources 
   runCli('npm', ['run', 'sync-rest:package'], { cwd: targetDir });
   expect(fs.existsSync(staleSchemaPath)).toBe(false);
   runCli('npm', ['run', 'sync-rest:package:check'], { cwd: targetDir });
-}, 30_000);
+}, 60_000); // Four npm commands each start a TypeScript runner.
 
 test('canonical CLI can add a generated REST resource with custom route and controller hooks', async () => {
   const targetDir = path.join(
