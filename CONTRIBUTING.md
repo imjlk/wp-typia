@@ -209,7 +209,7 @@ bun run release
 - `DRY_RUN=1 bun run publish:oidc` is the safest local way to preview the OIDC publish script behavior without pushing packages
 - `bun run publish:validate` checks that every publishable workspace package under `packages/` is covered by `scripts/publish-oidc.sh` and already has an initial npm seed publish
 
-GitHub release automation is split into two workflows:
+GitHub Actions prepares, publishes and verifies a release in these steps.
 
 1. Merge feature PRs into `main` with **Squash and merge**
 2. `.github/workflows/release-pr.yml` updates the `release/sampo` PR from `main`
@@ -229,8 +229,14 @@ The job skips uploads for existing versions and checks their tarballs again.
 
 ### Check a published migration
 
-Once the CLI and its dependencies are available on npm, run this from the
-release checkout with the exact published CLI version, for example
+After the publish job succeeds, **Verify published migration** runs on a
+fresh runner with read-only repository access. It reads the CLI version from
+the same release checkout and uses public npm. A smoke failure leaves
+the uploaded packages in place. Inspect the failed command, then rerun
+only the smoke job if the failure was transient. If the package needs a
+fix, publish a patch version.
+
+To reproduce the check locally, use the exact CLI version from that release.
 
 ```bash
 node scripts/smoke-published-migration.mjs 0.30.0
