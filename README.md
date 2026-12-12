@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/imjlk/wp-typia/actions/workflows/ci.yml/badge.svg)](https://github.com/imjlk/wp-typia/actions/workflows/ci.yml)
 [![WordPress test matrix](https://github.com/imjlk/wp-typia/actions/workflows/test-matrix.yml/badge.svg)](https://github.com/imjlk/wp-typia/actions/workflows/test-matrix.yml)
+[![wp-env migration E2E results](https://img.shields.io/badge/wp--env-migration%20E2E-3858e9)](https://imjlk.github.io/wp-typia/reference/compatibility/#migration-test-results)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](#license)
 [![npm version](https://badge.fury.io/js/wp-typia.svg)](https://www.npmjs.com/package/wp-typia)
 [![codecov](https://codecov.io/gh/imjlk/wp-typia/branch/main/graph/badge.svg)](https://codecov.io/gh/imjlk/wp-typia)
@@ -13,6 +14,7 @@ One TypeScript type defines your block's attributes — and wp-typia generates
 the deprecations, migration rules, and tests when they change.
 
 [Try the migration in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) ·
+[All five live examples](https://imjlk.github.io/wp-typia/guides/playground/) ·
 [Start a new block](#quick-start) ·
 [Use an existing create-block project](https://imjlk.github.io/wp-typia/guides/create-block/) ·
 [Compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/) ·

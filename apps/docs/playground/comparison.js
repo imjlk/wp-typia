@@ -13,7 +13,9 @@
         'code',
         null,
         Object.entries(values)
-          .map(([key, value]) => `${key}: ${value ?? 'missing'}`)
+          .map(
+            ([key, value]) => `${key}: ${JSON.stringify(value) ?? 'missing'}`,
+          )
           .join('\n'),
       ),
     );
@@ -23,25 +25,55 @@
     apiVersion: 3,
     title: 'Migration comparison',
     category: 'widgets',
-    attributes: { before: { type: 'array', default: [] } },
+    attributes: {
+      before: { type: 'array', default: [] },
+      kind: { type: 'string', default: 'rename' },
+    },
     supports: { html: false, inserter: false },
     edit({ attributes }) {
       const props = blockEditor.useBlockProps();
-      const current = data.useSelect(
-        (select) =>
-          select('core/block-editor')
-            .getBlocks()
-            .find((block) => block.name === 'wp-typia-e2e/migration-fixture'),
+      const all = data.useSelect(
+        (select) => select('core/block-editor').getBlocks(),
         [],
       );
-      if (!current?.isValid) {
+      const { kind, before } = attributes;
+      const slug = kind === 'rename' ? 'fixture' : kind;
+      const matches = all.filter(
+        (block) => block.name === 'wp-typia-e2e/migration-' + slug,
+      );
+      const [current, second] = matches;
+      if (!current?.isValid || (kind === 'dynamic' && !second?.isValid)) {
         return el(
           'p',
           props,
           'Restore the example block to compare its attributes.',
         );
       }
-      const [isVisible, schemaVersion] = attributes.before;
+      if (kind === 'type') {
+        return el(
+          'div',
+          props,
+          panel('Saved in v1', { schemaVersion: before[0] }),
+          panel('Live in v2', {
+            schemaVersion: current.attributes.schemaVersion,
+          }),
+        );
+      }
+      if (kind === 'dynamic') {
+        return el(
+          'div',
+          props,
+          panel('Original comments', {
+            'v1 · isVisible': before[0],
+            'v2 · show': before[1],
+          }),
+          panel('Live in v3', {
+            'First · visible': current.attributes.visible,
+            'Second · visible': second.attributes.visible,
+          }),
+        );
+      }
+      const [isVisible, schemaVersion] = before;
       const { show, schemaRevision } = current.attributes;
       return el(
         'div',

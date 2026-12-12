@@ -640,14 +640,19 @@ jobs:
         env:
           WP_TYPIA_REQUIRE_MIGRATION_FIXTURE: '1'
 
-      - name: Package the tested migration plugin for Playground
-        run: node scripts/build-migration-playground.mjs
+      - name: Package the tested blocks for Playground
+        run: node scripts/build-migration-playground.mjs --all
 
-      - name: Upload the Playground Blueprint
+      - name: Upload the Playground Blueprints
         uses: actions/upload-artifact@v7
         with:
           name: migration-playground
-          path: .e2e/playground/migration.json
+          path: |
+            .e2e/playground/migration.json
+            .e2e/playground/type.json
+            .e2e/playground/dynamic.json
+            .e2e/playground/compound.json
+            .e2e/playground/persistence.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -764,7 +769,7 @@ jobs:
       - name: Build documentation site
         run: bun run docs:build:site
 
-      - name: Include this commit's Playground Blueprint
+      - name: Include this commit's Playground Blueprints
         uses: actions/download-artifact@v8
         with:
           name: migration-playground

@@ -7,6 +7,9 @@ import typedocPublicConfig from '../../typedoc.public.json' with { type: 'json' 
 import { docsLinks } from './markdown-links.mjs';
 
 const base = '/wp-typia';
+const preview = `https://imjlk.github.io${base}/social-preview.png`;
+const previewAlt =
+  'wp-typia keeps a saved false value when isVisible is renamed to show.';
 
 const {
   $schema: _schema,
@@ -61,7 +64,21 @@ export default defineConfig({
     starlight({
       title: 'wp-typia',
       description:
-        'Type-first WordPress block tooling, runtime contracts, and migration-safe scaffolds.',
+        'Generate WordPress block deprecations and migration tests from TypeScript.',
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: preview } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+        {
+          tag: 'meta',
+          attrs: { property: 'og:image:alt', content: previewAlt },
+        },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: preview } },
+        {
+          tag: 'meta',
+          attrs: { name: 'twitter:image:alt', content: previewAlt },
+        },
+      ],
       disable404Route: true,
       editLink: {
         baseUrl: 'https://github.com/imjlk/wp-typia/edit/main/apps/docs/',
@@ -122,6 +139,7 @@ export default defineConfig({
             { label: 'Architecture Guide', link: '/guides/architecture/' },
             { label: 'Interactivity Guide', link: '/guides/interactivity/' },
             { label: 'Migration Guide', link: '/guides/migrations/' },
+            { label: 'Playground Examples', link: '/guides/playground/' },
             { label: 'Migration FAQ', link: '/guides/migration-faq/' },
             {
               label: 'Recover Block Width',

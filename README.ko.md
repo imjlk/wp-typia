@@ -2,7 +2,7 @@
 
 TypeScript 타입 하나로 블록 속성을 정의하고, 버전이 바뀔 때 deprecated·마이그레이션 규칙·테스트까지 자동 생성하는 WordPress 블록 개발 도구입니다.
 
-[WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
+[WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [실행 예제 5개](https://imjlk.github.io/wp-typia/guides/playground/) · [wp-env 테스트 결과](https://imjlk.github.io/wp-typia/reference/compatibility/#migration-test-results) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
 
 ## 저장된 글에서 속성 이름 바꾸기
 
