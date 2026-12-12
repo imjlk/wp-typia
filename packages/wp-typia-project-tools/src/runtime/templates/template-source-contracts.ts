@@ -5,6 +5,10 @@ export type TemplateSourceFormat =
   | 'create-block-external'
   | 'create-block-subset';
 
+/** Files shared by create-block template detection and generated project checks. */
+export const CREATE_BLOCK_ENTRIES = ['index', 'edit', 'save'] as const;
+export const CREATE_BLOCK_EXTENSIONS = ['js', 'jsx', 'ts', 'tsx'] as const;
+
 /**
  * Public template variables exposed to external template seeds before wp-typia
  * normalizes them into a scaffold project.

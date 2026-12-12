@@ -464,6 +464,18 @@ output exposes stable check-level codes such as
 migration guide](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-api-versions/block-migration-for-iframe-editor-compatibility/)
 for the platform rationale.
 
+When `create --template` builds a new plugin from a create-block source,
+the generated `package.json` records `"wpTypiaTemplate": "create-block-subset"`.
+This lets `doctor` check the imported `index`, `edit` and `save` entries in
+JavaScript or TypeScript. A dynamic variant that declares `file:./render.php`
+can omit `save`. The check also follows the standard local `view.js` and
+`interactivity.js` declarations. The plugin still needs its typed sync
+scripts, dependencies and current generated metadata.
+
+Older imports lack the marker. If you generated the plugin from a create-block
+source and kept that layout, add this field at the top level of `package.json`
+and rerun `wp-typia doctor`. Keep built-in templates on their original checks.
+
 ## `templates`
 
 Inspect scaffold templates.

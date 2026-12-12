@@ -15,6 +15,9 @@ import {
 import { scaffoldProject } from '../src/runtime/index.js';
 import {
   cleanupScaffoldTempRoot,
+  createBlockJavaScriptProjectFixturePath,
+  createBlockTypeScriptExternalFixturePath,
+  createBlockTypeScriptProjectFixturePath,
   createScaffoldTempRoot,
   linkWorkspaceNodeModules,
   runGeneratedScript,
@@ -125,6 +128,86 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     ).toBe(true);
     expect(createDoctorRunSummary(checks).exitCode).toBe(1);
   });
+
+  async function scaffoldCreateBlockTemplate(
+    slug: string,
+    templateId: string,
+    variant?: string,
+  ) {
+    const projectDir = path.join(tempRoot, slug);
+    await scaffoldProject({
+      answers: {
+        author: 'Test Runner',
+        description: 'A block with its original editor and view',
+        namespace: 'doctor-demo',
+        slug,
+        title: 'Imported block',
+      },
+      noInstall: true,
+      packageManager: 'npm',
+      projectDir,
+      templateId,
+      ...(variant ? { variant } : {}),
+    });
+    return projectDir;
+  }
+
+  for (const [language, templateId, extension] of [
+    ['javascript', createBlockJavaScriptProjectFixturePath, 'js'],
+    ['typescript', createBlockTypeScriptProjectFixturePath, 'ts'],
+  ] as const) {
+    test(`checks the original ${language} entry files after seeding from create-block`, async () => {
+      const projectDir = await scaffoldCreateBlockTemplate(
+        `from-${language}`,
+        templateId,
+      );
+      const checks = await getDoctorChecks(projectDir);
+      for (const code of [
+        STANDALONE_DOCTOR_CODES.PACKAGE,
+        STANDALONE_DOCTOR_CODES.BOOTSTRAP,
+        STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+      ]) {
+        expect(getCheck(checks, code)?.status).toBe('pass');
+      }
+      expect(getCheck(checks, STANDALONE_DOCTOR_CODES.DEPENDENCIES)?.status).toBe('fail');
+      for (const name of [
+        `index.${extension}`,
+        `edit.${extension}x`,
+        `save.${extension}x`,
+        `view.${extension}`,
+        'types.ts',
+      ]) {
+        fs.unlinkSync(path.join(projectDir, 'src', name));
+      }
+      const layout = getCheck(
+        await getDoctorChecks(projectDir),
+        STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+      );
+      expect(layout?.status).toBe('fail');
+      for (const stem of ['index', 'edit', 'save', 'view', 'types']) {
+        expect(layout?.detail).toContain(path.join('src', stem));
+      }
+      expect(layout?.detail).not.toContain('interactivity-store');
+    }, 30_000);
+  }
+
+  test('checks a dynamic create-block template through its declared PHP renderer', async () => {
+    const projectDir = await scaffoldCreateBlockTemplate(
+      'external-dynamic',
+      createBlockTypeScriptExternalFixturePath,
+      'dynamic',
+    );
+    const layout = async () => getCheck(
+      await getDoctorChecks(projectDir),
+      STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+    );
+    expect((await layout())?.status).toBe('pass');
+    fs.unlinkSync(path.join(projectDir, 'src', 'render.php'));
+    const missing = await layout();
+    expect(missing?.status).toBe('fail');
+    expect(missing?.detail).toContain(path.join('src', 'render.php'));
+    expect(missing?.detail).not.toContain('save.');
+  }, 30_000);
 
   test('requires the standalone WordPress lint declaration and config contract', async () => {
     const targetDir = path.join(tempRoot, 'standalone-lint-contract');
