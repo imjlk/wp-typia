@@ -2,7 +2,7 @@
 /**
  * Build the WordPress plugins that `tests/e2e/migration-deprecations.spec.ts`
  * opens in the block editor. Each is scaffolded with the local CLI and
- * upgraded from v1 to v2 with `wp-typia migrate release`, so the e2e test runs the
+ * upgraded with `wp-typia migrate release`, so the e2e test runs the
  * generated `deprecated.ts` in a real editor.
  *
  * `migration-fixture` is a basic block. v2 renames `isVisible` to `show` and
@@ -16,7 +16,8 @@
  *   valid in v2 and only migrates through `isEligible`.
  *
  * `migration-dynamic` uses a PHP render file and saves only a block comment.
- * Its v1 and v2 save functions both return null.
+ * Its v3 schema renames `show` to `visible`. All three save functions return
+ * null, so WordPress must select the right rule using only stored attributes.
  *
  * `migration-compound` is a compound block whose parent saves its items as
  * inner blocks. v2 renames `showDividers` to `dividers`, and the parent's rule
@@ -93,12 +94,22 @@ const FIXTURES = [
 defined( 'ABSPATH' ) || exit;
 ?>
 <p <?php echo get_block_wrapper_attributes(); ?>>
-  <?php echo esc_html( ( $attributes['show'] ? 'Visible: ' : 'Hidden: ' ) . $attributes['content'] ); ?>
+  <?php echo esc_html( ( $attributes['visible'] ? 'Visible: ' : 'Hidden: ' ) . $attributes['content'] ); ?>
 </p>
 `,
       );
     },
     renames: [['isVisible', 'show']],
+    releaseV3(projectDir, runCli, rulesDir) {
+      renameAttributes(projectDir, [['show', 'visible']]);
+      runCli(['migrate', 'release', '--migration-version', 'v3']);
+      for (const [version, from] of [['v1', 'isVisible'], ['v2', 'show']]) {
+        const file = path.join(rulesDir, `${version}-to-v3.ts`);
+        if (!fs.readFileSync(file, 'utf8').includes(`visible: '${from}',`)) {
+          throw new Error(`Expected ${file} to map ${from} directly to visible.`);
+        }
+      }
+    },
     ruleKey: 'migration-dynamic',
     slug: 'migration-dynamic',
     template: 'basic',
@@ -132,9 +143,26 @@ function listSourceFiles(directory) {
   });
 }
 
+function renameAttributes(projectDir, renames) {
+  // Rename the attributes in the source the maintainer edits. `sync` then
+  // regenerates block.json, the manifest and the PHP validator.
+  for (const filePath of listSourceFiles(path.join(projectDir, 'src'))) {
+    const source = fs.readFileSync(filePath, 'utf8');
+    const renamed = renames.reduce(
+      (text, [from, to]) => text.replace(new RegExp(`\\b${from}\\b`, 'gu'), to),
+      source,
+    );
+    if (renamed !== source) {
+      fs.writeFileSync(filePath, renamed, 'utf8');
+    }
+  }
+  run('npm', ['run', 'sync'], { cwd: projectDir });
+}
+
 function buildFixture({
   expectedReview,
   prepareV1,
+  releaseV3,
   renames,
   reviewRule,
   ruleKey,
@@ -179,19 +207,7 @@ function buildFixture({
   runScaffoldRefreshScripts(projectDir, packageManager, packageJson);
   refreshCurrentMigrationSnapshot(projectDir, runtime);
 
-  // Rename the attributes in the source the maintainer edits. `sync` then
-  // regenerates block.json, the manifest and the PHP validator.
-  for (const filePath of listSourceFiles(path.join(projectDir, 'src'))) {
-    const source = fs.readFileSync(filePath, 'utf8');
-    const renamed = renames.reduce(
-      (text, [from, to]) => text.replace(new RegExp(`\\b${from}\\b`, 'gu'), to),
-      source,
-    );
-    if (renamed !== source) {
-      fs.writeFileSync(filePath, renamed, 'utf8');
-    }
-  }
-  run('npm', ['run', 'sync'], { cwd: projectDir });
+  renameAttributes(projectDir, renames);
 
   const release = [
     'migrate',
@@ -255,6 +271,7 @@ function buildFixture({
       );
     }
   }
+  releaseV3?.(projectDir, runCli, path.dirname(rulePath));
   runCli(['migrate', 'doctor', '--all']);
   runCli(['migrate', 'verify', '--all']);
 

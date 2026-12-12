@@ -1,6 +1,7 @@
 import { chromium, FullConfig } from '@playwright/test';
 import wpEnvUtils from '../scripts/wp-env-utils.cjs';
 import { requiredMigrationPlugins } from './helpers/migration-plugins';
+import { submitWordPressLogin } from './helpers/wordpress-login';
 
 const EXAMPLE_PLUGIN_SLUGS = [
   'my-typia-block',
@@ -8,17 +9,6 @@ const EXAMPLE_PLUGIN_SLUGS = [
   'compound-patterns',
 ] as const;
 const { TEST_WP_ENV_CONFIG, runWpCli } = wpEnvUtils;
-
-async function waitForAdminReady(page: import('@playwright/test').Page) {
-  await page.waitForLoadState('domcontentloaded');
-  await page.waitForFunction(() => {
-    return (
-      window.location.pathname.startsWith('/wp-admin') ||
-      Boolean(document.querySelector('#wpadminbar')) ||
-      document.body.classList.contains('wp-admin')
-    );
-  }, { timeout: 60_000 });
-}
 
 async function waitForWordPressLogin(
 	page: import('@playwright/test').Page,
@@ -124,24 +114,7 @@ async function globalSetup(config: FullConfig) {
     await page.goto(`${baseURL}/wp-login.php`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.fill('#user_login', 'admin');
-    await page.fill('#user_pass', 'password');
-    await Promise.allSettled([
-      page.waitForURL((url) => {
-        return url.pathname.startsWith('/wp-admin') || url.pathname.startsWith('/wp-login.php');
-      }, { timeout: 60_000 }),
-      page.click('#wp-submit'),
-    ]);
-
-    const loginErrors = await page.locator('#login_error').allTextContents();
-    if (loginErrors.length > 0) {
-      throw new Error(`WordPress login failed: ${loginErrors.join(' ')}`);
-    }
-
-    await page.goto(`${baseURL}/wp-admin/`, { waitUntil: 'domcontentloaded' });
-
-    // Wait for login to complete
-    await waitForAdminReady(page);
+    await submitWordPressLogin(page, 'admin', 'password');
     console.log('✅ WordPress environment ready');
 
   } catch (error) {
