@@ -290,6 +290,56 @@ describe('wp-typia migrate release', () => {
     expect(fs.existsSync(path.join(versions, 'v1/multi-parent-item'))).toBe(false);
   });
 
+  test('snapshot does not reconstruct a missing configured version from later source', () => {
+    const dir = path.join(tempRoot, 'missing-older-folder');
+    createVersionedMigrationProject(dir);
+    const v1 = path.join(dir, 'src/migrations/versions/v1');
+    fs.rmSync(v1, { recursive: true });
+    expect(() => snapshotProjectVersion(dir, 'v1')).toThrow(/Restore.*versions\/v1/);
+    expect(fs.existsSync(v1)).toBe(false);
+  });
+
+  test('an empty version folder cannot make every block look newly introduced', () => {
+    const dir = path.join(tempRoot, 'empty-older-folder');
+    createMultiBlockMigrationProject(dir, { includeLegacyChild: false });
+    const versions = path.join(dir, 'src/migrations/versions');
+    fs.rmSync(path.join(versions, 'v1/multi-parent'), { recursive: true });
+    expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1');
+    expect(fs.existsSync(path.join(versions, 'v4'))).toBe(false);
+  });
+
+  for (const [folder, file] of [
+    ['rules', 'v1-to-v3.ts'],
+    ['fixtures', 'v1-to-v3.json'],
+  ]) {
+    test(`saved ${folder} show that a deleted block existed at v1`, () => {
+      const dir = path.join(tempRoot, 'missing-older-block-' + folder);
+      createMultiBlockMigrationProject(dir);
+      const root = path.join(dir, 'src/migrations');
+      const target = path.join(root, folder, 'multi-parent-item');
+      fs.mkdirSync(target, { recursive: true });
+      fs.writeFileSync(path.join(target, file), folder === 'rules' ? 'export {};' : '[]');
+      fs.rmSync(path.join(root, 'versions/v1/multi-parent-item'), { recursive: true });
+      expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1/multi-parent-item');
+      expect(fs.existsSync(path.join(root, 'versions/v4'))).toBe(false);
+    });
+  }
+
+  test('an older rule still identifies a block after consecutive snapshots are lost', () => {
+    const dir = path.join(tempRoot, 'older-rule');
+    createMultiBlockMigrationProject(dir);
+    const root = path.join(dir, 'src/migrations');
+    snapshotProjectVersion(dir, 'v4', { renderLine() {} });
+    const target = path.join(root, 'rules/multi-parent-item');
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'v1-to-v3.ts'), 'export {};');
+    for (const version of ['v1', 'v3']) {
+      fs.rmSync(path.join(root, 'versions', version, 'multi-parent-item'), { recursive: true });
+    }
+    expect(() => snapshotProjectVersion(dir, 'v5')).toThrow('versions/v1/multi-parent-item');
+    expect(fs.existsSync(path.join(root, 'versions/v5'))).toBe(false);
+  });
+
   test('release preserves an unregistered snapshot at the requested version', () => {
     const dir = path.join(tempRoot, 'orphaned-future');
     createVersionedMigrationProject(dir);

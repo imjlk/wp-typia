@@ -61,6 +61,15 @@ export function preserveSnapshot(
       `Snapshot ${version} already exists ahead of ${config.currentMigrationVersion}. Check ${path.relative(projectDir, target)} and restore the matching config or move the folder aside before retrying.`,
     );
   }
+  if (
+    order < 0 &&
+    config.supportedMigrationVersions.includes(version) &&
+    !fs.existsSync(target)
+  ) {
+    throw new Error(
+      `Missing configured snapshot ${version}. Restore ${path.relative(projectDir, target)} from the original release instead of capturing the current source.`,
+    );
+  }
   if (order < 0 && !force && fs.existsSync(target)) {
     const state = loadMigrationProject(projectDir, { allowSyncTypes: false });
     renderLine(
@@ -82,7 +91,6 @@ export function assertSnapshotHistory(state: MigrationProjectState) {
       const root = getSnapshotRoot(projectDir, block, version);
       if (
         !fs.existsSync(root) &&
-        fs.existsSync(path.join(state.paths.snapshotDir, version)) &&
         isSnapshotOptionalForBlockVersion(state, block, version)
       ) {
         continue;

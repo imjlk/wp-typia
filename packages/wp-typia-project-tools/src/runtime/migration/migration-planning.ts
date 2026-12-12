@@ -4,6 +4,7 @@ import {
   discoverMigrationEntries,
   getAvailableSnapshotVersionsForBlock,
   getFixtureFilePath,
+  getRuleFilePath,
   getSnapshotManifestPath,
 } from './migration-project.js';
 import { compareMigrationVersionLabels } from './migration-utils.js';
@@ -96,7 +97,26 @@ export function isSnapshotOptionalForBlockVersion(
     return false;
   }
 
-  return compareMigrationVersionLabels(version, firstIntroducedVersion) < 0;
+  if (compareMigrationVersionLabels(version, firstIntroducedVersion) >= 0) {
+    return false;
+  }
+
+  // An entirely missing version is not evidence that all blocks were added later.
+  const hasAnyBlock = state.blocks.some((target) =>
+    hasSnapshotForVersion(state, target, version),
+  );
+  if (!hasAnyBlock) {
+    return false;
+  }
+  // A saved edge is evidence that this block existed, even if its folder is gone.
+  return !state.config.supportedMigrationVersions.some((other) => {
+    if (other === version) return false;
+    const [from, to] = [version, other].sort(compareMigrationVersionLabels);
+    return (
+      fs.existsSync(getRuleFilePath(state.paths, block, from, to)) ||
+      fs.existsSync(getFixtureFilePath(state.paths, block, from, to))
+    );
+  });
 }
 
 export function isLegacySingleBlockProject(

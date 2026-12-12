@@ -167,6 +167,11 @@ restore the reported file from the original release and retry. When a
 future version folder already exists, compare its contents to the config
 before you move it aside or restore the matching config.
 
+If an older version listed in the config has lost its folder, restore
+the folder from that release. In a multi-block project, keep the rules
+and fixtures too. They help the CLI distinguish a deleted snapshot from
+a block that was introduced later.
+
 With wp-typia 0.30.1 or later, targeting an existing **older** version
 prints a warning and keeps its files. If that version never shipped and
 you intentionally need to replace it, commit a backup, check out its
