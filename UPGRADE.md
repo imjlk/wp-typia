@@ -36,6 +36,20 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Keep migration history when upgrading from 0.30.0
+
+The 0.30.1 CLI and project-tools 0.31.1 preserve existing older snapshots
+by default. Older CLIs could replace them on a repeated initialization,
+an explicit snapshot or a workspace block addition. Check the version
+pinned in your project's `migration:*` scripts before relying on the guard.
+
+Run `npx wp-typia@0.30.1 migrate doctor --all` and compare any suspect files
+with the source that shipped. Restore missing history from version control
+before advancing. Repeating `migrate init` keeps the existing configuration.
+Use `snapshot --force` only for a deliberate refresh of an unpublished older
+version. The current label can still be refreshed without that flag.
+See [how to protect saved versions](apps/docs/src/content/docs/guides/migrations.md#protect-saved-versions).
+
 ### Wide and full alignment in basic blocks
 
 Basic scaffolds from `wp-typia` 0.30.0 and earlier could declare wide and

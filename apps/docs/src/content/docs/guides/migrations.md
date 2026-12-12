@@ -154,16 +154,30 @@ version you are about to replace must already exist, and the new version is
 snapshotted after you edit `src/types.ts`. If you change a version before it
 ships, snapshot it again under the same label.
 
-Snapshots warn when they would record the wrong schema:
+### Protect saved versions
 
-- `WARN` when a snapshot overwrites a version older than the current one with
-  different attributes. Posts saved by that version still hold the old
-  attributes, so restore the snapshot unless the version never shipped.
-- `NOTE` when a version is refreshed with changed attributes.
-- `NOTE` when a new version has the same attributes as the current one for
-  every block, so there is nothing to migrate.
+Start from the source that shipped. If you edited the block before
+capturing v1, use a separate checkout of the original release to create
+the v1 snapshot. Review and commit it before applying your edits.
+Running `migrate init` again keeps the existing configuration and history.
 
-Snapshotting an older version does not change the current version.
+Before advancing the version, `snapshot` and `release` check the existing
+`block.json`, `typia.manifest.json` and `save.tsx` files. If the check stops,
+restore the reported file from the original release and retry. When a
+future version folder already exists, compare its contents to the config
+before you move it aside or restore the matching config.
+
+With wp-typia 0.30.1 or later, targeting an existing **older** version
+prints a warning and keeps its files. If that version never shipped and
+you intentionally need to replace it, commit a backup, check out its
+source, then run `wp-typia migrate snapshot --migration-version v1 --force`
+with the correct label. This replaces the snapshot immediately and leaves
+the current version unchanged. Do not use it to recover a shipped snapshot.
+
+Refreshing the **current** label still writes the files. The CLI prints
+a note when its attributes change or when a new version matches the
+previous attributes across all blocks. Check changes to the save markup
+even if the attributes match.
 
 When the block schema changes:
 

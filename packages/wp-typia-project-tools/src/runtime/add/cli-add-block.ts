@@ -389,6 +389,7 @@ async function updateWorkspaceMigrationConfigIfPresent(
   });
 
   snapshotProjectVersion(projectDir, config.currentMigrationVersion, {
+    seedBlockKeys: new Set(newBlocks.map((block) => block.key)),
     skipConfigUpdate: true,
   });
 }

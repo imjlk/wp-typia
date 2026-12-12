@@ -3869,6 +3869,21 @@ test('add block updates migration config in a migration-enabled workspace templa
     ),
   ).toBe(true);
 
+  const priorSave = path.join(
+    targetDir, 'src/migrations/versions/v1/release-note/save.tsx',
+  );
+  fs.appendFileSync(priorSave, '\n// Saved when the first block shipped.\n');
+  const original = fs.readFileSync(priorSave, 'utf8');
+  runCli(
+    'node',
+    [entryPath, 'add', 'block', 'second-note', '--template', 'basic'],
+    { cwd: targetDir },
+  );
+  expect(fs.readFileSync(priorSave, 'utf8')).toBe(original);
+  expect(fs.existsSync(path.join(
+    targetDir, 'src/migrations/versions/v1/second-note/save.tsx',
+  ))).toBe(true);
+
   const doctorOutput = runCli(
     'node',
     [entryPath, 'migrate', 'doctor', '--all'],

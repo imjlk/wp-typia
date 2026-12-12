@@ -4,14 +4,17 @@ import * as path from 'node:path';
 import {
   addLegacyVersion,
   cleanupMigrationTempRoot,
+  createCurrentProjectFiles,
   createManifestAttribute,
   createMigrationTempRoot,
+  createMultiBlockMigrationProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
   writeJson,
 } from './helpers/migration-test-harness.js';
 import {
+  initProjectMigrations,
   releaseProjectVersion,
   snapshotProjectVersion,
 } from '../src/runtime/migrations.js';
@@ -157,7 +160,7 @@ describe('wp-typia migrate release', () => {
     );
   });
 
-  test('snapshot warns before it records the wrong schema', () => {
+  test('snapshot preserves older files unless explicitly refreshed and keeps the current label', () => {
     const projectDir = path.join(tempRoot, 'snapshot-warning-project');
     createVersionedMigrationProject(projectDir);
 
@@ -170,13 +173,28 @@ describe('wp-typia migrate release', () => {
     );
 
     setCurrentAttribute(projectDir, 'subtitle', 'string', '');
+    const versionDir = path.join(projectDir, 'src/migrations/versions/v1');
+    const before = fs.readdirSync(versionDir).map((file) =>
+      fs.readFileSync(path.join(versionDir, file), 'utf8'),
+    );
     const released = captureLines();
     snapshotProjectVersion(projectDir, 'v1', {
       renderLine: released.renderLine,
     });
     expect(released.lines.join('\n')).toContain(
-      'WARN Snapshot v1: overwrote the attributes of a released migration version.',
+      'WARN Snapshot v1: preserved',
     );
+    expect(released.lines.join('\n')).toContain('--force');
+    expect(fs.readdirSync(versionDir).map((file) =>
+      fs.readFileSync(path.join(versionDir, file), 'utf8'),
+    )).toEqual(before);
+    const forced = runCli('node', [
+      entryPath, 'migrate', 'snapshot', '--migration-version', 'v1', '--force',
+    ], { cwd: projectDir });
+    expect(forced).toContain('WARN Snapshot v1: overwrote');
+    expect(readJson(path.join(versionDir, 'block.json')).attributes.subtitle).toBeDefined();
+    expect(fs.readFileSync(path.join(projectDir, 'src/migrations/config.ts'), 'utf8'))
+      .toMatch(/currentMigrationVersion: ['"]v4['"]/);
 
     const refreshed = captureLines();
     snapshotProjectVersion(projectDir, 'v4', {
@@ -185,5 +203,101 @@ describe('wp-typia migrate release', () => {
     expect(refreshed.lines.join('\n')).toContain(
       'NOTE Snapshot v4: refreshed with changed attributes.',
     );
+  });
+
+  test('a repeated init leaves the history intact and never runs sync-types', () => {
+    const dir = path.join(tempRoot, 'repeat-init');
+    createVersionedMigrationProject(dir);
+    const config = path.join(dir, 'src/migrations/config.ts');
+    const before = fs.readFileSync(config, 'utf8');
+    writeJson(path.join(dir, 'package.json'), {
+      ...readJson(path.join(dir, 'package.json')),
+      scripts: { 'sync-types': 'exit 42' },
+    });
+    const { lines, renderLine } = captureLines();
+    const state = initProjectMigrations(dir, 'v1', { renderLine });
+    expect(state.config.currentMigrationVersion).toBe('v3');
+    expect(lines.join('\n')).toContain('already initialized');
+    expect(fs.readFileSync(config, 'utf8')).toBe(before);
+    fs.unlinkSync(config);
+    expect(() => initProjectMigrations(dir, 'v1')).toThrow(/Restore.*config\.ts/);
+    expect(fs.existsSync(config)).toBe(false);
+  });
+
+  test('a failed initial sync can be retried without a partially initialized project', () => {
+    const dir = path.join(tempRoot, 'retry-init');
+    createCurrentProjectFiles(dir);
+    const file = path.join(dir, 'package.json');
+    const manifest = readJson(file);
+    writeJson(file, { ...manifest, scripts: { 'sync-types': 'exit 42' } });
+    const { lines, renderLine } = captureLines();
+    expect(() => initProjectMigrations(dir, 'v1', { renderLine })).toThrow('sync-types');
+    expect(fs.existsSync(path.join(dir, 'src/migrations/config.ts'))).toBe(false);
+    writeJson(file, manifest);
+    initProjectMigrations(dir, 'v1', { renderLine });
+    expect(lines.join('\n')).toContain('original release');
+    expect(fs.existsSync(path.join(dir, 'src/migrations/versions/v1/save.tsx'))).toBe(true);
+  });
+
+  test('a broken current save cannot replace a working snapshot or leave a partial new one', () => {
+    const dir = path.join(tempRoot, 'broken-current-save');
+    createMultiBlockMigrationProject(dir);
+    const root = path.join(dir, 'src/migrations/versions');
+    const file = path.join(root, 'v3/multi-parent/save.tsx');
+    const original = fs.readFileSync(file, 'utf8');
+    fs.appendFileSync(path.join(dir, 'src/blocks/multi-parent/save.tsx'), '\n// local edit\n');
+    fs.writeFileSync(path.join(dir, 'src/blocks/multi-parent-item/save.tsx'), ' ');
+    for (const version of ['v3', 'v4']) {
+      expect(() => snapshotProjectVersion(dir, version)).toThrow('multi-parent-item/save.tsx');
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
+      expect(fs.existsSync(path.join(root, 'v4'))).toBe(false);
+    }
+  });
+
+  for (const [file, invalid] of [
+    ['v3/typia.manifest.json', null],
+    ['v3/block.json', '{'],
+    ['v3/save.tsx', '  '],
+    ['v1/typia.manifest.json', '{}'],
+  ] as const) {
+    test(`release checks ${file} before writing a new version`, () => {
+      const dir = path.join(tempRoot, 'incomplete-' + file.replace('/', '-'));
+      createVersionedMigrationProject(dir);
+      const root = path.join(dir, 'src/migrations');
+      const target = path.join(root, 'versions', file);
+      if (invalid === null) fs.unlinkSync(target);
+      else fs.writeFileSync(target, invalid);
+      const config = fs.readFileSync(path.join(root, 'config.ts'), 'utf8');
+      expect(() => releaseProjectVersion(dir, 'v4')).toThrow(file);
+      expect(fs.existsSync(path.join(root, 'versions/v4'))).toBe(false);
+      expect(fs.readFileSync(path.join(root, 'config.ts'), 'utf8')).toBe(config);
+      expect(fs.existsSync(path.join(root, 'rules/v1-to-v4.ts'))).toBe(false);
+    });
+  }
+
+  test('snapshot preflights every block and respects children added after v1', () => {
+    const dir = path.join(tempRoot, 'multi-block-history');
+    createMultiBlockMigrationProject(dir, { includeLegacyChild: false });
+    const versions = path.join(dir, 'src/migrations/versions');
+    const child = path.join(versions, 'v3/multi-parent-item/save.tsx');
+    const save = fs.readFileSync(child);
+    fs.unlinkSync(child);
+    expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('multi-parent-item/save.tsx');
+    expect(fs.existsSync(path.join(versions, 'v4'))).toBe(false);
+    fs.writeFileSync(child, save);
+    snapshotProjectVersion(dir, 'v4', { renderLine() {} });
+    expect(fs.existsSync(path.join(versions, 'v4/multi-parent-item/save.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(versions, 'v1/multi-parent-item'))).toBe(false);
+  });
+
+  test('release preserves an unregistered snapshot at the requested version', () => {
+    const dir = path.join(tempRoot, 'orphaned-future');
+    createVersionedMigrationProject(dir);
+    const target = path.join(dir, 'src/migrations/versions/v4');
+    fs.mkdirSync(target);
+    const file = path.join(target, 'save.tsx');
+    fs.writeFileSync(file, 'manually preserved');
+    expect(() => releaseProjectVersion(dir, 'v4')).toThrow(/v4.*already exists/);
+    expect(fs.readFileSync(file, 'utf8')).toBe('manually preserved');
   });
 });
