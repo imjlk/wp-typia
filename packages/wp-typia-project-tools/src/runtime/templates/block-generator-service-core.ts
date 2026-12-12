@@ -41,6 +41,7 @@ import {
   type ValidateBlockResult,
 } from './block-generator-service-spec.js';
 import type { ScaffoldProjectResult } from './scaffold.js';
+import { assertBuiltInMigrationUiAllowed } from './cli-scaffold-validation.js';
 import { collectBuiltInCompilerArtifactPaths } from './scaffold-compiler-artifacts.js';
 import {
   assertBuiltInTemplateVariantAllowed,
@@ -230,6 +231,10 @@ export class BlockGeneratorService {
   }
 
   async validate({ plan }: ValidateBlockInput): Promise<ValidateBlockResult> {
+    assertBuiltInMigrationUiAllowed(
+      plan.spec.template.family,
+      plan.spec.runtime.withMigrationUi,
+    );
     assertExternalLayerCompositionOptions({
       externalLayerId: plan.target.externalLayerId,
       externalLayerSource: plan.target.externalLayerSource,

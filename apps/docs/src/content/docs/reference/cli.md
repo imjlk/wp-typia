@@ -171,7 +171,7 @@ Common flags:
 | `--text-domain <value>`                                | Override the generated text domain.                                                                                                                      |
 | `--php-prefix <value>`                                 | Override generated PHP symbol prefixes.                                                                                                                  |
 | `--profile <plugin-qa>`                                | Add an opt-in workspace profile. `plugin-qa` starts the official workspace with wp-env, smoke, and release zip starters; omit it for the minimal shell.  |
-| `--with-migration-ui`                                  | Add migration UI support where the selected template supports it.                                                                                        |
+| `--with-migration-ui`                                  | Add the migration dashboard to `basic`, `interactivity`, `persistence`, `compound` or `workspace`. A `query-loop` variation has no schema to migrate.    |
 | `--with-wp-env`                                        | Add local `wp-env` preset files and scripts.                                                                                                             |
 | `--with-test-preset`                                   | Add a test-only `wp-env` preset and smoke-test wiring.                                                                                                   |
 | `--external-layer-source <source>`                     | Compose an external layer package on top of a built-in template.                                                                                         |

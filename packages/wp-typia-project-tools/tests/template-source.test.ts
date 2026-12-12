@@ -1875,6 +1875,10 @@ test('workspace template package identity is defined once and imported by runtim
     path.join(runtimeDir, 'cli-scaffold.ts'),
     'utf8',
   );
+  const scaffoldValidation = fs.readFileSync(
+    path.join(runtimeDir, 'cli-scaffold-validation.ts'),
+    'utf8',
+  );
   const scaffoldRuntime = fs.readFileSync(
     path.join(runtimeDir, 'scaffold.ts'),
     'utf8',
@@ -1884,7 +1888,9 @@ test('workspace template package identity is defined once and imported by runtim
     "export const OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE = '@wp-typia/create-workspace-template';",
   );
   expect(templateSource).toContain('OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE');
-  expect(cliScaffold).toContain('OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE');
+  expect(cliScaffold).toContain('supportsMigrationUi(resolvedTemplateId)');
+  expect(scaffoldValidation).toContain('OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE');
+  expect(scaffoldValidation).not.toContain('@wp-typia/create-workspace-template');
   expect(scaffoldRuntime).toContain('normalizeTemplateLookupId');
   expect(templateSource).not.toContain(
     "const OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE = '@wp-typia/create-workspace-template';",

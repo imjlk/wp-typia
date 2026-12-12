@@ -94,7 +94,7 @@ export const CREATE_OPTION_METADATA = {
   },
   'with-migration-ui': {
     argumentKind: 'flag',
-    description: 'Enable migration UI support when the template supports it.',
+    description: 'Enable the migration dashboard for custom blocks or workspaces. Unavailable for query-loop variations.',
     type: 'boolean',
   },
   'with-test-preset': {

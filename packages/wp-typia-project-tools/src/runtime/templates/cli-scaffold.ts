@@ -32,8 +32,8 @@ import {
 import type { DataStorageMode, PersistencePolicy } from './scaffold.js';
 import type { PackageManagerId } from '../shared/package-managers.js';
 import {
-  OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE,
   isBuiltInTemplateId,
+  supportsMigrationUi,
 } from './template-registry.js';
 import {
   resolveOptionalInteractiveExternalLayerId,
@@ -166,6 +166,7 @@ export async function runScaffoldFlow({
     persistencePolicy,
     templateId: resolvedTemplateId,
     variant,
+    withMigrationUi,
   });
   const resolvedInnerBlocksPreset =
 		parseCompoundInnerBlocksPreset(innerBlocksPreset);
@@ -234,14 +235,12 @@ export async function runScaffoldFlow({
       yes,
     });
     const resolvedWithMigrationUi = await resolveOptionalBooleanFlag({
-			disabled:
-				!isBuiltInTemplateId(resolvedTemplateId) &&
-				resolvedTemplateId !== OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE,
-			explicitValue: withMigrationUi,
-			isInteractive,
-			select: selectWithMigrationUi,
-			yes,
-		});
+      disabled: !supportsMigrationUi(resolvedTemplateId),
+      explicitValue: withMigrationUi,
+      isInteractive,
+      select: selectWithMigrationUi,
+      yes,
+    });
     const projectDir = path.resolve(cwd, projectInput);
     const projectName = path.basename(projectDir);
     const answers = await collectScaffoldAnswers({

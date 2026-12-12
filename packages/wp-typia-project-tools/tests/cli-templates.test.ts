@@ -10,6 +10,15 @@ import {
 } from '../src/runtime/cli-templates.js';
 
 describe('@wp-typia/project-tools template discovery formatting', () => {
+	test('list and inspect offer migration UI only for block and workspace templates', () => {
+		for (const { id } of listCliTemplateMetadata()) {
+			const template = getTemplateById(id);
+			for (const format of [formatTemplateFeatures, formatTemplateDetails]) {
+				expect(format(template).includes('--with-migration-ui')).toBe(id !== 'query-loop');
+			}
+		}
+	});
+
 	test('list output surfaces flag hints for persistence and query-loop templates', () => {
 		expect(formatTemplateFeatures(getTemplateById('persistence'))).toContain(
 			'Supports: --alternate-render-targets • --data-storage • --persistence-policy • external layers',

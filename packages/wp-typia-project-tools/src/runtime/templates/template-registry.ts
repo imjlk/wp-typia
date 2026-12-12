@@ -217,6 +217,14 @@ export function isBuiltInTemplateId(templateId: string): templateId is BuiltInTe
   return (BUILTIN_TEMPLATE_IDS as readonly string[]).includes(templateId);
 }
 
+/** CLI templates that own a block schema or can add blocks to a workspace. */
+export function supportsMigrationUi(templateId: string): boolean {
+  return (
+    (isBuiltInTemplateId(templateId) && templateId !== 'query-loop') ||
+    normalizeTemplateLookupId(templateId) === OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE
+  );
+}
+
 /**
  * Returns whether a template id matches the user-facing official workspace alias.
  *
