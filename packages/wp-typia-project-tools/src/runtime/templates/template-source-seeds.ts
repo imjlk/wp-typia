@@ -187,7 +187,9 @@ async function fetchNpmTemplateSource(
   locator: NpmTemplateLocator,
 ): Promise<SeedSource> {
   const registryBase = (
-    process.env.NPM_CONFIG_REGISTRY ?? 'https://registry.npmjs.org'
+    process.env.NPM_CONFIG_REGISTRY?.trim() ||
+    process.env.npm_config_registry?.trim() ||
+    'https://registry.npmjs.org'
   ).replace(/\/$/, '');
   const metadataLabel = `fetching npm template metadata for ${locator.raw}`;
   const metadataResponse = await fetchWithExternalTemplateTimeout(

@@ -222,6 +222,13 @@ External template configs execute trusted JavaScript (`index.js` / `index.cjs` /
 Remote template metadata, tarball downloads, and executable config loading now
 run behind bounded timeout and size guards so malformed or hostile template
 sources fail more directly instead of blocking the CLI indefinitely.
+
+For npm templates, including `--template workspace`, the CLI looks up package
+metadata in `NPM_CONFIG_REGISTRY` first, then `npm_config_registry` when npm
+passes it to a script. With neither variable set it uses
+`https://registry.npmjs.org`. This setting selects the metadata endpoint.
+It does not supply private registry credentials.
+
 Remote npm templates with registry integrity metadata and GitHub templates with
 resolvable remote revisions are cached under a private per-user local temp cache
 so repeated scaffolds can reuse the same unpacked source. Set
