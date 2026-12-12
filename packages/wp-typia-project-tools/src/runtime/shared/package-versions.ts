@@ -54,12 +54,12 @@ const DEFAULT_EXACT_VERSION = '0.0.0';
  * to packages installed by the target project: `wp-typia init --apply` must
  * upgrade a legacy project rather than preserve its pre-TS7 toolchain.
  */
-const DEFAULT_TTSC_PACKAGE_VERSION = '^0.40.0';
-const DEFAULT_TTSC_LINT_PACKAGE_VERSION = '0.40.0';
+const DEFAULT_TTSC_PACKAGE_VERSION = '^0.40.1';
+const DEFAULT_TTSC_LINT_PACKAGE_VERSION = '0.40.1';
 // 0.6.3 is the first release supporting the generated ttsc 0.40 lane.
 const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '^0.6.3';
 const DEFAULT_TTSC_LINT_PLUGIN_WP_TTSC_PEER_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
-const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.40.0';
+const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.40.1';
 const DEFAULT_TYPESCRIPT_PACKAGE_VERSION = '^7.0.2';
 // A typia minor can require a newer ttsc native driver. Keep this pair tested.
 const DEFAULT_TYPIA_PACKAGE_VERSION = '15.6.0';

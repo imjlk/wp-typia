@@ -14,7 +14,6 @@ import {
 import {
   buildPreviousManagedWordPressTtscLintConfigSource,
   buildWordPressTtscLintConfigSource,
-  getPreviousTtscLintCompatSource,
   getTtscLintCompatSource,
   hasWordPressTtscLintConfig,
   resolveRetrofitTextDomain,
@@ -42,6 +41,26 @@ import {
   scaffoldOfficialWorkspace,
   wpTypiaPackageManifest,
 } from './helpers/scaffold-test-harness.js';
+
+const previousHelperVersions = [
+  '0.23.0',
+  '0.30.4',
+  '0.38.1',
+  '0.40.0',
+] as const;
+
+function getPreviousTtscLintCompatSource(
+  version: (typeof previousHelperVersions)[number] = '0.23.0',
+): string {
+  return fs.readFileSync(
+    path.join(
+      import.meta.dir,
+      'fixtures/ttsc-lint-history',
+      `apply-ttsc-lint-compat.${version}.mjs`,
+    ),
+    'utf8',
+  );
+}
 
 function scaffoldRetrofitProject(
 	projectDir: string,
@@ -578,19 +597,19 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '0.22.0',
 					name: '@ttsc/lint',
-					requiredValue: '0.40.0',
+					requiredValue: '0.40.1',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: '@ttsc/unplugin',
-					requiredValue: '^0.40.0',
+					requiredValue: '^0.40.1',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: 'ttsc',
-					requiredValue: '^0.40.0',
+					requiredValue: '^0.40.1',
 				},
 				{
 					action: 'update',
@@ -608,9 +627,9 @@ describe('wp-typia init', () => {
 		);
 		expect(applied.status).toBe('applied');
 		expect(packageJson.devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.0',
-			'@ttsc/unplugin': '^0.40.0',
-			ttsc: '^0.40.0',
+			'@ttsc/lint': '0.40.1',
+			'@ttsc/unplugin': '^0.40.1',
+			ttsc: '^0.40.1',
 			typescript: '^7.0.2',
 			typia: '15.6.0',
 		});
@@ -3919,10 +3938,10 @@ let exports;
 		expect(read()).toEqual(pkg);
 		await applyInitPlan(projectDir);
 		expect(read().devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.0',
-			'@ttsc/unplugin': '^0.40.0',
+			'@ttsc/lint': '0.40.1',
+			'@ttsc/unplugin': '^0.40.1',
 			'@wp-typia/block-runtime': getPackageVersions().blockRuntimePackageVersion,
-			ttsc: '^0.40.0',
+			ttsc: '^0.40.1',
 			typia: '15.6.0',
 		});
 		expect(read().scripts).toEqual(pkg.scripts);
@@ -4302,7 +4321,7 @@ let exports;
 			'scripts',
 			'apply-ttsc-lint-compat.mjs',
 		);
-		const customSource = 'export const projectOwned = true;\n';
+		const customSource = getPreviousTtscLintCompatSource('0.40.0') + '// local edit\n';
 		fs.mkdirSync(path.dirname(compatPath), { recursive: true });
 		fs.writeFileSync(compatPath, customSource, 'utf8');
 
@@ -4389,7 +4408,39 @@ let exports;
 		expect(fs.existsSync(sharedCompatPath)).toBe(false);
 	});
 
-	test.each(['0.23.0', '0.30.4', '0.38.1'] as const)(
+	test('refreshes the 0.30.1 workspace toolchain and CRLF install hook together', async () => {
+		const projectDir = path.join(tempRoot, 'workspace-040-patch');
+		await scaffoldOfficialWorkspace(projectDir);
+		const file = path.join(projectDir, 'package.json');
+		const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+		const pkg = read();
+		Object.assign(pkg.devDependencies, {
+			'@ttsc/lint': '0.40.0',
+			'@ttsc/unplugin': '^0.40.0',
+			ttsc: '^0.40.0',
+		});
+		fs.writeFileSync(file, JSON.stringify(pkg));
+		const hook = path.join(projectDir, 'scripts/apply-ttsc-lint-compat.mjs');
+		const original = getPreviousTtscLintCompatSource('0.40.0').replace(/\r?\n/gu, '\r\n');
+		fs.writeFileSync(hook, original);
+
+		const preview = getInitPlan(projectDir);
+		expect(preview.plannedFiles).toContainEqual(
+			expect.objectContaining({ action: 'update', path: 'scripts/apply-ttsc-lint-compat.mjs' }),
+		);
+		expect(fs.readFileSync(hook, 'utf8')).toBe(original);
+		expect(read()).toEqual(pkg);
+		await applyInitPlan(projectDir);
+		expect(read().devDependencies).toMatchObject({
+			'@ttsc/lint': '0.40.1',
+			'@ttsc/unplugin': '^0.40.1',
+			ttsc: '^0.40.1',
+		});
+		expect(fs.readFileSync(hook, 'utf8')).toBe(getTtscLintCompatSource());
+		expect(hasTtscLintCompatPlanChanges(getInitPlan(projectDir))).toBe(false);
+	});
+
+	test.each(previousHelperVersions)(
 		'upgrades the exact managed ttsc compatibility helper from %s',
 		async (version) => {
 			const projectDir = path.join(
@@ -4677,9 +4728,9 @@ let exports;
 			expect(plan.notes.join('\n')).not.toContain('Generic type references');
 			await applyInitPlan(projectDir);
 			expect(JSON.parse(read('package.json')).devDependencies).toMatchObject({
-				'@ttsc/lint': '0.40.0',
-				'@ttsc/unplugin': '^0.40.0',
-				ttsc: '^0.40.0',
+				'@ttsc/lint': '0.40.1',
+				'@ttsc/unplugin': '^0.40.1',
+				ttsc: '^0.40.1',
 				typia: '15.6.0',
 			});
 			expect(read(hook)).toBe(getTtscLintCompatSource());

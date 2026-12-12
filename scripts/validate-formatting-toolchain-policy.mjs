@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from '@typescript/typescript6';
 
-const TTSC_LINT_VERSION = '0.40.0';
+const TTSC_LINT_VERSION = '0.40.1';
 const TYPIA_VERSION = '15.6.0';
 const TTSC_LINT_FORMAT = Object.freeze({
   severity: 'error',
@@ -164,7 +164,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   rootTtscLintCompatSyncScript:
     'node scripts/sync-generated-ttsc-lint-compat.mjs --write',
   ttscLintVersion: TTSC_LINT_VERSION,
-  ttscVersion: '0.40.0',
+  ttscVersion: '0.40.1',
   typiaVersion: TYPIA_VERSION,
   compatibilityPatches: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]: `patches/@ttsc%2Flint@${TTSC_LINT_VERSION}.patch`,

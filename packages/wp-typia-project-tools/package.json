@@ -180,7 +180,7 @@
   },
   "devDependencies": {
     "react": "^19.3.1",
-    "ttsc": "^0.40.0",
+    "ttsc": "^0.40.1",
     "typescript": "^7.0.2"
   }
 }
