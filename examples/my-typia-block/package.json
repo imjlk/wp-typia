@@ -15,6 +15,7 @@
 		"start": "bun run sync && wp-scripts start --experimental-modules",
 		"dev": "bun run start",
 		"migration:init": "wp-typia migrate init --current-migration-version v1",
+		"migration:release": "wp-typia migrate release",
 		"migration:snapshot": "wp-typia migrate snapshot",
 		"migration:diff": "wp-typia migrate diff",
 		"migration:scaffold": "wp-typia migrate scaffold",

@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { ManifestAttribute } from '@wp-typia/block-runtime/migration-types';
 
-import { isOmittableManifestAttribute } from '../src/runtime/migration-manifest.js';
+import {
+  defaultValueForManifestAttribute,
+  fixtureInputForManifestAttribute,
+  isOmittableManifestAttribute,
+} from '../src/runtime/migration-manifest.js';
+import { createDistinctFixtureValue } from '../src/runtime/migration/migration-fixtures.js';
 import { resolveMigrationAttribute } from '../templates/_shared/migration-ui/common/src/migrations/helpers.js';
 
 function stringAttribute(options: {
@@ -45,6 +50,26 @@ function stringAttribute(options: {
 }
 
 describe('migration fixture defaults', () => {
+  test('formatted samples are only used for fixture input', () => {
+    const attribute = stringAttribute({ hasDefault: false, required: true });
+    const uuid = '00000000-0000-4000-8000-000000000000';
+    expect(fixtureInputForManifestAttribute(attribute)).toBe(uuid);
+    expect(defaultValueForManifestAttribute(attribute)).toBe('');
+    expect(createDistinctFixtureValue(attribute, undefined)).toBe(uuid);
+    expect(createDistinctFixtureValue(attribute, uuid)).toBeUndefined();
+    attribute.typia.constraints.maxLength = 5;
+    expect(createDistinctFixtureValue(attribute, undefined)).toBeUndefined();
+  });
+
+  test('declared defaults and enums take precedence over formatted samples', () => {
+    const attribute = stringAttribute({ format: 'email', hasDefault: false, required: true });
+    attribute.wp.enum = ['owner@example.org'];
+    expect(fixtureInputForManifestAttribute(attribute)).toBe('owner@example.org');
+    attribute.wp.hasDefault = true;
+    attribute.wp.defaultValue = 'writer@example.org';
+    expect(fixtureInputForManifestAttribute(attribute)).toBe('writer@example.org');
+  });
+
   test('an optional attribute without a default is left out', () => {
     // An empty string would fail the `uuid` format of an optional `id`.
     const attribute = stringAttribute({ hasDefault: false, required: false });

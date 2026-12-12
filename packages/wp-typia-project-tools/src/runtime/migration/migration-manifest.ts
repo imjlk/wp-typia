@@ -1,3 +1,4 @@
+import { stringFormatExample } from '../shared/string-format-examples.js';
 import type {
   FlattenedAttributeDescriptor,
   JsonValue,
@@ -200,15 +201,32 @@ export function isOmittableManifestAttribute(attribute: ManifestAttribute): bool
 }
 
 export function defaultValueForManifestAttribute(attribute: ManifestAttribute): ManifestDefaultValue | null {
+  return valueForManifestAttribute(attribute, 'default');
+}
+
+/** Sample a legacy input without inventing defaults for the expected output. */
+export function fixtureInputForManifestAttribute(attribute: ManifestAttribute): JsonValue {
+  return valueForManifestAttribute(attribute, 'fixture') ?? null;
+}
+
+function valueForManifestAttribute(
+  attribute: ManifestAttribute,
+  purpose: 'default' | 'fixture',
+): ManifestDefaultValue | null {
   if (attribute.typia?.hasDefault) {
     return attribute.typia.defaultValue;
+  }
+  if (attribute.wp?.hasDefault) {
+    return attribute.wp.defaultValue;
   }
   if (attribute.wp?.enum && attribute.wp.enum.length > 0) {
     return attribute.wp.enum[0] ?? null;
   }
   switch (attribute.ts.kind) {
     case 'string':
-      return '';
+      return purpose === 'fixture'
+        ? (stringFormatExample(attribute.typia?.constraints?.format) ?? '')
+        : '';
     case 'number':
       return 0;
     case 'boolean':
@@ -220,13 +238,18 @@ export function defaultValueForManifestAttribute(attribute: ManifestAttribute): 
       for (const [key, property] of Object.entries(
         attribute.ts.properties ?? {},
       )) {
-        result[key] = defaultValueForManifestAttribute(property) as JsonValue;
+        if (purpose === 'fixture' && isOmittableManifestAttribute(property)) {
+          continue;
+        }
+        result[key] = valueForManifestAttribute(property, purpose) ?? null;
       }
       return result;
     }
     case 'union': {
       const firstBranch = Object.values(attribute.ts.union?.branches ?? {})[0];
-      return firstBranch ? defaultValueForManifestAttribute(firstBranch) : null;
+      return firstBranch
+        ? valueForManifestAttribute(firstBranch, purpose)
+        : null;
     }
     default:
       return null;

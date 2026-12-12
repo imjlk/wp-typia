@@ -7,6 +7,7 @@ import {
   createMigrationTempRoot,
   createNestedRenameProject,
   createRemovalProject,
+  createUnionProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
@@ -46,6 +47,38 @@ describe('migration value safety', () => {
 
   afterAll(() => {
     cleanupMigrationTempRoot(tempRoot);
+  });
+
+  test('a union fixture supplies a valid URI and omits absent optional fields', () => {
+    const projectDir = path.join(tempRoot, 'formatted-union');
+    createUnionProject(projectDir);
+    const migrations = path.join(projectDir, 'src', 'migrations');
+    const manifest = readJson(path.join(projectDir, 'typia.manifest.json'));
+    const properties = manifest.attributes.linkTarget.ts.union.branches.url.ts.properties;
+    properties.href.typia.constraints.format = 'uri';
+    properties.id = createManifestAttribute('string', { required: false });
+    properties.id.typia.constraints.format = 'uuid';
+    properties.contact = createManifestAttribute('string', {
+      defaultValue: 'editor@example.org',
+    });
+    properties.contact.typia.constraints.format = 'email';
+    for (const root of [
+      projectDir,
+      path.join(migrations, 'versions', 'v1'),
+      path.join(migrations, 'versions', 'v3'),
+    ]) {
+      writeJson(path.join(root, 'typia.manifest.json'), manifest);
+    }
+    runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd: projectDir });
+    const fixture = readJson(path.join(migrations, 'fixtures', 'v1-to-v3.json'));
+    const urlCase = fixture.cases.find(
+      (entry: { name: string }) => entry.name === 'union:linkTarget:url',
+    );
+    expect(urlCase.input.linkTarget).toEqual({
+      contact: 'editor@example.org',
+      href: 'https://example.com/',
+      kind: 'url',
+    });
   });
 
   test(

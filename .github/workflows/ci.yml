@@ -323,6 +323,7 @@ jobs:
         run: |
           bun run packages:build
           bun run --filter wp-typia build
+          bun run --cwd examples/my-typia-block migration:doctor
           bun run examples:build
 
       - name: Upload generated smoke package artifacts
