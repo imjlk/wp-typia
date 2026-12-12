@@ -275,8 +275,27 @@ values keyed by attribute path, such as `show` or `settings.label`.
 validator, and compares every `expected` path; paths that are not listed are
 not compared. Scaffolded fixtures expect the defaults of added attributes, and
 their rename cases save a value that differs from the default and expect it
-under the new name. Fixture files are yours: add cases from real content, with
-the values they must produce.
+under the new name.
+
+For a type change at the same path, the generator samples the old type
+and checks the result of the suggested conversion when it can do so safely.
+For example, changing `schemaVersion` from a number with default `1` to a
+string with default `"1"` can produce this case.
+
+```json
+{
+  "name": "transform:schemaVersion->schemaVersion",
+  "input": { "schemaVersion": 2 },
+  "expected": { "schemaVersion": "2" }
+}
+```
+
+Returning `"1"` for every post now fails this case even though it is a string.
+If your rule intentionally produces `"v2"`, edit the expectation to match that
+decision. Add a real input and its expected output for ambiguous renames,
+array items, union branches and constraints that prevent a safe sample.
+For an existing project, [preview missing assertions](#upgrade-older-rules-and-fixtures)
+before changing any saved tests.
 
 Automatic cases are filled for you:
 

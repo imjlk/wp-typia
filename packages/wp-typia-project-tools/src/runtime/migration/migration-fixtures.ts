@@ -15,7 +15,6 @@ import {
 import {
   cloneJsonValue,
   createFixtureScalarValue,
-  createTransformFixtureValue,
   deleteValueAtPath,
   readJson,
   setValueAtPath,
@@ -106,7 +105,11 @@ export function createEdgeFixtureDocument(
       manifest.attributes ?? {},
       diff.summary.renameCandidates,
     ),
-    ...createTransformFixtureCases(attributes, diff.summary.transformSuggestions),
+    ...createTransformFixtureCases(
+      attributes,
+      manifest.attributes ?? {},
+      diff.summary.transformSuggestions,
+    ),
     ...createUnionFixtureCases(attributes, manifest.attributes ?? {}, diff.summary.renameCandidates),
   ];
 
@@ -310,23 +313,85 @@ export function createDistinctFixtureValue(
 }
 
 function createTransformFixtureCases(
-	baseAttributes: JsonObject,
-	transformSuggestions: TransformSuggestion[],
+  baseAttributes: JsonObject,
+  legacyAttributes: Record<string, ManifestAttribute>,
+  transformSuggestions: TransformSuggestion[],
 ): MigrationFixtureCase[] {
-  return transformSuggestions.map((suggestion) => {
-    const nextInput = cloneJsonValue(baseAttributes) as JsonObject;
-    const legacyPath = suggestion.legacyPath ?? suggestion.currentPath;
-    setValueAtPath(
-      nextInput,
-      legacyPath,
-      createTransformFixtureValue(suggestion.attribute, suggestion.currentPath),
-    );
+  return transformSuggestions.map(({ attribute, currentPath, legacyPath }) => {
+    const input = cloneJsonValue(baseAttributes) as JsonObject;
+    const source = legacyPath ?? currentPath;
+    const name = `transform:${source}->${currentPath}`;
+    // A suggested rename is still a decision for the author. Array item and
+    // union branch paths do not identify a single property in a saved block.
+    if (!attribute || source !== currentPath || isArrayItemPath(source)) {
+      return { input, name };
+    }
+    const [root, ...properties] = source.split('.');
+    let legacy: ManifestAttribute | undefined = legacyAttributes[root];
+    for (const key of properties) {
+      if (legacy?.ts.kind !== 'object') return { input, name };
+      legacy = legacy.ts.properties?.[key];
+    }
+    if (!legacy) return { input, name };
 
-    return {
-      input: nextInput,
-      name: `transform:${legacyPath}->${suggestion.currentPath}`,
-    };
+    const base = getValueAtPath(input, source);
+    const candidates = [
+      ...(attribute.ts.kind === 'number' ? ['42', '1'] : ['1']),
+      createDistinctFixtureValue(legacy, base),
+      base ?? fixtureInputForManifestAttribute(legacy),
+    ];
+    // Model the commented example in buildTransformBodyLines independently
+    // of the user's rule. Running that rule here would bless a broken result.
+    let example: MigrationFixtureCase | undefined;
+    for (const value of candidates) {
+      if (!acceptsScalar(legacy, value)) continue;
+      const result = coerceFixtureValue(value, attribute.ts.kind);
+      if (!acceptsScalar(attribute, result)) continue;
+      setValueAtPath(input, source, value);
+      example = { expected: { [currentPath]: result }, input, name };
+      if (result !== defaultValueForManifestAttribute(attribute)) break;
+    }
+    return example ?? { input, name };
   });
+}
+
+function coerceFixtureValue(
+  value: string | number | boolean,
+  target: ManifestAttribute['ts']['kind'],
+) {
+  switch (target) {
+    case 'string':
+      return String(value);
+    case 'number':
+      return Number(value);
+    case 'boolean':
+      return Boolean(value);
+    default:
+      return undefined;
+  }
+}
+
+function acceptsScalar(
+  attribute: ManifestAttribute,
+  value: unknown,
+): value is string | number | boolean {
+  if (attribute.ts.kind !== typeof value) return false;
+  const allowed = attribute.wp.enum;
+  if (allowed?.length && !allowed.some((item) => item === value)) return false;
+  const c = attribute.typia.constraints ?? {};
+  if (typeof value === 'string') {
+    return !c.pattern && !c.format && value.length >= (c.minLength ?? 0) &&
+      value.length <= (c.maxLength ?? Infinity);
+  }
+  if (typeof value === 'number') {
+    const bounds = c.typeTag && TYPE_TAG_BOUNDS[c.typeTag];
+    return Number.isFinite(value) &&
+      (!bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1])) &&
+      value >= (c.minimum ?? -Infinity) && value <= (c.maximum ?? Infinity) &&
+      value > (c.exclusiveMinimum ?? -Infinity) && value < (c.exclusiveMaximum ?? Infinity) &&
+      (!c.multipleOf || Number.isInteger(value / c.multipleOf));
+  }
+  return typeof value === 'boolean';
 }
 
 function createUnionFixtureCases(

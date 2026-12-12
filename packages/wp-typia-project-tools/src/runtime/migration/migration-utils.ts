@@ -9,11 +9,7 @@ import {
   type PackageManagerId,
 } from '../shared/package-managers.js';
 import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
-import type {
-  JsonValue,
-  ManifestAttribute,
-  JsonObject,
-} from './migration-types.js';
+import type { JsonValue, JsonObject } from './migration-types.js';
 import { isPlainObject, type UnknownRecord } from '../shared/object-utils.js';
 import { readJsonFileSync } from '../shared/json-utils.js';
 export { cloneJsonValue } from '../shared/json-utils.js';
@@ -83,22 +79,6 @@ export function createFixtureScalarValue(pathLabel: string): JsonValue {
     return true;
   }
   return `legacy:${pathLabel}`;
-}
-
-export function createTransformFixtureValue(
-  attribute: ManifestAttribute | null | undefined,
-  pathLabel: string,
-): JsonValue {
-  switch (attribute?.ts?.kind) {
-    case 'number':
-      return '42';
-    case 'boolean':
-      return '1';
-    case 'union':
-      return { kind: 'unknown' };
-    default:
-      return createFixtureScalarValue(pathLabel);
-  }
 }
 
 export function readJson<T = unknown>(filePath: string): T {
