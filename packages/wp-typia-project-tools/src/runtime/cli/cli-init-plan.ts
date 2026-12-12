@@ -260,6 +260,7 @@ function buildCreateBlockLayoutDetails(
     kind: blockCount === 1 ? 'single-block' : 'multi-block',
     notes: [
       'Each block gets a types.ts file with its current block.json attributes. After `--apply`, edit types.ts and run sync to regenerate block.json.',
+      'Migration bootstrap does not discover blocks in src/<slug>/ yet.',
       ...(layout.integerAttributes.length > 0
         ? [
             `Sync records these integer attributes as "type": "number" in block.json, and types.ts keeps them integers with tags.Type<'int32'>: ${layout.integerAttributes.join(', ')}.`,
@@ -502,11 +503,7 @@ function buildOfficialWorkspaceLintFilePlans(
 
 export function createRetrofitPlan(options: {
   commandMode: InitCommandMode;
-  detectedLayout: {
-    blockNames: string[];
-    description: string;
-    kind: InitPlanLayoutKind;
-  };
+  detectedLayout: RetrofitInitPlan['detectedLayout'];
   blockTargets: RetrofitInitBlockTarget[];
   generatedArtifacts: string[];
   nextSteps?: string[];
@@ -547,6 +544,7 @@ export function createRetrofitPlan(options: {
 				hasPlannedChanges: plannedChanges.length > 0,
 				layoutKind: options.detectedLayout.kind,
 				packageManager: options.packageManager,
+				scaffoldedBy: options.detectedLayout.scaffoldedBy,
 			}),
 		notes: options.notes,
 		packageChanges: options.packageChanges,
@@ -847,6 +845,9 @@ export function getInitPlan(
 							? 'Existing generated wp-typia project integration is current.'
 							: 'Detected an existing generated wp-typia project; only managed lint and toolchain files will be updated.',
 					kind: 'generated-project' as const,
+					...(layout.scaffoldedBy
+						? { scaffoldedBy: layout.scaffoldedBy }
+						: {}),
 			  }
 			: {
 					blockNames: layout.blockNames,

@@ -150,6 +150,7 @@ function buildApplyNextSteps(
     hasPlannedChanges: true,
     layoutKind: previewPlan.detectedLayout.kind,
     packageManager: previewPlan.packageManager,
+    scaffoldedBy: previewPlan.detectedLayout.scaffoldedBy,
   });
 }
 

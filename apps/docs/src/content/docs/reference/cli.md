@@ -442,6 +442,11 @@ also get inventory, source-tree drift, and shared convention checks. Use
 `--format json` for CI, IDE, and wrapper integrations that need stable
 machine-readable check results.
 
+After `init --apply` adopts an `@wordpress/create-block` project, doctor
+checks `scripts/block-config.ts`, the installed dependencies and the generated
+files for each `src/<slug>/` block. It leaves the plugin's own registration
+and build conventions to the project's checks.
+
 Use `--wp-version-check` when you want doctor to compare generated feature
 floors, including block supports, `blockHooks`, abilities, and AI feature
 compatibility metadata, against the plugin bootstrap `Requires at least` and

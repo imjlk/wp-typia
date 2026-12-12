@@ -9,10 +9,13 @@ import {
   createBlockTypeScriptExternalFixturePath,
   createBlockTypeScriptProjectFixturePath,
   createScaffoldTempRoot,
+  linkWorkspaceNodeModules,
 } from './helpers/scaffold-test-harness.js';
 import { scaffoldProject } from '../src/runtime/index.js';
 import { applyInitPlan } from '../src/runtime/cli-init-apply.js';
 import { getInitPlan } from '../src/runtime/cli-init-plan.js';
+import { getWorkspaceDoctorChecks } from '../src/runtime/doctor/cli-doctor-workspace.js';
+import { STANDALONE_DOCTOR_CODES } from '../src/runtime/doctor/cli-doctor-standalone.js';
 import { syncBlockMetadata } from '@wp-typia/block-runtime/metadata-core';
 
 import {
@@ -284,6 +287,11 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       });
 
       expect(applied.status).toBe('applied');
+      for (const result of [plan, applied, getInitPlan(projectDir)]) {
+        expect(result.nextSteps.join('\n')).toContain('npm run sync');
+        expect(result.nextSteps.join('\n')).toContain('doctor');
+        expect(result.nextSteps.join('\n')).not.toContain('migrate init');
+      }
       expect(
         fs.readFileSync(
           path.join(projectDir, 'src', 'typescript-block', 'types.ts'),
@@ -462,7 +470,7 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       });
     }
 
-    test('adopts a block whose slug is blocks', () => {
+    test('adopts a block whose slug is blocks', async () => {
       const projectDir = copyFixture(
         createBlockJavaScriptProjectFixturePath,
         'init-blocks-slug',
@@ -482,6 +490,25 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
 
       expect(plan.detectedLayout.kind).toBe('single-block');
       expect(plan.blockTargets[0]?.typesFile).toBe('src/blocks/types.ts');
+      await applyInitPlan(projectDir, { packageManager: 'npm' });
+      const checks = await getWorkspaceDoctorChecks(blockDir);
+      expect(checks[0]?.detail).toContain('create-block');
+      expect(checks).toContainEqual(
+        expect.objectContaining({
+          code: STANDALONE_DOCTOR_CODES.DEPENDENCIES,
+          status: 'fail',
+        }),
+      );
+      fs.renameSync(blockJsonPath, `${blockJsonPath}.bak`);
+      const missing = await getWorkspaceDoctorChecks(blockDir);
+      expect(missing[0]?.detail).toContain('create-block');
+      expect(missing).toContainEqual(
+        expect.objectContaining({
+          code: STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+          detail: expect.stringContaining('src/blocks/block.json'),
+          status: 'fail',
+        }),
+      );
     });
 
     test('stops before writing files when sync cannot keep an attribute', async () => {
@@ -527,6 +554,101 @@ describe('@wordpress/create-block 5.3 projects and templates', () => {
       expect(
         fs.existsSync(path.join(projectDir, 'src', 'javascript-block', 'types.ts')),
       ).toBe(false);
+    });
+  });
+
+  describe('doctor after adoption', () => {
+    test('checks each adopted JS and TS block without running project scripts', async () => {
+      const projectDir = copyFixture(createBlockTypeScriptProjectFixturePath, 'doctor-mixed');
+      fs.cpSync(
+        path.join(createBlockJavaScriptProjectFixturePath, 'src', 'javascript-block'),
+        path.join(projectDir, 'src', 'javascript-block'),
+        { recursive: true },
+      );
+      const blockDir = path.join(projectDir, 'src', 'typescript-block');
+      const jsBlock = path.join(projectDir, 'src', 'javascript-block', 'block.json');
+      const jsMetadata = JSON.parse(fs.readFileSync(jsBlock, 'utf8'));
+      jsMetadata.textdomain = 'typescript-block';
+      fs.writeFileSync(jsBlock, JSON.stringify(jsMetadata));
+      const typesFile = path.join(blockDir, 'types.ts');
+      fs.writeFileSync(typesFile, 'export interface CardAttributes { title: string }\n');
+      const before = await getWorkspaceDoctorChecks(blockDir);
+      expect(before[0]?.detail).toContain('environment-only');
+      const plan = await applyInitPlan(projectDir, { packageManager: 'npm' });
+      linkWorkspaceNodeModules(projectDir);
+      for (const target of plan.blockTargets) {
+        const dir = path.dirname(target.manifestFile);
+        await syncBlockMetadata({
+          blockJsonFile: target.blockJsonFile,
+          jsonSchemaFile: path.join(dir, 'typia.schema.json'),
+          manifestFile: target.manifestFile,
+          openApiFile: path.join(dir, 'typia.openapi.json'),
+          projectRoot: projectDir,
+          sourceTypeName: target.attributeTypeName,
+          typesFile: target.typesFile,
+        });
+      }
+      const config = path.join(projectDir, 'scripts', 'block-config.ts');
+      fs.appendFileSync(config, '\nthrow new Error("Do not execute block-config");\n');
+      // Shared source files do not make a nested block a standalone scaffold.
+      fs.writeFileSync(path.join(projectDir, 'src/types.ts'), 'export type Shared = string;\n');
+      fs.writeFileSync(path.join(projectDir, 'src/save.tsx'), 'export const shared = true;\n');
+      const checks = await getWorkspaceDoctorChecks(blockDir);
+      expect(checks[0]?.detail).toContain('create-block');
+      expect(checks.filter((row) => row.status !== 'pass')).toEqual([]);
+      expect(checks.filter((row) => row.code === STANDALONE_DOCTOR_CODES.ARTIFACTS)).toHaveLength(2);
+      expect(checks.some((row) => row.code === STANDALONE_DOCTOR_CODES.BOOTSTRAP)).toBe(false);
+
+      const metadata = path.join(blockDir, 'block.json');
+      const original = fs.readFileSync(metadata, 'utf8');
+      fs.writeFileSync(typesFile, 'export interface CardAttributes { subtitle: string }\n');
+      const drift = (await getWorkspaceDoctorChecks(projectDir)).filter(
+        (row) => row.status === 'fail',
+      );
+      expect(drift).toHaveLength(1);
+      expect(drift[0]?.label).toContain('typescript-block');
+      expect(drift[0]?.detail).toContain('npm run sync');
+      expect(fs.readFileSync(metadata, 'utf8')).toBe(original);
+    }, 60_000);
+
+    test('keeps an adopted block in scope after its entry file disappears', async () => {
+      const projectDir = copyFixture(createBlockJavaScriptProjectFixturePath, 'doctor-lost-index');
+      const entry = path.join(projectDir, 'src/javascript-block/index.js');
+      await applyInitPlan(projectDir, { packageManager: 'npm' });
+      fs.renameSync(entry, `${entry}.bak`);
+      const checks = await getWorkspaceDoctorChecks(projectDir);
+      expect(checks[0]?.detail).toContain('create-block');
+      const layout = checks.find((row) => row.code === STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT);
+      expect(layout?.status).toBe('fail');
+      expect(layout?.detail).toContain('src/javascript-block');
+      expect(layout?.detail).toContain('index');
+      expect(checks.some((row) => row.code === STANDALONE_DOCTOR_CODES.BOOTSTRAP)).toBe(false);
+    });
+
+    test('rejects an inventory that points outside the adopted block', async () => {
+      const projectDir = copyFixture(createBlockJavaScriptProjectFixturePath, 'doctor-layout');
+      await applyInitPlan(projectDir, { packageManager: 'npm' });
+      const config = path.join(projectDir, 'scripts', 'block-config.ts');
+      fs.writeFileSync(
+        config,
+        fs.readFileSync(config, 'utf8').replace('src/javascript-block/block.json', '../other/block.json'),
+      );
+      const checks = await getWorkspaceDoctorChecks(projectDir);
+      expect(checks).toContainEqual(
+        expect.objectContaining({
+          code: STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+          detail: expect.stringContaining('scripts/block-config.ts'),
+          status: 'fail',
+        }),
+      );
+      expect(checks.some((row) => row.code === STANDALONE_DOCTOR_CODES.ARTIFACTS)).toBe(false);
+      fs.renameSync(config, `${config}.bak`);
+      const missing = await getWorkspaceDoctorChecks(projectDir);
+      expect(missing[0]?.detail).toContain('create-block');
+      const failure = missing.find((row) => row.code === STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT);
+      expect(failure?.status).toBe('fail');
+      expect(failure?.detail).toContain('scripts/block-config.ts');
+      expect(failure?.detail).not.toContain(projectDir);
     });
   });
 

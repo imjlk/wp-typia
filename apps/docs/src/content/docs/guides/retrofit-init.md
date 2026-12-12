@@ -62,7 +62,11 @@ JavaScript projects and projects made with `--typescript` work.
 ```bash
 npx @wordpress/create-block@latest my-block --typescript
 cd my-block
+npx wp-typia init
 npx wp-typia init --apply
+npm install
+npm run sync
+npx wp-typia doctor
 ```
 
 For each block without a `types.ts` file, apply adds one that declares the
@@ -107,7 +111,13 @@ A TypeScript create-block project or template used with `wp-typia create
 --template` gets `@wordpress/blocks@^17.3.0`. Before 17.3.0 its types reject
 `registerBlockType( metadata.name, { edit, save } )`.
 
-`wp-typia migrate init` does not detect the `src/<slug>/` layout yet. For
+After adoption, `doctor` checks the entries in `scripts/block-config.ts`
+against each `src/<slug>/` directory, checks the installed dependencies and
+compares the generated files with the TypeScript contracts. It reads the
+inventory without running your sync scripts. The plugin keeps its own build
+and PHP registration code. Run your usual build to test those parts.
+
+`wp-typia migrate init` does not discover the `src/<slug>/` layout yet. For
 migrations in such a project, write `src/migrations/config.ts` by hand.
 
 ## What stays yours
@@ -145,18 +155,17 @@ updates only.
 ## Next commands
 
 After a successful apply, the CLI prints package-manager-specific commands.
-The usual order is:
+For npm, run the following commands in order.
 
 ```bash
 npm install
 npm run sync
 npx wp-typia doctor
-npx wp-typia migrate init --current-migration-version v1
 ```
 
 Replace `npm` with the package manager you passed to `--package-manager`.
-`sync` and `doctor` are the required follow-up. Migration setup is optional
-and is not part of `init`.
+If your project has a supported migration layout, the CLI also suggests
+`npx wp-typia migrate init --current-migration-version v1` as an optional step.
 
 Flag reference: [CLI `init`](../reference/cli.md#init).
 Maintainer contract:

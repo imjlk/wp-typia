@@ -115,7 +115,10 @@ The printed next steps are package-manager aware. The usual sequence is:
 1. Install or reinstall dependencies.
 2. Run the managed `sync` script.
 3. Run `wp-typia doctor`.
-4. Optionally run `wp-typia migrate init --current-migration-version v1`.
+4. Optionally run `wp-typia migrate init --current-migration-version v1` on a
+   supported migration layout. Skip this suggestion for create-block projects
+   under `src/<slug>/`. Doctor checks the adopted inventory and generated
+   artifacts there without requiring standalone PHP or editor scaffolding.
 
 Migration UI, workspace inventory, persistence, and REST contracts stay
 explicit follow-ups. `migrate init` is not an alias of `init`.

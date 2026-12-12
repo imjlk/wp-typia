@@ -219,6 +219,7 @@ describe('wp-typia package', () => {
     expect(createHelpOutput).toContain('Choices: json, text.');
     expect(createHelpOutput).not.toContain('- --id');
     expect(initHelpOutput).toContain('Preview-by-default retrofit planner');
+    expect(initHelpOutput).toContain('@wordpress/create-block');
     expect(initHelpOutput).toContain('--apply');
     expect(initHelpOutput).toContain('--package-manager');
     expect(addHelpOutput).toContain('--external-layer-source');
@@ -239,6 +240,7 @@ describe('wp-typia package', () => {
       '`json` for machine-readable doctor check output or `text` for human-readable output',
     );
     expect(doctorHelpOutput).toContain('Global flags:');
+    expect(doctorHelpOutput).toContain('adopted @wordpress/create-block');
     expect(doctorHelpOutput).toContain('--config <value>');
     expect(doctorHelpOutput.match(/- --format <value>/g)).toHaveLength(1);
     expect(doctorHelpOutput).not.toContain('toon');
@@ -1076,6 +1078,11 @@ process.exit(0);
   test('prints migrate help through the canonical verb', () => {
     const helpOutput = runUtf8Command('node', [entryPath, 'migrate']);
     expect(helpOutput).toContain('wp-typia migrate init');
+    const flagOutput = runUtf8Command('node', [entryPath, 'migrate', '--help']);
+    for (const text of [helpOutput, flagOutput]) {
+      expect(text).toContain('`wp-typia init`');
+      expect(text).toContain('`migrate init` does not discover `src/<slug>/`');
+    }
   });
 
   test('exposes shell completions through the Gunshi CLI surface', () => {
