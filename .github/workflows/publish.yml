@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-${{ github.sha || github.run_id }}
@@ -24,6 +23,9 @@ env:
 jobs:
   publish:
     name: Publish packages
+    permissions:
+      contents: read
+      id-token: write
     if: >-
       ${{
         github.event_name == 'workflow_dispatch' ||
@@ -60,3 +62,28 @@ jobs:
       # but reruns after partial publishes should now be safe and idempotent.
       - name: Publish packages with npm OIDC
         run: bun run publish:oidc
+
+  smoke:
+    name: Verify published migration
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Install the released CLI from public npm and migrate a fresh project
+        env:
+          npm_config_registry: ${{ env.NPM_REGISTRY_URL }}
+        run: |
+          version=$(node -p "require('./packages/wp-typia/package.json').version")
+          node scripts/smoke-published-migration.mjs "$version"
