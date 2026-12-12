@@ -139,6 +139,7 @@ export async function runAddIntegrationEnvCommand({
 				addIntegrationEnvPackageJsonEntries({
 					integrationEnvSlug,
 					packageManager: workspace.packageManager,
+					packageName: workspace.packageName,
 					packageJson,
 					service: serviceId,
 					withReleaseZip,

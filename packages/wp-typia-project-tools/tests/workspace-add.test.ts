@@ -2471,6 +2471,35 @@ test('canonical CLI can add an integration environment starter to an official wo
   ).toContain('release:zip');
 });
 
+test.each(['unnamed', 'scoped'])('release ZIP resolves the %s workspace name', async (kind) => {
+  const slug = 'release-' + kind;
+  const targetDir = path.join(tempRoot, slug);
+  await scaffoldOfficialWorkspace(targetDir, {
+    description: 'Release archive name',
+    slug,
+    title: 'Release Name',
+  });
+  const manifest = path.join(targetDir, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  if (kind === 'scoped') {
+    pkg.name = '@demo/' + slug;
+  } else {
+    delete pkg.name;
+  }
+  fs.writeFileSync(manifest, JSON.stringify(pkg));
+  linkWorkspaceNodeModules(targetDir);
+  runCli('node', [entryPath, 'add', 'integration-env', 'local-smoke', '--release-zip'], {
+    cwd: targetDir,
+  });
+  const updated = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  expect(updated.name).toBe(pkg.name ?? slug);
+  expect(updated.files).toContain(slug + '.php');
+  const args = updated.scripts['release:zip'].split('wp-scripts ')[1].split(' ');
+  runCli(path.join(targetDir, 'node_modules/.bin/wp-scripts'), args, { cwd: targetDir });
+  const entries = runCli('unzip', ['-Z1', updated.name + '.zip'], { cwd: targetDir });
+  expect(entries.split(/\r?\n/)).toContain(`${slug}/${slug}.php`);
+}, 20_000);
+
 test('canonical CLI preserves the wp-env version and custom files list with --release-zip', async () => {
   const targetDir = path.join(
     tempRoot,

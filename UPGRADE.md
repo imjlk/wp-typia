@@ -79,6 +79,9 @@ For `plugin-qa` or `add integration-env --release-zip`, compare the
 Earlier ZIPs could omit required `src/blocks/wp-typia-modules.php` and
 related PHP modules even when the development copy worked. Merge the
 runtime entries into your own list. The generator preserves custom lists.
+For a workspace without a package name, the release preset fills in the
+directory name. Scoped npm packages use the unscoped plugin name for the
+folder inside the ZIP.
 
 Rebuild with a clean output folder. Check the plugin ZIP for the active
 `build/blocks/<slug>/block.json` files. When using the migration dashboard,
