@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { createReadlinePrompt } from '../cli/cli-prompt.js';
 import {
@@ -515,6 +516,13 @@ function syncSnapshotSource(
   }
 }
 
+type SnapshotOptions = CommandRenderOptions & {
+  force?: boolean;
+  seedBlockKeys?: ReadonlySet<string>;
+  skipConfigUpdate?: boolean;
+  skipSyncTypes?: boolean;
+};
+
 /**
  * Captures the current project state as a named migration snapshot and refreshes generated artifacts.
  *
@@ -525,20 +533,24 @@ function syncSnapshotSource(
  * @throws Error When the label is invalid, the project is not migration-capable, or `sync-types` fails.
  */
 export function snapshotProjectVersion(
-	projectDir: string,
-	migrationVersion: string,
-	{
-		force = false,
-		renderLine = console.log as RenderLine,
-		seedBlockKeys,
-		skipConfigUpdate = false,
-		skipSyncTypes = false,
-	}: CommandRenderOptions & {
-    force?: boolean;
-    seedBlockKeys?: ReadonlySet<string>;
-    skipConfigUpdate?: boolean;
-    skipSyncTypes?: boolean;
-  } = {},
+  projectDir: string,
+  migrationVersion: string,
+  options: SnapshotOptions = {},
+) {
+  return captureSnapshot(projectDir, migrationVersion, 'snapshot', options);
+}
+
+function captureSnapshot(
+  projectDir: string,
+  migrationVersion: string,
+  command: 'release' | 'snapshot',
+  {
+    force = false,
+    renderLine = console.log as RenderLine,
+    seedBlockKeys,
+    skipConfigUpdate = false,
+    skipSyncTypes = false,
+  }: SnapshotOptions,
 ) {
   ensureAdvancedMigrationProject(projectDir);
   assertMigrationVersionLabel(migrationVersion, 'migration version');
@@ -555,7 +567,7 @@ export function snapshotProjectVersion(
     syncSnapshotSource(
       projectDir,
       migrationVersion,
-      'snapshot --migration-version',
+      `${command} --migration-version`,
     );
   }
 
@@ -566,9 +578,6 @@ export function snapshotProjectVersion(
     if (compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) > 0) {
       assertSnapshotHistory(state);
       if (state.blocks.length === 0) recordEmptyWorkspace(state);
-    }
-    for (const line of describeSnapshotChanges(state, migrationVersion)) {
-      renderLine(line);
     }
   }
   const targets = state.blocks.filter((block) => {
@@ -587,6 +596,15 @@ export function snapshotProjectVersion(
     return true;
   });
   assertSnapshotSources(projectDir, targets);
+  if (!skipConfigUpdate) {
+    for (const line of describeSnapshotChanges(
+      state,
+      migrationVersion,
+      command,
+    )) {
+      renderLine(line);
+    }
+  }
   for (const block of targets) {
     const snapshotRoot = getSnapshotRoot(projectDir, block, migrationVersion);
     fs.mkdirSync(snapshotRoot, { recursive: true });
@@ -606,19 +624,7 @@ export function snapshotProjectVersion(
     );
     fs.writeFileSync(
       getSnapshotSavePath(projectDir, block, migrationVersion),
-      sanitizeSaveSnapshotSource(
-        fs.readFileSync(path.join(projectDir, block.saveFile), 'utf8'),
-        {
-          snapshotCopies: {
-            [path.join(projectDir, block.blockJsonFile)]:
-              getSnapshotBlockJsonPath(projectDir, block, migrationVersion),
-            [path.join(projectDir, block.manifestFile)]:
-              getSnapshotManifestPath(projectDir, block, migrationVersion),
-          },
-          snapshotDir: snapshotRoot,
-          sourceDir: path.dirname(path.join(projectDir, block.saveFile)),
-        },
-      ),
+      renderSnapshotSave(projectDir, block, migrationVersion),
       'utf8',
     );
   }
@@ -889,7 +895,7 @@ export function scaffoldAllProjectMigrations(
  * @param migrationVersion The new migration version label, such as `v2`.
  * @param options Optional line rendering overrides.
  * @returns The scaffolded edges and the verified legacy versions.
- * @throws Error When the label is not newer than the current version, or a rule still needs review.
+ * @throws Error When the label is not newer, no block changed, or a rule still needs review.
  */
 export function releaseProjectVersion(
   projectDir: string,
@@ -911,8 +917,25 @@ export function releaseProjectVersion(
       'Add a block before running `migrate release`. An empty workspace has no block definitions to migrate.',
     );
   }
-  snapshotProjectVersion(projectDir, migrationVersion, { renderLine });
+  captureSnapshot(projectDir, migrationVersion, 'release', { renderLine });
   const edges = scaffoldAllProjectMigrations(projectDir, { renderLine });
+  for (const { fromMigrationVersion: from } of edges) {
+    if (from === previousVersion) continue;
+    for (const block of current.blocks) {
+      const earlier = getRuleFilePath(
+        current.paths,
+        block,
+        from,
+        previousVersion,
+      );
+      if (fs.existsSync(earlier)) {
+        renderLine(
+          `NOTE Earlier rule ${path.relative(projectDir, earlier)} is retained for reference. ` +
+            `Review its decisions in ${from} -> ${migrationVersion}. Only direct migrations to ${migrationVersion} run.`,
+        );
+      }
+    }
+  }
 
   const doctorLines: string[] = [];
   let doctorFailed = false;
@@ -955,6 +978,42 @@ export function releaseProjectVersion(
   return { edges, verified };
 }
 
+function renderSnapshotSave(
+  projectDir: string,
+  block: MigrationBlockConfig,
+  version: string,
+): string {
+  const file = path.join(projectDir, block.saveFile);
+  return sanitizeSaveSnapshotSource(fs.readFileSync(file, 'utf8'), {
+    snapshotCopies: {
+      [path.join(projectDir, block.blockJsonFile)]:
+        getSnapshotBlockJsonPath(projectDir, block, version),
+      [path.join(projectDir, block.manifestFile)]:
+        getSnapshotManifestPath(projectDir, block, version),
+    },
+    snapshotDir: getSnapshotRoot(projectDir, block, version),
+    sourceDir: path.dirname(file),
+  });
+}
+
+// Compare the inputs a deprecation will use. A rebuilt script, title change
+// or reordered JSON object does not change the stored block.
+function matchesCurrentSnapshot(state: ReturnType<typeof loadMigrationProject>) {
+  const { projectDir, blocks, config } = state;
+  const version = config.currentMigrationVersion;
+  return blocks.length > 0 && blocks.every((block) => {
+    const previous = readJson<JsonObject>(getSnapshotBlockJsonPath(projectDir, block, version));
+    const manifest = readJson<JsonObject>(getSnapshotManifestPath(projectDir, block, version));
+    const save = fs.readFileSync(getSnapshotSavePath(projectDir, block, version), 'utf8');
+    return ['name', 'apiVersion', 'attributes', 'supports'].every((key) =>
+      isDeepStrictEqual(previous[key], block.currentBlockJson[key]),
+    ) &&
+      isDeepStrictEqual(manifest.attributes, block.currentManifest.attributes) &&
+      save.replace(/\r\n/g, '\n').trimEnd() ===
+        renderSnapshotSave(projectDir, block, version).replace(/\r\n/g, '\n').trimEnd();
+  });
+}
+
 function readManifestAttributes(filePath: string): string | undefined {
   if (!fs.existsSync(filePath)) {
     return undefined;
@@ -969,6 +1028,7 @@ function readManifestAttributes(filePath: string): string | undefined {
 function describeSnapshotChanges(
   state: ReturnType<typeof loadMigrationProject>,
   migrationVersion: string,
+  command: 'release' | 'snapshot',
 ): string[] {
   const lines: string[] = [];
   const currentMigrationVersion = state.config.currentMigrationVersion;
@@ -977,7 +1037,20 @@ function describeSnapshotChanges(
     currentMigrationVersion,
   );
 
-  let unchangedBlocks = 0;
+  if (order > 0) {
+    if (!matchesCurrentSnapshot(state)) return [];
+    if (command === 'release') {
+      throw new Error(
+        `No migration changes since ${currentMigrationVersion}. Kept the existing version, rules and fixtures. ` +
+          'Run `wp-typia migrate scaffold --all` to refresh generated files, or change the block before releasing a new migration version.',
+      );
+    }
+    return [
+      `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
+        'The saved block definition is unchanged.',
+    ];
+  }
+
   for (const block of state.blocks) {
     const sourceAttributes = readManifestAttributes(
       path.join(state.projectDir, block.manifestFile),
@@ -998,22 +1071,6 @@ function describeSnapshotChanges(
           : `NOTE Snapshot ${label}: refreshed with changed attributes. Refresh a version only before it ships.`,
       );
     }
-
-    const previous = readManifestAttributes(
-      getSnapshotManifestPath(state.projectDir, block, currentMigrationVersion),
-    );
-    if (previous !== undefined && previous === sourceAttributes) {
-      unchangedBlocks += 1;
-    }
-  }
-
-  // In a multi-block project some blocks stay the same between versions; a
-  // version where none changed has nothing to migrate.
-  if (order > 0 && unchangedBlocks > 0 && unchangedBlocks === state.blocks.length) {
-    lines.push(
-      `NOTE Snapshot ${migrationVersion}: the attributes match ${currentMigrationVersion}. ` +
-        'Change src/types.ts before you snapshot a new version, or there is nothing to migrate.',
-    );
   }
 
   return lines;

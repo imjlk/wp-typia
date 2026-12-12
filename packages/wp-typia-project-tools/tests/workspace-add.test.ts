@@ -3919,6 +3919,14 @@ test('an empty v1 workspace can add its first block at v2 and advance to v3', as
   cli('add', 'block', 'first-card', '--template', 'basic');
   expect(fs.existsSync(path.join(versions, 'v1/first-card'))).toBe(false);
   expect(fs.existsSync(path.join(versions, 'v2/first-card/save.tsx'))).toBe(true);
+  expect(() => cli('migrate', 'release', '--migration-version', 'v3')).toThrow(
+    'No migration changes since v2',
+  );
+  const types = path.join(cwd, 'src/blocks/first-card/types.ts');
+  fs.writeFileSync(types, fs.readFileSync(types, 'utf8').replace(
+    /export interface FirstCardAttributes\s*\{/,
+    '$&\n  subtitle?: string;',
+  ));
   const release = cli('migrate', 'release', '--migration-version', 'v3');
   expect(release).toContain('1 edge(s): v2 -> v3');
   expect(fs.existsSync(path.join(versions, 'v2/empty-workspace.json'))).toBe(false);

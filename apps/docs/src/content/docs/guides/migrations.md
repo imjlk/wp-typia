@@ -149,10 +149,23 @@ wp-typia migrate plan --from-migration-version v1
 ## New schema version
 
 A snapshot records the block as it is when you run `migration:snapshot` or
-`migration:release`. Take one each time you release: the snapshot of the
-version you are about to replace must already exist, and the new version is
-snapshotted after you edit `src/types.ts`. If you change a version before it
-ships, snapshot it again under the same label.
+`migration:release`. Capture the version you are about to replace before
+you edit the source. After you change the attributes or saved markup, use a
+new migration label. If you change a version before it ships, snapshot it
+again under the same label.
+
+Starting with CLI 0.31.0, `migration:release` stops with a nonzero exit
+status if all blocks match the current snapshot. It runs `sync-types`
+first, then compares manifest attributes, the block name, API version,
+attributes, supports and the captured save source. A change to one block
+is enough. A rebuilt script, reordered JSON keys or a new title alone
+leaves the migration label, snapshots, rules and fixtures in place.
+
+If you only changed a rule, run `npm run migration:scaffold -- --all` and
+verify the current version. The comparison covers the save source itself.
+If you changed only a helper it imports, check the rendered HTML separately.
+Use the explicit `migration:snapshot` steps below to record an intentional
+new label with the same inputs.
 
 ### Protect saved versions
 
@@ -236,7 +249,12 @@ npm run migration:fuzz -- --iterations 25 --seed 1
 `migration:scaffold -- --all` writes an edge from every older version with a
 snapshot; `--from-migration-version <label>` writes one. For a later release,
 `migration:release -- --migration-version v3` writes `v1 -> v3` and
-`v2 -> v3`: each edge migrates directly to the current version.
+`v2 -> v3`. Each edge migrates directly to the current version.
+The CLI lists earlier rules such as `v1-to-v2.ts` so you can compare
+decisions. The v3 registry skips rules targeting v2. Keep old rules and
+fixtures in version control to document when each block existed. Before
+archiving any files, check for imports in custom rules and retain the
+original inputs for your tests.
 
 The generated project scripts run `wp-typia migrate …` through the version of
 `wp-typia` pinned in `package.json`, and `migration:doctor`, `migration:verify`
