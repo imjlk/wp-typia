@@ -1,0 +1,15 @@
+import { RichText, useBlockProps } from '@wordpress/block-editor';
+import type { BlockAttributes } from './types';
+
+interface SaveProps {
+  attributes: BlockAttributes;
+}
+
+export default function Save({ attributes }: SaveProps) {
+  const props = useBlockProps.save({ hidden: attributes.isVisible === false });
+  return (
+    <div {...props}>
+      <RichText.Content tagName="p" value={attributes.content} />
+    </div>
+  );
+}

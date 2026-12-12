@@ -18,6 +18,17 @@ npm run migration:verify
 If a rule needs review, the release stops after writing the snapshot.
 [Review the rule and verify the result](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/#step-4-review-the-rule).
 
+From 0.31.0 you can also pass this package to WordPress Create Block.
+
+```bash
+npx @wordpress/create-block@5.3.0 typed-notice --template wp-typia
+cd typed-notice
+npm run migration:doctor
+```
+
+The first build snapshots v1. The plugin README walks through renaming a
+saved field and checking that a hidden notice stays hidden.
+
 Already using `@wordpress/create-block`? Run `npx wp-typia init` in the plugin
 directory to preview the changes. [Compare the workflows](https://imjlk.github.io/wp-typia/guides/create-block/)
 and check [runtime compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/).

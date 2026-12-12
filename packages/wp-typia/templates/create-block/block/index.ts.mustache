@@ -1,0 +1,19 @@
+import {
+  registerScaffoldBlockType,
+  type BlockConfiguration,
+} from '@wp-typia/block-types/blocks/registration';
+import {
+  buildScaffoldBlockRegistration,
+  parseScaffoldBlockMetadata,
+} from '@wp-typia/block-runtime/blocks';
+import metadata from './block.json';
+import Edit from './edit';
+import Save from './save';
+import { deprecated } from './migrations/generated/deprecated';
+import type { BlockAttributes } from './types';
+
+const registration = buildScaffoldBlockRegistration(
+  parseScaffoldBlockMetadata<BlockConfiguration<BlockAttributes>>(metadata),
+  { deprecated, edit: Edit, save: Save },
+);
+registerScaffoldBlockType(registration.name, registration.settings);

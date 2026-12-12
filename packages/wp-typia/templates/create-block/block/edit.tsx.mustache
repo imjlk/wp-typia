@@ -1,0 +1,36 @@
+import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+import {
+  InspectorControls,
+  RichText,
+  useBlockProps,
+} from '@wordpress/block-editor';
+import { PanelBody, ToggleControl } from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
+import type { BlockAttributes } from './types';
+
+export default function Edit({
+  attributes,
+  setAttributes,
+}: BlockEditProps<BlockAttributes>) {
+  const visible = attributes.isVisible !== false;
+  return (
+    <div {...useBlockProps()}>
+      <InspectorControls>
+        <PanelBody title={__('Notice settings', '{{textDomain}}')}>
+          <ToggleControl
+            label={__('Show on site', '{{textDomain}}')}
+            checked={visible}
+            onChange={(isVisible) => setAttributes({ isVisible })}
+          />
+        </PanelBody>
+      </InspectorControls>
+      {!visible && <small>{__('Hidden on the site', '{{textDomain}}')}</small>}
+      <RichText
+        tagName="p"
+        value={attributes.content}
+        onChange={(content) => setAttributes({ content })}
+        placeholder={__('Write a notice…', '{{textDomain}}')}
+      />
+    </div>
+  );
+}

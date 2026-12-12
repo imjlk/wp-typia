@@ -4,6 +4,7 @@
   "description": "Build WordPress blocks from TypeScript and generate Gutenberg deprecations, migration rules and tests when attributes change.",
   "packageManager": "bun@1.4.5",
   "type": "module",
+  "main": "dist/create-block.cjs",
   "bin": {
     "wp-typia": "bin/wp-typia.js"
   },

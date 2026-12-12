@@ -1,0 +1,7 @@
+import typia from 'typia';
+import type { BlockAttributes } from './types';
+
+export const validators = {
+  validate: typia.createValidate<BlockAttributes>(),
+  random: typia.createRandom<BlockAttributes>(),
+};
