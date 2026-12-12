@@ -187,7 +187,6 @@ import {
   registerScaffoldBlockType,
   type BlockConfiguration,
 } from '@wp-typia/block-types/blocks/registration';
-import type { BlockSupports } from '@wp-typia/block-types/blocks/supports';
 import { __ } from '@wordpress/i18n';
 import {
   buildScaffoldBlockRegistration,
@@ -205,19 +204,12 @@ import './style.scss';
 import { {{pascalCase}}Attributes } from './types';
 import { validators } from './validators';
 
-const scaffoldSupports = {
-  html: false,
-  multiple: true,
-  align: ['wide', 'full'],
-} satisfies BlockSupports;
-
 // Register the block
 const registration = buildScaffoldBlockRegistration(
   parseScaffoldBlockMetadata<
     BlockConfiguration<{{pascalCase}}Attributes>
   >(metadata),
   {
-    supports: scaffoldSupports,
     example: {
       attributes: validators.random(),
     },

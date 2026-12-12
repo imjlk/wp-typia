@@ -188,6 +188,7 @@ test.describe('generated block deprecations', () => {
     expect(block.attributes).not.toHaveProperty('isVisible');
     expect(block.serialized).toContain('"show":false');
     const { saved, block: reopened } = await saveAndReopen(wpPage, BLOCK_NAME);
+    expect(saved).toContain('"align":"wide"');
     expect(saved).toContain('alignwide');
     expect(saved).toContain('"show":false');
     expect(saved).not.toContain('isVisible');
@@ -217,23 +218,30 @@ test.describe('generated block deprecations', () => {
 
   test('a block with valid markup migrates through isEligible', async () => {
     // `schemaVersion` is not part of the markup, so the v1 block is valid in
-    // v2. Only `isEligible` can migrate it. `lock` comes from block supports
-    // and must not stop the version from matching.
+    // v2. Only `isEligible` can migrate it. Support attributes such as
+    // `align` and `lock` must not stop the version from matching.
     const content = await renderSavedBlock(
       wpPage,
       'legacy',
-      { content: 'Valid text', schemaVersion: 5 },
-      { content: 'Valid text', lock: { move: true }, schemaVersion: 5 },
+      { align: 'full', content: 'Valid text', schemaVersion: 5 },
+      {
+        align: 'full',
+        content: 'Valid text',
+        lock: { move: true },
+        schemaVersion: 5,
+      },
     );
 
     const block = await openSavedContent(wpPage, content);
 
     expect(block.isValid).toBe(true);
     expect(block.attributes).toMatchObject({
+      align: 'full',
       content: 'Valid text',
       lock: { move: true },
       schemaRevision: 5,
     });
+    expect(block.serialized).toContain('"align":"full"');
     expect(block.serialized).toContain('"schemaRevision":5');
     expect(block.serialized).not.toContain('schemaVersion');
   });

@@ -1,3 +1,4 @@
+import type { BlockSupports } from '@wp-typia/block-types/blocks/supports';
 import type { ManifestDocument } from '../migration/migration-types.js';
 import type { ScaffoldTemplateVariables } from './scaffold.js';
 import type { BuiltInTemplateId } from './template-registry.js';
@@ -50,9 +51,12 @@ function buildBasicArtifact(
       example: {
         attributes: buildBlockJsonExampleAttributes(attributes),
       },
+      // Both registration and saved deprecations read supports from block.json.
       supports: {
         html: false,
-      },
+        multiple: true,
+        align: ['wide', 'full'],
+      } satisfies BlockSupports,
       textdomain: variables.textDomain,
       editorScript: 'file:./index.js',
       editorStyle: 'file:./index.css',
