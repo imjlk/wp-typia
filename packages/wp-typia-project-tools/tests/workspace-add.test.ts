@@ -232,6 +232,24 @@ describe('@wp-typia/project-tools workspace add', () => {
     cleanupScaffoldTempRoot(tempRoot);
   });
 
+test('a single-word workspace namespace passes ttsc', async () => {
+  const targetDir = path.join(tempRoot, 'plain-namespace');
+  await scaffoldProject({
+    projectDir: targetDir,
+    templateId: workspaceTemplatePackageManifest.name,
+    packageManager: 'npm',
+    noInstall: true,
+    answers: {
+      author: 'Test Runner',
+      description: 'Collection namespace without a hyphen',
+      namespace: 'acme',
+      slug: 'plain-namespace',
+      title: "Editor's Picks",
+    },
+  });
+  typecheckGeneratedProject(targetDir);
+}, GENERATED_PROJECT_BUILD_TIMEOUT_MS);
+
 test('canonical CLI can add a basic block to an official workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-basic');
 

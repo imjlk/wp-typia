@@ -4,11 +4,12 @@ const globalScope = globalThis as typeof globalThis & {
   __wpTypiaCollections?: Record<string, true>;
 };
 
+const collectionNamespace = '{{namespace}}';
 globalScope.__wpTypiaCollections ??= {};
 
-if (!globalScope.__wpTypiaCollections['{{namespace}}']) {
-  registerBlockCollection('{{namespace}}', {
-    title: '{{title}}',
+if (globalScope.__wpTypiaCollections[collectionNamespace] !== true) {
+  registerBlockCollection(collectionNamespace, {
+    title: {{titleTsLiteral}},
   });
-  globalScope.__wpTypiaCollections['{{namespace}}'] = true;
+  globalScope.__wpTypiaCollections[collectionNamespace] = true;
 }
