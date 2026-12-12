@@ -5,6 +5,7 @@ import {
   FrameLocator,
   Browser,
 } from '@playwright/test';
+import { submitWordPressLogin } from '../../helpers/wordpress-login';
 
 const WORDPRESS_EDITOR_READY_TIMEOUT_MS = 20_000;
 const WORDPRESS_BLOCK_REGISTRATION_TIMEOUT_MS = 20_000;
@@ -85,19 +86,7 @@ export class WordPressPage {
     );
 
     if (this.page.url().includes('/wp-login.php')) {
-      await this.page.fill('#user_login', username);
-      await this.page.fill('#user_pass', password);
-      await Promise.allSettled([
-        this.page.waitForURL((url) => {
-          return url.pathname.startsWith('/wp-admin') || url.pathname.startsWith('/wp-login.php');
-        }, { timeout: 60_000 }),
-        this.page.click('#wp-submit'),
-      ]);
-
-      const loginErrors = await this.page.locator('#login_error').allTextContents();
-      if (loginErrors.length > 0) {
-        throw new Error(`WordPress login failed: ${loginErrors.join(' ')}`);
-      }
+      await submitWordPressLogin(this.page, username, password);
     }
   }
 
