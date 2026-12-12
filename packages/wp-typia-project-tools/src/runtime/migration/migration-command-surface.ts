@@ -73,6 +73,7 @@ Notes:
   \`migrate plan\` and \`migrate wizard\` are read-only previews; they do not scaffold rules or fixtures.
   --all runs across every configured legacy migration version and every configured block target.
   \`migrate release\` snapshots a new version, scaffolds an edge from every older version, then runs doctor and verify.
+  It stops before creating a version if all saved block definitions are unchanged.
   \`migrate release\` keeps existing rules and fixtures, and fails while a rule still needs review.
   \`migrate upgrade-rules\` previews a patch for older rules, JSON imports and fixture assertions without writing files.
   Existing fixture files are preserved and reported as skipped unless you pass \`--force\`.

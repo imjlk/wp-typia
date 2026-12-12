@@ -150,6 +150,81 @@ describe('wp-typia migrate release', () => {
     { timeout: RELEASE_TIMEOUT_MS },
   );
 
+  test('an unchanged release keeps the reviewed migration history intact', () => {
+    const cwd = path.join(tempRoot, 'same-version-input');
+    createVersionedMigrationProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    const source = path.join(cwd, 'src/save.tsx');
+    const original = fs.readFileSync(source, 'utf8');
+    fs.writeFileSync(path.join(cwd, 'src/format.ts'), "export const format = 'plain';\n");
+    fs.writeFileSync(source, "import { format } from './format';\n" + original);
+    snapshotProjectVersion(cwd, 'v3', { renderLine() {} });
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine() {} });
+    const files = () => fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((name) => fs.statSync(path.join(root, name)).isFile())
+      .sort().map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]);
+    const before = files();
+    const meta = path.join(cwd, 'block.json');
+    const block = readJson(meta);
+    block.editorScript = 'file:./rebuilt.js';
+    block.title = 'Another title';
+    block.attributes = Object.fromEntries(Object.entries(block.attributes).reverse());
+    writeJson(meta, block);
+    expect(() => runCli('node', [
+      entryPath, 'migrate', 'release', '--migration-version', 'v4',
+    ], { cwd })).toThrow(/No migration changes since v3/);
+    expect(files()).toEqual(before);
+    expect(fs.existsSync(path.join(root, 'versions/v4'))).toBe(false);
+  }, { timeout: RELEASE_TIMEOUT_MS });
+
+  test(
+    'a save-only release compares the captured source and keeps earlier rules',
+    () => {
+      const dir = path.join(tempRoot, 'save-only-release');
+      createVersionedMigrationProject(dir);
+      const root = path.join(dir, 'src/migrations');
+      scaffoldProjectMigrations(dir, { fromMigrationVersion: 'v1', renderLine() {} });
+      const prior = path.join(root, 'rules/v1-to-v3.ts');
+      const before = fs.readFileSync(prior, 'utf8');
+      fs.writeFileSync(path.join(dir, 'src/save.tsx'), 'export default function Save() { return null; }\n');
+      const { lines, renderLine } = captureLines();
+      releaseProjectVersion(dir, 'v4', { renderLine });
+      expect(fs.readFileSync(prior, 'utf8')).toBe(before);
+      expect(lines.join('\n')).toContain('v1-to-v3.ts');
+      expect(lines.join('\n')).not.toContain('nothing to migrate');
+      expect(lines.join('\n')).toContain('v1 -> v4, v3 -> v4');
+    },
+    { timeout: RELEASE_TIMEOUT_MS },
+  );
+
+  test(
+    'changing supports on just the child allows the whole workspace to advance',
+    () => {
+      const dir = path.join(tempRoot, 'new-child-supports');
+      createMultiBlockMigrationProject(dir);
+      snapshotProjectVersion(dir, 'v3', { renderLine() {} });
+      expect(() => releaseProjectVersion(dir, 'v4')).toThrow('No migration changes');
+      const file = path.join(dir, 'src/blocks/multi-parent-item/block.json');
+      writeJson(file, { ...readJson(file), supports: { align: ['wide'] } });
+      const { lines, renderLine } = captureLines();
+      releaseProjectVersion(dir, 'v4', { renderLine });
+      expect(lines.join('\n')).not.toContain('nothing to migrate');
+      const snapshot = path.join(dir, 'src/migrations/versions/v4/multi-parent-item');
+      expect(readJson(path.join(snapshot, 'block.json')).supports).toEqual({ align: ['wide'] });
+    },
+    { timeout: RELEASE_TIMEOUT_MS },
+  );
+
+  test('an API version change alone is a migration change', () => {
+    const dir = path.join(tempRoot, 'new-api-version');
+    createVersionedMigrationProject(dir);
+    const file = path.join(dir, 'src/migrations/versions/v3/block.json');
+    writeJson(file, { ...readJson(file), apiVersion: 2 });
+    const { lines, renderLine } = captureLines();
+    releaseProjectVersion(dir, 'v4', { renderLine });
+    expect(lines.join('\n')).toContain('Released migration version v4');
+  }, { timeout: RELEASE_TIMEOUT_MS });
+
   test('release refuses a version that is not newer than the current one', () => {
     const projectDir = path.join(tempRoot, 'release-old-version-project');
     createVersionedMigrationProject(projectDir);
