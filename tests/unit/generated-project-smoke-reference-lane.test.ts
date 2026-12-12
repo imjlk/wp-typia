@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { dirname, join } from 'node:path';
 
+import {
+  getRunScriptCommand,
+  runGeneratedProjectBuild,
+} from '../../scripts/lib/migration-smoke.mjs';
+
 const repoRoot = join(import.meta.dir, '..', '..');
 const tempDirs: string[] = [];
 
@@ -495,41 +500,26 @@ test('required generated PHP lint checks every collected file', async () => {
 	);
 });
 
-test('generated smoke script forwards run arguments per package manager', async () => {
-	const { getRunScriptCommand } = (await import(
-		new URL('../../scripts/lib/generated-project-smoke-core.mjs', import.meta.url).href
-	)) as {
-		getRunScriptCommand: (
-			packageManager: 'bun' | 'npm' | 'pnpm' | 'yarn',
-			scriptName: string,
-			extraArgs?: string[],
-		) => [string, string[]];
-	};
-
-	expect(getRunScriptCommand('bun', 'sync', ['--check'])).toEqual([
-		'bun',
-		['run', 'sync', '--check'],
-	]);
-	expect(getRunScriptCommand('npm', 'sync', ['--check'])).toEqual([
-		process.platform === 'win32' ? 'npm.cmd' : 'npm',
-		['run', 'sync', '--', '--check'],
-	]);
-	expect(getRunScriptCommand('pnpm', 'sync', ['--check'])).toEqual([
-		'corepack',
-		['pnpm', 'run', 'sync', '--check'],
-	]);
-	expect(getRunScriptCommand('yarn', 'sync', ['--check'])).toEqual([
-		'corepack',
-		['yarn', 'run', 'sync', '--check'],
-	]);
+test('generated smoke script forwards run arguments per package manager', () => {
+  expect(getRunScriptCommand('bun', 'sync', ['--check'])).toEqual([
+    'bun',
+    ['run', 'sync', '--check'],
+  ]);
+  expect(getRunScriptCommand('npm', 'sync', ['--check'])).toEqual([
+    process.platform === 'win32' ? 'npm.cmd' : 'npm',
+    ['run', 'sync', '--', '--check'],
+  ]);
+  expect(getRunScriptCommand('pnpm', 'sync', ['--check'])).toEqual([
+    'corepack',
+    ['pnpm', 'run', 'sync', '--check'],
+  ]);
+  expect(getRunScriptCommand('yarn', 'sync', ['--check'])).toEqual([
+    'corepack',
+    ['yarn', 'run', 'sync', '--check'],
+  ]);
 });
 
-test('generated builds isolate temporary webpack sessions and clean up afterwards', async () => {
-	const { runGeneratedProjectBuild } = (await import(
-		new URL('../../scripts/lib/generated-project-smoke-core.mjs', import.meta.url).href
-	)) as {
-		runGeneratedProjectBuild: (projectDir: string, packageManager: string) => void;
-	};
+test('generated builds isolate temporary webpack sessions and clean up afterwards', () => {
 	const projectDir = fs.mkdtempSync(join(os.tmpdir(), 'wp-typia-smoke-build-'));
 	tempDirs.push(projectDir);
 	writeFixtureFile(projectDir, 'package.json', JSON.stringify({

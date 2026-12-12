@@ -240,13 +240,23 @@ fix, publish a patch version.
 To reproduce the check locally, use the exact CLI version from that release.
 
 ```bash
-node scripts/smoke-published-migration.mjs 0.30.0
+node scripts/smoke-published-migration.mjs 0.31.0
 ```
 
 The smoke uses your configured npm registry in an empty temporary directory.
-It checks that the scaffold pins the requested CLI, adds a field, releases v2
-and runs doctor, verify, seeded fuzz, `check:code` and the production build.
-It does not publish packages or replace dependencies with workspace paths.
+Use the matching checkout for earlier versions. Starting with 0.31.0, the
+smoke checks the pinned CLI and edits a basic block with the migration UI.
+It renames two fields, adds two, removes `className` and changes
+`schemaVersion` from a number to a string. The first release must stop for
+review and warn about the removed field.
+
+The smoke reviews the rule, runs scaffold and doctor, and confirms that
+verify rejects a constant string even though it passes type validation.
+It restores the correct transform, runs verify and 25 seeded fuzz iterations,
+checks that an unchanged v3 leaves v2 intact, and runs `check:code` and the
+production build. The script uses Node 24 to run the TypeScript implementation
+without a workspace install. It never publishes packages or substitutes
+workspace dependencies.
 
 ### First release of a new npm package
 
