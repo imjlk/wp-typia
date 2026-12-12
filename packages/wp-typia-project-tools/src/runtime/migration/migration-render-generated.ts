@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isPlainObject } from '../shared/object-utils.js';
 
 import {
   summarizeManifest,
@@ -226,6 +227,92 @@ export function collectLegacyOnlyAttributeNames(
   return [...legacyOnlyNames].sort();
 }
 
+// isEligible sees raw delimiter attributes. Only compare top-level scalars
+// stored there, with matching WordPress metadata and TypeScript manifests.
+function storedType(
+  block: Record<string, unknown>,
+  manifest: ManifestDocument,
+  name: string,
+) {
+  const spec = isPlainObject(block.attributes) ? block.attributes[name] : null;
+  const kind = manifest.attributes?.[name]?.ts.kind;
+  if (!isPlainObject(spec) || spec.source || spec.role === 'local' ||
+    (kind !== 'string' && kind !== 'number' && kind !== 'boolean') ||
+    kind !== spec.type) {
+    return null;
+  }
+  return kind;
+}
+
+function renderTypeSelector(
+  changes: Array<{ name: string; current: string; previous: Array<string | null> }>,
+): string[] {
+  if (!changes.length) {
+    return [
+      '// WordPress runs a deprecation for a block with valid markup only when',
+      '// `isEligible` returns true, and it checks the later deprecations against',
+      '// the same saved attributes after one has migrated the block. A saved',
+      '// block that stores legacy-only attributes therefore selects at most one',
+      '// version: the newest that defines every attribute the block stores.',
+      '// Only the attributes in `schemaAttributeNames` count, and a block that',
+      '// stores a current-only attribute selects none.',
+      'function selectLegacyVersion(attributes: Record<string, unknown>): number {',
+      '  const savedNames = Object.keys(attributes).filter((name) =>',
+      '    schemaAttributeNames.includes(name),',
+      '  );',
+      '  if (!savedNames.some((name) => legacyOnlyAttributes.includes(name))) {',
+      '    return -1;',
+      '  }',
+      '  return versionAttributeNames.findIndex((names) =>',
+      '    savedNames.every((name) => names.includes(name)),',
+      '  );',
+      '}',
+    ];
+  }
+  return [
+    '// Only use a stored value when the current type cannot have produced it.',
+    `const typeChanges = ${renderTypeScriptValue(changes, 50)};`,
+    '',
+    'function selectLegacyVersion(attributes: Record<string, unknown>): number {',
+    '  const savedNames = Object.keys(attributes).filter((name) =>',
+    '    schemaAttributeNames.includes(name),',
+    '  );',
+    '  const legacyKey = savedNames.some((name) =>',
+    '    legacyOnlyAttributes.includes(name),',
+    '  );',
+    '  const stored = typeChanges.filter(({ name }) => savedNames.includes(name));',
+    '  if (',
+    '    !legacyKey &&',
+    '    !stored.some(({ name, current }) => typeof attributes[name] !== current)',
+    '  ) {',
+    '    return -1;',
+    '  }',
+    '',
+    '  let match = -1;',
+    '  for (const [index, names] of versionAttributeNames.entries()) {',
+    '    if (!savedNames.every((name) => names.includes(name))) {',
+    '      continue;',
+    '    }',
+    '    const compatible = stored.every(',
+    '      ({ name, previous }) => typeof attributes[name] === previous[index],',
+    '    );',
+    '    if (!compatible) {',
+    '      continue;',
+    '    }',
+    '    if (legacyKey) {',
+    '      return index;',
+    '    }',
+    '    // The same type in two historical versions is ambiguous.',
+    '    if (match !== -1) {',
+    '      return -1;',
+    '    }',
+    '    match = index;',
+    '  }',
+    '  return match;',
+    '}',
+  ];
+}
+
 /**
  * Renders the generated deprecated module for a block target.
  *
@@ -300,6 +387,30 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
     block.currentBlockJson,
     legacyBlockJsons,
   );
+  const manifests = entries.map((entry) =>
+    readJson<ManifestDocument>(
+      getSnapshotManifestPath(state.projectDir, entry.block, entry.fromVersion),
+    ),
+  );
+  const changes = getBlockJsonAttributeNames(block.currentBlockJson).flatMap(
+    (name) => {
+      if (SUPPORT_ATTRIBUTE_NAMES.has(name)) return [];
+      const current = storedType(
+        block.currentBlockJson,
+        block.currentManifest,
+        name,
+      );
+      if (!current) return [];
+      const previous = legacyBlockJsons.map((snapshot, index) =>
+        storedType(snapshot, manifests[index], name),
+      );
+      return previous.some((type) => type && type !== current)
+        ? [{ name, current, previous }]
+        : [];
+    },
+  );
+  const needsEligibility =
+    legacyOnlyAttributeNames.length > 0 || changes.length > 0;
   definitions.push(
     [
       '// Attributes that the current or a legacy version defines, leaving out',
@@ -323,7 +434,7 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
       '}',
     ].join('\n'),
   );
-  if (legacyOnlyAttributeNames.length > 0) {
+  if (needsEligibility) {
     definitions.push(
       [
         '// Attributes that legacy versions store and the current version does not.',
@@ -338,24 +449,7 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
         ),
         '];',
         '',
-        '// WordPress runs a deprecation for a block with valid markup only when',
-        '// `isEligible` returns true, and it checks the later deprecations against',
-        '// the same saved attributes after one has migrated the block. A saved',
-        '// block that stores legacy-only attributes therefore selects at most one',
-        '// version: the newest that defines every attribute the block stores.',
-        '// Only the attributes in `schemaAttributeNames` count, and a block that',
-        '// stores a current-only attribute selects none.',
-        'function selectLegacyVersion(attributes: Record<string, unknown>): number {',
-        '  const savedNames = Object.keys(attributes).filter((name) =>',
-        '    schemaAttributeNames.includes(name),',
-        '  );',
-        '  if (!savedNames.some((name) => legacyOnlyAttributes.includes(name))) {',
-        '    return -1;',
-        '  }',
-        '  return versionAttributeNames.findIndex((names) =>',
-        '    savedNames.every((name) => names.includes(name)),',
-        '  );',
-        '}',
+        ...renderTypeSelector(changes),
       ].join('\n'),
     );
   }
@@ -390,7 +484,7 @@ export const deprecated: BlockDeprecationList<${currentTypeName}> = [];
           : []),
         '',
         `  save: save${index} as NonNullable<BlockConfiguration['save']>,`,
-        ...(legacyOnlyAttributeNames.length > 0
+        ...(needsEligibility
           ? [
               '',
               '  isEligible(attributes: Record<string, unknown>) {',

@@ -369,7 +369,7 @@ test('doctor fails on a rule that passes the untyped manifest import', () => {
 	);
 });
 
-test('doctor notes a type change that valid markup cannot migrate', () => {
+test('doctor explains which saved types can migrate with valid markup', () => {
 	const projectDir = path.join(tempRoot, 'doctor-type-change-note-project');
 	createTypeCoercionProject(projectDir);
 
@@ -397,7 +397,7 @@ test('doctor notes a type change that valid markup cannot migrate', () => {
 		renderLine: (line) => lines.push(line),
 	});
 	expect(lines.join('\n')).toContain(
-		'NOTE Valid markup v1: no attribute is unique to v1',
+		'NOTE Valid markup v1: no attribute name is unique to v1. The editor needs a stored scalar type',
 	);
 });
 

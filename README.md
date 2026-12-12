@@ -61,7 +61,7 @@ walks through a full release.
 | Less certain rename                          | Suggests it; you accept it in `renameMap`               |
 | Type change, such as `number` to `string`    | Suggests a transform; you review it                     |
 | Stricter enum or format                      | Lists it as unresolved; you write the transform         |
-| Type change of a block with valid markup     | Not migrated in the editor; `migration:doctor` notes it |
+| Type change with valid markup                | Migrates when a saved scalar identifies one old version |
 | Inner blocks                                 | Your rule's `migrateInnerBlocks()` changes them         |
 
 Review the rule and its fixture before shipping. `migration:release`,

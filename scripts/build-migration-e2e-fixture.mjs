@@ -23,12 +23,16 @@
  * inner blocks. v2 renames `showDividers` to `dividers`, and the parent's rule
  * exports `migrateInnerBlocks()` to prefix each item's title.
  *
+ * `migration-type` keeps all names and markup. Only the stored scalar type
+ * changes. It exercises both the legacy and current parse in the editor.
+ *
  * The script writes the projects to `.e2e/` and adds them to the test
  * environment through `.wp-env.test.override.json`. Both are ignored by git.
  * Run it after `bun run packages:build` and before starting wp-env.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { typeChangeFixture } from './lib/migration-type-fixture.mts';
 
 import {
   getInstallCommand,
@@ -69,6 +73,7 @@ function updateBlockMetadata(projectDir, update) {
 }
 
 const FIXTURES = [
+  typeChangeFixture,
   {
     expectedReview: 'schemaRevision: rename candidate from schemaVersion',
     renames: [
@@ -162,6 +167,7 @@ function renameAttributes(projectDir, renames) {
 function buildFixture({
   expectedReview,
   prepareV1,
+  prepareV2,
   releaseV3,
   renames,
   reviewRule,
@@ -207,6 +213,7 @@ function buildFixture({
   runScaffoldRefreshScripts(projectDir, packageManager, packageJson);
   refreshCurrentMigrationSnapshot(projectDir, runtime);
 
+  prepareV2?.(projectDir);
   renameAttributes(projectDir, renames);
 
   const release = [
