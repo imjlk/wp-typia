@@ -1,5 +1,11 @@
 # @wp-typia/block-types
 
+## 0.5.6 — 2026-12-12
+
+### Patch changes
+
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Build and check the package with ttsc 0.40.0 alongside the updated WordPress block toolchain. — Thanks @imjlk!
+
 ## 0.5.5 — 2026-12-12
 
 ### Patch changes

@@ -1,5 +1,12 @@
 # @wp-typia/block-runtime
 
+## 0.11.4 — 2026-12-12
+
+### Patch changes
+
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Support the ttsc 0.40 toolchain. Keep the earlier lint contributor peer ranges and check that typia 15.6 uses a matching compiler and Webpack plugin before building. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.4
+
 ## 0.11.3 — 2026-12-12
 
 ### Patch changes

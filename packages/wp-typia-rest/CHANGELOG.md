@@ -1,5 +1,12 @@
 # @wp-typia/rest
 
+## 0.4.4 — 2026-12-12
+
+### Patch changes
+
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Build and check the package with ttsc 0.40.0 alongside the updated WordPress block toolchain. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.4
+
 ## 0.4.3 — 2026-11-28
 
 ### Patch changes

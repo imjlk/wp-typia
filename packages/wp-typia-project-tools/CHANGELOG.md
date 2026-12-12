@@ -1,5 +1,15 @@
 # @wp-typia/project-tools
 
+## 0.31.1 — 2026-12-12
+
+### Patch changes
+
+- [12e3783d](https://github.com/imjlk/wp-typia/commit/12e3783d664087b7a9aeb594fb349a0ee29f40bf) Keep wide and full alignment when migrating a new basic block. The editor and migration snapshots now read the same `supports.align` from `block.json`. Earlier scaffolds could retain the CSS class but lose the editor's width setting. Check the migration FAQ before updating an existing project. — Thanks @imjlk!
+- [f50514f1](https://github.com/imjlk/wp-typia/commit/f50514f1d614b615001270b297ba139051484393) Use ttsc and @ttsc/unplugin 0.40 with typia 15.6.0 for new and retrofitted projects. Pin typia so a future minor release cannot silently raise the compiler requirement. This fixes npm ERESOLVE on fresh installations. See UPGRADE.md before updating an existing project. — Thanks @imjlk!
+- [4fa242a4](https://github.com/imjlk/wp-typia/commit/4fa242a4555feb7cbb22de551c43f28645bd0959) Report differences between the editor's block supports and saved migration snapshots in `migrate doctor`. This includes widths declared only in older basic scaffolds. The check points to the files to review and leaves historical settings untouched. — Thanks @imjlk!
+- [be6436bd](https://github.com/imjlk/wp-typia/commit/be6436bd18ac83bafdece4f8b2d673b0173bdf6d) Preserve migration history on repeated initialization and workspace block additions. Replacing an existing older snapshot requires `--force`. Validate saved files before advancing, record empty workspace versions and supply missing rule helpers when scaffolding. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.4, block-runtime (npm)@0.11.4, block-types (npm)@0.5.6, rest (npm)@0.4.4
+
 ## 0.31.0 — 2026-12-12
 
 ### Minor changes
