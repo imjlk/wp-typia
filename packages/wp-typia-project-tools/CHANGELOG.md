@@ -1,5 +1,71 @@
 # @wp-typia/project-tools
 
+## 0.31.0 — 2026-12-12
+
+### Minor changes
+
+- [e8ec5f0e](https://github.com/imjlk/wp-typia/commit/e8ec5f0ed0afa8edf453963e64f4e352cffac0c3) Preview changes for migration projects created with 0.29.4 using `wp-typia migrate upgrade-rules --all`. The command prints a patch for recognized manifest imports and missing fixture assertions. It leaves project files, custom rules and saved inputs untouched.
+  
+  `migrate doctor` now flags generated JSON imports that fail in Node, points to the preview for legacy rules and notes missing value assertions. It reports missing manifests without running the project's `sync-types` script. — Thanks @imjlk!
+- [b9935e11](https://github.com/imjlk/wp-typia/commit/b9935e111f1ea8cbec862bbbcf2b7fe9e527e61f) Support projects and templates from `@wordpress/create-block` 5.3 and later.
+  
+  `wp-typia init` recognizes the create-block layout, `src/<slug>/block.json`, in JavaScript projects and in projects made with `--typescript`. Apply adds a `types.ts` file with the current `block.json` attributes to each block without one, adds `@types/node`, and adds a `tsconfig.json` file that allows JavaScript when the project has none. Init keeps a project's `@wordpress/blocks` when it is `latest` or newer than the pinned version, and the sync scripts reference the Node types themselves.
+  
+  External create-block templates render `{{jsExt}}`, `{{jsxExt}}`, `{{#typescript}}`, `{{textdomain}}` and the case variants of the slug and namespace, in file names too. A template that sets `typescript` renders TypeScript. Empty rendered template files are skipped, and a template without `block.json` gets one built from its values, as create-block builds it.
+  
+  `--template` accepts the root of a create-block project with one block. A block folder whose `index.js` sits next to `block.json` is no longer imported as a template config. — Thanks @imjlk!
+- [d304f9e1](https://github.com/imjlk/wp-typia/commit/d304f9e1b4cca6fd54044362cdf308983bfe07ff) Release a new migration version in one command, warn before a migration loses values, check fixture results, and let rules migrate inner blocks.
+  
+  - `wp-typia migrate release --migration-version <label>` snapshots the new version, scaffolds an edge from every older version, regenerates the generated files, and runs `doctor` and `verify`. It keeps existing rules and fixtures, and stops with the list of rules to review while one still has unresolved items. Generated projects get a `migration:release` script.
+  - `wp-typia migrate scaffold --all` scaffolds an edge from every older version that has a snapshot.
+  - `migrate snapshot` warns when it overwrites a released version with different attributes, notes a refreshed version, and notes a new version whose attributes match the current one for every block. Snapshotting an older version no longer makes it the current version.
+  - Renames are applied without review only when the names are similar or known synonyms; two unrelated attributes of the same type are now only suggested. `label`, `title` and `heading` are synonyms.
+  - `migrate diff` lists the values a removal drops, and `migrate doctor` notes removed attributes that no `renameMap` entry reads.
+  - Fixture cases can list `expected` values by attribute path, which the generated `verify` compares. Scaffolded fixtures expect the defaults of added attributes, and rename cases move a value that differs from the default.
+  - A rule can export `migrateInnerBlocks()`; the generated deprecation then returns `[attributes, innerBlocks]`. Rules for blocks that save inner blocks show the function as a comment.
+  - Snapshots of a save component drop type imports from `./types` and relink other relative imports, so compound block snapshots compile.
+  - Generated projects no longer copy migration snapshot `block.json` files into the build. — Thanks @imjlk!
+
+### Patch changes
+
+- [64cfaa89](https://github.com/imjlk/wp-typia/commit/64cfaa89b4eab36f79fd49c97cc04b626b19190f) Make the generated migration code pass the project's own checks, and make generated deprecations match legacy blocks in the editor.
+  
+  - `migrate verify` and `migrate fuzz` failed in a scaffolded project once a second schema version existed, and so did `check:code`. The cause was the generated code itself:
+    - It broke the project's lint rules: `deprecated_0`-style names and nested ternaries.
+    - Rule files passed the widened JSON manifest import to `resolveMigrationAttribute()`, a type error.
+    - `verify.ts` imported the legacy save components, which load the WordPress editor packages that do not run in Node.
+    - The manifest wrappers imported JSON without `with { type: 'json' }`, which Node rejects.
+  - Fixtures, fuzz inputs and `resolveMigrationAttribute()` no longer fill an optional attribute without a default with an empty value. An empty value fails constraints such as an optional `id` with a `uuid` format. The attribute is now left out, as a saved block leaves it out. An optional object the legacy block did not store stays out too, unless a child rename or transform supplies a defined value.
+  - A rule whose `unresolved` list fits on one line is now written on one line, as the project formatter expects.
+  - Generated deprecations now declare the legacy `supports` and `apiVersion`. WordPress does not carry either from the current block type into a deprecation, so supports-generated markup could fail validation against a legacy version.
+  - Generated deprecations now declare `isEligible` when a legacy version stores attributes the current version does not. A block whose markup is still valid, such as a dynamic block, then migrates as well. A saved block is eligible for at most one version, the newest that defines every attribute it stores, because WordPress checks every deprecation against the same saved attributes. Attributes that block supports add, such as `align`, do not count.
+  
+  `migrate scaffold` preserves existing rules and fixtures. Use `wp-typia migrate upgrade-rules --all` to preview the manifest import and fixture changes before refreshing generated registrations. — Thanks @imjlk!
+- [c226299b](https://github.com/imjlk/wp-typia/commit/c226299b22557fa8b942fc6edb1aa2d7abc37bc4) Reject `--template query-loop --with-migration-ui` before writing any files. Query Loop variations have no block schema to migrate. Interactive creation skips the prompt, and `templates list` and `templates inspect` show which templates accept the option. — Thanks @imjlk!
+- [72eaac08](https://github.com/imjlk/wp-typia/commit/72eaac08c985380dcfc56f2842c7c8c28e080d22) Fix `wp-typia init` for `@wordpress/create-block` projects so that the first sync keeps the existing block attributes.
+  
+  - `tags.Default` from `@wp-typia/block-runtime/typia-tags` accepts an array of strings, numbers or booleans, as typia's own `tags.Default` does.
+  - The generated `types.ts` imports the wp-typia tags and now declares `source` and `selector`, integers, and array defaults. Sync used to fail on integer and array attributes, and dropped `source` and `selector`.
+  - When an attribute cannot be declared in `types.ts`, such as `source: "attribute"` or an object default, init reports the project as unsupported and writes nothing.
+  - An unedited create-block `tsconfig.json` gets `allowJs`, and the adoption `tsconfig.json` includes `scripts/` and root JavaScript files. A second `init` now reports the project as initialized.
+  - A block in `src/blocks/` (slug `blocks`) is detected.
+  - A TypeScript create-block template gets `@wordpress/blocks@^17.3.0`, whose types accept the `registerBlockType` call it writes. — Thanks @imjlk!
+- [94f7d511](https://github.com/imjlk/wp-typia/commit/94f7d511494d6896b73fb9212daf93139031c728) Keep block-support attributes through generated migrations, and make `migrate doctor` see what generated rules leave unresolved.
+  
+  - A migrated block lost the attributes that block supports add, such as `lock`, `metadata` or `style`: WordPress replaces a migrated block's attributes with what the deprecation's `migrate` returns, and the rules return only the block's own attributes. The generated `migrate` now keeps those attributes as the block stored them.
+  - `migrate doctor` read a rule's `unresolved` list and rename counts with patterns that only matched double quotes, while generated rules use single quotes, so it reported no unresolved items. It now reads both, and fails while a rule still lists unresolved items.
+  - `migrate doctor` fails on a rule written before the manifest import was typed, which fails type checking, and says how to fix it.
+  - `migrate doctor` prints a `NOTE` when a version changes the type or value of an attribute but keeps every attribute name: a block from that version whose markup is still valid does not migrate in the editor.
+  - A type change with a suggested transform is one `unresolved` entry instead of two, and generated rules import the block types without a `.ts` extension.
+  - The generated webpack config no longer emits the `typia.manifest.json` files of migration snapshots as build artifacts. — Thanks @imjlk!
+- [67efcf13](https://github.com/imjlk/wp-typia/commit/67efcf13cb2503120ca08a7b77b68ce6af7e5983) Check adopted `@wordpress/create-block` projects against their own `src/<slug>/` inventory in `doctor`. After `init`, the CLI recommends sync and doctor and skips the unsupported migration bootstrap for this layout. — Thanks @imjlk!
+- [428e050e](https://github.com/imjlk/wp-typia/commit/428e050e9f1846d509e45f22ad742b90f17c5d09) Give a project scaffolded from a create-block project or block folder its own text domain and block class. The seed's text domain in `__()` calls and render.php, and its `.wp-block-<namespace>-<name>` selectors, now use the new project's values, so `check:code` no longer fails on `wordpress/i18n-text-domain` and the block's styles apply. — Thanks @imjlk!
+- [20a0233e](https://github.com/imjlk/wp-typia/commit/20a0233e637a15bd8446b61a5f21b6f0810c660b) Allow a local single-block `@wordpress/create-block` project to seed `wp-typia create --template` after npm installs dependencies. Links inside the project's root `node_modules` no longer prevent reusing the block. — Thanks @imjlk!
+- [2c9e59c5](https://github.com/imjlk/wp-typia/commit/2c9e59c5a1475119fdd024eb187ff0f2294b043c) Use example values for known string formats in migration fixtures and omit optional nested fields without defaults. A required URI inside a union branch now gets a valid sample when a new release generates its fixtures. — Thanks @imjlk!
+- [6a722d7b](https://github.com/imjlk/wp-typia/commit/6a722d7b18645e5da9a76c2bac79a2e8728c9439) Check the original JavaScript or TypeScript entries when running `wp-typia doctor` on a new plugin generated from a create-block source. Dynamic variants can use `src/render.php` in place of a save component. Older imported projects can opt in with `"wpTypiaTemplate": "create-block-subset"` in `package.json`. — Thanks @imjlk!
+- [60c3a7da](https://github.com/imjlk/wp-typia/commit/60c3a7da2bfca1658708bcb748f2dd6b1dad69ef) Fix `wp-typia mcp call` for the three advertised migration tools. The CLI accepts `--tool` and the migration version flags and returns structured results directly from the migration runtime. Plan and diff stay read-only. Scaffold checks the requested transition before writing files. — Thanks @imjlk!
+- Updated dependencies: block-runtime (npm)@0.11.3, block-types (npm)@0.5.5
+
 ## 0.30.3 — 2026-12-02
 
 ### Patch changes
