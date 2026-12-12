@@ -67,6 +67,20 @@ hook before changing it. Updated projects use the WordPress lint contributor
 from 0.6.3 and the Webpack compatibility check from block-runtime 0.11.4.
 Update the generated `migration:*` pins separately as described below.
 
+For a generated workspace, `init` also recognizes the original `typia`
+and `@wp-typia/block-runtime` ranges. Check any custom versions against
+the pair above. If your workspace runs the local CLI, update `wp-typia`
+to 0.30.1 and `@wp-typia/project-tools` to 0.31.1 in the workspace and
+its lockfile before using the new migration commands.
+
+The Query Loop variation has no standalone block for `init` to adopt.
+To update its lint tools, create a reference scaffold in a temporary
+directory with `npx --yes wp-typia@0.30.1 create reference-query --template query-loop --no-install --yes`.
+Compare the `ttsc`, `@ttsc/lint`, `@wp-typia/ttsc-lint-plugin-wp` and
+`@wp-typia/block-types` entries and `scripts/apply-ttsc-lint-compat.mjs`.
+Apply those changes together, reinstall and run the checks above.
+Keep the variation source and its existing build scripts.
+
 If you need to stay on ttsc 0.38 for now, use the original lockfile or
 pin the existing `typia` entry to `15.5.0` before reinstalling. Leave the
 0.38.1 lint hook in place on that toolchain.

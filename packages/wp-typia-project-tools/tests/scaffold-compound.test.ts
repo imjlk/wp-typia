@@ -534,7 +534,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     expect(nextMigrationConfig).toContain(
       "blockName: 'create-block/demo-compound-migration-faq-item'",
     );
-  });
+  }, { timeout: GENERATED_COMPOUND_SCAFFOLD_TIMEOUT_MS });
 
   test('migration UI capability rejects non-built-in templates', async () => {
     const targetDir = path.join(tempRoot, 'demo-migration-ui-remote');
@@ -606,7 +606,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     expect(addChildScript).toContain(
       '    deprecated,\n    edit: Edit,\n    save: Save,',
     );
-  });
+  }, { timeout: GENERATED_COMPOUND_SCAFFOLD_TIMEOUT_MS });
 
   test(
     'compound scaffolds enable authenticated persistence when only data storage is provided',

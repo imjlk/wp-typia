@@ -593,8 +593,8 @@ export function getInitPlan(
     const dependencyChanges = buildOfficialWorkspaceLintDependencyChanges(
       workspacePackageJson,
     );
-    // Official-workspace upgrades own only lint integration. Sync and
-    // typecheck commands are project lifecycle hooks and must be preserved.
+    // Official-workspace upgrades preserve project-owned sync and typecheck
+    // commands when refreshing the compiler and lint integration.
     const scriptChanges = buildOfficialWorkspaceLintScriptChanges(
       workspacePackageJson,
       workspacePackageManager,
@@ -759,6 +759,7 @@ export function getInitPlan(
   );
   const expectedTextDomain = resolveRetrofitTextDomain({
     blockTargets: layout.blockTargets,
+    generatedProject: hasExistingSurface,
     packageJson,
     projectDir: resolvedProjectDir,
   });

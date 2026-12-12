@@ -466,6 +466,11 @@ describe('repository DX baseline', () => {
     const wordpressPrepareCompilerOptions =
       wordpressPrepareTsconfig.compilerOptions as Record<string, unknown>;
     expect(wordpressPrepareCompilerOptions.strict).toBe(true);
+    // ttsc builds a combined native plugin for Typia and the WordPress rules.
+    expect(wordpressPrepareCompilerOptions.plugins).toEqual([
+      { transform: 'typia/lib/transform' },
+      { configFile: './lint.config.cjs', transform: '@ttsc/lint' },
+    ]);
     const wordpressPrepareConfig = fs.readFileSync(
       path.join(
         repoRoot,

@@ -3896,6 +3896,40 @@ let exports;
 		);
 	});
 
+	test('updates the 0.30.0 workspace compiler, native plugin and Webpack guard together', async () => {
+		const projectDir = path.join(tempRoot, 'workspace-native-upgrade');
+		await scaffoldOfficialWorkspace(projectDir);
+		const file = path.join(projectDir, 'package.json');
+		const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+		const pkg = read();
+		Object.assign(pkg.devDependencies, {
+			'@ttsc/lint': '0.38.1',
+			'@ttsc/unplugin': '^0.38.1',
+			'@wp-typia/block-runtime': '^0.11.3',
+			'@wp-typia/ttsc-lint-plugin-wp': '^0.6.2',
+			ttsc: '^0.38.1',
+			typia: '^15.5.0',
+		});
+		fs.writeFileSync(file, JSON.stringify(pkg));
+		const hook = path.join(projectDir, 'scripts/apply-ttsc-lint-compat.mjs');
+		fs.writeFileSync(hook, getPreviousTtscLintCompatSource('0.38.1'));
+
+		const plan = getInitPlan(projectDir);
+		expect(plan.detectedLayout.kind).toBe('official-workspace');
+		expect(read()).toEqual(pkg);
+		await applyInitPlan(projectDir);
+		expect(read().devDependencies).toMatchObject({
+			'@ttsc/lint': '0.40.0',
+			'@ttsc/unplugin': '^0.40.0',
+			'@wp-typia/block-runtime': getPackageVersions().blockRuntimePackageVersion,
+			ttsc: '^0.40.0',
+			typia: '15.6.0',
+		});
+		expect(read().scripts).toEqual(pkg.scripts);
+		expect(fs.readFileSync(hook, 'utf8')).toBe(getTtscLintCompatSource());
+		expect(getInitPlan(projectDir).status).toBe('already-initialized');
+	}, 30_000);
+
 	test('upgrades an existing official workspace to the WordPress ttsc lint lane', async () => {
 		const projectDir = path.join(tempRoot, 'workspace-lint-upgrade');
 		await scaffoldOfficialWorkspace(projectDir, {
@@ -3915,6 +3949,7 @@ let exports;
 		packageJson.devDependencies['@wordpress/blocks'] = '^999.0.0';
 		packageJson.devDependencies['@wp-typia/block-runtime'] = '^9.0.0';
 		packageJson.devDependencies['@wp-typia/block-types'] = '^9.0.0';
+		packageJson.devDependencies.typia = 'file:./vendor/typia';
 		packageJson.devDependencies['@typia/unplugin'] = '^12.0.1';
 		delete packageJson.scripts.postinstall;
 		delete packageJson.scripts['lint:ts'];
@@ -4015,6 +4050,7 @@ let exports;
 		expect(nextPackageJson.devDependencies['@wp-typia/block-types']).toBe(
 			'^9.0.0',
 		);
+		expect(nextPackageJson.devDependencies.typia).toBe('file:./vendor/typia');
 		expect(nextPackageJson.devDependencies['@typia/unplugin']).toBe(
 			'^12.0.1',
 		);
@@ -4584,61 +4620,75 @@ let exports;
 		expect(fs.existsSync(path.join(projectDir, 'lint.config.mts'))).toBe(true);
 	});
 
-	test('upgrades a 0.30.0 basic block without replacing its single-block sync helpers', async () => {
-		const projectDir = path.join(tempRoot, 'legacy-basic');
-		await scaffoldProject({
-			projectDir,
-			templateId: 'basic',
-			packageManager: 'npm',
-			noInstall: true,
-			answers: {
-				author: 'Test Runner',
-				description: 'Existing generated project',
-				namespace: 'test',
-				slug: 'legacy-basic',
-				title: 'Legacy Basic',
-			},
-		});
-		const read = (file: string) => fs.readFileSync(path.join(projectDir, file), 'utf8');
-		const manifest = JSON.parse(read('package.json'));
-		Object.assign(manifest.devDependencies, {
-			'@ttsc/lint': '0.38.1',
-			'@ttsc/unplugin': '^0.38.1',
-			ttsc: '^0.38.1',
-			typia: '^15.5.0',
-		});
-		fs.writeFileSync(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-		const hook = 'scripts/apply-ttsc-lint-compat.mjs';
-		fs.writeFileSync(path.join(projectDir, hook), getPreviousTtscLintCompatSource('0.38.1'));
-		const sync = 'scripts/sync-types-to-block-json.ts';
-		const originalSync = read(sync);
-		fs.appendFileSync(path.join(projectDir, sync), '// project-specific changes\n');
-		expect(getInitPlan(projectDir).detectedLayout.kind).not.toBe('generated-project');
-		fs.writeFileSync(path.join(projectDir, sync), originalSync.replace(/\r?\n/g, '\r\n'));
-		const originals = [
-			'src/types.ts',
-			'src/edit.tsx',
-			'src/save.tsx',
-			'scripts/sync-project.ts',
-			sync,
-		];
-		const before = originals.map(read);
-		const plan = getInitPlan(projectDir);
-		expect(plan.detectedLayout.kind).toBe('generated-project');
-		expect(plan.plannedFiles.map((file) => file.path)).toEqual([hook]);
-		expect(plan.notes.join('\n')).not.toContain('Generic type references');
-		await applyInitPlan(projectDir);
-		expect(JSON.parse(read('package.json')).devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.0',
-			'@ttsc/unplugin': '^0.40.0',
-			ttsc: '^0.40.0',
-			typia: '15.6.0',
-		});
-		expect(read(hook)).toBe(getTtscLintCompatSource());
-		expect(originals.map(read)).toEqual(before);
-		expect(fs.existsSync(path.join(projectDir, 'scripts/block-config.ts'))).toBe(false);
-		expect(getInitPlan(projectDir).status).toBe('already-initialized');
-	}, 30_000);
+	test.each(['basic', 'interactivity', 'persistence'] as const)(
+		'upgrades a 0.30.0 %s block without replacing its single-block sync helpers',
+		async (templateId) => {
+			const projectDir = path.join(tempRoot, 'legacy-' + templateId);
+			await scaffoldProject({
+				projectDir,
+				templateId,
+				packageManager: 'npm',
+				noInstall: true,
+				answers: {
+					author: 'Test Runner',
+					description: 'Existing generated project',
+					namespace: 'test',
+					slug: 'legacy-' + templateId,
+					textDomain: 'shared-domain',
+					title: 'Legacy Block',
+				},
+			});
+			const read = (file: string) => fs.readFileSync(path.join(projectDir, file), 'utf8');
+			const manifest = JSON.parse(read('package.json'));
+			Object.assign(manifest.devDependencies, {
+				'@ttsc/lint': '0.38.1',
+				'@ttsc/unplugin': '^0.38.1',
+				ttsc: '^0.38.1',
+				typia: '^15.5.0',
+			});
+			fs.writeFileSync(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
+			const hook = 'scripts/apply-ttsc-lint-compat.mjs';
+			fs.writeFileSync(path.join(projectDir, hook), getPreviousTtscLintCompatSource('0.38.1'));
+			const sync = 'scripts/sync-types-to-block-json.ts';
+			const originalSync = read(sync);
+			expect(read('lint.config.mts')).toContain("allowedTextDomain: 'shared-domain'");
+			expect(resolveRetrofitTextDomain({
+				blockTargets: [],
+				generatedProject: true,
+				packageJson: { wpTypia: { textDomain: 'explicit-domain' } },
+				projectDir,
+			})).toBe('explicit-domain');
+			fs.appendFileSync(path.join(projectDir, sync), '// project-specific changes\n');
+			expect(getInitPlan(projectDir).detectedLayout.kind).not.toBe('generated-project');
+			fs.writeFileSync(path.join(projectDir, sync), originalSync.replace(/\r?\n/g, '\r\n'));
+			const originals = [
+				'lint.config.mts',
+				'src/types.ts',
+				'src/edit.tsx',
+				'src/save.tsx',
+				'scripts/sync-project.ts',
+				...(templateId === 'persistence' ? ['scripts/sync-rest-contracts.ts'] : []),
+				sync,
+			];
+			const before = originals.map(read);
+			const plan = getInitPlan(projectDir);
+			expect(plan.detectedLayout.kind).toBe('generated-project');
+			expect(plan.plannedFiles.map((file) => file.path)).toEqual([hook]);
+			expect(plan.notes.join('\n')).not.toContain('Generic type references');
+			await applyInitPlan(projectDir);
+			expect(JSON.parse(read('package.json')).devDependencies).toMatchObject({
+				'@ttsc/lint': '0.40.0',
+				'@ttsc/unplugin': '^0.40.0',
+				ttsc: '^0.40.0',
+				typia: '15.6.0',
+			});
+			expect(read(hook)).toBe(getTtscLintCompatSource());
+			expect(originals.map(read)).toEqual(before);
+			expect(fs.existsSync(path.join(projectDir, 'scripts/block-config.ts'))).toBe(false);
+			expect(getInitPlan(projectDir).status).toBe('already-initialized');
+		},
+		30_000,
+	);
 
 	test('preserves generated persistence helpers during lint-only upgrades', async () => {
 		const projectDir = path.join(tempRoot, 'generated-persistence-lint-upgrade');

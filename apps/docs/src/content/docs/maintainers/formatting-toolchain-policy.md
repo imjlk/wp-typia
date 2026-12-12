@@ -100,6 +100,11 @@ and built workspace packages are shared with downstream project-tool and
 generated-project jobs. Large Go build caches are runner-local and are not
 uploaded for every matrix entry.
 
+The WordPress preparation fixture loads both `typia/lib/transform` and
+`@ttsc/lint` with the WordPress contributor. ttsc 0.40 links them into
+a combined native plugin. Preparing only the lint plugin would start a
+cold Go build inside the first generated block test on each runner.
+
 `ttsc` 0.40.0 resolves its launcher and native TypeScript compiler from the
 project that owns the lint config. CI therefore exercises normal project
 resolution and does not inject `TTSC_TSGO_BINARY`; environment overrides would

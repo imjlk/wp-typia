@@ -475,14 +475,25 @@ export function buildDependencyChanges(
   );
 }
 
-/** Build only dependencies owned by official-workspace lint adoption. */
+/** Keep the compiler paired with the generated 0.30.0 workspace dependencies. */
 export function buildOfficialWorkspaceLintDependencyChanges(
   packageJson: ProjectPackageJson | null,
 ): InitDependencyChange[] {
-  return buildDependencyChangesForNames(
-    packageJson,
-    OFFICIAL_WORKSPACE_LINT_DEV_DEPENDENCIES,
-  );
+  const names: (typeof BASE_RETROFIT_DEV_DEPENDENCIES)[number][] = [
+    ...OFFICIAL_WORKSPACE_LINT_DEV_DEPENDENCIES,
+  ];
+  // A lockfile can retain the 0.38-native plugin or the old Webpack check.
+  // Only replace the ranges shipped by the previous workspace template.
+  if (getExistingDependencyVersion(packageJson, 'typia') === '^15.5.0') {
+    names.push('typia');
+  }
+  if (
+    getExistingDependencyVersion(packageJson, '@wp-typia/block-runtime') ===
+    '^0.11.3'
+  ) {
+    names.push('@wp-typia/block-runtime');
+  }
+  return buildDependencyChangesForNames(packageJson, names);
 }
 
 function buildOptionalScriptChange(

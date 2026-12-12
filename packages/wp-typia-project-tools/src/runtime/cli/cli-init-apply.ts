@@ -188,6 +188,7 @@ export async function applyInitPlan(
     : '';
   const expectedTextDomain = resolveRetrofitTextDomain({
     blockTargets: previewPlan.blockTargets,
+    generatedProject: previewPlan.detectedLayout.kind === 'generated-project',
     packageJson: currentPackageJson,
     projectDir: previewPlan.projectDir,
   });
