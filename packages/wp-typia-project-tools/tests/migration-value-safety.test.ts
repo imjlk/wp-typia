@@ -7,6 +7,7 @@ import {
   createMigrationTempRoot,
   createNestedRenameProject,
   createRemovalProject,
+  createTypeCoercionProject,
   createUnionProject,
   createVersionedMigrationProject,
   entryPath,
@@ -18,6 +19,7 @@ import {
   createDistinctFixtureValue,
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
+import type { MigrationFixtureDocument } from '../src/runtime/migration/migration-types.js';
 
 const TIMEOUT_MS = 120_000;
 
@@ -183,6 +185,84 @@ describe('migration value safety', () => {
     },
     { timeout: TIMEOUT_MS },
   );
+
+  test(
+    'verify rejects a type-correct transform that replaces the old value',
+    () => {
+      const cwd = path.join(tempRoot, 'transform-expected');
+      createTypeCoercionProject(cwd);
+      const migrate = (command: string) =>
+        runCli('node', [entryPath, 'migrate', command, '--all'], { cwd });
+      migrate('scaffold');
+      const root = path.join(cwd, 'src/migrations');
+      const file = path.join(root, 'fixtures/v1-to-v3.json');
+      const fixture: MigrationFixtureDocument = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const name = 'transform:clickCount->clickCount';
+      expect(fixture.cases.find((item) => item.name === name)).toEqual({
+        name,
+        input: { clickCount: '42' },
+        expected: { clickCount: 42 },
+      });
+
+      const rule = path.join(root, 'rules/v1-to-v3.ts');
+      const reviewed = fs.readFileSync(rule, 'utf8')
+        .replace(/^.*TODO MIGRATION:.*$/gm, '')
+        .replace(/export const unresolved = \[[\s\S]*?\] as const;/, 'export const unresolved = [] as const;')
+        .replace(/export const transforms: TransformMap = \{[\s\S]*?\};/, 'export const transforms: TransformMap = { clickCount: (value) => Number(value) };');
+      fs.writeFileSync(rule, reviewed);
+      migrate('scaffold');
+      expect(migrate('verify')).toContain('Verified v1 -> v3 (2 case(s))');
+      fs.writeFileSync(rule, reviewed.replace('Number(value)', '0'));
+      expect(() => migrate('verify')).toThrow(
+        'case transform:clickCount->clickCount has clickCount = 0, expected 42',
+      );
+    },
+    { timeout: TIMEOUT_MS },
+  );
+
+  test('number and boolean changes sample the old schema and expect strings', () => {
+    const cwd = path.join(tempRoot, 'numeric-legacy');
+    createTypeCoercionProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    const old = path.join(root, 'versions/v1');
+    const count = createManifestAttribute('number', { defaultValue: 1 });
+    count.typia.constraints.typeTag = 'uint32';
+    count.typia.constraints.maximum = 2;
+    const hidden = createManifestAttribute('boolean', { defaultValue: true });
+    const current = createManifestAttribute('string', { defaultValue: '1' });
+    const limited = createManifestAttribute('string', { defaultValue: 'small' });
+    limited.wp.enum = ['small', 'large'];
+    const optional = createManifestAttribute('number', { required: false });
+    optional.typia.constraints.minimum = 4;
+    optional.typia.constraints.multipleOf = 2;
+    for (const dir of [old, cwd, path.join(root, 'versions/v3')]) {
+      const filename = path.join(dir, 'typia.manifest.json');
+      const manifest = readJson(filename);
+      manifest.attributes.schemaVersion = dir === old ? count : current;
+      manifest.attributes.hidden = dir === old ? hidden : current;
+      manifest.attributes.limit = dir === old ? count : limited;
+      manifest.attributes.quantity = dir === old ? optional : current;
+      writeJson(filename, manifest);
+    }
+    runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd });
+    const file = path.join(root, 'fixtures/v1-to-v3.json');
+    const fixture: MigrationFixtureDocument = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const transform = (key: string) => fixture.cases.find(
+      (item) => item.name === `transform:${key}->${key}`,
+    );
+    expect(transform('schemaVersion')?.input.schemaVersion).toBe(2);
+    expect(transform('schemaVersion')?.expected).toEqual({ schemaVersion: '2' });
+    expect(transform('hidden')?.input.hidden).toBe(false);
+    expect(transform('hidden')?.expected).toEqual({ hidden: 'false' });
+    expect(transform('quantity')?.input.quantity).toBe(6);
+    expect(transform('quantity')?.expected).toEqual({ quantity: '6' });
+    // Mapping numbers to application-specific enum labels needs a user decision.
+    expect(transform('limit')?.input.limit).toBe(1);
+    expect(transform('limit')).not.toHaveProperty('expected');
+    expect(fixture.cases[0].input).not.toHaveProperty('quantity');
+    expect(fixture.cases[0].input.schemaVersion).toBe(1);
+    expect(fixture.cases[0].input.hidden).toBe(true);
+  });
 
   test('array item renames keep the base input and expect nothing', () => {
     const cases = createRenameFixtureCases(

@@ -7,6 +7,7 @@ import {
   cleanupMigrationTempRoot,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
+  createTypeCoercionProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
@@ -91,6 +92,29 @@ test('preview repairs 0.29.4 imports and adds expectations without replacing cus
   expect(migrate(cwd, 'doctor', '--all')).toContain('PASS Migration doctor summary');
   expect(migrate(cwd, 'verify', '--all')).toContain('Verified v1 -> v3 (3 case(s))');
 }, { timeout: 120_000 });
+
+test('upgrade previews a typed transform assertion without changing a legacy input', () => {
+  const cwd = path.join(temp, 'transform-preview');
+  createTypeCoercionProject(cwd);
+  migrate(cwd, 'scaffold', '--all');
+  const file = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+  const name = 'transform:clickCount->clickCount';
+  const old = { input: { clickCount: '9' }, name };
+  writeJson(file, { cases: [old], fromVersion: 'v1', toVersion: 'v3' });
+  const before = fs.readFileSync(file, 'utf8');
+  const patch = migrate(cwd, 'upgrade-rules', '--all');
+  expect(fs.readFileSync(file, 'utf8')).toBe(before);
+  execFileSync('git', ['apply', '-'], { cwd, input: patch });
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).cases).toEqual([
+    old,
+    {
+      name: `${name}:expected`,
+      input: { clickCount: '42' },
+      expected: { clickCount: 42 },
+    },
+  ]);
+  expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
+});
 
 test('preview respects a single version and preserves existing assertions', () => {
   const cwd = path.join(temp, 'versions');
