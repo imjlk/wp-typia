@@ -84,6 +84,35 @@ For JavaScript and JSX coverage, set `allowJs: true` and include the relevant
 `.js`, `.jsx`, `.cjs`, and `.mjs` paths in the TypeScript project used by the
 command. Stylelint and non-code formatting remain separate concerns.
 
+## Optional test runner checks
+
+WordPress Scripts adds a unit test preset on top of the recommended
+configuration. Pick the profile that matches your runner. The base setup
+does not assume a runner.
+
+| Reference                                                                               | Export            | Native unit rules | Test files                                                                                                    |
+| --------------------------------------------------------------------------------------- | ----------------- | ----------------: | ------------------------------------------------------------------------------------------------------------- |
+| [Scripts 35.0.0](https://www.npmjs.com/package/@wordpress/scripts/v/35.0.0) with Jest   | `wpScriptsJest`   |          11 of 19 | JS and JSX in `test/` or `__tests__/`, plus `test.js`, `test.jsx` and `*.test.{js,jsx}`                       |
+| [Scripts 37.3.0](https://www.npmjs.com/package/@wordpress/scripts/v/37.3.0) with Vitest | `wpScriptsVitest` |           8 of 17 | JS, JSX, TS, TSX, MJS, CJS, MTS and CTS in those directories or with `.test.` or `.spec.` in the final suffix |
+
+Keep both existing overrides and add `lint.wp-unit.mts` in the project root.
+
+```ts
+// Use wpScriptsVitest here for a Vitest project.
+export { wpScriptsJest as default } from '@wp-typia/ttsc-lint-plugin-wp';
+```
+
+In `lint.config.mts`, change only the `extends` value to
+`'./lint.wp-unit.mts'`. The runner extends `./lint.wp-typescript.mts`.
+Run `ttsc check --noEmit`. Both profiles flag `test.only` and warn on
+`it.skip`. The original WordPress JS test exceptions keep their own scope.
+
+Keep the remaining ESLint checks if you rely on them. In particular, the
+native Jest profile leaves out `jest/expect-expect` because WordPress also
+accepts `measurePerformance`. The Vitest profile leaves out
+`vitest/valid-title` because WordPress allows arguments in titles.
+These settings lint test code without executing tests.
+
 ## Native rules
 
 - `wordpress/components-no-missing-40px-size-prop`

@@ -3,7 +3,12 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { compatibilityManifest, configs } from '../src/index.js';
+import {
+  compatibilityManifest,
+  configs,
+  wpScriptsJest,
+  wpScriptsVitest,
+} from '../src/index.js';
 
 interface LoadedConfig {
   extends?: string;
@@ -55,6 +60,37 @@ describe('compiled WordPress presets', () => {
           ({ target }) => target && active.includes(target),
         ),
       ).toHaveLength(wordpress);
+    }
+  });
+
+  test('keeps test runner selection explicit and WordPress exceptions intact', async () => {
+    const entries = await loadConfigChain(projectConfig);
+    for (const entry of entries) {
+      expect(
+        Object.keys(entry.rules ?? {}).some((rule) =>
+          /^(?:jest|vitest)\//u.test(rule),
+        ),
+      ).toBe(false);
+    }
+    for (const [name, preset, count, omitted] of [
+      ['jest', wpScriptsJest, 11, 'jest/expect-expect'],
+      ['vitest', wpScriptsVitest, 8, 'vitest/valid-title'],
+    ] as const) {
+      expect(preset.extends).toBe('./lint.wp-typescript.mts');
+      const rules = Object.entries(preset.rules ?? {});
+      expect(rules).toHaveLength(count);
+      expect(rules.map(([rule]) => rule)).not.toContain(omitted);
+      for (const [rule, level] of rules) {
+        expect(rule.startsWith(name + '/')).toBe(true);
+        expect(level).toBe(
+          rule.endsWith('/no-disabled-tests') ? 'warn' : 'error',
+        );
+        expect(compatibilityManifest.compatibility).toContainEqual({
+          kind: 'builtin',
+          source: rule,
+          target: rule,
+        });
+      }
     }
   });
 

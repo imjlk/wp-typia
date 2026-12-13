@@ -73,7 +73,12 @@ export {
   type CompatibilityManifest,
   type CompatibilityRule,
 } from './compatibility.js';
-export { configs, presetCompatibility } from './configs.js';
+export {
+  configs,
+  presetCompatibility,
+  wpScriptsJest,
+  wpScriptsVitest,
+} from './configs.js';
 export { wpScriptsTests, wpScriptsTypeScript } from './wp-scripts-scopes.js';
 export { default, plugin, ruleNames } from './plugin.js';
 export type {

@@ -124,6 +124,28 @@ test('doctor reports the managed WordPress ttsc lint integration', async () => {
   expect(badScope?.detail).toContain('lint.wp-tests.mts');
   fs.writeFileSync(testConfig, testSource);
 
+  const rootScope = path.join(targetDir, 'lint.config.mts');
+  const rootSource = fs.readFileSync(rootScope, 'utf8');
+  const runner = path.join(targetDir, 'lint.wp-unit.mts');
+  fs.writeFileSync(
+    rootScope,
+    rootSource.replace('./lint.wp-typescript.mts', './lint.wp-unit.mts'),
+  );
+  const inspectLint = async () =>
+    (await getDoctorChecks(targetDir)).find(
+      (check) => check.label === 'WordPress ttsc lint',
+    );
+  expect((await inspectLint())?.detail).toContain('lint.wp-unit.mts');
+  fs.writeFileSync(
+    runner,
+    "export { wpScriptsJest as default } from '@wp-typia/ttsc-lint-plugin-wp';\n",
+  );
+  expect((await inspectLint())?.status).toBe('pass');
+  fs.writeFileSync(runner, 'export default {};\n');
+  expect((await inspectLint())?.status).toBe('warn');
+  fs.writeFileSync(rootScope, rootSource);
+  fs.unlinkSync(runner);
+
   const tsconfigPath = path.join(targetDir, 'tsconfig.json');
   const tsconfigSource = fs.readFileSync(tsconfigPath, 'utf8');
   const tsconfig = JSON.parse(tsconfigSource) as {

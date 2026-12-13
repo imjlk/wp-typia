@@ -152,7 +152,7 @@ export function hasWordPressTtscLintConfig(
     path.basename(configPath),
     packageModuleType,
     findManagedWordPressSourcePaths(path.dirname(configPath)),
-    lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) === null,
+    inspectWordPressLintScopes(path.dirname(configPath)).verifiedEntries,
   );
 }
 

@@ -55,6 +55,40 @@ source files.
 - Check `allowJs` and `include` in `tsconfig.json` when a JavaScript file
   seems to be skipped. A config cannot lint a file outside the program.
 
+## Add test checks for Jest or Vitest
+
+The WordPress Scripts `lint-js` command layers test rules on top of the
+recommended preset. Generated projects leave the choice of runner to you.
+To spot focused tests before CI, add a fourth file named `lint.wp-unit.mts`
+in your project root.
+
+```ts
+// For a Jest project
+export { wpScriptsJest as default } from '@wp-typia/ttsc-lint-plugin-wp';
+```
+
+For Vitest, use `wpScriptsVitest` as the named export instead. In
+`lint.config.mts`, replace `extends: './lint.wp-typescript.mts'` with
+`extends: './lint.wp-unit.mts'`. Keep the other files. Both runner profiles
+extend the TypeScript settings, which in turn include the WordPress JS test
+exceptions.
+
+| Runner | Reference configuration     | Files with runner checks                                                                                           | Native unit rules |
+| ------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------: |
+| Jest   | `@wordpress/scripts` 35.0.0 | JS and JSX in `test/` and `__tests__/`, or named `test` or `*.test` before the extension                           |          11 of 19 |
+| Vitest | `@wordpress/scripts` 37.3.0 | JS, JSX, TS, TSX, MJS, CJS, MTS and CTS in those directories, or ending in `.test` or `.spec` before the extension |           8 of 17 |
+
+Run `npx wp-typia@0.32.0 doctor`, then `npm run check:code`. Try
+`test.only` in `src/button.test.js`. Expect `jest/no-focused-tests` or
+`vitest/no-focused-tests`. Remove `.only` and run your normal test suite.
+The lint command never runs your tests.
+
+Keep ESLint checks you still need. For example, WordPress lets Jest tests
+assert through `measurePerformance` and Vitest tests use arguments in titles.
+The native profiles omit `jest/expect-expect` and `vitest/valid-title` to
+preserve these exceptions. Restore `extends: './lint.wp-typescript.mts'` to
+return to the base checks.
+
 ## If the wrong domain passes
 
 Check the project's `package.json` first. In a standalone block, declare
@@ -67,6 +101,15 @@ and configuration files. Then try the wrong domain from the first example
 in a file included by `tsconfig.json`, using a domain different from your
 plugin's. Confirm the rule name in the output, undo the edit and check again.
 A TypeScript error alone doesn't verify that the WordPress rules ran.
+
+## If the ESLint comparison stops before linting
+
+Check which TypeScript API your ESLint parser loads. In a project using
+WordPress Scripts 35.0.0, typescript-eslint 8.75.0 and TypeScript 7.0.2,
+`wp-scripts lint-js` stopped while loading the parser. A separate ESLint
+installation with the TypeScript 6 API could read the same rules. See
+[Microsoft's guidance on using the two versions together](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0).
+Keep the generated project's ttsc dependencies in place.
 
 ## Review the remaining ESLint rules
 
@@ -86,6 +129,13 @@ Local overrides and dependency versions can change these numbers.
 | `src/edit.tsx`      |               132 |            96 |          1 |        35 |
 | `src/view.js`       |               144 |           101 |          1 |        42 |
 | `src/view.test.jsx` |               142 |            99 |          1 |        42 |
+
+The table covers the plugin preset alone. WordPress Scripts can select a
+different plugin version and add unit test rules. For example, in the
+Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
+rules. The new gate covered 93 of them natively. Formatting accounted for one
+and 30 remained. On `src/view.test.jsx`, the matching optional runner
+covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
 For an existing plugin, compare your current `wp-scripts lint-js` run with
 `npm run check:code` on the same files. Keep project-specific rules and

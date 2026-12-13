@@ -378,6 +378,29 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     expect(missingScope?.status).toBe('fail');
     expect(missingScope?.detail).toContain('missing lint.wp-typescript.mts');
     fs.writeFileSync(scope, scopeSource);
+
+    const unit = path.join(targetDir, 'lint.wp-unit.mts');
+    fs.writeFileSync(
+      lintConfigPath,
+      originalLintConfigSource.replace(
+        './lint.wp-typescript.mts',
+        './lint.wp-unit.mts',
+      ),
+    );
+    const checkUnit = async () =>
+      getCheck(
+        await getDoctorChecks(targetDir),
+        STANDALONE_DOCTOR_CODES.PACKAGE,
+      );
+    expect((await checkUnit())?.detail).toContain('lint.wp-unit.mts');
+    fs.writeFileSync(
+      unit,
+      "export { wpScriptsVitest as default } from '@wp-typia/ttsc-lint-plugin-wp';\n",
+    );
+    expect((await checkUnit())?.status).toBe('pass');
+    fs.unlinkSync(unit);
+    fs.writeFileSync(lintConfigPath, originalLintConfigSource);
+
     fs.writeFileSync(
       lintConfigPath,
       originalLintConfigSource.replace(
