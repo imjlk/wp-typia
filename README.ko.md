@@ -1,12 +1,26 @@
 # wp-typia
 
-TypeScript 타입 하나로 블록 속성을 정의하고, 버전이 바뀔 때 deprecated·마이그레이션 규칙·테스트까지 자동 생성하는 WordPress 블록 개발 도구입니다.
+**블록 속성 이름 하나를 바꿨는데, 작년에 작성한 글은 여전히 안전할까요?**
+
+숨겨 둔 공지가 다시 보이거나 저장한 숫자가 기본값으로 바뀔 수 있습니다. 에디터에 오류가 표시되지 않아도 생기는 문제입니다.
+
+wp-typia는 TypeScript 타입 하나에서 현재 블록의 WordPress 메타데이터와 검증 코드를 생성합니다. 속성이 바뀌면 이전 버전별로 `deprecated` 항목과 마이그레이션 규칙, 테스트를 만들어 배포 전에 저장값을 확인할 수 있게 해 줍니다.
 
 [WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [실행 예제 6개](https://imjlk.github.io/wp-typia/guides/playground/) · [예제 소스와 저장 전후 글](https://github.com/imjlk/wp-typia-examples/blob/main/README.ko.md) · [wp-env 테스트 결과](https://imjlk.github.io/wp-typia/reference/compatibility/#migration-test-results) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
 
+## 다른 문단의 오타만 고쳐도 공지는 계속 숨겨져 있을까요?
+
+| 바뀐 부분                                  | 저장 후 다시 열어 확인할 값                             |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `isVisible`의 이름을 `show`로 변경         | 새 블록의 기본값이 `true`여도 기존 공지는 `show: false` |
+| `schemaVersion`을 숫자에서 문자열로 변경   | HTML이 같아도 블록 주석에 기본값 `"1"` 대신 `"7"`       |
+| v1과 v2에서 각각 다른 이름으로 저장한 속성 | 두 버전의 글이 각각 v3로 바로 변환되고 숨김 상태 유지   |
+
+[Playground에서 숫자 변환 예제 열기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/type.json) → 블록 밖에 문단 추가 → 임시 저장 → 새로고침 → **코드 편집기**에서 `"schemaVersion":"7"`을 찾아보세요. [저장 전후 비교 가이드](https://imjlk.github.io/wp-typia/guides/check-saved-posts/)에는 이전 버전을 식별하지 못할 때의 결과도 있습니다.
+
 ## 저장된 글에서 속성 이름 바꾸기
 
-v1에서 `isVisible`을 `false`로 저장한 블록이 있습니다. v2에서 이름을 `show`로 바꿔도 숨김 상태가 유지돼야 합니다. Playground에서 블록을 선택하고 **Visible**을 켰다 꺼 보세요. 왼쪽에는 원래 값이, 오른쪽에는 현재 에디터의 값이 표시됩니다.
+`--with-migration-ui`로 만든 프로젝트에는 처음부터 v1 스냅샷이 있습니다. v2에서 `isVisible`을 `show`로 바꾸고 생성된 테스트가 기존 값 `false`를 검사하는지 확인하세요.
 
 ![속성 이름을 바꾸고 v1의 false가 v2에서도 유지되는지 확인하는 과정](apps/docs/public/migration-release.gif)
 
@@ -28,6 +42,16 @@ npm run build
 
 0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
+## 평소에는 속성을 한 곳에서 관리하기
+
+기본 블록의 `src/types.ts`에서 타입과 기본값, 최대 길이 같은 조건을 정의하고 `npm run sync`를 실행합니다.
+
+- `block.json`은 WordPress가 읽는 속성 타입과 기본값을 담습니다.
+- `typia.manifest.json`에는 글자 수 제한처럼 더 구체적인 조건도 남습니다.
+- `typia-validator.php`로 PHP에서 입력값을 검증할 수 있습니다.
+
+속성을 읽는 에디터 컴포넌트와 PHP 코드는 직접 수정하세요. CI에서는 `npm run sync -- --check`로 생성물이 최신인지 확인합니다. 예전 글의 값이 유지되는지는 별도로 마이그레이션 테스트와 에디터에서 확인합니다.
+
 ## Create Block으로 새 블록 만들기
 
 `wp-typia` 0.31.0부터는 WordPress 공식 생성기에서 같은 npm 패키지를 외부 템플릿으로 쓸 수 있습니다.
@@ -42,18 +66,6 @@ npm run migration:doctor
 
 ## 기존 프로젝트에 도입하기
 
-0.30.0 이하로 만든 기본 블록은 예전 글을 다시 저장하기 전에 [폭 설정 복구 가이드](https://imjlk.github.io/wp-typia/guides/recover-block-width/)를 확인하세요. `alignwide` 클래스가 남아 있어도 블록 주석에서 `"align":"wide"`가 사라질 수 있습니다. 본문 정렬을 나타내는 `alignment`는 별도 속성입니다.
-
-```bash
-npx --yes wp-typia@0.30.1 migrate doctor --all --format text
-```
-
-`NOTE Supports`가 뜨면 표시된 스냅샷과 당시의 `src/index.tsx`를 비교해 실제 제공했던 폭만 복원하세요. `package.json`의 `migration:*` 스크립트가 0.30.0에 고정돼 있다면 버전도 확인하세요. 이미 저장한 글은 이전 리비전에서 원래 폭을 확인한 뒤 편집기에서 복구해야 합니다.
-
-0.29.4에서 만든 규칙이나 0.30.1에서 만든 타입 변환 테스트가 있다면 `npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`로 수정안을 확인하세요. 파일은 바뀌지 않습니다. 예를 들어 숫자 `2`가 문자열 `"2"`가 되는지 검사하는 사례를 기존 입력과 별도로 추가할 수 있습니다.
-
-기존 테스트에 `expected`가 있으면 수정안이 나오지 않을 수 있습니다. 다른 필드만 검사하고 있다면 변환된 값도 직접 추가하세요. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
-
 `@wordpress/create-block`으로 만든 플러그인이라면 루트에서 먼저 변경 계획을 확인하세요.
 
 ```bash
@@ -65,6 +77,20 @@ npx wp-typia doctor
 ```
 
 `src/<slug>/block.json`의 속성을 바탕으로 타입을 만들고 기존 PHP 등록 코드와 편집 컴포넌트를 유지합니다. 이후에는 `types.ts`를 수정하고 `npm run sync`로 생성물을 갱신하세요. 이 경로는 아직 `migrate init`이 자동으로 인식하지 못합니다.
+
+## 예전 버전으로 생성한 프로젝트 점검하기
+
+0.30.0 이하로 만든 기본 블록은 예전 글을 다시 저장하기 전에 [폭 설정 복구 가이드](https://imjlk.github.io/wp-typia/guides/recover-block-width/)를 확인하세요. `alignwide` 클래스가 남아 있어도 블록 주석에서 `"align":"wide"`가 사라질 수 있습니다. 본문 정렬을 나타내는 `alignment`는 별도 속성입니다.
+
+```bash
+npx --yes wp-typia@0.30.1 migrate doctor --all --format text
+```
+
+`NOTE Supports`가 뜨면 표시된 스냅샷과 당시의 `src/index.tsx`를 비교해 실제 제공했던 폭만 복원하세요. `package.json`의 `migration:*` 스크립트가 0.30.0에 고정돼 있다면 버전도 확인하세요. 이미 저장한 글은 이전 리비전에서 원래 폭을 확인한 뒤 편집기에서 복구해야 합니다.
+
+0.29.4에서 만든 규칙이나 0.30.1에서 만든 타입 변환 테스트가 있다면 `npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`로 수정안을 확인하세요. 파일은 바뀌지 않습니다. 예를 들어 숫자 `2`가 문자열 `"2"`가 되는지 검사하는 사례를 기존 입력과 별도로 추가할 수 있습니다.
+
+기존 테스트에 `expected`가 있으면 수정안이 나오지 않을 수 있습니다. 다른 필드만 검사하고 있다면 변환된 값도 직접 추가하세요. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
 
 - [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
 - [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)

@@ -2,11 +2,14 @@
 title: 'Migration Tutorial: Ship a Second Version of a Block'
 ---
 
-This tutorial changes the attributes of a block that is already in use and
-keeps the content that was saved with the old attributes. It renames two
-attributes, adds one, and lets `wp-typia` generate the deprecations, the
-migration rule and the tests. The [Migration Guide](../guides/migrations.md)
-is the reference for every command used here.
+An editor hid a notice in v1. New notices start out visible in v2.
+After the editor corrects a typo elsewhere in the post and saves it, the
+old notice must stay hidden. [Try the save and reopen test](../guides/check-saved-posts.md)
+in your browser or follow along in a local plugin.
+
+You will rename two attributes and add a third. `wp-typia` generates the
+deprecation, rule and fixtures. You decide which saved values must survive.
+The [Migration Guide](../guides/migrations.md) covers each command.
 
 The tutorial uses `npm`. With another package manager, swap the generated
 project commands accordingly.
@@ -244,9 +247,14 @@ block through the generated deprecation:
   `schemaVersion: 3`, is still valid in v2. The generated `isEligible` sees the
   v1-only attribute and migrates it to `schemaRevision: 3`.
 
-The migrated attributes are saved the next time the post is saved. To upgrade
-every post at once, open the migration dashboard in the block's inspector,
-scan the site, preview the changes and run the batch migration.
+Edit a paragraph outside the block. Save the draft and reopen it. Check
+**Code editor** for `"show":false` on the hidden block and
+`"schemaRevision":3` on the second example. Check the front end too.
+Opening a post alone leaves its database content unchanged.
+
+For a site with many posts, use the migration dashboard in the block's
+inspector to scan and preview the affected posts before running a batch
+migration.
 
 ## What wp-typia handles for you
 

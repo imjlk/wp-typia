@@ -10,8 +10,13 @@
 Build WordPress blocks that can change their attributes without breaking
 saved content.
 
-One TypeScript type defines your block's attributes — and wp-typia generates
-the deprecations, migration rules, and tests when they change.
+**You renamed a block attribute. Will last year's posts keep their values?**
+A hidden notice can become visible again. A saved number can revert to a
+default. Both can happen without a block validation error.
+
+Define attributes once in TypeScript. `wp-typia` generates WordPress metadata
+and validators for today's block, then deprecations, migration rules and
+tests for posts saved with earlier versions.
 
 [Try the migration in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) ·
 [Six live examples](https://imjlk.github.io/wp-typia/guides/playground/) ·
@@ -21,10 +26,22 @@ the deprecations, migration rules, and tests when they change.
 [Compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/) ·
 [한국어](README.ko.md)
 
-## Change a released block in 30 seconds
+## Will a hidden notice stay hidden?
 
-A saved post contains `isVisible: false`. Rename the field to `show` and
-check that the post stays hidden, even though a new block defaults to visible.
+A reader should never see a notice just because an editor fixed a typo
+elsewhere in the post. Here's what to check after saving and reopening it.
+
+| Old post                            | What can go wrong                                           | What to test                             |
+| ----------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
+| `isVisible: false` becomes `show`   | A new block defaults to visible                             | The saved notice still has `show: false` |
+| `schemaVersion: 7` becomes a string | The HTML looks identical, but the value falls back to `"1"` | The block comment contains `"7"`         |
+| Both v1 and v2 posts open in v3     | A rule handles only the last version                        | Each old post migrates directly to v3    |
+
+[Check a saved post in WordPress](https://imjlk.github.io/wp-typia/guides/check-saved-posts/)
+with no local install. The [six examples](https://imjlk.github.io/wp-typia/guides/playground/)
+include static, PHP-rendered and nested blocks.
+
+### 30-second demo
 
 ![A v1 to v2 CLI migration with a generated test that expects show to stay false](apps/docs/public/migration-release.gif)
 
@@ -48,13 +65,15 @@ Verified v1 -> v2 (2 case(s))
 Released migration version v2 with 1 edge(s): v1 -> v2
 ```
 
-`migration:release` snapshots v2, writes a migration rule and its test cases
-for every older version, then checks them.
+`--with-migration-ui` captures v1 **before** you edit the block.
+`migration:release` snapshots v2 and creates a direct rule, a WordPress
+`deprecated` entry and test cases for each older version. Review the generated
+fixture. Its expected value should be `false`, even though the new default
+is `true`.
 
-Posts saved with version 1 now open in the version 2 editor with `show` set
-from `isVisible`, whether or not their markup changed. The
+`migration:verify` checks the rules against fixtures. The
 [Migration Tutorial](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
-walks through a full release.
+also checks that the editor selects the right rule when you reopen a post.
 
 | Change                                       | What `wp-typia` does                                    |
 | -------------------------------------------- | ------------------------------------------------------- |
@@ -91,12 +110,16 @@ and follow an example using a JavaScript or TypeScript plugin.
 
 ## Quick Start
 
+For a new block with a v1 snapshot and a migration dashboard, run
+
 ```bash
-npx wp-typia create my-block --template basic --package-manager npm --yes
+npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
 cd my-block
 npm run sync -- --check
 npm run build
 ```
+
+Omit `--with-migration-ui` for a basic block without migration history.
 
 Use `bunx wp-typia create my-block` if you prefer Bun as a package runner.
 The npm CLI runs on Node.js. `wp-typia <project-dir>` remains an alias for
@@ -116,9 +139,9 @@ with each GitHub Release:
 
 ### Define attributes in TypeScript
 
-Edit `src/types.ts`, then run `npm run sync` to regenerate `block.json`,
-`typia.manifest.json` and `typia-validator.php`. Some templates also generate
-JSON Schema and OpenAPI files.
+A TypeScript compiler can check your component code, but posts already in
+the database can contain values your new code no longer accepts. Start by
+describing the current block once in `src/types.ts`.
 
 ```ts
 import type { TextAlignment } from '@wp-typia/block-types/block-editor/alignment';
@@ -131,8 +154,14 @@ export interface MyBlockAttributes {
 }
 ```
 
-Commit the contract and its generated files together. Run
-`npm run sync -- --check` in CI to detect drift without rewriting files.
+Run `npm run sync`. WordPress reads attribute types and defaults from
+`block.json`. The generated `typia.manifest.json` retains richer constraints
+such as the 1,000-character limit. PHP code can use `typia-validator.php` to
+validate incoming values. Update the components and any PHP that read them.
+
+Commit these files together. Use `npm run sync -- --check` in CI to catch
+drift. Sync updates the current contract. Migration tests check what happens
+to earlier values.
 
 ### Built-in templates
 

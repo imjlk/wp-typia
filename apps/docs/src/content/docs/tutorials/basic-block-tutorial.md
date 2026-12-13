@@ -2,7 +2,13 @@
 title: 'Basic Block Tutorial: Building Your First Typia Block with `wp-typia`'
 ---
 
-Welcome to the basic block tutorial for `wp-typia`. This hands-on guide walks through creating a fully functional, type-safe WordPress block with runtime validation. For clarity, this tutorial uses `wp-typia` with `npm`; if you choose a different package manager, swap the generated project commands accordingly.
+Where do you change the maximum number of items in a block? Define the
+range once in `src/types.ts`, generate the WordPress metadata and use the
+same constraints for validation. This tutorial uses npm.
+
+For a block that already has posts, [keep a snapshot of its released
+version](../guides/migrations.md#first-release) before changing its contract.
+This tutorial starts with a new block without migration history.
 
 ## Prerequisites
 
@@ -70,7 +76,11 @@ Run the common sync script to regenerate the current type-derived artifacts, inc
 npm run sync
 ```
 
-Check `src/block.json` - it should contain all your attributes with proper types and defaults.
+Open `src/block.json` and find `itemCount`. WordPress needs the attribute
+type and default (`3`). Check `src/typia.manifest.json` for the additional
+range constraint (1 through 10). A value of 11 can have the right
+JavaScript type and still violate that constraint. PHP code can use the
+generated validator to check incoming data.
 
 Fresh scaffolds already include a starter `src/typia.manifest.json` so editor/runtime imports resolve before the first sync.
 

@@ -3,8 +3,12 @@ title: Build and migrate WordPress blocks
 description: Define block attributes in TypeScript and keep older posts editable as the schema changes.
 ---
 
-Define your block's attributes in TypeScript. When they change, `wp-typia`
-generates deprecations, migration rules and fixtures for older posts.
+A hidden notice can become visible when someone edits a different paragraph
+and saves the post. The block may still look valid. [Open an old draft and
+check the saved values](./guides/check-saved-posts.md) in WordPress Playground.
+
+Use `wp-typia` to define today's block in TypeScript and test how older
+posts will open after your next release.
 
 ## [Migrate a released block](./tutorials/migration-tutorial.md)
 
@@ -16,8 +20,9 @@ a direct upgrade to v3 and edits to inner blocks affect saved content.
 
 ## [Start a new block](./tutorials/basic-block-tutorial.md)
 
-Choose a [template](./guides/templates.md) and generate a plugin. For a
-single block with a v1 snapshot, run the following command.
+Choose a [template](./guides/templates.md). Edit `src/types.ts` and run
+`npm run sync` to keep WordPress metadata and runtime validation in step.
+For a single block with a v1 snapshot, run
 
 ```bash
 npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
@@ -25,9 +30,10 @@ npx wp-typia create my-block --template basic --with-migration-ui --package-mana
 
 ## [Adopt an existing project](./guides/create-block.md)
 
-Run `npx wp-typia init` from your plugin root to preview the type files and
-sync scripts. Read the [retrofit guide](./guides/retrofit-init.md) before
-applying the plan.
+Keep your plugin's PHP registration and editor components. Run
+`npx wp-typia init` in the plugin root to preview the type files and sync
+scripts. The [retrofit guide](./guides/retrofit-init.md) explains which
+layouts can add migration history separately.
 
 ## Reference
 

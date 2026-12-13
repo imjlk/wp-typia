@@ -3,12 +3,15 @@ title: 'Retrofitting an Existing Project'
 description: Preview and apply the minimum wp-typia sync surface on an existing WordPress block project.
 ---
 
-`wp-typia init` adds the minimum typed sync surface to an existing WordPress
-block or plugin project. It previews by default. Pass `--apply` when the plan
-matches the project you want to keep.
+If you already maintain `block.json` and TypeScript types by hand, start
+by checking that they agree. Run `wp-typia init` to preview the typed files
+and sync scripts. Your plugin keeps its source layout, editor components
+and registration.
 
-Use `wp-typia create` for a new project. `init` does not move your block source
-or turn the repository into a full scaffold.
+Keep the last released `block.json`, `save` and a sample post for comparison.
+Review the first sync for changes in defaults and attribute sources before
+changing any fields. Adding sync leaves migration history as a separate
+step. [Check the saved post](./check-saved-posts.md) on a test site.
 
 ## Preview, then apply
 

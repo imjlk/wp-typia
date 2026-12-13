@@ -3,11 +3,15 @@ title: Choose between create-block and wp-typia
 description: Start a new WordPress block, adopt a create-block plugin in place, or reuse an external template.
 ---
 
-The [official WordPress scaffolder](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-create-block/)
-is a good starting point for a plugin that owns its build and registration.
-Use `wp-typia create` when you want TypeScript to drive block metadata from
-the first commit. If the plugin already exists, preview `wp-typia init` in its
-root.
+If you already have a plugin, [preview adoption in place](#adopt-a-create-block-plugin).
+Keep the existing PHP registration, `edit` and `save`. Start by checking
+whether the attributes you ship today can round-trip through TypeScript
+and `block.json` without a change in defaults.
+
+For a new plugin, the [official WordPress scaffolder](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-create-block/)
+can use `wp-typia` as an external template. Choose `wp-typia create` to
+include the optional migration dashboard. Both versioned examples below
+capture v1 so you can [test old posts](./check-saved-posts.md) in v2.
 
 | Goal                                             | Command                                                              | What changes                                                                        |
 | ------------------------------------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -147,8 +151,11 @@ using a typed attribute contract.
 
 ### 3. Check the result
 
-Change `'Hello'` to `'Welcome'` in the type. Run the following from the plugin
-root and check the new default in `src/team-card/block.json`.
+In the new example only, change `'Hello'` to `'Welcome'` in the type. Run
+the following from the plugin root and check the new default in
+`src/team-card/block.json`. On a released block, changing a default can
+also affect posts where WordPress omitted that attribute. Test the original
+default on a copy of a saved post first.
 
 ```bash
 npm run sync

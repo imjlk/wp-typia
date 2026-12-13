@@ -5,7 +5,9 @@ description: Open a saved draft, test a type conversion, migrate two old version
 
 Each link opens a temporary WordPress site in your browser. The first five
 open a draft in the block editor. The counter opens a published post.
-Your changes stay in that Playground session.
+Your changes stay in that Playground session. Start with the
+[save and reopen test](./check-saved-posts.md) to see how an apparently
+valid block can lose a value.
 
 | Open a live example                                                                                                                                                       | What to check                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
