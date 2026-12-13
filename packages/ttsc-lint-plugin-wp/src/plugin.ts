@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import packageJson from '../package.json' with { type: 'json' };
 
 export const ruleNames = [
+  'click-events-have-key-events',
   'components-no-missing-40px-size-prop',
   'components-no-unsafe-button-disabled',
   'data-no-store-string-literals',
@@ -31,6 +32,7 @@ export const ruleNames = [
   'no-non-module-stylesheet-imports',
   'no-render-return-value',
   'no-setting-ds-tokens',
+  'no-static-element-interactions',
   'no-unguarded-get-range-at',
   'no-unknown-ds-tokens',
   'no-unmerged-classname',
@@ -39,6 +41,7 @@ export const ruleNames = [
   'no-unused-vars-before-return',
   'no-wp-process-env',
   'react-no-unsafe-timeout',
+  'role-supports-aria-props',
   'use-import-as',
   'use-recommended-components',
   'valid-sprintf',

@@ -8,6 +8,7 @@ import type {
   DependencyGroupOptions,
   ExhaustiveDepsOptions,
   I18nTextDomainOptions,
+  NoStaticElementInteractionsOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,
@@ -18,6 +19,7 @@ import type {
 
 declare module '@ttsc/lint' {
   interface ITtscLintContributorRules {
+    'wordpress/click-events-have-key-events'?: TtscLintRuleSetting;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/i18n-ellipsis'?: TtscLintRuleSetting;
     'wordpress/i18n-hyphenated-range'?: TtscLintRuleSetting;
@@ -45,6 +47,7 @@ declare module '@ttsc/lint' {
     'wordpress/no-unmerged-classname'?: TtscLintRuleSetting;
     'wordpress/no-wp-process-env'?: TtscLintRuleSetting;
     'wordpress/react-no-unsafe-timeout'?: TtscLintRuleSetting;
+    'wordpress/role-supports-aria-props'?: TtscLintRuleSetting;
     'wordpress/valid-sprintf'?: TtscLintRuleSetting;
     'wordpress/wp-global-usage'?: TtscLintRuleSetting;
   }
@@ -56,6 +59,7 @@ declare module '@ttsc/lint' {
     'wordpress/dependency-group': DependencyGroupOptions;
     'wordpress/exhaustive-deps': ExhaustiveDepsOptions;
     'wordpress/i18n-text-domain': I18nTextDomainOptions;
+    'wordpress/no-static-element-interactions': NoStaticElementInteractionsOptions;
     'wordpress/no-unsafe-render-order': NoUnsafeRenderOrderOptions;
     'wordpress/no-unsafe-wp-apis': NoUnsafeWpApisOptions;
     'wordpress/no-unused-vars-before-return': NoUnusedVarsBeforeReturnOptions;
@@ -87,6 +91,7 @@ export type {
   DependencyGroupOptions,
   ExhaustiveDepsOptions,
   I18nTextDomainOptions,
+  NoStaticElementInteractionsOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,

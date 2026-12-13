@@ -13,3 +13,14 @@ declare module '@wordpress/element' {
   export function useRef(value: number): { current: number };
   export function useState(value: number): [number, (value: number) => void];
 }
+
+declare namespace JSX {
+  interface IntrinsicElements {
+    [tag: string]: Record<string, unknown>;
+  }
+}
+
+declare module '@wordpress/ui' {
+  export const Link: (props: Record<string, unknown>) => null;
+  export const Button: typeof Link;
+}

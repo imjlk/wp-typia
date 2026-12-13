@@ -9,6 +9,7 @@ import type {
   CompiledPresetEntry,
 } from '../src/compatibility.js';
 
+import { renderAccessibilityData } from './upstream-accessibility.js';
 import {
   UPSTREAM_INTEGRITY,
   UPSTREAM_PACKAGE,
@@ -75,6 +76,14 @@ IMPLEMENTED_RULES.set(
   'wordpress/exhaustive-deps',
 );
 
+for (const name of [
+  'click-events-have-key-events',
+  'no-static-element-interactions',
+  'role-supports-aria-props',
+]) {
+  IMPLEMENTED_RULES.set('jsx-a11y/' + name, 'wordpress/' + name);
+}
+
 // Stylistic rules whose concern the `ttsc format` runner normalizes. Every
 // entry is re-verified by the parity harness's formatter coverage probe, so a
 // formatter regression downgrades the claim instead of silently rotting.
@@ -112,12 +121,7 @@ const SEVERITY_ONLY_TRANSLATIONS = new Set([
 const COMPILED_BEHAVIOR_DOWNGRADES = new Map<
   string,
   'engine-failure' | 'semantic-mismatch'
->([
-  ['no-shadow', 'engine-failure'],
-  ['jsx-a11y/click-events-have-key-events', 'semantic-mismatch'],
-  ['jsx-a11y/no-static-element-interactions', 'semantic-mismatch'],
-  ['jsx-a11y/role-supports-aria-props', 'semantic-mismatch'],
-]);
+>([['no-shadow', 'engine-failure']]);
 
 interface FlatConfigEntry {
   files?: readonly string[];
@@ -250,6 +254,10 @@ const ruleData = renderWordPressRuleData(packageRoot);
 fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/wordpress_data.go'),
   ruleData,
+);
+fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/accessibility_data.go'),
+  renderAccessibilityData(packageRoot),
 );
 // Keep one mapping per line so changes stay reviewable without shipping
 // multi-line indentation for hundreds of generated compatibility entries.

@@ -1928,7 +1928,7 @@
 {"kind":"builtin","source":"jsx-a11y/aria-role","target":"jsx-a11y/aria-role"},
 {"kind":"builtin","source":"jsx-a11y/aria-unsupported-elements","target":"jsx-a11y/aria-unsupported-elements"},
 {"kind":"builtin","source":"jsx-a11y/autocomplete-valid","target":"jsx-a11y/autocomplete-valid"},
-{"kind":"builtin","source":"jsx-a11y/click-events-have-key-events","target":"jsx-a11y/click-events-have-key-events"},
+{"kind":"contributor","source":"jsx-a11y/click-events-have-key-events","target":"wordpress/click-events-have-key-events"},
 {"kind":"builtin","source":"jsx-a11y/control-has-associated-label","target":"jsx-a11y/control-has-associated-label"},
 {"kind":"builtin","source":"jsx-a11y/heading-has-content","target":"jsx-a11y/heading-has-content"},
 {"kind":"builtin","source":"jsx-a11y/html-has-lang","target":"jsx-a11y/html-has-lang"},
@@ -1947,9 +1947,9 @@
 {"kind":"builtin","source":"jsx-a11y/no-noninteractive-element-to-interactive-role","target":"jsx-a11y/no-noninteractive-element-to-interactive-role"},
 {"kind":"builtin","source":"jsx-a11y/no-noninteractive-tabindex","target":"jsx-a11y/no-noninteractive-tabindex"},
 {"kind":"builtin","source":"jsx-a11y/no-redundant-roles","target":"jsx-a11y/no-redundant-roles"},
-{"kind":"builtin","source":"jsx-a11y/no-static-element-interactions","target":"jsx-a11y/no-static-element-interactions"},
+{"kind":"contributor","source":"jsx-a11y/no-static-element-interactions","target":"wordpress/no-static-element-interactions"},
 {"kind":"builtin","source":"jsx-a11y/role-has-required-aria-props","target":"jsx-a11y/role-has-required-aria-props"},
-{"kind":"builtin","source":"jsx-a11y/role-supports-aria-props","target":"jsx-a11y/role-supports-aria-props"},
+{"kind":"contributor","source":"jsx-a11y/role-supports-aria-props","target":"wordpress/role-supports-aria-props"},
 {"kind":"builtin","source":"jsx-a11y/scope","target":"jsx-a11y/scope"},
 {"kind":"builtin","source":"jsx-a11y/tabindex-no-positive","target":"jsx-a11y/tabindex-no-positive"},
 {"kind":"unsupported","source":"jsx-quotes"},
@@ -2214,21 +2214,6 @@
  "recommended": {
   "behaviorDowngrades": [
    {
-    "source": "jsx-a11y/click-events-have-key-events",
-    "reason": "semantic-mismatch",
-    "target": "jsx-a11y/click-events-have-key-events"
-   },
-   {
-    "source": "jsx-a11y/no-static-element-interactions",
-    "reason": "semantic-mismatch",
-    "target": "jsx-a11y/no-static-element-interactions"
-   },
-   {
-    "source": "jsx-a11y/role-supports-aria-props",
-    "reason": "semantic-mismatch",
-    "target": "jsx-a11y/role-supports-aria-props"
-   },
-   {
     "source": "no-shadow",
     "reason": "engine-failure",
     "target": "no-shadow"
@@ -2268,6 +2253,22 @@
      "jsx-a11y/role-has-required-aria-props": "off",
      "jsx-a11y/scope": "error",
      "jsx-a11y/tabindex-no-positive": "error",
+     "wordpress/click-events-have-key-events": "error",
+     "wordpress/no-static-element-interactions": [
+      "error",
+      {
+       "allowExpressionValues": true,
+       "handlers": [
+        "onClick",
+        "onMouseDown",
+        "onMouseUp",
+        "onKeyPress",
+        "onKeyDown",
+        "onKeyUp"
+       ]
+      }
+     ],
+     "wordpress/role-supports-aria-props": "error",
      "wordpress/no-base-control-with-label-without-id": "error",
      "wordpress/no-global-active-element": "error",
      "wordpress/no-global-get-selection": "error",
@@ -2548,6 +2549,7 @@
    "jsx-a11y/aria-role",
    "jsx-a11y/aria-unsupported-elements",
    "jsx-a11y/autocomplete-valid",
+   "jsx-a11y/click-events-have-key-events",
    "jsx-a11y/heading-has-content",
    "jsx-a11y/html-has-lang",
    "jsx-a11y/iframe-has-title",
@@ -2564,7 +2566,9 @@
    "jsx-a11y/no-noninteractive-element-to-interactive-role",
    "jsx-a11y/no-noninteractive-tabindex",
    "jsx-a11y/no-redundant-roles",
+   "jsx-a11y/no-static-element-interactions",
    "jsx-a11y/role-has-required-aria-props",
+   "jsx-a11y/role-supports-aria-props",
    "jsx-a11y/scope",
    "jsx-a11y/tabindex-no-positive",
    "no-alert",
@@ -2664,9 +2668,6 @@
    "jsdoc/tag-lines",
    "jsdoc/ts-no-empty-object-type",
    "jsdoc/valid-types",
-   "jsx-a11y/click-events-have-key-events",
-   "jsx-a11y/no-static-element-interactions",
-   "jsx-a11y/role-supports-aria-props",
    "jsx-quotes",
    "key-spacing",
    "keyword-spacing",

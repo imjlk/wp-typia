@@ -38,9 +38,9 @@ describe('compiled WordPress presets', () => {
   test('keeps the documented native rule counts for representative files', async () => {
     const entries = await loadConfigChain(projectConfig);
     for (const [file, count, wordpress] of [
-      ['src/edit.tsx', 96, 20],
-      ['src/view.js', 101, 20],
-      ['src/view.test.jsx', 99, 18],
+      ['src/edit.tsx', 99, 20],
+      ['src/view.js', 104, 20],
+      ['src/view.test.jsx', 102, 18],
     ] as const) {
       const effective: Record<string, unknown> = {};
       for (const { files, rules } of entries) {
@@ -139,24 +139,25 @@ describe('compiled WordPress presets', () => {
     expect(rules['jsx-a11y/click-events-have-key-events']).toBeUndefined();
     expect(rules['jsx-a11y/no-static-element-interactions']).toBeUndefined();
     expect(rules['jsx-a11y/role-supports-aria-props']).toBeUndefined();
+    expect(rules['wordpress/click-events-have-key-events']).toBe('error');
+    expect(rules['wordpress/role-supports-aria-props']).toBe('error');
+    expect(rules['wordpress/no-static-element-interactions']).toEqual([
+      'error',
+      {
+        allowExpressionValues: true,
+        handlers: [
+          'onClick',
+          'onMouseDown',
+          'onMouseUp',
+          'onKeyPress',
+          'onKeyDown',
+          'onKeyUp',
+        ],
+      },
+    ]);
     expect(
       compatibilityManifest.compiledPresets.recommended.behaviorDowngrades,
     ).toEqual([
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/click-events-have-key-events',
-        target: 'jsx-a11y/click-events-have-key-events',
-      },
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/no-static-element-interactions',
-        target: 'jsx-a11y/no-static-element-interactions',
-      },
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/role-supports-aria-props',
-        target: 'jsx-a11y/role-supports-aria-props',
-      },
       {
         reason: 'engine-failure',
         source: 'no-shadow',

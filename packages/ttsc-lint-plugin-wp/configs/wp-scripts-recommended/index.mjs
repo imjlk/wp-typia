@@ -32,6 +32,22 @@ export default {
     'jsx-a11y/role-has-required-aria-props': 'off',
     'jsx-a11y/scope': 'error',
     'jsx-a11y/tabindex-no-positive': 'error',
+    'wordpress/click-events-have-key-events': 'error',
+    'wordpress/no-static-element-interactions': [
+      'error',
+      {
+        allowExpressionValues: true,
+        handlers: [
+          'onClick',
+          'onMouseDown',
+          'onMouseUp',
+          'onKeyPress',
+          'onKeyDown',
+          'onKeyUp',
+        ],
+      },
+    ],
+    'wordpress/role-supports-aria-props': 'error',
     'wordpress/no-base-control-with-label-without-id': 'error',
     'wordpress/no-global-active-element': 'error',
     'wordpress/no-global-get-selection': 'error',

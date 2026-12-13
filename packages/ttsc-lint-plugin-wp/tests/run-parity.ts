@@ -1190,31 +1190,19 @@ function verifyBehaviorDowngradesRemainRequired(
   try {
     fs.writeFileSync(
       fixturePath,
-      `import { Link } from '@wordpress/ui';
-
-const error = 'outer';
+      `const error = 'outer';
 try {
   throw new Error('inner');
 } catch (error) {
   console.log(error);
 }
 console.log(error);
-
-export const View = () => (
-  <>
-    <Link onClick={() => undefined}>Open</Link>
-    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} />
-  </>
-);
 `,
     );
     fs.writeFileSync(
       configPath,
       `export default {
   rules: {
-    'jsx-a11y/click-events-have-key-events': 'error',
-    'jsx-a11y/no-static-element-interactions': 'error',
-    'jsx-a11y/role-supports-aria-props': 'error',
     'no-shadow': 'error',
   },
 };
@@ -1242,18 +1230,11 @@ export const View = () => (
       0,
       'documented behavior downgrades must remain observable until removed',
     );
-    for (const expectedFailure of [
-      'Rule "no-shadow" panicked',
-      '[jsx-a11y/click-events-have-key-events]',
-      '[jsx-a11y/no-static-element-interactions]',
-      '[jsx-a11y/role-supports-aria-props]',
-    ]) {
-      assert.match(
-        output,
-        new RegExp(escapeRegExp(expectedFailure), 'u'),
-        `Remove or update the corresponding behavior downgrade when ${expectedFailure} no longer reproduces.\n${output}`,
-      );
-    }
+    assert.match(
+      output,
+      /Rule "no-shadow" panicked/u,
+      'Review the no-shadow exclusion if the underlying engine has changed.',
+    );
   } finally {
     fs.writeFileSync(fixturePath, validFixture);
     fs.writeFileSync(configPath, validConfig);
@@ -1385,10 +1366,6 @@ function verifyRunnerAndCompilerCoverage(
     fs.writeFileSync(configPath, validConfig);
     fs.writeFileSync(tsconfigPath, validTsconfig);
   }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
 // The react plugin version is not hard-coded: the oracle accepts whatever

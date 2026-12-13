@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 import type { ESLint } from 'eslint';
 
+import { renderAccessibilityData } from '../scripts/upstream-accessibility.js';
 import {
   UPSTREAM_THEME_VERSION,
   UPSTREAM_VERSION,
@@ -59,6 +60,16 @@ function prepareReference(consumerRoot: string) {
     fs.writeFileSync(marker, spec);
   }
   const resolve = createRequire(manifest);
+  assert.equal(
+    fs.readFileSync(
+      path.join(import.meta.dirname, '../rules/accessibility_data.go'),
+      'utf8',
+    ),
+    renderAccessibilityData(
+      path.join(root, 'node_modules/@wordpress/eslint-plugin'),
+    ),
+    'Regenerate the ARIA tables from the pinned accessibility data.',
+  );
   const { ESLint: Reference } = resolve('eslint') as typeof import('eslint');
   const wp = resolve('@wordpress/eslint-plugin') as {
     configs: { recommended: ESLint.Options['overrideConfig'] };
@@ -149,7 +160,7 @@ export async function verifyEcosystem(
     const output = stripVTControlCharacters(result.stdout + result.stderr);
     assert.doesNotMatch(
       output,
-      /panicked|\[react\/exhaustive-deps\]| - error TS\d+: (?!\[)/u,
+      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
     );
     const actual: string[] = [];
     const targets = new Set(ports.values());

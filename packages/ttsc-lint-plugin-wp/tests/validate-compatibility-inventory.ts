@@ -33,21 +33,6 @@ assert.deepEqual(
   compatibilityManifest.compiledPresets.recommended.behaviorDowngrades,
   [
     {
-      reason: 'semantic-mismatch',
-      source: 'jsx-a11y/click-events-have-key-events',
-      target: 'jsx-a11y/click-events-have-key-events',
-    },
-    {
-      reason: 'semantic-mismatch',
-      source: 'jsx-a11y/no-static-element-interactions',
-      target: 'jsx-a11y/no-static-element-interactions',
-    },
-    {
-      reason: 'semantic-mismatch',
-      source: 'jsx-a11y/role-supports-aria-props',
-      target: 'jsx-a11y/role-supports-aria-props',
-    },
-    {
       reason: 'engine-failure',
       source: 'no-shadow',
       target: 'no-shadow',
