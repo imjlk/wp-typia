@@ -116,11 +116,19 @@ func (b *docBlock) unalignedColumns() bool {
 		} else {
 			nameCol = max(tagWidth, namedWidth) + 1
 		}
-		source := b.lines[row.line].content
+		if row.typ != "" && row.typeCol != tagWidth+1 {
+			return true
+		}
+		// Only the opening line carries a tag. Names on a multiline
+		// type's closing line are not padded to the widest type.
+		if row.nameLine != row.line {
+			continue
+		}
+		source := b.lines[row.nameLine].content
 		if row.nameCol > len(source) || row.descCol > len(source) {
 			continue
 		}
-		if (row.typ != "" && row.typeCol != tagWidth+1) || docWidth(source[:row.nameCol]) != nameCol ||
+		if docWidth(source[:row.nameCol]) != nameCol ||
 			(row.description != "" && docWidth(source[:row.descCol]) != nameCol+nameWidth+1) {
 			return true
 		}

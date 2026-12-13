@@ -90,3 +90,33 @@ export function useSuppliedReader(props: { load: () => number }) {
   useSelect(read, []);
   useMemo(() => props?.load, [props, props?.load]);
 }
+
+export function useEffects(postId: number, onPublish: (id: number) => void) {
+  const [count, setCount] = useState(0);
+  useEffect(async () => { void postId; });
+  useEffect(async () => { void postId; }, [postId]);
+  useEffect(() => setCount(count + 1));
+  useEffect(() => { if (postId) setCount(postId); }, undefined);
+  useEffect(() => { Promise.resolve().then(() => setCount(postId)); });
+  useEffect(() => { onPublish(postId); });
+  useEffect(() => { setCount(postId); }, [postId]);
+
+  const [, ...rest] = useState(0);
+  useEffect(() => { rest[0](1); }, []);
+  let [, publish] = useState(0);
+  publish = onPublish;
+  useEffect(() => { publish(1); }, []);
+  let [, update] = useState(0);
+  [update] = [onPublish];
+  useEffect(() => { update(2); }, []);
+  let [, save] = useState(0);
+  function other(save: (id: number) => void) { save = onPublish; save(1); }
+  other(save);
+  useEffect(() => { save(1); }, []);
+}
+
+export function useTypedPost(postId: number | undefined, row: Attributes | null) {
+  useSelect(() => postId, [postId!]);
+  useSelect(() => row!.postId, [row!.postId]);
+  useSelect(() => postId, [postId]);
+}

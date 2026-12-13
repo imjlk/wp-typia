@@ -67,3 +67,32 @@ type ButtonProps = { 'aria-describedby': string };
 export function readDescription({ 'aria-describedby': id }: ButtonProps) {
   return id;
 }
+
+/** @type {(<Item>() => Item) | Item} */
+export const after = null;
+/** @type {Item | (<Item>() => Item)} */
+export const before = null;
+/** @type {<Item>() => Item} */
+export const scoped = null;
+
+/**
+ * @param {{
+ *   foo: string
+ * }} opts
+ */
+export function configure(opts: object) { return opts; }
+
+/**
+ * @param {{
+ *   foo: string
+ * }} opts Options.
+ * @param {string}      test Other.
+ */
+export function paired(opts: object, test: string) { return [opts, test]; }
+
+/**
+ * @param  {{
+ *   foo: string
+ * }} opts
+ */
+export function offset(opts: object) { return opts; }

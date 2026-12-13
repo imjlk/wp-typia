@@ -219,11 +219,18 @@ export async function verifyEcosystem(
     );
     assert.ifError(result.error);
     assert.equal(result.signal, null);
+    assert.ok(
+      result.status !== null && result.status > 0,
+      'the WordPress preset must fail the build on these lint errors',
+    );
     const output = stripVTControlCharacters(result.stdout + result.stderr);
     assert.doesNotMatch(
       output,
       /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
     );
+    // WordPress checks the presence of href in its interaction rules,
+    // leaving an undefined destination to the separate anchor rule.
+    assert.match(output, /\[jsx-a11y\/anchor-is-valid\]/u);
     const actual: string[] = [];
     const targets = new Set(ports.values());
     for (const match of output.matchAll(

@@ -7,6 +7,7 @@ export function Controls({ activate, role }: { activate: () => void; role: strin
       <Button onClick={activate}>Next</Button>
       <button type="button" onClick={activate}>Save</button>
       <a href="/posts" onClick={activate}>Posts</a>
+      <a href={undefined} onClick={activate}>Optional</a>
       <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} />
       <div role="slider" tabIndex={0} aria-valuenow={4} />
       <div role="button" tabIndex={0} onClick={activate} onKeyDown={activate} />

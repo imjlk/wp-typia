@@ -18,3 +18,12 @@ export const settings = {};
 export function postSlug(slug) {
   return slug;
 }
+
+/**
+ * @template {string} Label, Text
+ * @param {Label} title Label.
+ * @param {Text}  value Value.
+ */
+export function field(title, value) {
+  return { title, value };
+}

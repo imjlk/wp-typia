@@ -27,7 +27,8 @@ func (b *docBlock) checkTypes(defined map[string]bool) {
 	templates := map[string]bool{}
 	for _, tag := range b.tags {
 		if tag.tag == "template" {
-			for _, name := range strings.Split(tag.body, ",") {
+			// The optional constraint has already been consumed as tag.typ.
+			for _, name := range strings.Split(tag.rawName+" "+tag.description, ",") {
 				word, _ := docWord(strings.TrimSpace(name))
 				templates[docName(word)] = true
 			}
@@ -98,11 +99,8 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 		return
 	}
 	typ := file.Statements.Nodes[0].AsTypeAliasDeclaration().Type
-	parameters := map[string]bool{}
 	walkAllNodes(typ, func(node *shimast.Node) {
 		switch node.Kind {
-		case shimast.KindTypeParameter:
-			parameters[identifierText(node.Name())] = true
 		case shimast.KindTypeLiteral:
 			members := node.AsTypeLiteralNode().Members
 			if members == nil || len(members.Nodes) == 0 {
@@ -110,7 +108,7 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 			}
 		case shimast.KindTypeReference:
 			name := sourceNodeText(file, node.AsTypeReferenceNode().TypeName)
-			if !parameters[name] {
+			if !docTypeParameter(node, name) {
 				if name != tag.name || (tag.tag != "param" && tag.tag != "property") {
 					checkName(name, tag.line)
 				}
@@ -122,6 +120,22 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 			}
 		}
 	})
+}
+
+// A generic function type only binds its parameters within that signature.
+// A sibling in a union must be checked independently of traversal order.
+func docTypeParameter(node *shimast.Node, name string) bool {
+	for owner := node.Parent; owner != nil; owner = owner.Parent {
+		if owner.FunctionLikeData() == nil {
+			continue
+		}
+		for _, param := range owner.TypeParameters() {
+			if identifierText(param.Name()) == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (b *docBlock) checkPreferred(tag docTag, name string) {

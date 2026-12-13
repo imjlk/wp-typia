@@ -7,7 +7,7 @@ declare module '@wordpress/data' {
 }
 
 declare module '@wordpress/element' {
-  export function useEffect(fn: () => void, deps: readonly unknown[]): void;
+  export function useEffect(fn: () => void, deps?: readonly unknown[]): void;
   export function useCallback<T>(fn: () => T, deps: readonly unknown[]): () => T;
   export function useMemo<T>(fn: () => T, deps?: readonly unknown[]): T;
   export function useRef(value: number): { current: number };

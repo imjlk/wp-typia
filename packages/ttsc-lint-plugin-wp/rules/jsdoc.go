@@ -103,8 +103,8 @@ type docTag struct {
 	line                              int
 	tag, body, typ, name, description string
 	// Source columns after the delimiter, before optional name normalization.
-	typeCol, typeLen, nameCol, descCol int
-	rawName                            string
+	typeCol, typeLen, nameLine, nameCol, descCol int
+	rawName                                      string
 }
 
 type docBlock struct {
@@ -258,7 +258,7 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 		if tag == "@" {
 			continue
 		}
-		t := docTag{line: i, tag: tag[1:], body: rest}
+		t := docTag{line: i, nameLine: i, tag: tag[1:], body: rest}
 		// An inline link in e.g. @see is prose, not a bracketed type.
 		if strings.HasPrefix(rest, "{") && !strings.HasPrefix(rest, "{@") {
 			t.typeCol = len(line.content) - len(rest)
@@ -267,18 +267,26 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 				if strings.HasPrefix(more, "@") {
 					break
 				}
-				rest += " " + more
+				// The alignment check works on physical tokens. Keep
+				// continuation indentation beyond the usual "* " prefix.
+				raw := strings.TrimSpace(b.lines[next].raw)
+				rest += "\n" + strings.TrimPrefix(strings.TrimPrefix(raw, "*"), " ")
 			}
 			if stop := docDelimiterEnd(rest, '{', '}'); stop > 0 {
 				t.typ = strings.TrimSpace(rest[1:stop])
-				t.typeLen = docWidth(rest[:stop+1])
+				parts := strings.Split(rest[:stop+1], "\n")
+				t.nameLine += len(parts) - 1
+				for _, part := range parts {
+					t.typeLen = max(t.typeLen, docWidth(part))
+				}
 				rest = strings.TrimSpace(rest[stop+1:])
 			}
 		}
-		t.nameCol = len(line.content) - len(rest)
+		nameLine := b.lines[t.nameLine].content
+		t.nameCol = len(nameLine) - len(rest)
 		t.rawName, t.description = docWord(rest)
 		t.name = docName(t.rawName)
-		t.descCol = len(line.content) - len(t.description)
+		t.descCol = len(nameLine) - len(t.description)
 		b.tags = append(b.tags, t)
 	}
 	return b

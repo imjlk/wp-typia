@@ -99,6 +99,8 @@ func (r accessibilityRule) Check(ctx *rule.Context, node *shimast.Node) {
 		(name == "input" && strings.EqualFold(props["type"].literal, "hidden")) {
 		return
 	}
+	// jsx-a11y uses href presence here. The separate anchor-is-valid
+	// rule checks an explicitly undefined destination.
 	if kind == interactiveTag || ((name == "a" || name == "area") && props["href"].name != "") {
 		return
 	}

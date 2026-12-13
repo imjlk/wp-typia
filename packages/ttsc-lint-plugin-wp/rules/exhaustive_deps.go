@@ -148,16 +148,22 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 	if h.effect {
 		h.checkCleanup(callback)
 	}
-	if deps == nil {
-		return
-	}
 	captures := map[string]string{}
+	directSetter := ""
 	walkAllNodes(callback, func(node *shimast.Node) {
 		if !hookReference(node) {
 			return
 		}
 		declaration := h.localDeclaration(node)
 		if declaration == nil || declaration == callback || hookInside(declaration, callback) {
+			return
+		}
+		if deps == nil {
+			// A setter reached later by a nested event handler does not run
+			// on each render. Only consider this effect's own references.
+			if directSetter == "" && closestFunctionNode(node) == callback && hookTupleBinding(declaration) == "useState" && h.isStable(declaration) {
+				directSetter = identifierText(node)
+			}
 			return
 		}
 		path, display := hookCapturePath(node)
@@ -170,6 +176,12 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		}
 		captures[path] = display
 	})
+	if deps == nil {
+		if directSetter != "" {
+			h.ctx.Report(target, h.name+" contains a call to '"+directSetter+"'. Without a list of dependencies, this can lead to an infinite chain of updates. Provide the effect's dependencies.")
+		}
+		return
+	}
 	supplied := map[string]bool{}
 	outer := map[string]bool{}
 	duplicates := map[string]bool{}
@@ -372,21 +384,75 @@ func (h *hookAnalysis) isStable(decl *shimast.Node) bool {
 	return stable
 }
 
-func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
-	if decl.Kind == shimast.KindBindingElement && decl.Parent.Kind == shimast.KindArrayBindingPattern {
-		pattern := decl.Parent
-		elements := pattern.Elements()
-		if len(elements) != 2 || elements[1] != decl || pattern.Parent.Kind != shimast.KindVariableDeclaration {
+// Only a direct second binding is a setter. A rest array is allocated
+// again at each render even if the setter inside it stays stable.
+func hookTupleBinding(decl *shimast.Node) string {
+	if decl.Kind != shimast.KindBindingElement || decl.AsBindingElement().DotDotDotToken != nil || decl.AsBindingElement().Initializer != nil {
+		return ""
+	}
+	pattern := decl.Parent
+	if pattern == nil || pattern.Kind != shimast.KindArrayBindingPattern || pattern.Parent == nil || pattern.Parent.Kind != shimast.KindVariableDeclaration {
+		return ""
+	}
+	elements := pattern.Elements()
+	if len(elements) == 2 && elements[1] == decl {
+		if call := wpAsCallExpression(hookUnwrap(pattern.Parent.AsVariableDeclaration().Initializer)); call != nil {
+			return hookInitializer(call.Expression)
+		}
+	}
+	return ""
+}
+
+// Walk outward through destructuring targets, but not through property reads
+// or index expressions. Only assignments to the same symbol invalidate it.
+func hookWrite(node *shimast.Node) bool {
+	for parent := node.Parent; parent != nil; parent = parent.Parent {
+		switch parent.Kind {
+		case shimast.KindBinaryExpression:
+			binary := parent.AsBinaryExpression()
+			return binary.Left == node && binary.OperatorToken != nil && wpIsAssignmentOperator(binary.OperatorToken.Kind)
+		case shimast.KindPrefixUnaryExpression:
+			op := parent.AsPrefixUnaryExpression().Operator
+			return op == shimast.KindPlusPlusToken || op == shimast.KindMinusMinusToken
+		case shimast.KindPostfixUnaryExpression:
+			return true
+		case shimast.KindForInStatement, shimast.KindForOfStatement:
+			return parent.Initializer() == node
+		case shimast.KindPropertyAssignment:
+			if parent.AsPropertyAssignment().Initializer != node {
+				return false
+			}
+		case shimast.KindShorthandPropertyAssignment:
+			if parent.Name() != node {
+				return false
+			}
+		case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression,
+			shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression,
+			shimast.KindSpreadElement, shimast.KindSpreadAssignment:
+		default:
 			return false
 		}
-		call := wpAsCallExpression(hookUnwrap(pattern.Parent.AsVariableDeclaration().Initializer))
-		if call != nil {
-			switch hookInitializer(call.Expression) {
-			case "useState", "useReducer", "useActionState", "useTransition":
-				return true
-			}
+		node = parent
+	}
+	return false
+}
+
+func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
+	switch hookTupleBinding(decl) {
+	case "useState":
+		if shimast.IsConst(decl.Parent.Parent) {
+			return true
 		}
-		return false
+		reassigned := false
+		name := identifierText(decl.Name())
+		walkAllNodes(h.scope, func(id *shimast.Node) {
+			if !reassigned && id.Kind == shimast.KindIdentifier && identifierText(id) == name && hookWrite(id) && h.localDeclaration(id) == decl {
+				reassigned = true
+			}
+		})
+		return !reassigned
+	case "useReducer", "useActionState", "useTransition":
+		return true
 	}
 	if decl.Kind == shimast.KindVariableDeclaration {
 		value := hookUnwrap(decl.AsVariableDeclaration().Initializer)
@@ -431,7 +497,7 @@ func hookCapturePath(node *shimast.Node) (string, string) {
 	path := identifierText(node)
 	display := path
 	for parent := node.Parent; parent != nil; parent = parent.Parent {
-		if parent.Kind == shimast.KindParenthesizedExpression || parent.Kind == shimast.KindNonNullExpression {
+		if parent.Kind == shimast.KindParenthesizedExpression {
 			continue
 		}
 		if parent.Kind != shimast.KindPropertyAccessExpression {
@@ -462,6 +528,8 @@ func hookCapturePath(node *shimast.Node) (string, string) {
 	return path, display
 }
 
+// Keep assertion expressions visible here. The pinned React rule treats
+// [postId!] and [postId as number] as complex dependencies.
 func hookDependencyPath(node *shimast.Node) (string, *shimast.Node) {
 	node = translationUnwrap(node)
 	suffix := ""
