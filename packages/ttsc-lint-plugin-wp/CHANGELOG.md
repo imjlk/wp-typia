@@ -1,5 +1,12 @@
 # @wp-typia/ttsc-lint-plugin-wp
 
+## 0.7.0 — 2026-12-13
+
+### Minor changes
+
+- [ff3a4951](https://github.com/imjlk/wp-typia/commit/ff3a49516a6dc4b47d5e6e78807a6c681aa0f0ed) Add optional WordPress Scripts test profiles for Jest and Vitest. Re-export `wpScriptsJest` or `wpScriptsVitest` from a project-local `lint.wp-unit.mts` to lint matching test files with ttsc. `init` and `doctor` recognize the optional file without loading project code. See the [test setup guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/#add-test-checks-for-jest-or-vitest). — Thanks @imjlk!
+- [35fb60cb](https://github.com/imjlk/wp-typia/commit/35fb60cbab868700abfd9b68ebea9a7c87b1f98c) Match all 36 rules from `@wordpress/eslint-plugin` 29.0.0, including plural placeholders, updated design tokens and component recommendations. Keep translation whitespace intact during fixes. Add project-local `wpScriptsTests` and `wpScriptsTypeScript` exports so JS test exceptions and TypeScript overrides apply to consumer files. Follow the package README to add both re-exports when upgrading an existing project. — Thanks @imjlk!
+
 ## 0.6.3 — 2026-12-12
 
 ### Patch changes
