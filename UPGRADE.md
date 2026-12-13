@@ -88,6 +88,13 @@ Keep the existing migration history. After updating the CLI pins in your
 `npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`. Look for
 a separate case ending in `:expected`. For a number converted with `String`,
 check that input `2` produces `"2"`. Preserve any project-specific cases.
+
+If the preview adds no `:expected` case, inspect the existing `expected`
+object. The CLI keeps it even when it checks only an unrelated field like
+`alignment`. Verify that it also checks `schemaVersion`. Add that assertion by
+hand or add a separate case with a real numeric input and its expected
+string if the old case uses a placeholder.
+
 [Review and apply the patch](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures)
 and run `npm run migration:scaffold -- --all` to refresh generated deprecations.
 There is no need to create a new block version for this change.

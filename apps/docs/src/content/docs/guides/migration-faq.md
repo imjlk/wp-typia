@@ -114,6 +114,10 @@ files. Check each expected value against a saved post. Compare custom rules
 that need manual review with a fresh scaffold in a disposable copy. Keep
 your transformations when adding `parseManifestDocument()`.
 
+If no `:expected` case appears, open the original fixture. A custom
+`expected` object can check another field and omit the converted value.
+Add the missing assertion or a separate case with the original field type.
+
 Follow the [migration guide](./migrations.md#upgrade-older-rules-and-fixtures) to apply the reviewed changes,
 refresh generated files and run verification. `migrate scaffold` preserves
 existing rules and fixtures. `migrate fixtures --force` overwrites the

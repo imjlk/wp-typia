@@ -180,6 +180,12 @@ restore the reported file from the original release and retry. When a
 future version folder already exists, compare its contents to the config
 before you move it aside or restore the matching config.
 
+If a generated import points to a missing manifest under
+`src/migrations/versions/`, `sync-types` can stop first with `TS2307`.
+In a project that already has `src/migrations/config.ts`, run
+`npm run migration:init` with CLI 0.31.0. It checks the saved history
+before syncing and names the file to restore from the original release.
+
 If an older version listed in the config has lost its folder, restore
 the folder from that release. In a multi-block project, keep the rules
 and fixtures too. They help the CLI distinguish a deleted snapshot from
@@ -429,16 +435,33 @@ npx wp-typia@0.31.0 migrate upgrade-rules --all --format text
 
 Check the proposed imports and test expectations against saved posts.
 An older rename test can pass because the input equals the new default.
-When the current generator can make a stronger assertion, the preview adds
-a separate case ending in `:expected` and keeps the original input. Existing
-assertions stay intact. For an unrecognized import, follow the manual review
-notice and parse the JSON with `parseManifestDocument()`.
+For a matching case without `expected`, the preview can add a separate case
+ending in `:expected` and keep the original input. For an unrecognized
+import, follow the manual review notice and parse the JSON with
+`parseManifestDocument()`.
 
 For example, the [type-change fixture](https://github.com/imjlk/wp-typia-examples/blob/main/migration-type/src/migrations/fixtures/migration-type/v1-to-v2.json)
 checks that a saved number `2` becomes the string `"2"`. In an older project,
 look for a new `transform:schemaVersion->schemaVersion:expected` case alongside
 the old one. If your rule formats that value differently, adjust the expected
 string to match your intended result when you review the patch.
+
+If the preview says `No legacy changes found`, check which fields the
+existing case asserts. The preview skips a case that already has an
+`expected` object. A check for `"alignment": "left"` alone lets a conversion
+that always returns `"dropped"` pass. Keep the alignment check and add the
+converted value to `expected`.
+
+```json
+{
+  "name": "transform:schemaVersion->schemaVersion",
+  "input": { "alignment": "left", "schemaVersion": 2 },
+  "expected": { "alignment": "left", "schemaVersion": "2" }
+}
+```
+
+Keep any other required input fields. If your original input is a string
+placeholder, preserve it and add a separate case using a saved number.
 
 You can edit the files yourself or save the output to a patch. For example,
 from the project root in a POSIX shell, inspect the exact file you plan to apply.
