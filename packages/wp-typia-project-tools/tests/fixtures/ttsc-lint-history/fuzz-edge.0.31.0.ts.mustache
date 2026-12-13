@@ -1,0 +1,13 @@
+type FuzzEdge = {
+  fixture: FixtureDocument;
+  fromMigrationVersion: string;
+  legacyManifest: ManifestDocument;
+  plan: {
+    blockedPaths: string[];
+    compatibleMappings: Array<{ currentPath: string; legacyPath: string }>;
+  };
+  rule: {
+    migrate(input: Record<string, unknown>): unknown;
+  };
+  toMigrationVersion: string;
+};

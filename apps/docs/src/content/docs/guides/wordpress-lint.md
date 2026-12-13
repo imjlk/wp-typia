@@ -124,9 +124,15 @@ npm run build
 
 Review the preview before applying. The upgrade recognizes previous managed
 configs and adds missing project overrides. For generated projects, the plan
-can also list unchanged type declarations in the migration UI, registry and
-Interactivity store. The changes leave the implementations and saved versions
-in place.
+can also list unchanged type declarations in the migration UI, registry,
+fuzz runner and Interactivity store. The changes leave the implementations
+and saved versions in place.
+
+Check the CLI version in your `migration:*` scripts. An older pinned CLI can
+write the old signatures again when it regenerates `registry.ts` and
+`fuzz.ts`. Use `npx wp-typia@0.32.0 migrate scaffold --all` for new output.
+If you already ran the old command, preview `init` again. It recognizes the
+old declarations even after the managed lint config has been upgraded.
 
 If you maintain your own config, follow the
 [contributor setup](https://github.com/imjlk/wp-typia/tree/main/packages/ttsc-lint-plugin-wp#install).

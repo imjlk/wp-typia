@@ -216,40 +216,41 @@ export default {
 `;
 }
 
+function readManagedLintConfigSource(configPath: string | null): string | null {
+  if (!configPath || !/\.(?:c|m)?ts$/u.test(path.basename(configPath))) {
+    return null;
+  }
+  try {
+    const entry = fs.lstatSync(configPath);
+    return entry.isFile() && entry.nlink === 1
+      ? normalizeLineEndings(fs.readFileSync(configPath, 'utf8'))
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Check whether a lint config is the untouched preceding managed template. */
 export function hasPreviousManagedWordPressTtscLintConfig(
   configPath: string | null,
   expectedTextDomain: string,
 ): boolean {
-  if (!configPath) {
-    return false;
-  }
-  if (!/\.(?:c|m)?ts$/u.test(path.basename(configPath))) {
-    return false;
-  }
-  try {
-    const entry = fs.lstatSync(configPath);
-    if (!entry.isFile() || entry.nlink !== 1) {
-      return false;
-    }
-    const source = normalizeLineEndings(fs.readFileSync(configPath, 'utf8'));
-    const previous = buildPreviousManagedWordPressTtscLintConfigSource(
-      expectedTextDomain,
-    );
-    // Reconstruct the two previously shipped templates without matching
-    // arbitrary configs that happen to import the same contributor.
-    const unscoped = previous
-      .replace('...configs.recommended,', '...configs.wpScriptsRecommended,')
-      .replace("severity: 'error'", "severity: 'off'")
-      .replace('    ...configs.recommended.rules,\n', '');
-    if (source === previous || source === unscoped) return true;
-    return (
-      source === buildWordPressTtscLintConfigSource(expectedTextDomain) &&
-      lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) !== null
-    );
-  } catch {
-    return false;
-  }
+  const source = readManagedLintConfigSource(configPath);
+  if (!configPath || !source) return false;
+  const previous = buildPreviousManagedWordPressTtscLintConfigSource(
+    expectedTextDomain,
+  );
+  // Reconstruct the two previously shipped templates without matching
+  // arbitrary configs that happen to import the same contributor.
+  const unscoped = previous
+    .replace('...configs.recommended,', '...configs.wpScriptsRecommended,')
+    .replace("severity: 'error'", "severity: 'off'")
+    .replace('    ...configs.recommended.rules,\n', '');
+  if (source === previous || source === unscoped) return true;
+  return (
+    source === buildWordPressTtscLintConfigSource(expectedTextDomain) &&
+    lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) !== null
+  );
 }
 
 /** Use the same file list for the preview and both apply paths. */
@@ -263,25 +264,28 @@ export function buildManagedWordPressLintFiles(
     existingLintConfigPath,
     textDomain,
   );
-  if (
-    (existingLintConfigPath && !previous) ||
-    findManagedLintConfigOutputConflict(projectDir, existingLintConfigPath, previous)
-  ) {
-    return {};
-  }
   const filename = getManagedLintConfigOutputFilename(
     existingLintConfigPath,
     previous,
   );
   const config = buildWordPressTtscLintConfigSource(textDomain);
   const current =
-    existingLintConfigPath && path.basename(existingLintConfigPath) === filename &&
-    normalizeLineEndings(fs.readFileSync(existingLintConfigPath, 'utf8')) === config;
+    existingLintConfigPath !== null &&
+    path.basename(existingLintConfigPath) === filename &&
+    readManagedLintConfigSource(existingLintConfigPath) === config;
+  if (
+    (existingLintConfigPath && !previous && !current) ||
+    findManagedLintConfigOutputConflict(projectDir, existingLintConfigPath, previous)
+  ) {
+    return {};
+  }
   const files: Record<string, string> = {
     ...(current ? {} : { [filename]: config }),
     ...inspectWordPressLintScopes(projectDir).missing,
   };
-  if (generated && previous) {
+  // A pinned older migration command may regenerate legacy helpers even
+  // when the project already has the scoped lint configuration.
+  if (generated) {
     for (const file of findManagedWordPressSourcePaths(projectDir)) {
       const update = upgradeGeneratedLintSignatures(file, () => {
         const location = path.join(projectDir, file);

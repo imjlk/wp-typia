@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import ts from '@typescript/typescript6';
 
-// Hash only the LF-normalized interfaces shipped before the project-root
+// Hash only the LF-normalized declarations shipped before the project-root
 // overrides. The generated registry's result type varies with the block.
 // An edited declaration must remain the author's responsibility.
 const ui = new Map([
@@ -21,6 +21,13 @@ const registry = new Map([
     '374c7925123bebcf09e776fc8da44099680f4e6eb4558bfc97f70f018dcecece',
   ],
 ]);
+// A FuzzEdge type alias is emitted only after the first migration edge.
+const fuzz = new Map([
+  [
+    'FuzzEdge',
+    '9932dba1baf699ffac9a59df9fa001377b5b54d24a8996de893f9670083acc9e',
+  ],
+]);
 const store = new Map([
   [
     'TypedInteractivityDirectiveHelpers',
@@ -36,6 +43,9 @@ function declarationsFor(file: string): ReadonlyMap<string, string> | null {
   if (file === 'src/migrations/index.ts') return ui;
   if (/^src\/migrations\/generated\/(?:[^/]+\/)?registry\.ts$/u.test(file)) {
     return registry;
+  }
+  if (/^src\/migrations\/generated\/(?:[^/]+\/)?fuzz\.ts$/u.test(file)) {
+    return fuzz;
   }
   if (/^src\/(?:blocks\/[^/]+\/)?interactivity-store\.ts$/u.test(file)) {
     return store;
@@ -63,7 +73,9 @@ export function upgradeGeneratedLintSignatures(
   }
   let next = source;
   for (const item of [...ast.statements].reverse()) {
-    if (!ts.isInterfaceDeclaration(item)) continue;
+    if (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item)) {
+      continue;
+    }
     const expected = known.get(item.name.text);
     if (!expected) continue;
     const declaration = item.getText(ast);

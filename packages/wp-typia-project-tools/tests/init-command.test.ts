@@ -2386,6 +2386,15 @@ describe('wp-typia init', () => {
     const main = 'src/migrations/index.ts';
     const registry = 'src/migrations/generated/' + slug + '/registry.ts';
     const store = 'src/interactivity-store.ts';
+    const fuzz = 'src/migrations/generated/' + slug + '/fuzz.ts';
+    const oldEdge = fs.readFileSync(
+      path.join(import.meta.dir, 'fixtures/ttsc-lint-history/fuzz-edge.0.31.0.ts.mustache'),
+      'utf8',
+    );
+    const newEdge = oldEdge.replace(
+      'migrate(input: Record<string, unknown>): unknown;',
+      'migrate: (input: Record<string, unknown>) => unknown;',
+    );
     const current = [main, registry, store].map(read);
     const legacy = [
       current[0]
@@ -2401,12 +2410,16 @@ describe('wp-typia init', () => {
     write(main, crlf(legacy[0]) + footer);
     write(registry, legacy[1]);
     write(store, legacy[2]);
+    write(fuzz, crlf(oldEdge) + footer);
     const frozen = 'src/migrations/versions/v1/interactivity-store.ts';
     write(frozen, legacy[2]);
     const customized = 'src/migrations/generated/custom/registry.ts';
     fs.mkdirSync(path.dirname(file(customized)));
     const edited = legacy[1].replace('riskSummary:', 'customRiskSummary:');
     write(customized, edited);
+    const customFuzz = 'src/migrations/generated/custom/fuzz.ts';
+    const editedEdge = oldEdge.replace('blockedPaths:', 'extraPaths:');
+    write(customFuzz, editedEdge);
     const linked = 'src/migrations/generated/link/registry.ts';
     fs.mkdirSync(path.dirname(file(linked)));
     fs.symlinkSync(file(frozen), file(linked), 'file');
@@ -2417,16 +2430,43 @@ describe('wp-typia init', () => {
     }
     const preview = getInitPlan(projectDir);
     const updates = preview.plannedFiles.filter(({ path }) => path.startsWith('src/'));
-    expect(updates.map(({ path }) => path).sort()).toEqual([main, store, registry].sort());
+    expect(updates.map(({ path }) => path).sort()).toEqual([main, store, registry, fuzz].sort());
     expect(updates.every(({ action }) => action === 'update')).toBe(true);
     expect(read(store)).toBe(legacy[2]);
     await applyInitPlan(projectDir);
     expect(read(store)).toBe(current[2]);
     expect(read(main)).toBe(crlf(current[0]) + footer);
     expect(read(registry)).toBe(current[1]);
+    expect(read(fuzz)).toBe(crlf(newEdge) + footer);
+    expect(read(customFuzz)).toBe(editedEdge);
     expect(read(frozen)).toBe(legacy[2]);
     expect(read(customized)).toBe(edited);
     expect(fs.lstatSync(file(linked)).isSymbolicLink()).toBe(true);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+
+    // A project can still pin migration:scaffold to the previous CLI.
+    // Rerunning it can restore old declarations after the config upgrade.
+    write(registry, legacy[1]);
+    write(fuzz, oldEdge);
+    const repeated = getInitPlan(projectDir);
+    expect(repeated.plannedFiles.map((item) => item.path).sort()).toEqual(
+      [registry, fuzz].sort(),
+    );
+    await applyInitPlan(projectDir);
+    expect(read(registry)).toBe(current[1]);
+    expect(read(fuzz)).toBe(newEdge);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+    write('lint.config.mts', '// Local overrides\n' + read('lint.config.mts'));
+    write(fuzz, oldEdge);
+    expect(getInitPlan(projectDir).plannedFiles).not.toContainEqual(
+      expect.objectContaining({ path: fuzz }),
+    );
+    fs.unlinkSync(file('lint.config.mts'));
+    expect(getInitPlan(projectDir).plannedFiles).toContainEqual(
+      expect.objectContaining({ path: fuzz, action: 'update' }),
+    );
+    await applyInitPlan(projectDir);
+    expect(read(fuzz)).toBe(newEdge);
     expect(getInitPlan(projectDir).status).toBe('already-initialized');
   }, 30_000);
 

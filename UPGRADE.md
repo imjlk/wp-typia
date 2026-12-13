@@ -49,9 +49,9 @@ leading whitespace by hand because `ttsc fix` leaves it in place.
 
 1. Commit or back up your plugin and lockfile. Run `npx wp-typia@0.32.0 init`
    and review the plan. On an existing generated project the plan may
-   include type-only edits to unchanged migration and Interactivity
-   interfaces. Released snapshots, rule logic and edited declarations stay
-   intact.
+   include type-only edits to unchanged declarations in the migration UI,
+   registry, fuzz runner and Interactivity store. Released snapshots, rule
+   logic and edited declarations stay intact.
 2. Run `npx wp-typia@0.32.0 init --apply` followed by `npm install`.
    Keep `lint.wp-tests.mts` and `lint.wp-typescript.mts` next to
    `lint.config.mts`. If a file is project-owned, follow the
@@ -66,6 +66,8 @@ leading whitespace by hand because `ttsc fix` leaves it in place.
 4. Check the `migration:*` scripts in `package.json` separately. The lint
    upgrade leaves existing CLI pins alone. To try the new commands without
    changing those scripts, use `npx wp-typia@0.32.0 migrate --help`.
+   If an older CLI regenerates method signatures in `registry.ts` or
+   `fuzz.ts`, rerun the `init` preview and apply the listed changes.
 5. To roll back, restore the original configs, helper files, package
    manifest and lockfile together, then reinstall from the lockfile.
 
