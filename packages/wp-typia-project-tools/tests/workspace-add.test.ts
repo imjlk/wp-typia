@@ -30,6 +30,9 @@ import {
   resolveAndMigrateGeneratedExportedConstName,
 } from '../src/runtime/add/cli-add-workspace-generated-exports.js';
 
+// Give the first ttsc invocation in a fresh workspace time to load its plugins
+// when coverage also runs the entire project-tools suite.
+const GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS = 60_000;
 const GENERATED_PROJECT_BUILD_TIMEOUT_MS = 300_000;
 const sharedWebpackEntryLoopSource =
   `\tfor (const [entryName, candidates] of [\n\t\t['bindings/index', ['src/bindings/index.ts', 'src/bindings/index.js']],\n\t\t[\n\t\t\t'editor-plugins/index',\n\t\t\t['src/editor-plugins/index.ts', 'src/editor-plugins/index.js'],\n\t\t],\n\t\t[\n\t\t\t'admin-views/index',\n\t\t\t['src/admin-views/index.ts', 'src/admin-views/index.js'],\n\t\t],\n\t]) {\n\t\tfor (const relativePath of candidates) {\n\t\t\tconst entryPath = path.resolve(process.cwd(), relativePath);\n\t\t\tif (!fs.existsSync(entryPath)) {\n\t\t\t\tcontinue;\n\t\t\t}\n\n\t\t\tentries.push([entryName, entryPath]);\n\t\t\tbreak;\n\t\t}\n\t}`;
@@ -534,7 +537,7 @@ test('canonical CLI can add a basic block with an external layer package', async
     ),
   ).toContain('counter-card-telemetry');
   typecheckGeneratedProject(targetDir);
-}, 20_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('runAddBlockCommand can select an external layer when multiple workspace-safe roots are available', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-basic-layered-prompt');
@@ -601,7 +604,7 @@ test('runAddBlockCommand can select an external layer when multiple workspace-sa
     ),
   ).toContain('beta workspace layer for counter-card');
   typecheckGeneratedProject(targetDir);
-}, 20_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('canonical CLI resolves add-block local external layer paths from the caller cwd', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-basic-layered-relative');
@@ -3234,7 +3237,7 @@ test('add compound block repairs a legacy shared validator toolkit in an officia
     { cwd: targetDir },
   );
   typecheckGeneratedProject(targetDir);
-}, 60_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block backfills a missing manifest-defaults wrapper during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3335,7 +3338,7 @@ test('add compound block backfills a missing manifest-defaults wrapper during le
   );
 
   typecheckGeneratedProject(targetDir);
-}, 60_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block does not duplicate an existing typia import during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3418,7 +3421,7 @@ test('add compound block does not duplicate an existing typia import during lega
   );
 
   typecheckGeneratedProject(targetDir);
-}, 60_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block does not duplicate a BOM-prefixed typia import during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3518,7 +3521,7 @@ test('add compound block does not duplicate a BOM-prefixed typia import during l
   );
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block ignores a commented typia import during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3623,7 +3626,7 @@ test('add compound block ignores a commented typia import during legacy validato
   );
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block ignores a block-commented typia import during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3728,7 +3731,7 @@ test('add compound block ignores a block-commented typia import during legacy va
   );
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block ignores a block-commented manifest import during legacy validator repair', async () => {
   const targetDir = path.join(
@@ -3834,7 +3837,7 @@ test('add compound block ignores a block-commented manifest import during legacy
   );
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add compound block preserves a compatible shared validator toolkit', async () => {
   const targetDir = path.join(
@@ -3953,7 +3956,7 @@ export function createTemplateValidatorToolkit<T extends object>({
   expect(validatorToolkitSource).toContain('// preserve-compatible-toolkit');
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('add block updates migration config in a migration-enabled workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-migration');
@@ -4284,7 +4287,7 @@ test('runAddBlockCommand carries compound InnerBlocks presets into workspace sca
   expect(parentChildren).toContain('directInsert: true');
   expect(parentChildren).toContain("orientation: 'horizontal'");
   typecheckGeneratedProject(targetDir);
-}, 20_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('canonical CLI can add a binding source to an official workspace template', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-binding-source');
@@ -5470,7 +5473,7 @@ test('canonical CLI can add a type-only manual REST contract to an official work
   ).toThrow('Generated artifacts are missing or stale');
   runCli('npm', ['run', 'sync-rest'], { cwd: targetDir });
   typecheckGeneratedProject(targetDir);
-}, 60_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('canonical CLI can add a typed admin settings screen from a manual REST contract', async () => {
   const targetDir = path.join(
@@ -6404,7 +6407,7 @@ test('canonical CLI can add a generated REST resource with custom route and cont
 
   runCli('npm', ['run', 'sync-rest', '--', '--check'], { cwd: targetDir });
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('canonical CLI can add a DataViews admin screen without an unpublished override', async () => {
   const targetDir = path.join(tempRoot, 'demo-workspace-add-admin-view-public');
@@ -7929,7 +7932,7 @@ test('canonical CLI can add a document settings panel editor plugin', async () =
   ).toBe('pass');
 
   typecheckGeneratedProject(targetDir);
-}, 30_000);
+}, GENERATED_PROJECT_TYPECHECK_TIMEOUT_MS);
 
 test('editor plugin workflow repairs legacy workspace build config hooks', async () => {
   const targetDir = path.join(
