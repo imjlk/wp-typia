@@ -116,6 +116,47 @@ test('upgrade previews a typed transform assertion without changing a legacy inp
   expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
 });
 
+test('doctor reports the missing converted field without replacing a custom expected value', () => {
+  const cwd = path.join(temp, 'partial-assertion');
+  createTypeCoercionProject(cwd);
+  migrate(cwd, 'scaffold', '--all');
+  const file = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+  const rule = path.join(cwd, 'src/migrations/rules/v1-to-v3.ts');
+  const source = fs.readFileSync(rule, 'utf8')
+    .replace(/^.*TODO MIGRATION:.*$/gm, '')
+    .replace(/export const unresolved = \[[\s\S]*?\] as const;/, 'export const unresolved = [] as const;')
+    .replace(/export const transforms: TransformMap = \{[\s\S]*?\};/, 'export const transforms: TransformMap = { clickCount: (value) => Number(value) };');
+  fs.writeFileSync(rule, source);
+  migrate(cwd, 'scaffold', '--all');
+  const name = 'transform:clickCount->clickCount';
+  const saved = { input: { clickCount: '9' }, name, expected: { size: 3 } };
+  const cases = [
+    { input: { clickCount: '1' }, name: 'default' },
+    saved,
+    { input: { clickCount: 9 }, name: `${name}:expected`, expected: { clickCount: 9 } },
+  ];
+  writeJson(file, { cases, fromVersion: 'v1', toVersion: 'v3' });
+  const before = snapshot(cwd);
+  const report = migrate(cwd, 'doctor', '--all');
+  expect(report).toContain('PASS Migration doctor summary');
+  expect(report).toContain('NOTE Fixture assertions src/migrations/fixtures/v1-to-v3.json');
+  expect(report).toContain('transform:clickCount->clickCount');
+  expect(report).toContain('legacy string at input.clickCount');
+  expect(report).toContain('expected["clickCount"]');
+  const preview = migrate(cwd, 'upgrade-rules', '--all');
+  expect(preview).toContain('Review src/migrations/fixtures/v1-to-v3.json manually.');
+  expect(preview).toContain('expected["clickCount"]');
+  expect(preview).not.toContain('No legacy changes');
+  expect(preview).not.toContain('+++ b/');
+  expect(snapshot(cwd)).toEqual(before);
+
+  // A separately named case may deliberately check a falsy result.
+  const zero = { name: 'stored zero', input: { clickCount: '0' }, expected: { clickCount: 0 } };
+  writeJson(file, { cases: [...cases, zero], fromVersion: 'v1', toVersion: 'v3' });
+  expect(migrate(cwd, 'doctor', '--all')).not.toContain('NOTE Fixture assertions');
+  expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
+}, { timeout: 60_000 });
+
 test('preview respects a single version and preserves existing assertions', () => {
   const cwd = path.join(temp, 'versions');
   createVersionedMigrationProject(cwd);

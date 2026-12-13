@@ -430,7 +430,8 @@ or runs your sync scripts. For a single source version, replace `--all` with
 `--from-migration-version v1`. The source wrappers are shared by all versions.
 
 ```bash
-npx wp-typia@0.31.0 migrate upgrade-rules --all --format text
+npx wp-typia@latest migrate doctor --all --format text
+npx wp-typia@latest migrate upgrade-rules --all --format text
 ```
 
 Check the proposed imports and test expectations against saved posts.
@@ -446,11 +447,19 @@ look for a new `transform:schemaVersion->schemaVersion:expected` case alongside
 the old one. If your rule formats that value differently, adjust the expected
 string to match your intended result when you review the patch.
 
-If the preview says `No legacy changes found`, check which fields the
-existing case asserts. The preview skips a case that already has an
-`expected` object. A check for `"alignment": "left"` alone lets a conversion
-that always returns `"dropped"` pass. Keep the alignment check and add the
-converted value to `expected`.
+Look for `NOTE Fixture assertions` in the doctor report. A case can have
+the right name and pass verification while checking only an unrelated
+field. For example, checking `"alignment": "left"` alone lets a conversion
+that always returns `"dropped"` pass. The diagnostic names the fixture,
+the input and the missing target. It is advisory. Missing required cases
+still fail the separate coverage check.
+
+For generated defaults, automatic renames and conversions with a known
+expected value, the CLI checks the target path across all cases. A single
+case must pair a legacy input of the right type with the corresponding
+assertion. For an added default, leave that field out of the input.
+A custom case name is fine. Keep existing assertions and add the converted
+value to the same case, or add a separate example.
 
 ```json
 {
@@ -468,7 +477,7 @@ from the project root in a POSIX shell, inspect the exact file you plan to apply
 
 ```bash
 patch_file="$(mktemp)"
-npx wp-typia@0.31.0 migrate upgrade-rules --all --format text > "$patch_file"
+npx wp-typia@latest migrate upgrade-rules --all --format text > "$patch_file"
 cat "$patch_file"
 ```
 

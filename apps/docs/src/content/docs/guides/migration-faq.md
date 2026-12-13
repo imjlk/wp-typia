@@ -106,7 +106,8 @@ preview fixes for untyped imports from 0.29.4 and missing conversion
 checks in fixtures from 0.30.1.
 
 ```bash
-npx wp-typia@0.31.0 migrate upgrade-rules --all --format text
+npx wp-typia@latest migrate doctor --all --format text
+npx wp-typia@latest migrate upgrade-rules --all --format text
 ```
 
 This command prints suggested imports and extra test cases without changing
@@ -114,9 +115,11 @@ files. Check each expected value against a saved post. Compare custom rules
 that need manual review with a fresh scaffold in a disposable copy. Keep
 your transformations when adding `parseManifestDocument()`.
 
-If no `:expected` case appears, open the original fixture. A custom
-`expected` object can check another field and omit the converted value.
-Add the missing assertion or a separate case with the original field type.
+When `doctor` prints `NOTE Fixture assertions`, look for the named field.
+A custom case might check `size` and leave `schemaVersion` untested. The
+preview preserves that case. Pair a numeric input such as
+`"schemaVersion": 2` with the expected string `"schemaVersion": "2"` in
+one case. A separate case with a descriptive name also works.
 
 Follow the [migration guide](./migrations.md#upgrade-older-rules-and-fixtures) to apply the reviewed changes,
 refresh generated files and run verification. `migrate scaffold` preserves

@@ -545,6 +545,9 @@ supported.
 
 For an existing project, `wp-typia migrate upgrade-rules --all --format text`
 previews a patch for legacy imports and missing fixture assertions.
+`migrate doctor --all` also reports missing expected fields in partially
+covered fixtures. Review those notes manually. The preview preserves
+existing expectations.
 Use `--from-migration-version v1` in place of `--all` to inspect one source
 version. [Review and test the changes](../guides/migrations.md#upgrade-older-rules-and-fixtures)
 before releasing another version.
