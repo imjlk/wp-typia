@@ -1,4 +1,4 @@
-export const PERSISTENCE_EDIT_TEMPLATE = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+export const PERSISTENCE_EDIT_TEMPLATE: string = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
 import { __ } from '@wordpress/i18n';
 import {
   AlignmentToolbar,
@@ -200,7 +200,7 @@ export default function Edit({
 }
 `;
 
-export const PERSISTENCE_INDEX_TEMPLATE = `import {
+export const PERSISTENCE_INDEX_TEMPLATE: string = `import {
   registerScaffoldBlockType,
   type BlockConfiguration,
 } from '@wp-typia/block-types/blocks/registration';
@@ -229,14 +229,14 @@ const registration = buildScaffoldBlockRegistration(
 registerScaffoldBlockType(registration.name, registration.settings);
 `;
 
-export const PERSISTENCE_SAVE_TEMPLATE = `export default function Save() {
+export const PERSISTENCE_SAVE_TEMPLATE: string = `export default function Save() {
   // This block is intentionally server-rendered. PHP bootstraps post context,
   // storage-backed state, and write-policy data before the frontend hydrates.
   return null;
 }
 `;
 
-export const PERSISTENCE_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const PERSISTENCE_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 {{validationTypesImport}}
 import { generateResourceKey } from '@wp-typia/block-runtime/identifiers';
@@ -279,7 +279,7 @@ export const sanitize{{pascalCase}}Attributes =
 export const createAttributeUpdater = scaffoldValidators.createAttributeUpdater;
 `;
 
-export const PERSISTENCE_INTERACTIVITY_TEMPLATE = `import { getContext, store } from '@wordpress/interactivity';
+export const PERSISTENCE_INTERACTIVITY_TEMPLATE: string = `import { getContext, store } from '@wordpress/interactivity';
 import { generatePublicWriteRequestId } from '@wp-typia/block-runtime/identifiers';
 
 import { fetchBootstrap, fetchState, writeState } from './api';

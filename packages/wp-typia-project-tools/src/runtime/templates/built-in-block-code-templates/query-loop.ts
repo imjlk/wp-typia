@@ -1,4 +1,4 @@
-export const QUERY_LOOP_INDEX_TEMPLATE = `import { registerBlockVariation } from '@wordpress/blocks';
+export const QUERY_LOOP_INDEX_TEMPLATE: string = `import { registerBlockVariation } from '@wordpress/blocks';
 import type { BlockVariation } from '@wp-typia/block-types/blocks/registration';
 import { __ } from '@wordpress/i18n';
 import {

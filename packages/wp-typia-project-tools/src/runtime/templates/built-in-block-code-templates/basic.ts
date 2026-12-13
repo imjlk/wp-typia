@@ -1,4 +1,4 @@
-export const BASIC_EDIT_TEMPLATE = `/**
+export const BASIC_EDIT_TEMPLATE: string = `/**
  * Editor component for {{title}} Block
  */
 
@@ -145,7 +145,7 @@ function Edit({ attributes, setAttributes }: EditProps) {
 export default Edit;
 `;
 
-export const BASIC_SAVE_TEMPLATE = `/**
+export const BASIC_SAVE_TEMPLATE: string = `/**
  * Save/Frontend component for {{title}} Block
  */
 
@@ -177,7 +177,7 @@ export default function Save({ attributes }: SaveProps) {
 }
 `;
 
-export const BASIC_INDEX_TEMPLATE = `/**
+export const BASIC_INDEX_TEMPLATE: string = `/**
  * WordPress {{title}} Block
  *
  * Typia-powered type-safe block
@@ -221,7 +221,7 @@ const registration = buildScaffoldBlockRegistration(
 registerScaffoldBlockType(registration.name, registration.settings);
 `;
 
-export const BASIC_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const BASIC_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 {{validationTypesImport}}
 import { generateBlockId } from '@wp-typia/block-runtime/identifiers';

@@ -5,7 +5,7 @@
  * plain-text, and web render entries with block identity, namespace, text
  * domain, storage, policy, CSS class, and title placeholders.
  */
-export const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE = `<?php
+export const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE: string = `<?php
 /**
  * Alternate render target helpers for the {{title}} compound parent block.
  *
@@ -260,7 +260,7 @@ if ( ! function_exists( '{{phpPrefix}}_{{slugSnakeCase}}_render_target' ) ) {
  * @remarks Consumed by `buildCompoundArtifacts()` with `{{cssClassName}}`
  * and `{{compoundChildCssClassName}}` scaffold placeholders.
  */
-export const COMPOUND_STYLE_TEMPLATE = `.{{cssClassName}} {
+export const COMPOUND_STYLE_TEMPLATE: string = `.{{cssClassName}} {
 	border: 1px solid #dcdcde;
 	border-radius: 12px;
 	padding: 1.25rem;
@@ -296,7 +296,7 @@ export const COMPOUND_STYLE_TEMPLATE = `.{{cssClassName}} {
 `;
 
 /** Editor compatibility hook shared by standalone and workspace compound blocks. */
-export const COMPOUND_TEMPLATE_COMPATIBILITY_PHP = `// Older editors read the starter template from InnerBlocks at mount time.
+export const COMPOUND_TEMPLATE_COMPATIBILITY_PHP: string = `// Older editors read the starter template from InnerBlocks at mount time.
 add_action(
 	'enqueue_block_editor_assets',
 	static function () {
@@ -320,7 +320,7 @@ add_action(
  * CSS class names, and PHP-safe title output.
  */
 
-export const COMPOUND_PERSISTENCE_RENDER_TEMPLATE = `<?php
+export const COMPOUND_PERSISTENCE_RENDER_TEMPLATE: string = `<?php
 /**
  * Dynamic render entry for the {{title}} compound parent block.
  *

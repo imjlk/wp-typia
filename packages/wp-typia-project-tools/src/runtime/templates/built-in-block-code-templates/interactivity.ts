@@ -1,4 +1,4 @@
-export const INTERACTIVITY_EDIT_TEMPLATE = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+export const INTERACTIVITY_EDIT_TEMPLATE: string = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
 import { __ } from '@wordpress/i18n';
 import {
   useBlockProps,
@@ -353,7 +353,7 @@ export default function Edit({
 }
 `;
 
-export const INTERACTIVITY_SAVE_TEMPLATE = `import { useBlockProps, RichText } from '@wordpress/block-editor';
+export const INTERACTIVITY_SAVE_TEMPLATE: string = `import { useBlockProps, RichText } from '@wordpress/block-editor';
 import { __ } from '@wordpress/i18n';
 import { {{slugCamelCase}}Store } from './interactivity-store';
 import type { {{pascalCase}}Attributes } from './types';
@@ -555,7 +555,7 @@ export default function Save({
 }
 `;
 
-export const INTERACTIVITY_INDEX_TEMPLATE = `import {
+export const INTERACTIVITY_INDEX_TEMPLATE: string = `import {
   registerScaffoldBlockType,
   type BlockConfiguration,
 } from '@wp-typia/block-types/blocks/registration';
@@ -595,7 +595,7 @@ const registration = buildScaffoldBlockRegistration(
 registerScaffoldBlockType(registration.name, registration.settings);
 `;
 
-export const INTERACTIVITY_STORE_TEMPLATE = `{{interactivityTypesImport}}
+export const INTERACTIVITY_STORE_TEMPLATE: string = `{{interactivityTypesImport}}
 
 type InteractivityActionShape = object;
 type InteractivityCallbackShape = object;
@@ -735,7 +735,7 @@ export const {{slugCamelCase}}Store = defineInteractivityStore({
 });
 `;
 
-export const INTERACTIVITY_SCRIPT_TEMPLATE = `/**
+export const INTERACTIVITY_SCRIPT_TEMPLATE: string = `/**
  * WordPress Interactivity API implementation for {{title}} block
  */
 import {
@@ -899,7 +899,7 @@ store({{slugCamelCase}}Store.namespace, {
 });
 `;
 
-export const INTERACTIVITY_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const INTERACTIVITY_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 import {
   {{pascalCase}}Attributes,

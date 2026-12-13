@@ -79,18 +79,18 @@ test('built-in non-ts artifacts delegate family emitters and render helpers to f
   expect(persistenceSource).toContain(
     'export function buildPersistenceArtifacts(',
   );
-  expect(persistenceSource).not.toContain(
-    'const PERSISTENCE_RENDER_TARGETS_TEMPLATE =',
+  expect(persistenceSource).not.toMatch(
+    /const PERSISTENCE_RENDER_TARGETS_TEMPLATE\b/,
   );
-  expect(persistenceSource).not.toContain('const PERSISTENCE_RENDER_TEMPLATE =');
-  expect(persistenceTemplatesSource).toContain(
-    'export const PERSISTENCE_RENDER_TARGETS_TEMPLATE =',
+  expect(persistenceSource).not.toMatch(/const PERSISTENCE_RENDER_TEMPLATE\b/);
+  expect(persistenceTemplatesSource).toMatch(
+    /export const PERSISTENCE_RENDER_TARGETS_TEMPLATE\b/,
   );
-  expect(persistenceTemplatesSource).toContain(
-    'export const PERSISTENCE_RENDER_TEMPLATE =',
+  expect(persistenceTemplatesSource).toMatch(
+    /export const PERSISTENCE_RENDER_TEMPLATE\b/,
   );
-  expect(persistenceTemplatesSource).toContain(
-    'export const PERSISTENCE_STYLE_TEMPLATE =',
+  expect(persistenceTemplatesSource).toMatch(
+    /export const PERSISTENCE_STYLE_TEMPLATE\b/,
   );
   expect(compoundSource).toMatch(
     /from\s+['"]\.\/built-in-block-non-ts-compound-templates\.js['"]/,
@@ -99,20 +99,20 @@ test('built-in non-ts artifacts delegate family emitters and render helpers to f
   expect(compoundSource).toMatch(
     /from\s+['"]\.\/built-in-block-non-ts-render-utils\.js['"]/,
   );
-  expect(compoundSource).not.toContain(
-    'const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE =',
+  expect(compoundSource).not.toMatch(
+    /const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE\b/,
   );
-  expect(compoundSource).not.toContain(
-    'const COMPOUND_PERSISTENCE_RENDER_TEMPLATE =',
+  expect(compoundSource).not.toMatch(
+    /const COMPOUND_PERSISTENCE_RENDER_TEMPLATE\b/,
   );
-  expect(compoundTemplatesSource).toContain(
-    'export const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE =',
+  expect(compoundTemplatesSource).toMatch(
+    /export const COMPOUND_PERSISTENCE_RENDER_TARGETS_TEMPLATE\b/,
   );
-  expect(compoundTemplatesSource).toContain(
-    'export const COMPOUND_PERSISTENCE_RENDER_TEMPLATE =',
+  expect(compoundTemplatesSource).toMatch(
+    /export const COMPOUND_PERSISTENCE_RENDER_TEMPLATE\b/,
   );
-  expect(compoundTemplatesSource).toContain(
-    'export const COMPOUND_STYLE_TEMPLATE =',
+  expect(compoundTemplatesSource).toMatch(
+    /export const COMPOUND_STYLE_TEMPLATE\b/,
   );
   expect(renderUtilsSource).toContain('export function renderArtifact(');
   expect(renderUtilsSource).toContain(

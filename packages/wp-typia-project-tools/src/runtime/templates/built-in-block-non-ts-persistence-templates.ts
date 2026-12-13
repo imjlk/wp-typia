@@ -4,7 +4,7 @@
  * @remarks Consumed by `buildPersistenceArtifacts()` with
  * `{{cssClassName}}` and `{{frontendCssClassName}}` scaffold placeholders.
  */
-export const PERSISTENCE_STYLE_TEMPLATE = `.{{cssClassName}} {
+export const PERSISTENCE_STYLE_TEMPLATE: string = `.{{cssClassName}} {
 	border: 1px solid #dcdcde;
 	border-radius: 12px;
 	padding: 16px;
@@ -59,7 +59,7 @@ export const PERSISTENCE_STYLE_TEMPLATE = `.{{cssClassName}} {
  * placeholders for block identity, namespace, text domain, storage mode,
  * persistence policy, and frontend CSS class names.
  */
-export const PERSISTENCE_RENDER_TEMPLATE = `<?php
+export const PERSISTENCE_RENDER_TEMPLATE: string = `<?php
 /**
  * Dynamic render entry for the {{title}} block.
  *
@@ -188,7 +188,7 @@ $wrapper_attributes = get_block_wrapper_attributes(
  * plain-text, and web render entries with block identity, namespace, text
  * domain, storage, policy, frontend class, and title placeholders.
  */
-export const PERSISTENCE_RENDER_TARGETS_TEMPLATE = `<?php
+export const PERSISTENCE_RENDER_TARGETS_TEMPLATE: string = `<?php
 /**
  * Alternate render target helpers for the {{title}} block.
  *
