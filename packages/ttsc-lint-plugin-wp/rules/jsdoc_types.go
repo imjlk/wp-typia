@@ -1,0 +1,129 @@
+package wordpress
+
+import (
+	"regexp"
+	"strings"
+
+	shimast "github.com/microsoft/typescript-go/shim/ast"
+	shimcore "github.com/microsoft/typescript-go/shim/core"
+	shimparser "github.com/microsoft/typescript-go/shim/parser"
+)
+
+var preferredDocTypes = map[string]string{
+	"String": "string", "Boolean": "boolean", "Number": "number", "object": "Object",
+	"Symbol": "symbol", "Undefined": "undefined", "Null": "null", "BigInt": "bigint",
+}
+var knownDocTypes = func() map[string]bool {
+	result := map[string]bool{}
+	for _, name := range strings.Fields(wpJsdocKnownTypes + " null undefined void string boolean object function symbol number bigint any never unknown const this true false global window self globalThis Iterator IteratorObject Awaited ConstructorParameters ThisParameterType OmitThisParameter Uppercase Lowercase Capitalize Uncapitalize") {
+		result[name] = true
+	}
+	return result
+}()
+
+var docLink = regexp.MustCompile(`\{@(?:link|linkcode|linkplain)\s+([a-zA-Z_$][\w$.]*)(?:[}\s|])`)
+
+func (b *docBlock) checkTypes(defined map[string]bool) {
+	templates := map[string]bool{}
+	for _, tag := range b.tags {
+		if tag.tag == "template" {
+			for _, name := range strings.Split(tag.body, ",") {
+				word, _ := docWord(strings.TrimSpace(name))
+				templates[docName(word)] = true
+			}
+		}
+	}
+	checkName := func(name string, line int) {
+		if name == "" {
+			return
+		}
+		root, _, _ := strings.Cut(name, ".")
+		if defined[root] || templates[root] || knownDocTypes[root] || (root != "" && root[0] >= 'A' && root[0] <= 'Z' && domGlobalNames[root]) {
+			return
+		}
+		b.report("no-undefined-types", line, "The type '"+name+"' is undefined.")
+	}
+	for i, line := range b.lines {
+		for _, match := range docLink.FindAllStringSubmatch(line.content, -1) {
+			checkName(match[1], i)
+		}
+	}
+	for _, tag := range b.tags {
+		switch tag.tag {
+		case "type", "param", "property", "prop", "arg", "argument", "typedef", "return", "returns",
+			"throws", "exception", "yield", "yields", "next", "this", "enum", "implements", "extends", "augments",
+			"const", "constant", "member", "var", "satisfies", "template", "namespace":
+		default:
+			continue
+		}
+		if tag.typ == "" {
+			if strings.HasPrefix(tag.body, "{") && docTypeEnd(tag.body) < 0 {
+				b.report("valid-types", tag.line, "Invalid name: unpaired curlies")
+			}
+			continue
+		}
+		b.checkType(tag, checkName)
+	}
+}
+
+// Parse the type as TypeScript so object keys, literal strings, generics and
+// import('...').Type are distinguished from references to local types. Strip
+// common JSDoc optionality, nullability and dotted generic notation first.
+func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
+	expr := strings.TrimSpace(tag.typ)
+	if expr == "*" || expr == "?" || expr == "const" {
+		return
+	}
+	expr = strings.TrimPrefix(expr, "...")
+	expr = strings.TrimSuffix(expr, "=")
+	expr = strings.Trim(expr, "!?")
+	expr = strings.ReplaceAll(expr, ".<", "<")
+	if strings.HasPrefix(expr, "function(") || strings.HasPrefix(expr, "function (") {
+		// Closure function types are not TS function type syntax.
+		if !strings.Contains(expr, ")") {
+			b.report("valid-types", tag.line, "Syntax error in type: "+tag.typ)
+		}
+		return
+	}
+	file := shimparser.ParseSourceFile(shimast.SourceFileParseOptions{FileName: "/jsdoc.ts"}, "type Documented = "+expr+";", shimcore.ScriptKindTS)
+	if len(file.Diagnostics()) > 0 || file.Statements == nil || len(file.Statements.Nodes) != 1 || file.Statements.Nodes[0].Kind != shimast.KindTypeAliasDeclaration {
+		b.report("valid-types", tag.line, "Syntax error in type: "+tag.typ)
+		return
+	}
+	typ := file.Statements.Nodes[0].AsTypeAliasDeclaration().Type
+	parameters := map[string]bool{}
+	walkAllNodes(typ, func(node *shimast.Node) {
+		switch node.Kind {
+		case shimast.KindTypeParameter:
+			parameters[identifierText(node.Name())] = true
+		case shimast.KindTypeLiteral:
+			members := node.AsTypeLiteralNode().Members
+			if members == nil || len(members.Nodes) == 0 {
+				b.report("ts-no-empty-object-type", tag.line, "No empty object type.")
+			}
+		case shimast.KindTypeReference:
+			name := sourceNodeText(file, node.AsTypeReferenceNode().TypeName)
+			if !parameters[name] {
+				checkName(name, tag.line)
+				b.checkPreferred(tag, name)
+			}
+		case shimast.KindObjectKeyword:
+			b.checkPreferred(tag, "object")
+		}
+	})
+}
+
+func (b *docBlock) checkPreferred(tag docTag, name string) {
+	replacement := preferredDocTypes[name]
+	if replacement == "" {
+		return
+	}
+	label := "@" + tag.tag
+	switch tag.tag {
+	case "param", "arg", "argument", "property", "prop", "typedef", "member", "var", "const", "constant":
+		if tag.name != "" {
+			label += " \"" + tag.name + "\""
+		}
+	}
+	b.report("check-types", tag.line, "Invalid JSDoc "+label+" type \""+name+"\"; prefer: \""+replacement+"\".")
+}

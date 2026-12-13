@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 import type { ESLint } from 'eslint';
 
+import { renderJsdocTypes } from '../scripts/upstream-jsdoc.js';
 import { renderAccessibilityData } from '../scripts/upstream-accessibility.js';
 import {
   UPSTREAM_THEME_VERSION,
@@ -70,6 +71,14 @@ function prepareReference(consumerRoot: string) {
     ),
     'Regenerate the ARIA tables from the pinned accessibility data.',
   );
+  assert.equal(
+    fs.readFileSync(
+      path.join(import.meta.dirname, '../rules/jsdoc_data.go'),
+      'utf8',
+    ),
+    renderJsdocTypes(path.join(root, 'node_modules/@wordpress/eslint-plugin')),
+    'Regenerate the WordPress JSDoc type list.',
+  );
   const { ESLint: Reference } = resolve('eslint') as typeof import('eslint');
   const wp = resolve('@wordpress/eslint-plugin') as {
     configs: { recommended: ESLint.Options['overrideConfig'] };
@@ -96,6 +105,52 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
   }
 }
 
+async function verifyCoverage(reference: ESLint) {
+  const preset = compatibilityManifest.compiledPresets.recommended;
+  for (const [file, enabled, native, remaining] of [
+    ['src/edit.tsx', 132, 121, 10],
+    ['src/view.js', 144, 126, 17],
+    ['src/view.test.jsx', 142, 124, 17],
+  ] as const) {
+    const { rules } = (await reference.calculateConfigForFile(file)) as {
+      rules: Record<string, [number, ...unknown[]]>;
+    };
+    const active = Object.keys(rules).filter((id) => rules[id][0] !== 0);
+    assert.equal(active.length, enabled, file);
+    assert.equal(
+      active.filter((id) => preset.supportedRules.includes(id)).length,
+      native,
+      file,
+    );
+    assert.equal(
+      active.filter((id) => preset.unsupportedRules.includes(id)).length,
+      remaining,
+      file,
+    );
+    assert.equal(
+      active.filter((id) => preset.runnerRules.includes(id)).length,
+      1,
+      file,
+    );
+    assert.equal(
+      preset.optionDowngrades.filter(({ source }) => active.includes(source))
+        .length,
+      8,
+      file,
+    );
+    for (const [source, target] of ports) {
+      const level = rules[source][0] === 1 ? 'warn' : 'error';
+      const setting = preset.entries.find((entry) => target in entry.rules)
+        ?.rules[target];
+      assert.equal(
+        Array.isArray(setting) ? setting[0] : setting,
+        level,
+        source,
+      );
+    }
+  }
+}
+
 // Compare only the replacement rules. Other rules still run so duplicate host
 // diagnostics and panics in a real project config are visible.
 export async function verifyEcosystem(
@@ -104,6 +159,7 @@ export async function verifyEcosystem(
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
   const reference = prepareReference(consumerRoot);
+  await verifyCoverage(reference);
   const root = fs.mkdtempSync(path.join(consumerRoot, 'ecosystem-'));
   try {
     fs.cpSync(path.join(fixtures, 'compiled-preset'), root, {
@@ -112,6 +168,12 @@ export async function verifyEcosystem(
     fs.cpSync(path.join(fixtures, 'ecosystem'), path.join(root, 'src'), {
       recursive: true,
     });
+    // Verify Windows line endings without relying on checkout settings.
+    const windows = path.join(root, 'src/edge.ts');
+    fs.writeFileSync(
+      windows,
+      fs.readFileSync(windows, 'utf8').replace(/\r?\n/gu, '\r\n'),
+    );
     const config = path.join(root, 'tsconfig.json');
     const { compilerOptions } = JSON.parse(fs.readFileSync(config, 'utf8')) as {
       compilerOptions: Record<string, unknown>;

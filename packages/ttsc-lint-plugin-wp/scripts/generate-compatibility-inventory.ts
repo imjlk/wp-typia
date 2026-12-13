@@ -9,6 +9,11 @@ import type {
   CompiledPresetEntry,
 } from '../src/compatibility.js';
 
+import {
+  jsdocChecks,
+  renderJsdocTypes,
+  validateJsdocOptions,
+} from './upstream-jsdoc.js';
 import { renderAccessibilityData } from './upstream-accessibility.js';
 import {
   UPSTREAM_INTEGRITY,
@@ -82,6 +87,10 @@ for (const name of [
   'role-supports-aria-props',
 ]) {
   IMPLEMENTED_RULES.set('jsx-a11y/' + name, 'wordpress/' + name);
+}
+
+for (const name of jsdocChecks) {
+  IMPLEMENTED_RULES.set('jsdoc/' + name, 'wordpress/jsdoc-' + name);
 }
 
 // Stylistic rules whose concern the `ttsc format` runner normalizes. Every
@@ -259,6 +268,10 @@ fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/accessibility_data.go'),
   renderAccessibilityData(packageRoot),
 );
+fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/jsdoc_data.go'),
+  renderJsdocTypes(packageRoot),
+);
 // Keep one mapping per line so changes stay reviewable without shipping
 // multi-line indentation for hundreds of generated compatibility entries.
 const sections = Object.entries(manifest).map(([key, value]) => {
@@ -319,6 +332,13 @@ function compilePreset(
       }
       const normalizedSetting = normalizeSeverity(setting);
       if (
+        ruleCompatibility.target.startsWith('wordpress/jsdoc-') &&
+        Array.isArray(normalizedSetting) &&
+        normalizedSetting.length > 1
+      ) {
+        validateJsdocOptions(source, normalizedSetting.slice(1));
+        translatedRules.set(ruleCompatibility.target, normalizedSetting[0]);
+      } else if (
         Array.isArray(normalizedSetting) &&
         normalizedSetting.length > 1 &&
         SEVERITY_ONLY_TRANSLATIONS.has(ruleCompatibility.target)

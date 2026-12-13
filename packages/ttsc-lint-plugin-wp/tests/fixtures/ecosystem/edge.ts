@@ -1,0 +1,51 @@
+/**
+ * @private
+ * @public
+ * @access public
+ */
+export function access() {}
+
+/**
+ * @param {number} id    First.
+ * @param {string} title Second.
+ */
+export function swapped(title: string, id: number) {
+  return [title, id];
+}
+
+/**
+ * @param {Object} props Settings.
+ */
+export function destructured({ enabled, postId }: { enabled: boolean; postId: number }) {
+  return enabled && postId;
+}
+
+/**
+ * @return {number} A count.
+ */
+export const counter = () => {
+  function nested() { return 1; }
+  void nested;
+};
+
+/** @return {never} No result. */
+export function value() { return 0; }
+
+/**
+ * @type {Map<string, MissingBlock[]>}
+ */
+export const missing = null;
+
+/** @type {string |} */
+export const broken = null;
+
+/**
+ * @param {string} value A.
+ * @param {string} value B.
+ */
+export function repeated(value: string) { return value; }
+
+/**
+ * @typedef {Object} Example
+ * @property {string} details.name Missing parent.
+ */
