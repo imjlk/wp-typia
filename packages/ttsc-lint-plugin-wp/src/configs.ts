@@ -1,12 +1,9 @@
 import type { ITtscLintConfig } from '@ttsc/lint';
-import { fileURLToPath } from 'node:url';
 
 import { plugin } from './plugin.js';
+import { wpScriptsBasePath, wpScriptsIgnores } from './wp-scripts-scopes.js';
 
 const plugins = { wordpress: plugin } as const;
-const wpScriptsRecommendedConfigPath = fileURLToPath(
-  new URL('../configs/wp-scripts-recommended/index.mjs', import.meta.url),
-);
 
 export const configs = {
   custom: {
@@ -33,6 +30,7 @@ export const configs = {
       'wordpress/i18n-no-flanking-whitespace': 'error',
       'wordpress/i18n-no-placeholders-only': 'error',
       'wordpress/i18n-no-variables': 'error',
+      'wordpress/i18n-plural-placeholder': 'error',
       'wordpress/i18n-text-domain': 'error',
       'wordpress/i18n-translator-comments': 'error',
       'wordpress/valid-sprintf': 'error',
@@ -47,6 +45,7 @@ export const configs = {
       'wordpress/i18n-no-flanking-whitespace': 'error',
       'wordpress/i18n-no-placeholders-only': 'error',
       'wordpress/i18n-no-variables': 'error',
+      'wordpress/i18n-plural-placeholder': 'error',
       'wordpress/i18n-text-domain': 'error',
       'wordpress/i18n-translator-comments': 'error',
       'wordpress/no-base-control-with-label-without-id': 'error',
@@ -66,7 +65,8 @@ export const configs = {
     },
   },
   wpScriptsRecommended: {
-    extends: wpScriptsRecommendedConfigPath,
+    extends: wpScriptsBasePath,
+    ignores: wpScriptsIgnores,
     plugins,
   },
 } as const satisfies Record<

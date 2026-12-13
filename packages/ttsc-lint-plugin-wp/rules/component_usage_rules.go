@@ -1,4 +1,4 @@
-// Four component-usage rules ported from @wordpress/eslint-plugin 25.8.0:
+// Four component-usage rules ported from @wordpress/eslint-plugin 29.0.0:
 // components-no-missing-40px-size-prop, components-no-unsafe-button-disabled,
 // no-non-module-stylesheet-imports, and no-unmerged-classname. None of the
 // rules belongs to an upstream preset; the two components rules accept the

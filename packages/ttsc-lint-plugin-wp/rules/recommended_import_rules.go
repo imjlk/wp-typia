@@ -1,4 +1,4 @@
-// Two import-policy rules ported from @wordpress/eslint-plugin 25.8.0:
+// Two import-policy rules ported from @wordpress/eslint-plugin 29.0.0:
 // use-recommended-components and use-import-as. Both share the upstream
 // private-apis helpers that track `unlock( privateApis )` destructuring, and
 // neither belongs to an upstream preset.
@@ -229,43 +229,8 @@ func wpResolveMessage(template string, name string, source string) string {
 
 // ── wordpress/use-recommended-components ─────────────────────────────────
 
-var wpRecommendedUiAllowlist = map[string]bool{
-	"Badge": true, "Card": true, "Collapsible": true,
-	"CollapsibleCard": true, "EmptyState": true, "Icon": true,
-	"Link": true, "Skeleton": true, "Stack": true, "Tabs": true,
-	"Text": true, "Tooltip": true, "VisuallyHidden": true,
-}
-
-var wpRecommendedComponentsDenylist = map[string]string{
-	"ExternalLink":             "Use `Link` from `@wordpress/ui` with the `openInNewTab` prop instead.",
-	"__experimentalDivider":    "{{ name }} is planned for deprecation.",
-	"__experimentalElevation":  "Use elevation tokens from `@wordpress/base-styles` instead.",
-	"__experimentalGrid":       "{{ name }} is planned for deprecation. Write your own CSS instead.",
-	"__experimentalHeading":    "Use `Text` from `@wordpress/ui` instead.",
-	"__experimentalHStack":     "Use `Stack` from `@wordpress/ui` instead.",
-	"__experimentalScrollable": "{{ name }} is planned for deprecation.",
-	"__experimentalSpacer":     "{{ name }} is planned for deprecation.",
-	"__experimentalSurface":    "{{ name }} is planned for deprecation.",
-	"__experimentalText":       "Use `Text` from `@wordpress/ui` instead.",
-	"__experimentalView":       "{{ name }} is planned for deprecation.",
-	"__experimentalVStack":     "Use `Stack` from `@wordpress/ui` instead.",
-	"__experimentalZStack":     "{{ name }} is planned for deprecation. Write your own CSS instead.",
-	"Animate":                  "{{ name }} is planned for deprecation.",
-	"Card":                     "Use `Card.Root` from `@wordpress/ui` instead.",
-	"CardBody":                 "Use `Card.Content` from `@wordpress/ui` instead.",
-	"CardDivider":              "A divider is no longer a standard pattern for cards.",
-	"CardFooter":               "A footer is no longer a standard pattern for cards.",
-	"CardHeader":               "Use `Card.Header` (and optionally `Card.Title`) from `@wordpress/ui` instead.",
-	"CardMedia":                "Use `Card.FullBleed` from `@wordpress/ui` instead.",
-	"Flex":                     "For use cases not covered by `Stack` from `@wordpress/ui`, write your own CSS instead.",
-	"FlexBlock":                "For use cases not covered by `Stack` from `@wordpress/ui`, write your own CSS instead.",
-	"FlexItem":                 "For use cases not covered by `Stack` from `@wordpress/ui`, write your own CSS instead.",
-	"ResponsiveWrapper":        "{{ name }} is planned for deprecation.",
-	"TabPanel":                 "Use `Tabs` from `@wordpress/ui` instead.",
-	"TabbableContainer":        "{{ name }} is planned for deprecation.",
-	"Tabs":                     "Use `Tabs` from `@wordpress/ui` instead.",
-	"Tooltip":                  "Use `Tooltip` from `@wordpress/ui` instead.",
-	"VisuallyHidden":           "Use `{{ name }}` from `@wordpress/ui` instead.",
+type useRecommendedComponentsOptions struct {
+	AllowUseWithCaution bool `json:"allowUseWithCaution"`
 }
 
 type useRecommendedComponents struct{}
@@ -283,7 +248,7 @@ func (useRecommendedComponents) NeedsTypeChecker() bool { return false }
 func (useRecommendedComponents) VisitsDeclarationFiles() bool {
 	return false
 }
-func (useRecommendedComponents) AcceptsTtscLintOptions() bool { return false }
+func (useRecommendedComponents) AcceptsTtscLintOptions() bool { return true }
 
 func (useRecommendedComponents) Check(ctx *rule.Context, node *shimast.Node) {
 	if ctx == nil || ctx.File == nil {
@@ -303,6 +268,13 @@ func (useRecommendedComponents) Check(ctx *rule.Context, node *shimast.Node) {
 		// The upstream denylist covers exactly this source; `privateApis`
 		// imports from it are tracked for the unlock-destructuring branch.
 		hasDenylist := source == "@wordpress/components"
+		var options useRecommendedComponentsOptions
+		if source == "@wordpress/ui" {
+			if err := ctx.DecodeOptions(&options); err != nil {
+				ctx.Report(node, "Invalid wordpress/use-recommended-components options")
+				return
+			}
+		}
 		clause := declaration.ImportClause.AsImportClause()
 		if clause == nil || clause.NamedBindings == nil ||
 			clause.NamedBindings.Kind != shimast.KindNamedImports {
@@ -322,14 +294,11 @@ func (useRecommendedComponents) Check(ctx *rule.Context, node *shimast.Node) {
 				importedName = identifierText(specifier.PropertyName)
 			}
 			if source == "@wordpress/ui" &&
-				!wpRecommendedUiAllowlist[importedName] {
+				!wpRecommendedUiAllowlist[importedName] &&
+				!(options.AllowUseWithCaution && wpRecommendedUiCaution[importedName]) {
 				ctx.Report(
 					specifierNode,
-					wpResolveMessage(
-						"`{{ name }}` from `{{ source }}` is not yet recommended for use in a WordPress environment.",
-						importedName,
-						source,
-					),
+					wpResolveMessage(wpRecommendedUiMessage, importedName, source),
 				)
 			}
 			if hasDenylist {

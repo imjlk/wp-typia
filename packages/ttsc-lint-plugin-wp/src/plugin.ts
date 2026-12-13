@@ -14,6 +14,7 @@ export const ruleNames = [
   'i18n-no-flanking-whitespace',
   'i18n-no-placeholders-only',
   'i18n-no-variables',
+  'i18n-plural-placeholder',
   'i18n-text-domain',
   'i18n-translator-comments',
   'jsx-no-comment-textnodes',

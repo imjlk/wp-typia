@@ -10,7 +10,7 @@ import (
 
 type validSprintf struct{}
 
-// Keep both expressions byte-for-byte compatible with the WordPress 25.8.0
+// Keep both expressions byte-for-byte compatible with the WordPress 29.0.0
 // rule. Its accepted specifier sets intentionally differ; changing them to a
 // normalized PHP set would break the upstream parity contract.
 var sprintfPlaceholderPattern = regexp.MustCompile(

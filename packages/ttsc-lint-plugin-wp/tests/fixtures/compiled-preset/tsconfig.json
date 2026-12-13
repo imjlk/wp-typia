@@ -1,7 +1,7 @@
 {
-  "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
+    "jsx": "preserve",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,

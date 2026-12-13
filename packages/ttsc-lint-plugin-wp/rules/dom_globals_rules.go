@@ -1,5 +1,5 @@
 // The four no-dom-globals rules are ported from the shared upstream
-// createDOMGlobalRule factory in @wordpress/eslint-plugin 25.8.0. Each rule
+// createDOMGlobalRule factory in @wordpress/eslint-plugin 29.0.0. Each rule
 // reports unresolved references to browser-only DOM globals (browser `globals`
 // keys that the node environment lacks) whose immediately enclosing
 // eslint-scope matches a predicate. Bare blocks, catch clauses, loops, switch

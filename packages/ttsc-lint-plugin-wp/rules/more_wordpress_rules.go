@@ -1,4 +1,4 @@
-// Four more WordPress rules ported from @wordpress/eslint-plugin 25.8.0:
+// Four more WordPress rules ported from @wordpress/eslint-plugin 29.0.0:
 // no-ds-tokens, no-i18n-in-save, react-no-unsafe-timeout, and wp-global-usage
 // (including its fixes). None of the rules belongs to an upstream preset.
 package wordpress
@@ -315,10 +315,10 @@ func (noI18nInSave) Check(ctx *rule.Context, node *shimast.Node) {
 		return
 	}
 	fileName := strings.ReplaceAll(ctx.File.FileName(), "\\", "/")
-	if wpIsScriptVariant(fileName, "/deprecated.") {
+	if wpDeprecatedFile.MatchString(fileName) {
 		return
 	}
-	if wpIsScriptVariant(fileName, "/save.") || i18nWithinSaveFunction(node) {
+	if wpSaveFile.MatchString(fileName) || i18nWithinSaveFunction(node) {
 		ctx.Report(
 			node,
 			"Translation functions should not be used in block save functions. "+
@@ -328,14 +328,12 @@ func (noI18nInSave) Check(ctx *rule.Context, node *shimast.Node) {
 	}
 }
 
-func wpIsScriptVariant(fileName string, stem string) bool {
-	for _, extension := range []string{"js", "ts", "jsx", "tsx"} {
-		if strings.HasSuffix(fileName, stem+extension) {
-			return true
-		}
-	}
-	return false
-}
+// WordPress excludes paths containing /deprecated.<extension> but
+// requires the save filename to end exactly at the extension.
+var (
+	wpDeprecatedFile = regexp.MustCompile(`/deprecated\.[cm]?[jt]s`)
+	wpSaveFile       = regexp.MustCompile(`/save\.([cm]?[jt]s|[jt]sx)$`)
+)
 
 func isWordPressTranslationCallee(callee *shimast.Node) bool {
 	switch calleeName(callee) {

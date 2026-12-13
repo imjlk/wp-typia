@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -13,26 +12,54 @@ interface LoadedConfig {
   rules?: Readonly<Record<string, unknown>>;
 }
 
-describe('compiled WordPress presets', () => {
-  test('preserves supported recommended entries in declaration order', async () => {
-    const actual = await loadConfigChain(
-      configs.wpScriptsRecommended.extends,
-    );
-    const expected = compatibilityManifest.compiledPresets.recommended.entries.map(
-      ({ files, ignores, rules }) => ({
-        ...(files ? { files } : {}),
-        ...(ignores ? { ignores } : {}),
-        rules,
-      }),
-    );
+const fixtureRoot = path.join(import.meta.dirname, 'fixtures/compiled-preset');
+const projectConfig = path.join(fixtureRoot, 'lint.config.mjs');
 
-    expect(actual).toEqual(expected);
+describe('compiled WordPress presets', () => {
+  test('applies project selectors after the matching global rules', async () => {
+    const entries = await loadConfigChain(projectConfig);
+    const [base, tests, general, ts, declarations, tsOverrides] =
+      compatibilityManifest.compiledPresets.recommended.entries;
+    expect(entries).toEqual([
+      { rules: { ...base.rules, ...general.rules } },
+      { files: tests.files, rules: tests.rules },
+      { files: ts.files, rules: { ...ts.rules, ...tsOverrides.rules } },
+      { ignores: declarations.ignores },
+    ]);
+    expect(ts.files).toEqual(tsOverrides.files);
+    expect(declarations.ignores).toEqual(configs.wpScriptsRecommended.ignores);
+  });
+
+  test('keeps the documented native rule counts for representative files', async () => {
+    const entries = await loadConfigChain(projectConfig);
+    for (const [file, count, wordpress] of [
+      ['src/edit.tsx', 96, 20],
+      ['src/view.js', 101, 20],
+      ['src/view.test.jsx', 99, 18],
+    ] as const) {
+      const effective: Record<string, unknown> = {};
+      for (const { files, rules } of entries) {
+        if (
+          !files ||
+          files.some((pattern) => new Bun.Glob(pattern).match(file))
+        ) {
+          Object.assign(effective, rules);
+        }
+      }
+      const active = Object.keys(effective).filter(
+        (name) => effective[name] !== 'off',
+      );
+      expect(active).toHaveLength(count);
+      expect(
+        compatibilityManifest.wordpressRules.filter(
+          ({ target }) => target && active.includes(target),
+        ),
+      ).toHaveLength(wordpress);
+    }
   });
 
   test('retains mapped rule identifiers and exposes option downgrades', async () => {
-    const entries = await loadConfigChain(
-      configs.wpScriptsRecommended.extends,
-    );
+    const entries = await loadConfigChain(projectConfig);
     const rules = Object.assign({}, ...entries.map(({ rules }) => rules));
 
     expect(rules['jsx-a11y/interactive-supports-focus']).toBe('error');
@@ -44,6 +71,7 @@ describe('compiled WordPress presets', () => {
     });
     expect(rules['typescript/method-signature-style']).toBe('error');
     expect(rules['wordpress/i18n-ellipsis']).toBe('error');
+    expect(rules['wordpress/i18n-plural-placeholder']).toBe('error');
     expect(rules['wordpress/i18n-hyphenated-range']).toBe('error');
     expect(rules['wordpress/i18n-no-collapsible-whitespace']).toBe('error');
     expect(rules['wordpress/i18n-no-flanking-whitespace']).toBe('error');
@@ -51,9 +79,9 @@ describe('compiled WordPress presets', () => {
     expect(rules['wordpress/i18n-no-variables']).toBe('error');
     expect(rules['wordpress/i18n-text-domain']).toBe('error');
     expect(rules['wordpress/i18n-translator-comments']).toBe('error');
-    expect(
-      rules['wordpress/no-base-control-with-label-without-id'],
-    ).toBe('error');
+    expect(rules['wordpress/no-base-control-with-label-without-id']).toBe(
+      'error',
+    );
     expect(rules['wordpress/no-unguarded-get-range-at']).toBe('error');
     expect(rules['wordpress/no-setting-ds-tokens']).toBe('error');
     expect(rules['wordpress/no-unknown-ds-tokens']).toBe('error');
@@ -120,73 +148,73 @@ describe('compiled WordPress presets', () => {
     const [accessibilityEntry, testEntry, globalEntry, typescriptEntry] =
       compatibilityManifest.compiledPresets.recommended.entries;
 
-    expect(accessibilityEntry?.sourceNames).toEqual([
-      'jsx-a11y/recommended',
+    expect(accessibilityEntry?.sourceNames).toEqual(['jsx-a11y/recommended']);
+    expect(testEntry?.files).toEqual([
+      '**/*.test.{js,jsx}',
+      '**/test/*.{js,jsx}',
     ]);
-    expect(testEntry?.files).toEqual(['**/*.test.js', '**/test/*.js']);
-    expect(globalEntry?.sourceNames).toEqual([
-      'jsdoc/flat/recommended',
-    ]);
+    expect(globalEntry?.sourceNames).toEqual(['jsdoc/flat/recommended']);
     expect(typescriptEntry?.sourceNames).toEqual([
       'typescript-eslint/eslint-recommended',
     ]);
-    expect(
-      fs.readFileSync(
-        path.resolve(
-          import.meta.dirname,
-          '../configs/wp-scripts-recommended/02.mjs',
-        ),
-        'utf8',
-      ),
-    ).toStartWith(
-      '// Merged upstream entries; named subset: jsdoc/flat/recommended\n',
-    );
+    expect(typescriptEntry?.files).toEqual([
+      '**/*.ts',
+      '**/*.tsx',
+      '**/*.mts',
+      '**/*.cts',
+    ]);
   });
 
-  test(
-    'loads and reports through the published ttsc config contract',
-    () => {
-      const fixtureRoot = path.join(
-        import.meta.dirname,
-        'fixtures',
-        'compiled-preset',
-      );
-      const ttscBinary = path.resolve(
-        import.meta.dirname,
-        '../../../node_modules/.bin/ttsc',
-      );
-      const result = spawnSync(
-        ttscBinary,
-        ['check', '--noEmit', '--pretty', 'false', '--project', 'tsconfig.json'],
-        {
-          cwd: fixtureRoot,
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            NO_COLOR: '1',
-          },
-          timeout: 300_000,
+  test('loads and reports through the published ttsc config contract', () => {
+    const ttscBinary = path.resolve(
+      import.meta.dirname,
+      '../../../node_modules/.bin/ttsc',
+    );
+    const result = spawnSync(
+      ttscBinary,
+      ['check', '--noEmit', '--pretty', 'false', '--project', 'tsconfig.json'],
+      {
+        cwd: fixtureRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          NO_COLOR: '1',
         },
-      );
+        timeout: 300_000,
+      },
+    );
 
-      expect(result.error).toBeUndefined();
-      expect(`${result.stdout}${result.stderr}`).toContain(
-        '[no-var] Unexpected var, use let or const instead.',
-      );
-      expect(`${result.stdout}${result.stderr}`).toContain('fixture.js');
-      expect(`${result.stdout}${result.stderr}`).toContain(
-        '[wordpress/no-wp-process-env] `IS_WORDPRESS_CORE` should not be accessed from process.env.',
-      );
-      expect(result.status).toBe(2);
-    },
-    300_000,
-  );
+    expect(result.error).toBeUndefined();
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      '[no-var] Unexpected var, use let or const instead.',
+    );
+    expect(`${result.stdout}${result.stderr}`).toContain('fixture.js');
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      '[wordpress/no-wp-process-env] `IS_WORDPRESS_CORE` should not be accessed from process.env.',
+    );
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      '[wordpress/i18n-plural-placeholder]',
+    );
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      '[typescript/method-signature-style]',
+    );
+    expect(`${result.stdout}${result.stderr}`).not.toContain('Cannot find');
+    expect(result.status).toBe(2);
+  }, 300_000);
 });
 
 async function loadConfigChain(configPath: string): Promise<LoadedConfig[]> {
   const config = await importConfig(configPath);
-  const inherited = config.extends ? await loadConfigChain(config.extends) : [];
-  const { extends: _extends, ...entry } = config;
+  const inherited = config.extends
+    ? await loadConfigChain(
+        path.resolve(path.dirname(configPath), config.extends),
+      )
+    : [];
+  const entry = {
+    ...(config.files ? { files: config.files } : {}),
+    ...(config.ignores ? { ignores: config.ignores } : {}),
+    ...(config.rules ? { rules: config.rules } : {}),
+  };
   if (
     !entry.files &&
     !entry.ignores &&

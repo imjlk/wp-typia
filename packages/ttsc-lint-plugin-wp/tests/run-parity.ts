@@ -3,9 +3,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { stripVTControlCharacters } from 'node:util';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 import { ESLint } from 'eslint';
+
+import { compatibilityManifest } from '../src/compatibility.js';
 
 import {
   installPinnedGlobals,
@@ -13,18 +16,19 @@ import {
   verifyEmbeddedDomGlobals,
 } from '../scripts/upstream-dom-globals';
 import { installPinnedTarball } from '../scripts/pinned-tarball';
+import {
+  UPSTREAM_INTEGRITY,
+  UPSTREAM_THEME_INTEGRITY,
+  UPSTREAM_THEME_VERSION,
+  UPSTREAM_VERSION,
+  renderWordPressRuleData,
+} from '../scripts/upstream-wordpress.js';
 
 const require = createRequire(import.meta.url);
 const installedTtscPackage = require('ttsc/package.json') as {
   version?: string;
 };
-const UPSTREAM_VERSION = '25.8.0';
-const UPSTREAM_INTEGRITY =
-  'sha512-QqYfiAVUYFLUhiLlVwB1MoGHcyNElwAPFeXnfZhYUPvFYOmQucsn4dxEGpl67PfcM2XWimni5z+mUquv4y1Mow==';
 const UPSTREAM_TARBALL = `https://registry.npmjs.org/@wordpress/eslint-plugin/-/eslint-plugin-${UPSTREAM_VERSION}.tgz`;
-const UPSTREAM_THEME_VERSION = '1.1.0';
-const UPSTREAM_THEME_INTEGRITY =
-  'sha512-SWEGYY/HnSzmKDJnDhWVfxUDyLlJkz9EtpfAWhgPcCLSaZVc/pp99Fxr+/ueB2mHlQ9gpaWCPAMBxq8knDCbXw==';
 const UPSTREAM_THEME_TARBALL = `https://registry.npmjs.org/@wordpress/theme/-/theme-${UPSTREAM_THEME_VERSION}.tgz`;
 const TTSC_CONSUMER_VERSION =
   process.env.TTSC_CONSUMER_VERSION ?? installedTtscPackage.version ?? '';
@@ -69,127 +73,55 @@ const fixtureSource = fs.readFileSync(
 // Script-variant sources exercise the no-i18n-in-save file-name checks; the
 // paths must carry a directory prefix because the upstream rule matches
 // `/save.*` and `/deprecated.*` suffixes.
+const scriptExtensions = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts'];
+const scriptTargets = ['save', 'deprecated'].flatMap((stem) => {
+  const source = fs.readFileSync(
+    path.join(sourceFixtureRoot, stem + '-fixture.tsx'),
+    'utf8',
+  );
+  return scriptExtensions.map((ext) => ({
+    filePath: 'src/' + ext + '/' + stem + '.' + ext,
+    source,
+  }));
+});
+// The upstream fixer for these decoded literals proposes a byte-identical
+// edit on every pass. Compare diagnostics and pin the unchanged bytes instead
+// of repeatedly feeding that no-op edit back to ESLint.
+const escapedSource = fs.readFileSync(
+  path.join(sourceFixtureRoot, 'escaped.js'),
+  'utf8',
+);
+scriptTargets.push({ filePath: 'src/escaped.js', source: escapedSource });
+
 const parityLintTargets = [
   { filePath: 'fixture.tsx', source: fixtureSource },
-  {
-    filePath: 'src/save.tsx',
-    source: fs.readFileSync(
-      path.join(sourceFixtureRoot, 'save-fixture.tsx'),
-      'utf8',
-    ),
-  },
-  {
-    filePath: 'src/deprecated.tsx',
-    source: fs.readFileSync(
-      path.join(sourceFixtureRoot, 'deprecated-fixture.tsx'),
-      'utf8',
-    ),
-  },
-] as const;
+  ...scriptTargets,
+];
 
 const reactPluginRoot = resolveReactPluginRoot();
 const upstreamRoot = await prepareUpstreamPackage();
-verifyEmbeddedDesignTokens(upstreamRoot, require);
+assert.equal(
+  fs.readFileSync(path.join(packageRoot, 'rules/wordpress_data.go'), 'utf8'),
+  renderWordPressRuleData(upstreamRoot),
+  'Regenerate the WordPress component and token lists from the pinned packages.',
+);
 verifyEmbeddedDomGlobals(packageRoot, pinnedGlobalsRoot(upstreamRoot));
-const upstreamRules = {
-  'components-no-missing-40px-size-prop': require(
-    path.join(upstreamRoot, 'rules/components-no-missing-40px-size-prop.js'),
-  ),
-  'components-no-unsafe-button-disabled': require(
-    path.join(upstreamRoot, 'rules/components-no-unsafe-button-disabled.js'),
-  ),
-  'data-no-store-string-literals': require(
-    path.join(upstreamRoot, 'rules/data-no-store-string-literals.js'),
-  ),
-  'dependency-group': require(
-    path.join(upstreamRoot, 'rules/dependency-group.js'),
-  ),
-  'i18n-ellipsis': require(path.join(upstreamRoot, 'rules/i18n-ellipsis.js')),
-  'i18n-hyphenated-range': require(
-    path.join(upstreamRoot, 'rules/i18n-hyphenated-range.js'),
-  ),
-  'i18n-no-collapsible-whitespace': require(
-    path.join(upstreamRoot, 'rules/i18n-no-collapsible-whitespace.js'),
-  ),
-  'i18n-no-flanking-whitespace': require(
-    path.join(upstreamRoot, 'rules/i18n-no-flanking-whitespace.js'),
-  ),
-  'i18n-no-placeholders-only': require(
-    path.join(upstreamRoot, 'rules/i18n-no-placeholders-only.js'),
-  ),
-  'i18n-no-variables': require(
-    path.join(upstreamRoot, 'rules/i18n-no-variables.js'),
-  ),
-  'i18n-text-domain': require(
-    path.join(upstreamRoot, 'rules/i18n-text-domain.js'),
-  ),
-  'i18n-translator-comments': require(
-    path.join(upstreamRoot, 'rules/i18n-translator-comments.js'),
-  ),
-  'no-unsafe-wp-apis': require(
-    path.join(upstreamRoot, 'rules/no-unsafe-wp-apis.js'),
-  ),
-  'no-base-control-with-label-without-id': require(
-    path.join(upstreamRoot, 'rules/no-base-control-with-label-without-id.js'),
-  ),
-  'no-dom-globals-in-constructor': require(
-    path.join(upstreamRoot, 'rules/no-dom-globals-in-constructor.js'),
-  ),
-  'no-dom-globals-in-module-scope': require(
-    path.join(upstreamRoot, 'rules/no-dom-globals-in-module-scope.js'),
-  ),
-  'no-dom-globals-in-react-cc-render': require(
-    path.join(upstreamRoot, 'rules/no-dom-globals-in-react-cc-render.js'),
-  ),
-  'no-dom-globals-in-react-fc': require(
-    path.join(upstreamRoot, 'rules/no-dom-globals-in-react-fc.js'),
-  ),
-  'no-ds-tokens': require(path.join(upstreamRoot, 'rules/no-ds-tokens.js')),
-  'no-global-active-element': require(
-    path.join(upstreamRoot, 'rules/no-global-active-element.js'),
-  ),
-  'no-global-get-selection': require(
-    path.join(upstreamRoot, 'rules/no-global-get-selection.js'),
-  ),
-  'no-i18n-in-save': require(
-    path.join(upstreamRoot, 'rules/no-i18n-in-save.js'),
-  ),
-  'no-non-module-stylesheet-imports': require(
-    path.join(upstreamRoot, 'rules/no-non-module-stylesheet-imports.js'),
-  ),
-  'no-setting-ds-tokens': require(
-    path.join(upstreamRoot, 'rules/no-setting-ds-tokens.js'),
-  ),
-  'no-unknown-ds-tokens': require(
-    path.join(upstreamRoot, 'rules/no-unknown-ds-tokens.js'),
-  ),
-  'no-unmerged-classname': require(
-    path.join(upstreamRoot, 'rules/no-unmerged-classname.js'),
-  ),
-  'no-unguarded-get-range-at': require(
-    path.join(upstreamRoot, 'rules/no-unguarded-get-range-at.js'),
-  ),
-  'no-unsafe-render-order': require(
-    path.join(upstreamRoot, 'rules/no-unsafe-render-order.js'),
-  ),
-  'no-wp-process-env': require(
-    path.join(upstreamRoot, 'rules/no-wp-process-env.js'),
-  ),
-  'react-no-unsafe-timeout': require(
-    path.join(upstreamRoot, 'rules/react-no-unsafe-timeout.js'),
-  ),
-  'use-import-as': require(path.join(upstreamRoot, 'rules/use-import-as.js')),
-  'use-recommended-components': require(
-    path.join(upstreamRoot, 'rules/use-recommended-components.js'),
-  ),
-  'no-unused-vars-before-return': require(
-    path.join(upstreamRoot, 'rules/no-unused-vars-before-return.js'),
-  ),
-  'valid-sprintf': require(path.join(upstreamRoot, 'rules/valid-sprintf.js')),
-  'wp-global-usage': require(
-    path.join(upstreamRoot, 'rules/wp-global-usage.js'),
-  ),
-};
+const upstreamRuleNames = fs
+  .readdirSync(path.join(upstreamRoot, 'rules'))
+  .filter((file) => file.endsWith('.js') && file !== 'index.js')
+  .map((file) => file.slice(0, -3))
+  .sort();
+assert.deepEqual(
+  compatibilityManifest.wordpressRules.map(({ source }) => source),
+  upstreamRuleNames.map((name) => '@wordpress/' + name),
+  'Inventory must include every rule shipped by the pinned WordPress plugin.',
+);
+const upstreamRules = Object.fromEntries(
+  upstreamRuleNames.map((name) => [
+    name,
+    require(path.join(upstreamRoot, 'rules', name + '.js')),
+  ]),
+);
 
 const reactPlugin = require(reactPluginRoot) as import('eslint').ESLint.Plugin;
 for (const name of ['jsx-no-comment-textnodes', 'no-render-return-value']) {
@@ -206,10 +138,12 @@ for (const target of parityLintTargets) {
     filePath: target.filePath,
   });
   assert.ok(eslintResult);
+  assert.equal(eslintResult.fatalErrorCount, 0, target.filePath);
   expected.push(
     ...eslintResult.messages
-      .filter(({ ruleId }) =>
-        ruleId?.startsWith('@wordpress/') || ruleId?.startsWith('react/'),
+      .filter(
+        ({ ruleId }) =>
+          ruleId?.startsWith('@wordpress/') || ruleId?.startsWith('react/'),
       )
       .map(({ column, line, message, ruleId }) => ({
         column,
@@ -221,6 +155,14 @@ for (const target of parityLintTargets) {
   );
 }
 expected.sort(compareDiagnostic);
+assert.deepEqual(
+  [...new Set(expected.map(({ ruleId }) => ruleId))].sort(),
+  [
+    ...upstreamRuleNames.map((name) => '@wordpress/' + name),
+    ...Object.values(TTSC_RULE_ID_ALIASES),
+  ].sort(),
+  'Every native rule must produce a real upstream diagnostic.',
+);
 
 const { consumerRoot, fixtureRoot } = prepareConsumerProject();
 const ttscBinary = path.join(consumerRoot, 'node_modules/.bin/ttsc');
@@ -286,10 +228,16 @@ assert.equal(
   expectedFixedSource,
   `${ttscFixResult.stdout}${ttscFixResult.stderr}`,
 );
+assert.equal(
+  fs.readFileSync(path.join(fixtureRoot, 'src/escaped.js'), 'utf8'),
+  escapedSource,
+);
 verifySafeI18nFixes(fixtureRoot, ttscBinary, ttscEnv);
 verifyInvalidOptionsFailClosed(fixtureRoot, ttscBinary, ttscEnv);
 verifyBehaviorDowngradesRemainRequired(fixtureRoot, ttscBinary, ttscEnv);
 verifyRunnerAndCompilerCoverage(fixtureRoot, ttscBinary, ttscEnv);
+await verifyRuleOptions(consumerRoot, ttscBinary, ttscEnv);
+verifyProjectScopes(consumerRoot, ttscBinary, ttscEnv);
 console.log(
   `Matched ${actual.length} diagnostics and autofixes against @wordpress/eslint-plugin ${UPSTREAM_VERSION} from a packed, unpatched ttsc ${TTSC_CONSUMER_VERSION} registry install.`,
 );
@@ -299,7 +247,7 @@ function createUpstreamEslint(fix: boolean): ESLint {
     fix,
     overrideConfigFile: true,
     overrideConfig: {
-      files: ['**/*.tsx'],
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
       languageOptions: {
         ecmaVersion: 'latest',
         parserOptions: {
@@ -333,6 +281,7 @@ function createUpstreamEslint(fix: boolean): ESLint {
         '@wordpress/i18n-no-flanking-whitespace': 'error',
         '@wordpress/i18n-no-placeholders-only': 'error',
         '@wordpress/i18n-no-variables': 'error',
+        '@wordpress/i18n-plural-placeholder': 'error',
         '@wordpress/i18n-text-domain': [
           'error',
           { allowedTextDomain: 'my-plugin' },
@@ -467,14 +416,11 @@ function prepareConsumerProject(): {
     path.join(sourceFixtureRoot, 'local-ui.js'),
     path.join(fixtureRoot, 'local-ui.js'),
   );
-  fs.copyFileSync(
-    path.join(sourceFixtureRoot, 'save-fixture.tsx'),
-    path.join(fixtureRoot, 'save.tsx'),
-  );
-  fs.copyFileSync(
-    path.join(sourceFixtureRoot, 'deprecated-fixture.tsx'),
-    path.join(fixtureRoot, 'deprecated.tsx'),
-  );
+  for (const { filePath, source } of scriptTargets) {
+    const file = path.join(fixtureRoot, filePath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, source);
+  }
   fs.copyFileSync(
     path.join(sourceFixtureRoot, 'button.js'),
     path.join(fixtureRoot, 'button.js'),
@@ -503,8 +449,7 @@ function prepareConsumerProject(): {
           './fixture.tsx',
           './local-ui.js',
           './wordpress-components.d.ts',
-          './save.tsx',
-          './deprecated.tsx',
+          ...scriptTargets.map(({ filePath }) => './' + filePath),
           './button.js',
           './icon-button.js',
         ],
@@ -536,6 +481,7 @@ export default {
     'wordpress/i18n-no-flanking-whitespace': 'error',
     'wordpress/i18n-no-placeholders-only': 'error',
     'wordpress/i18n-no-variables': 'error',
+    'wordpress/i18n-plural-placeholder': 'error',
     'wordpress/i18n-text-domain': [
       'error',
       { allowedTextDomain: 'my-plugin' },
@@ -585,6 +531,218 @@ export default {
   return { consumerRoot, fixtureRoot };
 }
 
+/** The combined upstream rules cannot process numeric translation forms. */
+async function verifyRuleOptions(
+  consumerRoot: string,
+  ttscBinary: string,
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  const rules = {
+    '@wordpress/dependency-group': ['error', 'never'],
+    '@wordpress/use-recommended-components': [
+      'error',
+      { allowUseWithCaution: true },
+    ],
+    '@wordpress/i18n-plural-placeholder': 'error',
+  } satisfies NonNullable<import('eslint').Linter.Config['rules']>;
+  const source = [
+    '/**',
+    ' * nOde Dependencies.',
+    ' */',
+    "import { Button, SelectControl, NotRecommended } from '@wordpress/ui';",
+    '',
+    '/*',
+    ' * WordPress dependencies.',
+    ' */',
+    "import { Notice } from '@wordpress/components';",
+    '/**',
+    ' * Other dependencies',
+    ' */',
+    "_n(1, 'Entries', 3, 'my-plugin');",
+    "_n('Entry', 'Entries', 3, 'my-plugin');",
+    '',
+  ].join('\n');
+  const file = 'options.js';
+  const oracle = new ESLint({
+    overrideConfigFile: true,
+    overrideConfig: {
+      plugins: { '@wordpress': { rules: upstreamRules } },
+      rules,
+    },
+  });
+  const [linted] = await oracle.lintText(source, { filePath: file });
+  const expected = linted.messages
+    .map(({ column, line, message, ruleId }) => ({
+      column,
+      file,
+      line,
+      message,
+      ruleId,
+    }))
+    .sort(compareDiagnostic);
+  assert.equal(
+    expected.filter(({ ruleId }) => ruleId === '@wordpress/dependency-group')
+      .length,
+    2,
+  );
+  assert.equal(
+    expected.filter(
+      ({ ruleId }) => ruleId === '@wordpress/i18n-plural-placeholder',
+    ).length,
+    1,
+  );
+  assert.equal(
+    expected.filter(
+      ({ ruleId }) => ruleId === '@wordpress/use-recommended-components',
+    ).length,
+    2,
+  );
+  const root = fs.mkdtempSync(path.join(consumerRoot, 'options-'));
+  try {
+    const tsconfig = {
+      compilerOptions: {
+        target: 'ES2020',
+        allowJs: true,
+        types: [],
+        noEmit: true,
+        plugins: [{ transform: '@ttsc/lint' }],
+      },
+      files: [file],
+    };
+    fs.writeFileSync(path.join(root, file), source);
+    fs.writeFileSync(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify(tsconfig),
+    );
+    const native = Object.fromEntries(
+      Object.entries(rules).map(([name, value]) => [name.slice(1), value]),
+    );
+    fs.writeFileSync(
+      path.join(root, 'lint.config.mjs'),
+      "import wordpress from '@wp-typia/ttsc-lint-plugin-wp';\n" +
+        'export default { plugins: { wordpress }, rules: ' +
+        JSON.stringify(native) +
+        ' };\n',
+    );
+    const run = (...command: string[]) => {
+      const result = spawnSync(
+        ttscBinary,
+        [...command, '--pretty', 'false', '--project', 'tsconfig.json'],
+        { cwd: root, encoding: 'utf8', env, timeout: TTSC_PROCESS_TIMEOUT_MS },
+      );
+      assert.ifError(result.error);
+      const output = result.stdout + result.stderr;
+      assert.notEqual(result.status, null, output);
+      assert.notEqual(result.status, 0, output);
+      return output;
+    };
+    const output = run('--noEmit');
+    assert.deepEqual(
+      parseTtscDiagnostics(output).sort(compareDiagnostic),
+      expected,
+      output,
+    );
+    const [fixed] = await new ESLint({
+      fix: true,
+      overrideConfigFile: true,
+      overrideConfig: {
+        plugins: { '@wordpress': { rules: upstreamRules } },
+        rules,
+      },
+    }).lintText(source, { filePath: file });
+    run('fix');
+    assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), fixed.output);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** Exercise path-sensitive entries from outside the installed npm package. */
+function verifyProjectScopes(
+  consumerRoot: string,
+  ttscBinary: string,
+  env: NodeJS.ProcessEnv,
+): void {
+  const root = fs.mkdtempSync(path.join(consumerRoot, 'project-'));
+  try {
+    fs.cpSync(
+      path.join(import.meta.dirname, 'fixtures/compiled-preset'),
+      root,
+      {
+        recursive: true,
+      },
+    );
+    const configPath = path.join(root, 'tsconfig.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      files: string[];
+    };
+    const scripts = [
+      'src/edit.js',
+      'src/view.jsx',
+      'src/button.test.js',
+      'src/link.test.jsx',
+      'src/test/edit.js',
+      'src/test/view.jsx',
+      'src/test/render.ts',
+    ];
+    const types = [
+      'src/list.ts',
+      'src/editor.tsx',
+      'src/store.mts',
+      'src/api.cts',
+    ];
+    const declarations = ['src/foo.d.ts', 'src/bar.d.mts', 'src/baz.d.cts'];
+    fs.mkdirSync(path.join(root, 'src/test'), { recursive: true });
+    for (const file of scripts) {
+      // no-var proves that test files still receive unrelated checks.
+      fs.writeFileSync(
+        path.join(root, file),
+        'export var active = document.activeElement;\nexport const range = window.getSelection();\n',
+      );
+    }
+    for (const file of [...types, ...declarations]) {
+      fs.writeFileSync(
+        path.join(root, file),
+        'export interface Methods { reload(): string; }\n',
+      );
+    }
+    config.files = [...scripts, ...types, ...declarations];
+    fs.writeFileSync(configPath, JSON.stringify(config));
+    const result = spawnSync(
+      ttscBinary,
+      ['--pretty', 'false', '--noEmit', '--project', 'tsconfig.json'],
+      { cwd: root, encoding: 'utf8', env, timeout: TTSC_PROCESS_TIMEOUT_MS },
+    );
+    assert.ifError(result.error);
+    const output = stripVTControlCharacters(result.stdout + result.stderr);
+    assert.equal(result.status, 2, output);
+    const filesFor = (name: string) =>
+      output
+        .split(/\r?\n/u)
+        .filter((line) => line.includes('[' + name + ']'))
+        .map((line) => line.split(':')[0].replace(/\\/gu, '/'))
+        .sort();
+    assert.deepEqual(filesFor('no-var'), [...scripts].sort(), output);
+    for (const name of [
+      'wordpress/no-global-active-element',
+      'wordpress/no-global-get-selection',
+    ]) {
+      assert.deepEqual(
+        filesFor(name),
+        ['src/edit.js', 'src/test/render.ts', 'src/view.jsx'],
+        output,
+      );
+    }
+    assert.deepEqual(
+      filesFor('typescript/method-signature-style'),
+      types.sort(),
+      output,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function verifySafeI18nFixes(
   fixtureRoot: string,
   ttscBinary: string,
@@ -605,8 +763,8 @@ __(\`Choose 2–4 items\`);
 __(\`Choose \${value} from 2–4 items\`);
 __('State-of-the-art pages 1–5 and 10–15');
 __('1' + '-2');
-__('hello ' + 'world');
-__('It\\'s okay');
+__(' hello ' + 'world ');
+__(" It's okay ");
 `;
   const fixturePath = path.join(fixtureRoot, 'fixture.tsx');
   const configPath = path.join(fixtureRoot, 'lint.config.mjs');
@@ -759,39 +917,6 @@ function validateUpstreamCache(cacheRoot: string): string {
   return extractedRoot;
 }
 
-function verifyEmbeddedDesignTokens(
-  upstreamRoot: string,
-  require: NodeJS.Require,
-): void {
-  const modulePath = require.resolve('@wordpress/theme/design-tokens.js', {
-    paths: [upstreamRoot],
-  });
-  const tokenModule = require(modulePath) as
-    | { default?: readonly string[] }
-    | readonly string[];
-  const upstreamTokens =
-    (tokenModule as { default?: readonly string[] }).default ??
-    (tokenModule as readonly string[]);
-  assert.ok(Array.isArray(upstreamTokens));
-
-  const contributorSource = fs.readFileSync(
-    path.join(packageRoot, 'rules/ds_token_rules.go'),
-    'utf8',
-  );
-  const match = /const knownWpdsTokenList = `\n([\s\S]*?)\n`/u.exec(
-    contributorSource,
-  );
-  assert.ok(
-    match?.[1],
-    'Could not extract knownWpdsTokenList from ds_token_rules.go.',
-  );
-  assert.deepEqual(
-    match[1].split('\n'),
-    upstreamTokens,
-    'embedded Design System tokens must match @wordpress/theme from the pinned ESLint oracle',
-  );
-}
-
 function verifyInvalidOptionsFailClosed(
   fixtureRoot: string,
   ttscBinary: string,
@@ -830,6 +955,7 @@ export default {
       { excludePattern: '[' },
     ],
     'wordpress/use-import-as': ['error', 42],
+    'wordpress/use-recommended-components': ['error', { allowUseWithCaution: 'yes' }],
   },
 };
 `,
@@ -871,6 +997,10 @@ export default {
     assert.match(
       output,
       /\[wordpress\/use-import-as\] Invalid wordpress\/use-import-as options/u,
+    );
+    assert.match(
+      output,
+      /\[wordpress\/use-recommended-components\] Invalid wordpress\/use-recommended-components options/u,
     );
     assert.match(
       output,
@@ -987,8 +1117,8 @@ function verifyRunnerAndCompilerCoverage(
   const formatProbePath = path.join(fixtureRoot, 'format-coverage.ts');
   // The formatter may rewrite any program file, so snapshot every fixture
   // the tsconfig lists and restore them afterwards.
-  const snapshotPaths = (JSON.parse(validTsconfig) as { files?: string[] })
-    .files ?? [];
+  const snapshotPaths =
+    (JSON.parse(validTsconfig) as { files?: string[] }).files ?? [];
   const snapshots = new Map(
     snapshotPaths.map((name) => {
       const filePath = path.join(fixtureRoot, name);
@@ -1031,8 +1161,7 @@ function verifyRunnerAndCompilerCoverage(
       ...(tsconfig.files ?? []).filter(
         (name) =>
           name !== './fixture.tsx' &&
-          name !== './save.tsx' &&
-          name !== './deprecated.tsx',
+          !scriptTargets.some(({ filePath }) => name === './' + filePath),
       ),
       './format-coverage.ts',
     ];
@@ -1170,9 +1299,9 @@ function parseTtscDiagnostics(output: string) {
     message: string;
     ruleId: string | null;
   }> = [];
-  const lines = output.replace(/\u001b\[[0-9;]*m/g, '').split(/\r?\n/);
+  const lines = stripVTControlCharacters(output).split(/\r?\n/);
   const pattern =
-    /^([\w.@/-]+\.tsx):(\d+):(\d+) - error TS\d+: \[wordpress\/([^\]]+)\] (.*)$/u;
+    /^([\w.@/-]+\.(?:[cm]?[jt]s|[jt]sx)):(\d+):(\d+) - error TS\d+: \[wordpress\/([^\]]+)\] (.*)$/u;
   for (let index = 0; index < lines.length; index += 1) {
     const match = pattern.exec(lines[index] ?? '');
     if (!match) {

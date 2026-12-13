@@ -1,6 +1,6 @@
 /**
  * Regenerates `rules/dom_globals_data.go` from the pinned `globals` revision
- * that `@wordpress/eslint-plugin` 25.8.0 declares. The browser-minus-node
+ * that `@wordpress/eslint-plugin` 29.0.0 declares. The browser-minus-node
  * set matches the upstream `isDOMGlobal(name)` helper exactly.
  */
 import assert from 'node:assert/strict';
@@ -43,7 +43,7 @@ try {
       ' (browser globals that are absent from the node environment); DO NOT EDIT.',
     '// Regenerate with: bun scripts/generate-dom-globals.ts',
     '// The pinned revision must match the oracle dependency of',
-    '// @wordpress/eslint-plugin 25.8.0 (globals@^16.0.0); see',
+    '// @wordpress/eslint-plugin 29.0.0 (globals@^16.0.0); see',
     '// scripts/upstream-dom-globals.ts and tests/run-parity.ts.',
     'package wordpress',
     '',

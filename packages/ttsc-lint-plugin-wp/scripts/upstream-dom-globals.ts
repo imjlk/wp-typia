@@ -2,7 +2,7 @@
  * Shared helpers for pinning and reading the `globals` package revision used
  * by the WordPress DOM-globals rules.
  *
- * `@wordpress/eslint-plugin` 25.8.0 declares `globals: ^16.0.0`, while the
+ * `@wordpress/eslint-plugin` 29.0.0 declares `globals: ^16.0.0`, while the
  * repository's own transitive `globals` copy resolves through ESLint at a
  * different major. The parity oracle (which requires the upstream rule from
  * the extracted plugin directory) and the generated Go data file must both

@@ -61,7 +61,23 @@ sprintf('%b', value);
 sprintf('%%%s', value);
 sprintf(`%s`, value);
 sprintf(_n('%s item', 'items', 2, 'my-plugin'), value);
-// WordPress 25.8.0 does not classify the noop helpers as translation functions.
+// wordpress/i18n-plural-placeholder checks the two forms, not the context.
+_n('Entry', 'Entries', 2, 'my-plugin');
+_nx('Entry', 'Entries', 2, '%d details', 'my-plugin');
+i18n._n('100%% done', '100%% done', 2, 'my-plugin');
+_n('One <a>link</a>', 'Several <a>links</a>', 3, 'my-plugin');
+_n('Just one', '%d notes', 2, 'my-plugin');
+_nx('%1$d item', 'More items', 2, 'context', 'my-plugin');
+_n('<Count /> note', 'Many notes', 2, 'my-plugin');
+_n('One', '<note-count/> notes', 2, 'my-plugin');
+_n('One', 'Some' + ' notes', 2, 'my-plugin');
+_n(`One`, `Some ${value}`, 2, 'my-plugin');
+_n('One', '%%d posts', 2, 'my-plugin');
+_n('One', '%%%d posts', 2, 'my-plugin');
+_n(dynamicSingular, 'Some notes', 2, 'my-plugin');
+_n(null, 'Entries', 3, 'my-plugin');
+_n('Only one');
+// WordPress 29.0.0 does not classify the noop helpers as translation functions.
 _n_noop('One', 'Many', 'wrong');
 _nx_noop('One', 'Many', 'context', 'wrong');
 sprintf(_n_noop('%s item', 'items', 'wrong'), value);
@@ -76,10 +92,8 @@ __('Escaped percentage: %%%s', 'my-plugin');
 __('Please wait...', 'my-plugin');
 __('Binary ' + 'wait...', 'my-plugin');
 __('Please wait...' + suffix, 'my-plugin');
-__('Wait\u002e\u002e\u002e', 'my-plugin');
 __('Choose 1-3 items', 'my-plugin');
 __('Choose 1 - 3 items', 'my-plugin');
-__('Choose 1\u002d3 items', 'my-plugin');
 __('Do not  collapse this', 'my-plugin');
 __(`Line one
 line two`, 'my-plugin');
@@ -507,7 +521,12 @@ import {
   ExternalLink,
   NotFromComponents,
 } from '@wordpress/components';
-import { NotRecommended } from '@wordpress/ui';
+import { NotRecommended, SelectControl as UiSelect, Button as UiButton } from '@wordpress/ui';
+import { Notice as ComponentNotice, ToggleControl } from '@wordpress/components';
+void UiSelect;
+void UiButton;
+void ComponentNotice;
+void ToggleControl;
 import { unlock } from './local-ui.js';
 void Card;
 void Animate;

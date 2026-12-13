@@ -24,6 +24,11 @@ export interface WpComponentsRuleOptions {
   checkLocalImports?: boolean;
 }
 
+/** Allow components that WordPress UI marks for use with caution. */
+export interface UseRecommendedComponentsOptions {
+  allowUseWithCaution?: boolean;
+}
+
 export interface NoUnusedVarsBeforeReturnOptions {
   /**
    * Go RE2 pattern matched against initializer call names. JavaScript-only

@@ -9,12 +9,12 @@ import type {
   CompiledPresetEntry,
 } from '../src/compatibility.js';
 
-const UPSTREAM_PACKAGE = '@wordpress/eslint-plugin';
-const UPSTREAM_VERSION = '25.8.0';
-// Registry tarball SRI. The parity harness verifies it before extraction; this
-// generator receives an expanded package directory and verifies name/version.
-const UPSTREAM_INTEGRITY =
-  'sha512-QqYfiAVUYFLUhiLlVwB1MoGHcyNElwAPFeXnfZhYUPvFYOmQucsn4dxEGpl67PfcM2XWimni5z+mUquv4y1Mow==';
+import {
+  UPSTREAM_INTEGRITY,
+  UPSTREAM_PACKAGE,
+  UPSTREAM_VERSION,
+  renderWordPressRuleData,
+} from './upstream-wordpress.js';
 const TTSC_BASELINE = '0.23.0';
 const TTSC_SUPPORTED_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
 const IMPLEMENTED_RULES = new Map<string, string>();
@@ -31,6 +31,7 @@ registerImplementedRule('i18n-no-collapsible-whitespace');
 registerImplementedRule('i18n-no-flanking-whitespace');
 registerImplementedRule('i18n-no-placeholders-only');
 registerImplementedRule('i18n-no-variables');
+registerImplementedRule('i18n-plural-placeholder');
 registerImplementedRule('i18n-text-domain');
 registerImplementedRule('i18n-translator-comments');
 registerImplementedRule('no-base-control-with-label-without-id');
@@ -129,7 +130,7 @@ interface WordPressEslintPlugin {
 const packageRoot = process.env.WP_ESLINT_PLUGIN_DIR;
 if (!packageRoot) {
   throw new Error(
-    'Set WP_ESLINT_PLUGIN_DIR to an installed @wordpress/eslint-plugin 25.8.0 directory.',
+    `Set WP_ESLINT_PLUGIN_DIR to an installed ${UPSTREAM_PACKAGE} ${UPSTREAM_VERSION} directory.`,
   );
 }
 
@@ -147,9 +148,8 @@ if (
 
 const require = createRequire(import.meta.url);
 const plugin = require(packageRoot) as WordPressEslintPlugin;
-const ttscLintPackageJsonPath = require.resolve(
-  '@ttsc/lint-baseline/package.json',
-);
+const ttscLintPackageJsonPath =
+  require.resolve('@ttsc/lint-baseline/package.json');
 const ttscLintRoot = path.dirname(ttscLintPackageJsonPath);
 const ttscLintPackageJson = JSON.parse(
   fs.readFileSync(ttscLintPackageJsonPath, 'utf8'),
@@ -194,9 +194,7 @@ const presetRuleStates = Object.fromEntries(
           .sort(([left], [right]) => compareCodeUnits(left, right))
           .map(([name, statesForRule]) => [
             name,
-            statesForRule.size > 1
-              ? 'mixed'
-              : ([...statesForRule][0] ?? 'off'),
+            statesForRule.size > 1 ? 'mixed' : ([...statesForRule][0] ?? 'off'),
           ]),
       ),
     ];
@@ -243,7 +241,20 @@ const outputPath = path.resolve(
   `../compatibility/upstream-${UPSTREAM_VERSION}.json`,
 );
 fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-fs.writeFileSync(outputPath, `${JSON.stringify(manifest, null, 2)}\n`);
+const ruleData = renderWordPressRuleData(packageRoot);
+fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/wordpress_data.go'),
+  ruleData,
+);
+// Keep one mapping per line so changes stay reviewable without shipping
+// multi-line indentation for hundreds of generated compatibility entries.
+const sections = Object.entries(manifest).map(([key, value]) => {
+  const contents = Array.isArray(value)
+    ? '[\n' + value.map((entry) => JSON.stringify(entry)).join(',\n') + '\n]'
+    : JSON.stringify(value, null, 1);
+  return JSON.stringify(key) + ': ' + contents;
+});
+fs.writeFileSync(outputPath, '{\n' + sections.join(',\n') + '\n}\n');
 await writeCompiledPreset(
   path.resolve(import.meta.dirname, '../configs/wp-scripts-recommended'),
   compiledRecommended.entries,
@@ -385,53 +396,76 @@ async function writeCompiledPreset(
   outputDir: string,
   entries: readonly CompiledPresetEntry[],
 ): Promise<void> {
-  if (entries.length === 0) {
-    throw new Error('Compiled preset must contain at least one entry.');
+  // @ttsc/lint anchors files and ignores to the directory of the declaring
+  // config. Only global entries can run from inside node_modules. Keep the
+  // file selectors in exports re-exported from the consumer's project root.
+  const [first, tests, last, ts, declarations, tsOverrides] = entries;
+  if (
+    entries.length !== 6 ||
+    !first ||
+    first.files ||
+    first.ignores ||
+    !tests?.files ||
+    tests.ignores ||
+    !last ||
+    last.files ||
+    last.ignores ||
+    !ts?.files ||
+    ts.ignores ||
+    !declarations?.ignores ||
+    declarations.files ||
+    Object.keys(declarations.rules).length ||
+    !tsOverrides ||
+    tsOverrides.ignores ||
+    !patternListsEqual(ts.files, tsOverrides.files) ||
+    Object.keys(tests.rules).some((name) => name in last.rules)
+  ) {
+    throw new Error(
+      'WordPress changed its file scopes. Review the order before compiling the project overrides.',
+    );
   }
-  const modules = entries.map((entry, index) => {
-    const fileName = `${String(index).padStart(2, '0')}.mjs`;
-    const outputPath = path.join(outputDir, fileName);
-    const config = {
-      ...(entry.files ? { files: entry.files } : {}),
-      ...(entry.ignores ? { ignores: entry.ignores } : {}),
-      rules: entry.rules,
-    };
-    const serialized = JSON.stringify(config, null, 2);
-    const provenance = entry.sourceNames?.length
-      ? `// Merged upstream entries; named subset: ${entry.sourceNames.join(', ')}\n`
-      : '';
-    const previousFileName =
-      index > 0 ? `${String(index - 1).padStart(2, '0')}.mjs` : undefined;
-    const source = previousFileName
-      ? `${provenance}import { fileURLToPath } from 'node:url';\n\nconst config = ${serialized};\n\nexport default {\n  ...config,\n  extends: fileURLToPath(new URL('./${previousFileName}', import.meta.url)),\n};\n`
-      : `${provenance}export default ${serialized};\n`;
-    return { fileName, outputPath, source };
-  });
-
-  const lastModule = modules[modules.length - 1];
-  if (!lastModule) throw new Error('Compiled preset generation failed.');
-  const formattedModules = await Promise.all(
-    modules.map(async ({ outputPath, source }) => ({
-      outputPath,
-      source: await formatGeneratedModule(source, outputPath),
-    })),
-  );
   const indexPath = path.join(outputDir, 'index.mjs');
-  const formattedIndex = await formatGeneratedModule(
-    `import { fileURLToPath } from 'node:url';\n\nexport default {\n  extends: fileURLToPath(new URL('./${lastModule.fileName}', import.meta.url)),\n};\n`,
+  const base = { rules: { ...first.rules, ...last.rules } };
+  const source = await formatGeneratedModule(
+    '// Generated by scripts/generate-compatibility-inventory.ts.\n' +
+      'export default ' +
+      JSON.stringify(base) +
+      ';\n',
     indexPath,
   );
-
-  replaceDirectory(
-    outputDir,
-    [
-      ...formattedModules.map(({ outputPath, source }) => ({
-        fileName: path.basename(outputPath),
-        source,
-      })),
-      { fileName: path.basename(indexPath), source: formattedIndex },
-    ],
+  const scopesPath = path.resolve(
+    import.meta.dirname,
+    '../src/wp-scripts-scopes.ts',
   );
+  const scopes = await formatGeneratedModule(
+    [
+      '// Generated by scripts/generate-compatibility-inventory.ts.',
+      "import type { ITtscLintConfig } from '@ttsc/lint';",
+      "import { fileURLToPath } from 'node:url';",
+      '',
+      'export const wpScriptsBasePath = fileURLToPath(',
+      "  new URL('../configs/wp-scripts-recommended/index.mjs', import.meta.url),",
+      ');',
+      'export const wpScriptsIgnores = ' +
+        JSON.stringify(declarations.ignores) +
+        ' as const;',
+      '',
+      'export const wpScriptsTests: ITtscLintConfig = {',
+      '  extends: wpScriptsBasePath,',
+      '  files: ' + JSON.stringify(tests.files) + ',',
+      '  rules: ' + JSON.stringify(tests.rules) + ',',
+      '};',
+      '',
+      'export const wpScriptsTypeScript: ITtscLintConfig = {',
+      "  extends: './lint.wp-tests.mts',",
+      '  files: ' + JSON.stringify(ts.files) + ',',
+      '  rules: ' + JSON.stringify({ ...ts.rules, ...tsOverrides.rules }) + ',',
+      '};',
+    ].join('\n'),
+    scopesPath,
+  );
+  replaceDirectory(outputDir, [{ fileName: 'index.mjs', source }]);
+  fs.writeFileSync(scopesPath, scopes);
 }
 
 function replaceDirectory(

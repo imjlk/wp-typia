@@ -1,6 +1,6 @@
 // Package wordpress provides WordPress-specific rules for @ttsc/lint.
 //
-// Rule behavior is ported from @wordpress/eslint-plugin 25.8.0 under the
+// Rule behavior is ported from @wordpress/eslint-plugin 29.0.0 under the
 // GPL-2.0-or-later license. The TypeScript-Go AST is used directly so the
 // contributor remains independent from wp-typia and typia at runtime.
 package wordpress
@@ -75,7 +75,7 @@ func calleeName(node *shimast.Node) string {
 }
 
 func translationArgumentIndexes(name string) []int {
-	// WordPress 25.8.0 recognizes only these four translation functions. In
+	// WordPress 29.0.0 recognizes only these four translation functions. In
 	// particular, its TRANSLATION_FUNCTIONS and getTranslateFunctionArgs helpers
 	// intentionally omit _n_noop and _nx_noop.
 	switch name {
