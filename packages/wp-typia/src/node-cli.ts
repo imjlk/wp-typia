@@ -580,11 +580,13 @@ const PORTABLE_CLI_COMMAND_DISPATCHERS = {
     mergedFlags,
     positionals,
     printLine,
+    structuredNotices,
   }: PortableCliDispatchContext) => {
     await executeMigrateCommand({
       command: positionals[1],
       cwd,
       flags: mergedFlags,
+      structuredNotices,
       printLine,
     });
   },

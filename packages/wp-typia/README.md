@@ -18,6 +18,11 @@ npm run migration:verify
 If a rule needs review, the release stops after writing the snapshot.
 [Review the rule and verify the result](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/#step-4-review-the-rule).
 
+When you prepare v3, run `npm run sync` and
+`npx wp-typia migrate preview-reuse --all --to-migration-version v3`.
+[Compare earlier decisions](https://imjlk.github.io/wp-typia/guides/migrations/#preview-earlier-decisions)
+without running old rules or changing files.
+
 From 0.31.0 you can also pass this package to WordPress Create Block.
 
 ```bash

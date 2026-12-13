@@ -19,6 +19,7 @@ import { createMigrationDiff } from './migration-diff.js';
 import { recordEmptyWorkspace } from './migration-empty-workspace.js';
 import { ensureEdgeFixtureFile } from './migration-fixtures.js';
 import { previewMigrationUpgrades } from './migration-upgrade.js';
+import { previewMigrationReuse } from './migration-reuse.js';
 import {
   assertSnapshotHistory,
   assertSnapshotSources,
@@ -187,6 +188,8 @@ export function runMigrationCommand(
         renderLine,
         toMigrationVersion: command.flags.toMigrationVersion ?? 'current',
       });
+    case 'preview-reuse':
+      return previewMigrationReuse(cwd, command.flags, renderLine);
     case 'upgrade-rules':
       return previewMigrationUpgrades(cwd, command.flags, renderLine);
     case 'release':
@@ -931,7 +934,7 @@ export function releaseProjectVersion(
       if (fs.existsSync(earlier)) {
         renderLine(
           `NOTE Earlier rule ${path.relative(projectDir, earlier)} is retained for reference. ` +
-            `Review its decisions in ${from} -> ${migrationVersion}. Only direct migrations to ${migrationVersion} run.`,
+            `Review its decisions in ${from} -> ${migrationVersion} with \`wp-typia migrate preview-reuse --from-migration-version ${from}\`. Only direct migrations to ${migrationVersion} run.`,
         );
       }
     }
