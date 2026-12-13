@@ -34,7 +34,9 @@ without new markup, and a parent updating two child blocks.
 The [editor tests](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
 load saved posts in WordPress, edit the post, save and check the parsed result
 after reopening. A missing fixture fails the CI job. The documentation build
-uses the same plugin bundles to publish the [Playground examples](../guides/playground.md).
+uses the same plugin bundles for the [migration examples in Playground](../guides/playground.md).
+The [Create Block notice](https://github.com/imjlk/wp-typia-examples/tree/main/typed-notice)
+has its own Blueprint and a draft saved with v1 of the generated plugin.
 
 For an npm release, select **Verify published migration** in the
 [publish workflow](https://github.com/imjlk/wp-typia/actions/workflows/publish.yml).
