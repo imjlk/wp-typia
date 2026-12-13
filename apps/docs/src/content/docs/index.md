@@ -11,7 +11,7 @@ generates deprecations, migration rules and fixtures for older posts.
 Rename `isVisible` to `show` without losing a saved `false`. Follow a v1
 post through the editor in [WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json)
 or read the [migration FAQ](./guides/migration-faq.md) for dynamic and nested blocks.
-Try [five working examples](./guides/playground.md) to see how a type change,
+Try [six working examples](./guides/playground.md) to see how a type change,
 a direct upgrade to v3 and edits to inner blocks affect saved content.
 
 ## [Start a new block](./tutorials/basic-block-tutorial.md)

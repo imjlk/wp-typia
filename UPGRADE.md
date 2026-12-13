@@ -77,6 +77,28 @@ the count. Check that the button stays disabled in a signed-out browser.
 Restore your previous files from version control if the changes conflict with
 your site's authentication setup.
 
+### Check existing type conversions in CLI 0.31.0
+
+A fixture generated with 0.30.1 can check the result's type without checking
+the value. For example, a rule that returns a constant string can discard
+a saved number and still pass verification.
+
+Keep the existing migration history. After updating the CLI pins in your
+`migration:*` scripts, preview the fixture changes with
+`npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`. Look for
+a separate case ending in `:expected`. For a number converted with `String`,
+check that input `2` produces `"2"`. Preserve any project-specific cases.
+
+If the preview adds no `:expected` case, inspect the existing `expected`
+object. The CLI keeps it even when it checks only an unrelated field like
+`alignment`. Verify that it also checks `schemaVersion`. Add that assertion by
+hand or add a separate case with a real numeric input and its expected
+string if the old case uses a placeholder.
+
+[Review and apply the patch](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures)
+and run `npm run migration:scaffold -- --all` to refresh generated deprecations.
+There is no need to create a new block version for this change.
+
 ### Skip unchanged migration releases in CLI 0.31.0
 
 Earlier CLIs could create a v3 snapshot and request another review of the
@@ -284,7 +306,7 @@ project scripts. Run `npm run sync-types` yourself if a current manifest is
 missing. Keep the released snapshots unchanged.
 
 Before editing your types, save your work in Git and run
-`npx wp-typia@0.30.0 migrate upgrade-rules --all --format text`. Review the
+`npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`. Review the
 proposed changes to the rule imports, manifest wrappers and fixture cases.
 Missing JSON import attributes can cause `ERR_IMPORT_ATTRIBUTE_MISSING`
 during verification even after refreshing the generated registry.

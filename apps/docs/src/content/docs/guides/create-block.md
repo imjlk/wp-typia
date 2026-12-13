@@ -74,6 +74,12 @@ Replace the plugin with the new ZIP. Open the draft, change another paragraph,
 save and reopen. The notice should keep its text, width and hidden state.
 Check for `"show":false` in the block comment in the code editor.
 
+[Open the saved notice in Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/imjlk/wp-typia-examples/main/playground/typed-notice.json)
+or compare the [v1 and v2 block comments](https://github.com/imjlk/wp-typia-examples/tree/main/typed-notice/posts).
+The example uses the `acme-notices` namespace and the `acme-alerts` text
+domain. The [full command](https://github.com/imjlk/wp-typia-examples#start-with-create-block)
+recreates that setup.
+
 This template uses the single-block `src/` layout. It requires the TypeScript
 plugin options. Omit `--no-plugin` and `--no-typescript`. For the editor
 migration dashboard, use the `wp-typia create` example above.

@@ -14,7 +14,8 @@ One TypeScript type defines your block's attributes — and wp-typia generates
 the deprecations, migration rules, and tests when they change.
 
 [Try the migration in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) ·
-[All five live examples](https://imjlk.github.io/wp-typia/guides/playground/) ·
+[Six live examples](https://imjlk.github.io/wp-typia/guides/playground/) ·
+[Example source and saved posts](https://github.com/imjlk/wp-typia-examples) ·
 [Start a new block](#quick-start) ·
 [Use an existing create-block project](https://imjlk.github.io/wp-typia/guides/create-block/) ·
 [Compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/) ·
@@ -28,8 +29,8 @@ check that the post stays hidden, even though a new block defaults to visible.
 ![A v1 to v2 CLI migration with a generated test that expects show to stay false](apps/docs/public/migration-release.gif)
 
 Use Node.js 24 or later and `wp-typia` 0.30.0 or later for this walkthrough.
-The GIF condenses the command output and skips installation time. If npm
-still serves an earlier version, [open the saved post in Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json).
+The GIF condenses the command output and skips installation time. See
+[how the same rename looks in a saved notice](https://github.com/imjlk/wp-typia-examples/tree/main/typed-notice/posts).
 
 ```bash
 npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes

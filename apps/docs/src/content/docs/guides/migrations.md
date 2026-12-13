@@ -180,6 +180,12 @@ restore the reported file from the original release and retry. When a
 future version folder already exists, compare its contents to the config
 before you move it aside or restore the matching config.
 
+If a generated import points to a missing manifest under
+`src/migrations/versions/`, `sync-types` can stop first with `TS2307`.
+In a project that already has `src/migrations/config.ts`, run
+`npm run migration:init` with CLI 0.31.0. It checks the saved history
+before syncing and names the file to restore from the original release.
+
 If an older version listed in the config has lost its folder, restore
 the folder from that release. In a multi-block project, keep the rules
 and fixtures too. They help the CLI distinguish a deleted snapshot from
@@ -366,6 +372,12 @@ the type or the value of an attribute but keeps every attribute name.
 Use saved posts to check whether the editor can distinguish that version. See
 [Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
+The value-loss warning describes the typed migration rule. WordPress can
+also store attributes through block supports. For example, if you remove
+`className` from your type, a custom CSS class can still survive in the
+editor when the block supports custom classes. Check both the rule output
+and the block comment after saving a draft.
+
 `migration:fixtures` is the explicit refresh path for edge fixtures. Without
 `--force`, existing fixture files are preserved and reported as skipped. Use
 `--force` when you want the CLI to refresh those files from the current
@@ -402,8 +414,13 @@ import to `resolveMigrationAttribute()`. The source files `manifest-document.ts`
 and `manifest-defaults-document.ts` can also lack `with { type: 'json' }`.
 Node needs this attribute when it loads the manifest during verification.
 
-Use CLI 0.30.0 or later. Commit your current files and lockfile first. Update
-the CLI version in your `migration:*` scripts, compare your runtime dependencies,
+In 0.30.1, a type-change fixture can use a string placeholder for a field
+that used to be a number. A transform that always returns the same string
+can pass even if it discards every saved value.
+
+Use CLI 0.31.0 for the typed conversion checks. Commit your files and
+lockfile first. Update the CLI version in your `migration:*` scripts.
+Compare your runtime dependencies,
 `src/migrations/helpers.ts` and `webpack.config.js` with a fresh scaffold, and
 install the updated dependencies. Keep the original snapshots and any custom
 transforms. If a current manifest is missing, run `npm run sync-types` first.
@@ -413,22 +430,45 @@ or runs your sync scripts. For a single source version, replace `--all` with
 `--from-migration-version v1`. The source wrappers are shared by all versions.
 
 ```bash
-npx wp-typia@0.30.0 migrate upgrade-rules --all --format text
+npx wp-typia@0.31.0 migrate upgrade-rules --all --format text
 ```
 
 Check the proposed imports and test expectations against saved posts.
 An older rename test can pass because the input equals the new default.
-When the current generator can make a stronger assertion, the preview adds
-a separate case ending in `:expected` and keeps the original input. Existing
-assertions stay intact. For an unrecognized import, follow the manual review
-notice and parse the JSON with `parseManifestDocument()`.
+For a matching case without `expected`, the preview can add a separate case
+ending in `:expected` and keep the original input. For an unrecognized
+import, follow the manual review notice and parse the JSON with
+`parseManifestDocument()`.
+
+For example, the [type-change fixture](https://github.com/imjlk/wp-typia-examples/blob/main/migration-type/src/migrations/fixtures/migration-type/v1-to-v2.json)
+checks that a saved number `2` becomes the string `"2"`. In an older project,
+look for a new `transform:schemaVersion->schemaVersion:expected` case alongside
+the old one. If your rule formats that value differently, adjust the expected
+string to match your intended result when you review the patch.
+
+If the preview says `No legacy changes found`, check which fields the
+existing case asserts. The preview skips a case that already has an
+`expected` object. A check for `"alignment": "left"` alone lets a conversion
+that always returns `"dropped"` pass. Keep the alignment check and add the
+converted value to `expected`.
+
+```json
+{
+  "name": "transform:schemaVersion->schemaVersion",
+  "input": { "alignment": "left", "schemaVersion": 2 },
+  "expected": { "alignment": "left", "schemaVersion": "2" }
+}
+```
+
+Keep any other required input fields. If your original input is a string
+placeholder, preserve it and add a separate case using a saved number.
 
 You can edit the files yourself or save the output to a patch. For example,
 from the project root in a POSIX shell, inspect the exact file you plan to apply.
 
 ```bash
 patch_file="$(mktemp)"
-npx wp-typia@0.30.0 migrate upgrade-rules --all --format text > "$patch_file"
+npx wp-typia@0.31.0 migrate upgrade-rules --all --format text > "$patch_file"
 cat "$patch_file"
 ```
 

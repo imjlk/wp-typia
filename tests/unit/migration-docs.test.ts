@@ -62,7 +62,9 @@ test('Playground packages only the v2 block assets and opens the v1 draft', () =
     const project = path.join(cwd, '.e2e', 'migration-fixture');
     const build = path.join(project, 'build');
     fs.mkdirSync(build, { recursive: true });
-    fs.writeFileSync(path.join(project, 'migration-fixture.php'), '<?php // plugin');
+    const plugin = path.join(project, 'migration-fixture.php');
+    const source = '<?php\n/**\n * Author:            Local Builder\n */\n';
+    fs.writeFileSync(plugin, source);
     for (const file of [
       'index.js', 'index.asset.php', 'index.css', 'index-rtl.css',
       'style-index.css', 'style-index-rtl.css', 'unrelated.php',
@@ -89,6 +91,9 @@ test('Playground packages only the v2 block assets and opens the v1 draft', () =
     expect(install.pluginData.resource).toBe('literal:directory');
     const files = install.pluginData.files;
     expect(Object.keys(files).sort()).toEqual(['build', 'migration-fixture.php']);
+    const { author } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    expect(files['migration-fixture.php']).toBe(source.replace('Local Builder', author));
+    expect(fs.readFileSync(plugin, 'utf8')).toBe(source);
     expect(Object.keys(files.build)).not.toContain('unrelated.php');
     expect(files.build['index.js']).toBe('index.js');
     expect(JSON.parse(files.build['block.json']).editorScript).toEqual([

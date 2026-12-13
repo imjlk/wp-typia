@@ -20,6 +20,22 @@ function assets(directory: string, names: string[]): Record<string, string> {
   );
 }
 
+// These fixtures inherit a local Git name, or "Your Name" on a clean CI
+// runner. Use the repository author in the public copy of each plugin.
+function migrationPlugin(root: string, slug: string) {
+  const file = slug + '.php';
+  const { author } = JSON.parse(
+    fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  );
+  const source = fs.readFileSync(path.join(root, file), 'utf8');
+  return {
+    [file]: source.replace(
+      /^([ \t]*\*[ \t]+Author:[ \t]*).*$/mu,
+      (_, prefix: string) => prefix + author,
+    ),
+  };
+}
+
 const scriptFiles = ['block.json', 'index.js', 'index.asset.php'];
 const styles = ['style-index.css', 'style-index-rtl.css'];
 
@@ -141,7 +157,7 @@ function withComparison(
   const annotation = JSON.stringify(comparison);
   return {
     slug,
-    files: { ...assets(root, [slug + '.php']), build },
+    files: { ...migrationPlugin(root, slug), build },
     content: `<!-- wp:wp-typia-demo/comparison ${annotation} /-->\n\n${source}`,
   };
 }
@@ -159,7 +175,7 @@ function packageCompound() {
   writeExample({
     slug,
     files: {
-      ...assets(root, [slug + '.php']),
+      ...migrationPlugin(root, slug),
       build: {
         blocks: {
           [slug]: parent,

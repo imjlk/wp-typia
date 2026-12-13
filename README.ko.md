@@ -2,7 +2,7 @@
 
 TypeScript 타입 하나로 블록 속성을 정의하고, 버전이 바뀔 때 deprecated·마이그레이션 규칙·테스트까지 자동 생성하는 WordPress 블록 개발 도구입니다.
 
-[WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [실행 예제 5개](https://imjlk.github.io/wp-typia/guides/playground/) · [wp-env 테스트 결과](https://imjlk.github.io/wp-typia/reference/compatibility/#migration-test-results) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
+[WordPress Playground에서 체험하기](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json) · [실행 예제 6개](https://imjlk.github.io/wp-typia/guides/playground/) · [예제 소스와 저장 전후 글](https://github.com/imjlk/wp-typia-examples/blob/main/README.ko.md) · [wp-env 테스트 결과](https://imjlk.github.io/wp-typia/reference/compatibility/#migration-test-results) · [English](README.md) · [호환성 표](https://imjlk.github.io/wp-typia/reference/compatibility/)
 
 ## 저장된 글에서 속성 이름 바꾸기
 
@@ -50,7 +50,9 @@ npx --yes wp-typia@0.30.1 migrate doctor --all --format text
 
 `NOTE Supports`가 뜨면 표시된 스냅샷과 당시의 `src/index.tsx`를 비교해 실제 제공했던 폭만 복원하세요. `package.json`의 `migration:*` 스크립트가 0.30.0에 고정돼 있다면 버전도 확인하세요. 이미 저장한 글은 이전 리비전에서 원래 폭을 확인한 뒤 편집기에서 복구해야 합니다.
 
-이미 `wp-typia` 0.29.4로 마이그레이션 규칙을 만들었다면 `npx wp-typia@0.30.0 migrate upgrade-rules --all --format text`로 수정안을 먼저 확인하세요. 이 명령은 파일을 변경하지 않습니다. 기존 변환 함수와 테스트 입력을 보존하는 방법은 [마이그레이션 가이드](https://imjlk.github.io/wp-typia/guides/migrations/)에 설명돼 있습니다.
+0.29.4에서 만든 규칙이나 0.30.1에서 만든 타입 변환 테스트가 있다면 `npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`로 수정안을 확인하세요. 파일은 바뀌지 않습니다. 예를 들어 숫자 `2`가 문자열 `"2"`가 되는지 검사하는 사례를 기존 입력과 별도로 추가할 수 있습니다.
+
+기존 테스트에 `expected`가 있으면 수정안이 나오지 않을 수 있습니다. 다른 필드만 검사하고 있다면 변환된 값도 직접 추가하세요. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
 
 `@wordpress/create-block`으로 만든 플러그인이라면 루트에서 먼저 변경 계획을 확인하세요.
 

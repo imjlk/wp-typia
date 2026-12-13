@@ -27,20 +27,25 @@ with the plugin headers. It cannot check the behavior of a running editor.
 
 Open a [main branch run](https://github.com/imjlk/wp-typia/actions/workflows/ci.yml?query=branch%3Amain)
 and select **E2E Tests → Run example E2E tests**. Search the log for
-`migration-deprecations.spec.ts`. For example, [this editor run](https://github.com/imjlk/wp-typia/actions/runs/48999100676/job/150716255164)
+`migration-deprecations.spec.ts`. The [0.31.0 release PR editor run](https://github.com/imjlk/wp-typia/actions/runs/49049985427/job/150883052857)
 tested v1 and v2 drafts in the v3 editor, a number changing to a string
 without new markup, and a parent updating two child blocks.
 
 The [editor tests](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
 load saved posts in WordPress, edit the post, save and check the parsed result
 after reopening. A missing fixture fails the CI job. The documentation build
-uses the same plugin bundles to publish the [Playground examples](../guides/playground.md).
+uses the same plugin bundles for the [migration examples in Playground](../guides/playground.md).
+The [Create Block notice](https://github.com/imjlk/wp-typia-examples/tree/main/typed-notice)
+has its own Blueprint and a draft saved with v1 of the generated plugin.
 
 For an npm release, select **Verify published migration** in the
 [publish workflow](https://github.com/imjlk/wp-typia/actions/workflows/publish.yml).
-That job installs the public CLI and exercises two renames, two additions, a
-removed field and a numeric field changing to a string. It checks a bad
-conversion fails before verifying the reviewed rule, fuzzing and building.
+The [0.31.0 run](https://github.com/imjlk/wp-typia/actions/runs/49053735406/job/150891541490)
+installed the public CLI and tested two renames, two additions, a removed
+field and a number changing to a string. The log includes a deliberate
+failure when a rule returns `"dropped"` instead of `"2"`. The job then
+verified the corrected rule, ran 25 fuzz iterations, checked that an
+unchanged v3 would keep the existing rules, and built the plugin.
 
 ## Local tools
 

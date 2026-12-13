@@ -3,17 +3,18 @@ title: Try the blocks in WordPress Playground
 description: Open a saved draft, test a type conversion, migrate two old versions, update inner blocks or try a persistent counter.
 ---
 
-Each link opens a fresh WordPress site in your browser. The first four
-open a draft in the block editor. The last one opens a published post on
-the temporary site. Your changes stay in that Playground session.
+Each link opens a temporary WordPress site in your browser. The first five
+open a draft in the block editor. The counter opens a published post.
+Your changes stay in that Playground session.
 
-| Open a live example                                                                                                                          | What to check                                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Rename an attribute](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json)            | A saved `isVisible: false` opens as `show: false`, even though new blocks default to visible.                                                |
-| [Convert a number to a string](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/type.json)        | The field name and HTML stay the same. The comparison shows `7` on the left and `"7"` on the right.                                          |
-| [Open v1 and v2 directly in v3](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/dynamic.json)    | Both notices start with visibility off. Toggle one, save, then preview the PHP output.                                                       |
-| [Migrate inner blocks](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/compound.json)            | Two item titles gain the prefix `Plain` because the parent had dividers turned off. Save and reload. Each title should have just one prefix. |
-| [Persist a counter and a like](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/persistence.json) | Choose **Persist Count** twice and **Like this** once. Reload to see 2 and 1. **Unlike** should change only the second count.                |
+| Open a live example                                                                                                                                                       | What to check                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Rename an attribute](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration.json)                                         | A saved `isVisible: false` opens as `show: false`, even though new blocks default to visible.                                                |
+| [Convert a number to a string](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/type.json)                                     | The field name and HTML stay the same. The comparison shows `7` on the left and `"7"` on the right.                                          |
+| [Open v1 and v2 directly in v3](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/dynamic.json)                                 | Both notices start with visibility off. Toggle one, save, then preview the PHP output.                                                       |
+| [Migrate inner blocks](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/compound.json)                                         | Two item titles gain the prefix `Plain` because the parent had dividers turned off. Save and reload. Each title should have just one prefix. |
+| [Open a Create Block notice](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/imjlk/wp-typia-examples/main/playground/typed-notice.json) | Turn **Show on site** on and off. Save an edit and reload. The wide notice should still be hidden, with its bold text and movement lock.     |
+| [Persist a counter and a like](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/persistence.json)                              | Choose **Persist Count** twice and **Like this** once. Reload to see 2 and 1. **Unlike** should change only the second count.                |
 
 ## Check what WordPress actually saved
 
@@ -33,8 +34,31 @@ have been resaved.
 
 ## Reproduce the checks
 
-Read the [original saved blocks](https://github.com/imjlk/wp-typia/tree/main/apps/docs/playground)
-and the [fixture builder](https://github.com/imjlk/wp-typia/blob/main/scripts/build-migration-e2e-fixture.mjs).
+The [example repository](https://github.com/imjlk/wp-typia-examples) contains six standalone plugins.
+Open `posts/before.html` and `posts/after.html` in a migration example to
+compare the block comments. To check the saved examples offline, run
+`node --test tests/saved-posts.test.mts` from that repository's root with
+Node.js 24.
+
+To try the type change on your own test site, build an installable plugin
+from the example repository.
+
+```sh
+cd migration-type
+npm ci
+npm run build
+npm run plugin-zip
+```
+
+Upload `migration-type.zip` using **Plugins → Add Plugin → Upload Plugin**
+and activate it. Paste `posts/before.html` into a new draft in the code
+editor, switch to the visual editor and add a paragraph outside the block.
+Save and reopen the draft, then compare the block with `posts/after.html`.
+The other five examples also support `npm run plugin-zip` after a build.
+
+The [fixture builder](https://github.com/imjlk/wp-typia/blob/main/scripts/build-migration-e2e-fixture.mjs)
+prepares the plugins for the first four demos. The [Create Block demo](https://github.com/imjlk/wp-typia-examples/tree/main/typed-notice)
+uses the plugin generated by the official WordPress scaffolder.
 The [test results](../reference/compatibility.md#migration-test-results) show
 where to find the editor and published npm checks. To change your own block,
 follow the [migration tutorial](../tutorials/migration-tutorial.md).
