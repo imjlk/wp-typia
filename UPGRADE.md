@@ -48,7 +48,8 @@ same options on the newer CLI and compare the following files.
 
 1. Move the parent's `DEFAULT_CHILD_TEMPLATE` and each container's
    `getChildTemplate(metadata.name)` into the registration settings in
-   `index.tsx`. Update `scripts/add-compound-child.ts` for future children.
+   `index.tsx`. Update the generated `add-compound-child.ts` in the plugin's
+   scripts directory for future children.
 2. Port the `children.ts` editor options and the matching PHP hook together.
    Standalone projects put the hook in the main plugin file. Workspaces
    load it from the parent's `server.php`. Earlier editors still need the
