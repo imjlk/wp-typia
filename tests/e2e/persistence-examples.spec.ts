@@ -6,6 +6,7 @@ import {
   WordPressPage,
 } from './fixtures/wordpress';
 import { requestWordPressRest } from './fixtures/rest';
+import type { Request } from '@playwright/test';
 
 interface CounterContext {
   postId: number;
@@ -157,6 +158,30 @@ async function toggleLikeDirect(
   });
 }
 
+function restPath(url: URL) {
+  const path = url.searchParams.get('rest_route') ?? url.pathname;
+  return path.replace(/\/$/, '');
+}
+
+// Start listening before the preview navigates. The first requests can
+// leave the new page before previewPost() returns.
+function trackStartupReads(editor: WordPressPage, resource: 'counter' | 'likes') {
+  const context = editor.page.context();
+  const resourcePath = '/persistence-examples/v1/' + resource;
+  const reads: string[] = [];
+  function record(request: Request) {
+    if (request.method() !== 'GET') return;
+    const route = restPath(new URL(request.url()));
+    if (route.endsWith(resourcePath)) reads.push('state');
+    if (route.endsWith(resourcePath + '/bootstrap')) reads.push('bootstrap');
+  }
+  context.on('request', record);
+  return () => {
+    context.off('request', record);
+    expect(reads.sort()).toEqual(['bootstrap', 'state']);
+  };
+}
+
 test.describe('Persistence examples', () => {
   test.describe.configure({ mode: 'serial' });
 
@@ -174,6 +199,7 @@ test.describe('Persistence examples', () => {
     await wpPage.insertBlock(PERSISTENCE_COUNTER_BLOCK);
     await wpPage.publishPost();
 
+    const checkStartup = trackStartupReads(wpPage, 'counter');
     const previewPage = await wpPage.previewPost();
     const persistButton = previewPage.getByRole('button', { name: 'Persist Count' });
     const counterValue = previewPage.locator('.persistence-counter-frontend__count');
@@ -187,6 +213,7 @@ test.describe('Persistence examples', () => {
     await expect(persistButton).toBeVisible();
     await expect.poll(async () => persistButton.isEnabled(), { timeout: 10_000 }).toBe(true);
     await expect(counterValue).toHaveText('0');
+    checkStartup();
 
     await expect
       .poll(async () => {
@@ -294,6 +321,43 @@ test.describe('Persistence examples', () => {
     await previewPage.close();
   });
 
+  test('the counter waits for the initial count even when bootstrap finishes first', async ({ page }) => {
+    await wpPage.createPost('Delayed initial counter read');
+    await wpPage.insertBlock(PERSISTENCE_COUNTER_BLOCK);
+    await wpPage.publishPost();
+    const postId = await wpPage.getCurrentPostId();
+    const counterPath = '/persistence-examples/v1/counter';
+
+    let resumeRead!: () => void;
+    const holdRead = new Promise<void>((resolve) => {
+      resumeRead = resolve;
+    });
+    await page.route((url) => restPath(url).endsWith(counterPath), async (route) => {
+      if (route.request().method() === 'GET') await holdRead;
+      await route.continue();
+    });
+    const bootstrap = page.waitForResponse((response) =>
+      restPath(new URL(response.url())).endsWith(counterPath + '/bootstrap'),
+    );
+    const button = page.getByRole('button', { name: 'Persist Count' });
+    try {
+      await page.goto('/?p=' + postId, { waitUntil: 'domcontentloaded' });
+      const response = await bootstrap;
+      expect(response.ok()).toBe(true);
+      await response.finished();
+      // Let WordPress apply the bootstrap result while the count is still pending.
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+      await expect(button).toBeDisabled();
+    } finally {
+      resumeRead();
+    }
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(page.locator('.persistence-counter-frontend__count')).toHaveText('1');
+  });
+
   test('authenticated like-button blocks logged-out writes and supports logged-in toggles', async ({ browser }) => {
     await wpPage.createPost('Persistence Like Button Example');
     await wpPage.insertBlock(PERSISTENCE_LIKE_BUTTON_BLOCK);
@@ -313,6 +377,7 @@ test.describe('Persistence examples', () => {
     expect([401, 403]).toContain(loggedOutPost.status);
     await loggedOutPreview.close();
 
+    const checkStartup = trackStartupReads(wpPage, 'likes');
     const previewPage = await wpPage.previewPost();
     const likeButton = previewPage.getByRole('button', { name: 'Like this' });
     const likeCount = previewPage.locator('.persistence-like-button-frontend__count');
@@ -326,6 +391,7 @@ test.describe('Persistence examples', () => {
     await expect(likeCount).toHaveText('0');
 
     await expect(likeButton).toBeEnabled();
+    checkStartup();
     await likeButton.click();
     await expect(likeCount).toHaveText('1');
     const unlike = previewPage.getByRole('button', { name: 'Unlike' });

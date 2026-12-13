@@ -191,7 +191,6 @@ if ( ! function_exists( '{{phpPrefix}}_{{slugSnakeCase}}_render_target' ) ) {
 						'data-wp-context'      => wp_json_encode( $target_context['webContext'] ),
 						'data-wp-init'         => 'callbacks.init',
 						'data-wp-interactive'  => '{{slugKebabCase}}',
-						'data-wp-run' => 'callbacks.mounted',
 					)
 				);
 				ob_start();
@@ -407,7 +406,6 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		'data-wp-context'      => wp_json_encode( $context ),
 		'data-wp-init'         => 'callbacks.init',
 		'data-wp-interactive'  => '{{slugKebabCase}}',
-		'data-wp-run' => 'callbacks.mounted',
 	)
 );
 ?>

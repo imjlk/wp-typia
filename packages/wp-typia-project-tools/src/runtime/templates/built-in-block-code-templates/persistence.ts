@@ -385,7 +385,7 @@ const { actions, state } = store('{{slugKebabCase}}', {
         context.isLoading = false;
       }
     },
-    async loadBootstrap() {
+    async loadBootstrap(initialRead?: Promise<void>) {
       const context = getContext<{{pascalCase}}Context>();
       const clientState = getClientState(context);
       if (context.postId <= 0 || !context.resourceKey) {
@@ -449,6 +449,10 @@ const { actions, state } = store('{{slugKebabCase}}', {
             result.data.restNonce.length > 0
               ? result.data.restNonce
               : '';
+          // A late initial count must not overwrite the first click.
+          if (initialRead) {
+            await initialRead;
+          }
           context.bootstrapReady = true;
           context.canWrite =
             result.data.canWrite === true &&
@@ -570,14 +574,13 @@ const { actions, state } = store('{{slugKebabCase}}', {
       context.isBootstrapping = false;
       context.isLoading = false;
       context.isSaving = false;
-    },
-    mounted() {
       state.isHydrated = true;
       if (typeof document !== 'undefined') {
         const hydrationDatasetKey = '{{slugCamelCase}}Hydrated';
         document.documentElement.dataset[hydrationDatasetKey] = 'true';
       }
-      void Promise.allSettled([actions.loadState(), actions.loadBootstrap()]);
+      const initialRead = actions.loadState();
+      void actions.loadBootstrap(initialRead);
     },
   },
 });

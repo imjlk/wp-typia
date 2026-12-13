@@ -69,7 +69,6 @@ $wrapper_attributes = get_block_wrapper_attributes(
 		'data-wp-context'       => wp_json_encode( $context ),
 		'data-wp-interactive'   => 'persistenceExamplesLikeButton',
 		'data-wp-init'          => 'callbacks.init',
-		'data-wp-run' => 'callbacks.mounted',
 	)
 );
 ?>
