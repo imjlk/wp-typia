@@ -191,6 +191,7 @@ describe('wp-typia migrate release', () => {
       releaseProjectVersion(dir, 'v4', { renderLine });
       expect(fs.readFileSync(prior, 'utf8')).toBe(before);
       expect(lines.join('\n')).toContain('v1-to-v3.ts');
+      expect(lines.join('\n')).toContain('migrate preview-reuse --from-migration-version v1');
       expect(lines.join('\n')).not.toContain('nothing to migrate');
       expect(lines.join('\n')).toContain('v1 -> v4, v3 -> v4');
     },

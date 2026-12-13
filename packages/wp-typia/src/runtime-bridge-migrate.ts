@@ -3,6 +3,7 @@ import type { RuntimeCompletionPayload } from './runtime-output/types';
 import { buildMigrationCompletionPayload } from './runtime-bridge-output';
 import { readOptionalLooseStringFlag } from './cli-string-flags';
 import type { PrintLine } from './print-line';
+import { withStructuredOutputNotices } from './structured-output-notices';
 import {
   pushFlag,
   shouldWrapCliCommandError,
@@ -16,6 +17,7 @@ export type MigrateExecutionInput = {
   printLine?: PrintLine;
   prompt?: ReadlinePrompt;
   renderLine?: PrintLine;
+  structuredNotices?: readonly string[];
 };
 
 const loadMigrationsRuntime = () =>
@@ -31,6 +33,7 @@ export async function executeMigrateCommand({
   printLine = defaultPrintLine,
   prompt,
   renderLine,
+  structuredNotices,
 }: MigrateExecutionInput): Promise<RuntimeCompletionPayload | void> {
   try {
     const { formatMigrationHelpText, parseMigrationArgs, runMigrationCommand } =
@@ -78,10 +81,32 @@ export async function executeMigrateCommand({
       lines?.push(line);
       outputLine(line);
     };
+    const jsonPreview = !renderLine && command === 'preview-reuse' && flags.format === 'json';
     const result = await runMigrationCommand(parsed, cwd, {
       prompt,
-      renderLine: captureLine,
+      renderLine: jsonPreview ? () => {} : captureLine,
     });
+    if (jsonPreview) {
+      printLine(
+        JSON.stringify(
+          withStructuredOutputNotices(
+            {
+              ok: true,
+              data: {
+                command: 'migrate',
+                subcommand: command,
+                mode: 'preview',
+                report: result,
+              },
+            },
+            structuredNotices,
+          ),
+          null,
+          2,
+        ),
+      );
+      return;
+    }
     if (renderLine) {
       return result &&
         typeof result === 'object' &&

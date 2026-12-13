@@ -51,6 +51,7 @@ export const WP_TYPIA_COMMAND_REGISTRY = [
       'scaffold',
       'release',
       'upgrade-rules',
+      'preview-reuse',
       'plan',
       'wizard',
       'verify',

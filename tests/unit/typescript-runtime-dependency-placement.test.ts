@@ -33,7 +33,7 @@ describe('typescript-runtime-policy', () => {
 		expect(importFiles).toContain('src/metadata-parser-tags.ts');
 	});
 
-	test('audits the project-tools lint config parser as a TS6 runtime island', () => {
+	test('audits the runtime parsers for lint config and migration rules', () => {
 		const importFiles = collectTypeScriptImportFiles(
 			'packages/wp-typia-project-tools',
 			['src/runtime'],
@@ -41,6 +41,9 @@ describe('typescript-runtime-policy', () => {
 
 		expect(importFiles).toContain(
 			'src/runtime/shared/ttsc-lint-config.ts',
+		);
+		expect(importFiles).toContain(
+			'src/runtime/migration/migration-reuse-source.ts',
 		);
 	});
 

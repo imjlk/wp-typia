@@ -269,6 +269,61 @@ The generated project scripts run `wp-typia migrate …` through the version of
 and `migration:fuzz` pass `--all`. Run `wp-typia migrate <command>` directly to
 target one legacy version with `--from-migration-version <label>`.
 
+## Preview earlier decisions
+
+Suppose v1 saved `schemaVersion` as a number and you already reviewed its
+conversion to a string for v2. Now v3 adds an unrelated field. WordPress
+opens a v1 post **directly** in v3. You need a v1 to v3 rule, even if the
+conversion stays the same.
+
+Before taking a v3 snapshot, sync the current files. Give the preview the
+next label so it can compare the v2 destination with your synced block.
+
+```bash
+npm run sync
+npx wp-typia@latest migrate preview-reuse --all --to-migration-version v3 --format text
+```
+
+After `migration:release -- --migration-version v3` creates the new rule
+files, omit the target label. Narrow the preview to the v1 source if you
+want to compare just that rule.
+
+```bash
+npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --format text
+```
+
+The preview shows the earlier and current rule paths, the original line
+numbers and entries you can review. For example, you might see
+
+```text
+EXISTING renameMap["show"] (line 22): Already in the new rule.
+CANDIDATE transforms["schemaVersion"] (line 28): Same source and unchanged target contract. Review before copying.
+  schemaVersion: (legacyValue) => String(legacyValue ?? ''),
+```
+
+| Result      | What to do                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `CANDIDATE` | Compare the old decision with your intended result. Copy the entry into the matching map only if it still applies.         |
+| `AUTOMATIC` | The next scaffold can infer this rename. Check the generated rule after scaffolding.                                       |
+| `EXISTING`  | The current rule already contains this decision. Keep one copy.                                                            |
+| `REVIEW`    | Inspect the indicated field in the earlier file. The contract changed, a decision conflicts, or a transform needs context. |
+
+Check every remaining TODO, including suggestions you declined in the past.
+Preserve other mappings and any custom helpers. Review `migrateInnerBlocks()`
+separately. Clear only the `unresolved` entries you have addressed. Add a
+fixture that checks the result, such as `7` becoming `"7"`. Then run
+`migration:scaffold -- --all`, `migration:doctor`, `migration:verify` and
+`migration:fuzz`, and [reopen both versions in WordPress](./playground.md).
+
+The comparison uses the latest configured destination before the selected
+target. It reads literal mappings and inline transforms from TypeScript
+without importing the rules, running sync or writing any files. It compares
+the containing attribute, including nested fields, defaults, constraints and
+WordPress storage. It cannot prove that custom code still expresses the
+right behavior. A missing rule or an unsupported declaration requires
+manual review. For a scriptable report, use `--format json` and inspect
+`data.report.previews`.
+
 ## Generated rule files
 
 Scaffolded rules live in:
