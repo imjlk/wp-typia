@@ -11,6 +11,7 @@ import type {
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,
   UseImportAsOptions,
+  UseRecommendedComponentsOptions,
   WpComponentsRuleOptions,
 } from './types.js';
 
@@ -23,6 +24,7 @@ declare module '@ttsc/lint' {
     'wordpress/i18n-no-flanking-whitespace'?: TtscLintRuleSetting;
     'wordpress/i18n-no-placeholders-only'?: TtscLintRuleSetting;
     'wordpress/i18n-no-variables'?: TtscLintRuleSetting;
+    'wordpress/i18n-plural-placeholder'?: TtscLintRuleSetting;
     'wordpress/i18n-translator-comments'?: TtscLintRuleSetting;
     'wordpress/jsx-no-comment-textnodes'?: TtscLintRuleSetting;
     'wordpress/no-base-control-with-label-without-id'?: TtscLintRuleSetting;
@@ -42,7 +44,6 @@ declare module '@ttsc/lint' {
     'wordpress/no-unmerged-classname'?: TtscLintRuleSetting;
     'wordpress/no-wp-process-env'?: TtscLintRuleSetting;
     'wordpress/react-no-unsafe-timeout'?: TtscLintRuleSetting;
-    'wordpress/use-recommended-components'?: TtscLintRuleSetting;
     'wordpress/valid-sprintf'?: TtscLintRuleSetting;
     'wordpress/wp-global-usage'?: TtscLintRuleSetting;
   }
@@ -57,6 +58,7 @@ declare module '@ttsc/lint' {
     'wordpress/no-unsafe-wp-apis': NoUnsafeWpApisOptions;
     'wordpress/no-unused-vars-before-return': NoUnusedVarsBeforeReturnOptions;
     'wordpress/use-import-as': UseImportAsOptions;
+    'wordpress/use-recommended-components': UseRecommendedComponentsOptions;
   }
 }
 
@@ -72,6 +74,7 @@ export {
   type CompatibilityRule,
 } from './compatibility.js';
 export { configs, presetCompatibility } from './configs.js';
+export { wpScriptsTests, wpScriptsTypeScript } from './wp-scripts-scopes.js';
 export { default, plugin, ruleNames } from './plugin.js';
 export type {
   DependencyGroupOptions,
@@ -80,5 +83,6 @@ export type {
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,
   UseImportAsOptions,
+  UseRecommendedComponentsOptions,
   WpComponentsRuleOptions,
 } from './types.js';

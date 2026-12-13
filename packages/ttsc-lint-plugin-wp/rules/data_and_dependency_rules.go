@@ -1,4 +1,4 @@
-// The two final WordPress rules ported from @wordpress/eslint-plugin 25.8.0:
+// The two final WordPress rules ported from @wordpress/eslint-plugin 29.0.0:
 // dependency-group (docblock grouping of imports, with fixes) and
 // data-no-store-string-literals (store access through string literals).
 // Neither belongs to an upstream preset.
@@ -66,9 +66,16 @@ func wpScanComments(file *shimast.SourceFile) []wpComment {
 
 // ── wordpress/dependency-group ───────────────────────────────────────────
 
-var wpDependencyBlockPattern = regexp.MustCompile(
-	`^\*?\n \* (External|Node|WordPress|Internal) dependencies\n $`,
-)
+func wpIsDependencyBlock(value string) bool {
+	// Both modes recognize the same localities, including Node, case
+	// variations and an optional period after "dependencies".
+	for _, pattern := range wpLocalityBlockPatterns {
+		if pattern.MatchString(value) {
+			return true
+		}
+	}
+	return false
+}
 
 var wpLocalityBlockPatterns = map[string]*regexp.Regexp{
 	"Internal": regexp.MustCompile(`(?i)^\*?\n \* Internal dependencies\.?\n $`),
@@ -112,7 +119,7 @@ func (dependencyGroup) Check(ctx *rule.Context, node *shimast.Node) {
 			if !ok {
 				continue
 			}
-			if !wpDependencyBlockPattern.MatchString(value) {
+			if !wpIsDependencyBlock(value) {
 				continue
 			}
 			// Mirror the upstream fixer exactly: consume preceding blank

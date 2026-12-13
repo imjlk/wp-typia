@@ -11,7 +11,7 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./compatibility.json": "./compatibility/upstream-25.8.0.json",
+    "./compatibility.json": "./compatibility/upstream-29.0.0.json",
     "./package.json": "./package.json"
   },
   "files": [

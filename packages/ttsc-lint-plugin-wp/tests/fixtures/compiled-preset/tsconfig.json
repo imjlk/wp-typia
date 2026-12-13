@@ -2,6 +2,7 @@
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
+    "jsx": "preserve",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,
@@ -10,5 +11,6 @@
     "target": "ES2020",
     "types": []
   },
+  "include": [],
   "files": ["./fixture.ts", "./fixture.js"]
 }

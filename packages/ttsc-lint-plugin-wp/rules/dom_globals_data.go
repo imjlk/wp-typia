@@ -1,7 +1,7 @@
 // Code generated from globals@16.5.0 (browser globals that are absent from the node environment); DO NOT EDIT.
 // Regenerate with: bun scripts/generate-dom-globals.ts
 // The pinned revision must match the oracle dependency of
-// @wordpress/eslint-plugin 25.8.0 (globals@^16.0.0); see
+// @wordpress/eslint-plugin 29.0.0 (globals@^16.0.0); see
 // scripts/upstream-dom-globals.ts and tests/run-parity.ts.
 package wordpress
 

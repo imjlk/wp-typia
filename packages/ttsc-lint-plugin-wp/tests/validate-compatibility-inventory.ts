@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-import { compatibilityManifest, ruleNames } from '../src/index.js';
+import { compatibilityManifest, configs, ruleNames } from '../src/index.js';
 
 const require = createRequire(import.meta.url);
 const baselinePackage = require('@ttsc/lint-baseline/package.json') as {
@@ -19,7 +19,7 @@ assert.equal(
   '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
 );
 assert.equal(baselinePackage.version, '0.23.0');
-assert.equal(compatibilityManifest.wordpressRules.length, 35);
+assert.equal(compatibilityManifest.wordpressRules.length, 36);
 assert.ok(compatibilityManifest.compiledPresets.recommended.entries.length > 0);
 assert.equal(
   compatibilityManifest.compiledPresets.recommended.sourceEntryCount,
@@ -79,7 +79,7 @@ assert.ok(
 const contributorRules = compatibilityManifest.wordpressRules.filter(
   ({ kind }) => kind === 'contributor',
 );
-assert.equal(contributorRules.length, 35);
+assert.equal(contributorRules.length, 36);
 assert.equal(
   compatibilityManifest.wordpressRules.filter(
     ({ kind }) => kind === 'unsupported',
@@ -91,6 +91,21 @@ assert.deepEqual(
     (name) => name.startsWith('@wordpress/'),
   ),
   [],
+);
+for (const preset of ['custom', 'i18n', 'recommended'] as const) {
+  const expected = Object.entries(compatibilityManifest.presets[preset])
+    .filter(
+      ([name, state]) => name.startsWith('@wordpress/') && state !== 'off',
+    )
+    .map(([name]) => name.slice(1))
+    .sort();
+  assert.deepEqual(Object.keys(configs[preset].rules).sort(), expected, preset);
+}
+assert.equal(
+  compatibilityManifest.compiledPresets.recommended.supportedRules.filter(
+    (source) => source.startsWith('@wordpress/'),
+  ).length,
+  20,
 );
 // Every contributor rule must be reachable from either a WordPress-owned
 // classification or a preset-mapped ecosystem source.

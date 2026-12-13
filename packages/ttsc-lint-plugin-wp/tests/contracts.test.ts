@@ -70,22 +70,22 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
     expect(compatibilityManifest.schemaVersion).toBe(2);
     expect(compatibilityManifest.upstream).toEqual({
       integrity:
-        'sha512-QqYfiAVUYFLUhiLlVwB1MoGHcyNElwAPFeXnfZhYUPvFYOmQucsn4dxEGpl67PfcM2XWimni5z+mUquv4y1Mow==',
+        'sha512-yH14bWFDVxe8WvbGlAP/3MQMg2O6NyyAcnZQANofCRmAQ/P0ZEqzXUfrOUJcCB/J192j6Zo4D4pX0/eG2o1Gcg==',
       package: '@wordpress/eslint-plugin',
-      version: '25.8.0',
+      version: '29.0.0',
     });
-    expect(compatibilityManifest.wordpressRules).toHaveLength(35);
+    expect(compatibilityManifest.wordpressRules).toHaveLength(36);
     expect(
       compatibilityManifest.wordpressRules.filter(
         ({ kind }) => kind === 'contributor',
       ),
-    ).toHaveLength(35);
+    ).toHaveLength(36);
     expect(
       compatibilityManifest.compiledPresets.recommended.supportedRules,
-    ).toHaveLength(111);
+    ).toHaveLength(114);
     expect(
       compatibilityManifest.compiledPresets.recommended.unsupportedRules,
-    ).toHaveLength(78);
+    ).toHaveLength(83);
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
     ).toHaveLength(11);
@@ -125,6 +125,11 @@ const typedConfig = {
   plugins: { wordpress: plugin },
   rules: {
     'wordpress/i18n-ellipsis': 'error',
+    'wordpress/i18n-plural-placeholder': 'error',
+    'wordpress/use-recommended-components': [
+      'error',
+      { allowUseWithCaution: true },
+    ],
     'wordpress/i18n-text-domain': [
       'error',
       { allowedTextDomain: ['my-plugin'] },
@@ -160,6 +165,8 @@ void invalidTextDomainConfig;
 
 const invalidOptionlessConfig = {
   rules: {
+    // @ts-expect-error -- use-recommended-components accepts a boolean flag.
+    'wordpress/use-recommended-components': ['error', { allowUseWithCaution: 1 }],
     // @ts-expect-error -- optionless contributor rules reject payloads.
     'wordpress/i18n-ellipsis': ['error', { replacement: '...' }],
   },

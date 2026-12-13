@@ -1,4 +1,4 @@
-import manifest from '../compatibility/upstream-25.8.0.json' with {
+import manifest from '../compatibility/upstream-29.0.0.json' with {
   type: 'json',
 };
 
@@ -59,7 +59,7 @@ export interface CompatibilityManifest {
   upstream: {
     integrity: string;
     package: '@wordpress/eslint-plugin';
-    version: '25.8.0';
+    version: '29.0.0';
   };
   wordpressRules: readonly CompatibilityRule[];
 }

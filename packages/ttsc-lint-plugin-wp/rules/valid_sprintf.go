@@ -2,6 +2,7 @@ package wordpress
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	shimast "github.com/microsoft/typescript-go/shim/ast"
@@ -10,7 +11,7 @@ import (
 
 type validSprintf struct{}
 
-// Keep both expressions byte-for-byte compatible with the WordPress 25.8.0
+// Keep both expressions byte-for-byte compatible with the WordPress 29.0.0
 // rule. Its accepted specifier sets intentionally differ; changing them to a
 // normalized PHP set would break the upstream parity contract.
 var sprintfPlaceholderPattern = regexp.MustCompile(
@@ -115,16 +116,60 @@ func sprintfCandidates(file *shimast.SourceFile, node *shimast.Node) ([]string, 
 	return candidates, true
 }
 
+// The upstream helper uses JavaScript + for literal operands. Track whether
+// the result really is a string: 1 + 2 cannot be translated on its own, but
+// 'Entry ' + (1 + 2) is static text. false is upstream's dynamic-value sentinel.
+type translationOperand struct {
+	text        string
+	number      float64
+	stringValue bool
+}
+
+func translationAddition(file *shimast.SourceFile, node *shimast.Node) (translationOperand, bool) {
+	node = translationUnwrap(node)
+	if node == nil {
+		return translationOperand{}, false
+	}
+	switch node.Kind {
+	case shimast.KindBinaryExpression:
+		expr := node.AsBinaryExpression()
+		if expr == nil || expr.OperatorToken == nil || expr.OperatorToken.Kind != shimast.KindPlusToken {
+			return translationOperand{}, false
+		}
+		left, ok := translationAddition(file, expr.Left)
+		if !ok {
+			return translationOperand{}, false
+		}
+		right, ok := translationAddition(file, expr.Right)
+		if !ok {
+			return translationOperand{}, false
+		}
+		if left.stringValue || right.stringValue {
+			return translationOperand{text: left.text + right.text, stringValue: true}, true
+		}
+		sum := left.number + right.number
+		return translationOperand{text: strconv.FormatFloat(sum, 'f', -1, 64), number: sum}, true
+	case shimast.KindNumericLiteral:
+		literal := node.AsNumericLiteral()
+		if literal == nil {
+			return translationOperand{}, false
+		}
+		number, err := strconv.ParseFloat(literal.Text, 64)
+		return translationOperand{text: literal.Text, number: number}, err == nil
+	case shimast.KindTrueKeyword:
+		return translationOperand{text: "true", number: 1}, true
+	case shimast.KindNullKeyword:
+		return translationOperand{text: "null"}, true
+	default:
+		value, ok := translationTextContent(file, node)
+		return translationOperand{text: value, stringValue: ok}, ok
+	}
+}
+
 func translationTextContent(file *shimast.SourceFile, node *shimast.Node) (string, bool) {
+	node = translationUnwrap(node)
 	if node == nil {
 		return "", false
-	}
-	if node.Kind == shimast.KindParenthesizedExpression {
-		parenthesized := node.AsParenthesizedExpression()
-		if parenthesized == nil {
-			return "", false
-		}
-		return translationTextContent(file, parenthesized.Expression)
 	}
 	if node.Kind == shimast.KindNoSubstitutionTemplateLiteral {
 		raw := sourceNodeText(file, node)
@@ -137,17 +182,8 @@ func translationTextContent(file *shimast.SourceFile, node *shimast.Node) (strin
 		return value, true
 	}
 	if node.Kind == shimast.KindBinaryExpression {
-		binary := node.AsBinaryExpression()
-		if binary == nil || binary.OperatorToken == nil ||
-			binary.OperatorToken.Kind != shimast.KindPlusToken {
-			return "", false
-		}
-		left, leftOK := translationTextContent(file, binary.Left)
-		right, rightOK := translationTextContent(file, binary.Right)
-		if !leftOK || !rightOK {
-			return "", false
-		}
-		return left + right, true
+		value, ok := translationAddition(file, node)
+		return value.text, ok && value.stringValue
 	}
 	if node.Kind != shimast.KindTemplateExpression {
 		return "", false

@@ -1,5 +1,5 @@
 // Two React correctness rules ported from eslint-plugin-react 7.37.5 as
-// exposed through the @wordpress/eslint-plugin 25.8.0 presets:
+// exposed through the @wordpress/eslint-plugin 29.0.0 presets:
 // jsx-no-comment-textnodes and no-render-return-value. Neither rule has an
 // upstream autofix, and both are enabled by the compiled recommended preset.
 package wordpress

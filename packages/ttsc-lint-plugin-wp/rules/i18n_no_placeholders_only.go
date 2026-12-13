@@ -29,7 +29,7 @@ func (i18nNoPlaceholdersOnly) Check(
 		}
 		ctx.Report(
 			node,
-			// Preserve the upstream 25.8.0 diagnostic verbatim, including its
+			// Preserve the upstream 29.0.0 diagnostic verbatim, including its
 			// double-negative wording, because it is part of the parity contract.
 			"Translatable strings should not contain nothing but placeholders",
 		)
