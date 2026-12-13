@@ -8,6 +8,7 @@ export const ruleNames = [
   'components-no-unsafe-button-disabled',
   'data-no-store-string-literals',
   'dependency-group',
+  'exhaustive-deps',
   'i18n-ellipsis',
   'i18n-hyphenated-range',
   'i18n-no-collapsible-whitespace',

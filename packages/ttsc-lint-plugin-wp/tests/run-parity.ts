@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { ESLint } from 'eslint';
 
 import { compatibilityManifest } from '../src/compatibility.js';
+import { verifyEcosystem } from './wordpress-preset-parity.js';
 
 import {
   installPinnedGlobals,
@@ -238,6 +239,7 @@ verifyBehaviorDowngradesRemainRequired(fixtureRoot, ttscBinary, ttscEnv);
 verifyRunnerAndCompilerCoverage(fixtureRoot, ttscBinary, ttscEnv);
 await verifyRuleOptions(consumerRoot, ttscBinary, ttscEnv);
 verifyProjectScopes(consumerRoot, ttscBinary, ttscEnv);
+await verifyEcosystem(consumerRoot, ttscBinary, ttscEnv);
 console.log(
   `Matched ${actual.length} diagnostics and autofixes against @wordpress/eslint-plugin ${UPSTREAM_VERSION} from a packed, unpatched ttsc ${TTSC_CONSUMER_VERSION} registry install.`,
 );
@@ -1093,6 +1095,7 @@ export default {
       { checkLocalImports: 'yes' },
     ],
     'wordpress/dependency-group': ['error', 'sometimes'],
+    'wordpress/exhaustive-deps': ['error', { additionalHooks: '[' }],
     'wordpress/i18n-text-domain': [
       'error',
       { allowedTextDomain: 42 },
@@ -1141,6 +1144,10 @@ export default {
     assert.match(
       output,
       /\[wordpress\/dependency-group\] Invalid wordpress\/dependency-group options/u,
+    );
+    assert.match(
+      output,
+      /\[wordpress\/exhaustive-deps\] Invalid wordpress\/exhaustive-deps additionalHooks pattern/u,
     );
     assert.match(
       output,

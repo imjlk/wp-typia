@@ -27,7 +27,7 @@ assert.equal(
 );
 assert.equal(
   compatibilityManifest.compiledPresets.recommended.optionDowngrades.length,
-  11,
+  10,
 );
 assert.deepEqual(
   compatibilityManifest.compiledPresets.recommended.behaviorDowngrades,

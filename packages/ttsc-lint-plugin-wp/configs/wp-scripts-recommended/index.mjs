@@ -59,8 +59,11 @@ export default {
     'react/no-unescaped-entities': 'error',
     'wordpress/jsx-no-comment-textnodes': 'error',
     'wordpress/no-render-return-value': 'error',
-    'react/exhaustive-deps': 'warn',
     'react/rules-of-hooks': 'error',
+    'wordpress/exhaustive-deps': [
+      'warn',
+      { additionalHooks: '^(useSelect|useSuspenseSelect)$' },
+    ],
     'jsdoc/check-tag-names': 'error',
     'jsdoc/check-values': 'off',
     'jsdoc/empty-tags': 'error',

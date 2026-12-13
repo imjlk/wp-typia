@@ -2074,7 +2074,7 @@
 {"kind":"runner","source":"prettier/prettier","target":"ttsc format"},
 {"kind":"unsupported","source":"quote-props"},
 {"kind":"runner","source":"quotes","target":"ttsc format"},
-{"kind":"mapped","source":"react-hooks/exhaustive-deps","target":"react/exhaustive-deps"},
+{"kind":"contributor","source":"react-hooks/exhaustive-deps","target":"wordpress/exhaustive-deps"},
 {"kind":"mapped","source":"react-hooks/rules-of-hooks","target":"react/rules-of-hooks"},
 {"kind":"builtin","source":"react/display-name","target":"react/display-name"},
 {"kind":"unsupported","source":"react/jsx-child-element-spacing"},
@@ -2309,8 +2309,13 @@
      "react/no-unescaped-entities": "error",
      "wordpress/jsx-no-comment-textnodes": "error",
      "wordpress/no-render-return-value": "error",
-     "react/exhaustive-deps": "warn",
      "react/rules-of-hooks": "error",
+     "wordpress/exhaustive-deps": [
+      "warn",
+      {
+       "additionalHooks": "^(useSelect|useSuspenseSelect)$"
+      }
+     ],
      "wordpress/no-unused-vars-before-return": [
       "error",
       {
@@ -2483,10 +2488,6 @@
    {
     "source": "no-cond-assign",
     "target": "no-cond-assign"
-   },
-   {
-    "source": "react-hooks/exhaustive-deps",
-    "target": "react/exhaustive-deps"
    }
   ],
   "runnerRules": [

@@ -6,6 +6,7 @@ import type {
 
 import type {
   DependencyGroupOptions,
+  ExhaustiveDepsOptions,
   I18nTextDomainOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,
@@ -53,6 +54,7 @@ declare module '@ttsc/lint' {
     'wordpress/components-no-unsafe-button-disabled': WpComponentsRuleOptions;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/dependency-group': DependencyGroupOptions;
+    'wordpress/exhaustive-deps': ExhaustiveDepsOptions;
     'wordpress/i18n-text-domain': I18nTextDomainOptions;
     'wordpress/no-unsafe-render-order': NoUnsafeRenderOrderOptions;
     'wordpress/no-unsafe-wp-apis': NoUnsafeWpApisOptions;
@@ -83,6 +85,7 @@ export { wpScriptsTests, wpScriptsTypeScript } from './wp-scripts-scopes.js';
 export { default, plugin, ruleNames } from './plugin.js';
 export type {
   DependencyGroupOptions,
+  ExhaustiveDepsOptions,
   I18nTextDomainOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,

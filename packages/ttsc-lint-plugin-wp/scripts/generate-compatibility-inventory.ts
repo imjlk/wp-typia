@@ -70,6 +70,11 @@ IMPLEMENTED_RULES.set(
   'wordpress/no-render-return-value',
 );
 
+IMPLEMENTED_RULES.set(
+  'react-hooks/exhaustive-deps',
+  'wordpress/exhaustive-deps',
+);
+
 // Stylistic rules whose concern the `ttsc format` runner normalizes. Every
 // entry is re-verified by the parity harness's formatter coverage probe, so a
 // formatter regression downgrades the claim instead of silently rotting.
@@ -88,7 +93,6 @@ const FORMATTER_RULES = new Set([
 // WordPress presets use the react-hooks namespace while @ttsc/lint exposes
 // the equivalent native rules under react.
 const RULE_ALIASES = new Map<string, string>([
-  ['react-hooks/exhaustive-deps', 'react/exhaustive-deps'],
   ['react-hooks/rules-of-hooks', 'react/rules-of-hooks'],
 ]);
 // These @ttsc/lint implementations accept only a severity. Upstream option
@@ -104,7 +108,6 @@ const SEVERITY_ONLY_TRANSLATIONS = new Set([
   'jsx-a11y/no-noninteractive-element-to-interactive-role',
   'jsx-a11y/no-noninteractive-tabindex',
   'no-cond-assign',
-  'react/exhaustive-deps',
 ]);
 const COMPILED_BEHAVIOR_DOWNGRADES = new Map<
   string,

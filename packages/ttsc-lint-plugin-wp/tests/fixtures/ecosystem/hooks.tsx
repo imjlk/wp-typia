@@ -1,0 +1,61 @@
+import { useSelect, useSuspenseSelect, store } from '@wordpress/data';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { formatPost } from './helpers';
+
+type Attributes = { postId: number; title: string };
+
+export function useMissing(postId: number, attributes: Attributes) {
+  useSelect((select) => select(store).getPost(postId), []);
+  useSuspenseSelect(() => attributes.postId, []);
+  useEffect(() => { void postId; }, []);
+  useCallback(() => ({ postId }), []);
+  useMemo(() => attributes.title.toLowerCase(), []);
+}
+
+export function useStableImport(postId: number, attributes: Attributes) {
+  const [value, setValue] = useState(0);
+  const ref = useRef(0);
+  const key = 'post';
+  const prefix = () => key + ref.current;
+  useEffect(() => { setValue(postId); }, [postId]);
+  useEffect(() => { void formatPost(postId); }, [postId]);
+  useSelect(() => prefix() + value, [value]);
+  useSelect((select) => select(store).getPost(attributes.postId), [attributes]);
+  useSuspenseSelect(() => formatPost(attributes.postId), [attributes.postId] as const);
+  useSelect(() => attributes.title, [attributes.title]);
+  useSelect(() => postId);
+  useSelect(store);
+}
+
+export function useNested(postId: number, { title }: Attributes) {
+  useSelect(() => [1].map(() => ({ title, postId })), []);
+  useSelect(() => [1].map((postId) => ({ postId })), []);
+  useSelect(() => {
+    const title = 'nested';
+    const local: typeof postId = 0;
+    return { title, local };
+  }, []);
+  const read = () => postId;
+  useSuspenseSelect(read, []);
+  useSelect(() => read(), [read]);
+  useSelect(() => title, [title, title]);
+  useSelect(() => postId, [postId, title]);
+  useEffect(() => { void postId; }, [postId, title]);
+}
+
+export function useCases(attributes: Attributes, postId: number, deps: number[]) {
+  useSelect(() => attributes?.postId, []);
+  useSelect(() => attributes?.postId, [attributes.postId]);
+  useSuspenseSelect(() => postId, [ ...deps ]);
+  useSelect(() => postId, deps);
+  useSelect(() => postId, [postId * 2]);
+  useMemo(() => postId);
+}
+
+export function useUnstable(postId: number) {
+  const attributes = { postId };
+  const keys = [postId];
+  useSelect(() => attributes.postId, [attributes]);
+  useEffect(() => { void keys; }, [keys]);
+  useSelect(() => postId, [postId, 'postId']);
+}

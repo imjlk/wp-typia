@@ -1,0 +1,15 @@
+declare module '@wordpress/data' {
+  export const store: { name: string };
+  type Selector = (source: typeof store) => { getPost(id: number): string };
+  export function useSelect<T>(fn: (select: Selector) => T, deps?: readonly unknown[]): T;
+  export function useSelect(source: typeof store): void;
+  export const useSuspenseSelect: typeof useSelect;
+}
+
+declare module '@wordpress/element' {
+  export function useEffect(fn: () => void, deps: readonly unknown[]): void;
+  export function useCallback<T>(fn: () => T, deps: readonly unknown[]): () => T;
+  export function useMemo<T>(fn: () => T, deps?: readonly unknown[]): T;
+  export function useRef(value: number): { current: number };
+  export function useState(value: number): [number, (value: number) => void];
+}

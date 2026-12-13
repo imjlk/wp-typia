@@ -129,7 +129,11 @@ describe('compiled WordPress presets', () => {
     ]);
     expect(rules['wordpress/no-wp-process-env']).toBe('error');
     expect(rules['wordpress/valid-sprintf']).toBe('error');
-    expect(rules['react/exhaustive-deps']).toBe('warn');
+    expect(rules['react/exhaustive-deps']).toBeUndefined();
+    expect(rules['wordpress/exhaustive-deps']).toEqual([
+      'warn',
+      { additionalHooks: '^(useSelect|useSuspenseSelect)$' },
+    ]);
     expect(rules['react/rules-of-hooks']).toBe('error');
     expect(rules['no-shadow']).toBeUndefined();
     expect(rules['jsx-a11y/click-events-have-key-events']).toBeUndefined();
@@ -162,8 +166,8 @@ describe('compiled WordPress presets', () => {
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
     ).toContainEqual({
-      source: 'react-hooks/exhaustive-deps',
-      target: 'react/exhaustive-deps',
+      source: 'no-cond-assign',
+      target: 'no-cond-assign',
     });
     expect(entries[0]?.rules?.['wordpress/no-global-active-element']).toBe(
       'error',
