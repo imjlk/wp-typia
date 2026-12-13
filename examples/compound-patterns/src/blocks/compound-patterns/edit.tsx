@@ -10,7 +10,7 @@ import { PanelBody, ToggleControl } from '@wordpress/components';
 import type { CompoundPatternsAttributes } from './types';
 
 const CHILD_BLOCK_NAME = 'create-block/compound-patterns-item';
-const DEFAULT_TEMPLATE: Parameters< typeof InnerBlocks >[ 0 ][ 'template' ] = [
+export const DEFAULT_TEMPLATE: Parameters< typeof InnerBlocks >[ 0 ][ 'template' ] = [
   [
     CHILD_BLOCK_NAME,
     {
@@ -34,6 +34,9 @@ export default function Edit( {
   attributes: CompoundPatternsAttributes;
   setAttributes: ( attrs: Partial< CompoundPatternsAttributes > ) => void;
 } ) {
+  const editor = globalThis as typeof globalThis & {
+    wpTypiaLegacyInnerBlocksTemplate?: boolean;
+  };
   const blockProps = useBlockProps({
     className: 'wp-block-compound-patterns',
   });
@@ -81,7 +84,9 @@ export default function Edit( {
 					<InnerBlocks
 						allowedBlocks={ [ CHILD_BLOCK_NAME ] }
 						renderAppender={ InnerBlocks.ButtonBlockAppender }
-						template={ DEFAULT_TEMPLATE }
+						{ ...( editor.wpTypiaLegacyInnerBlocksTemplate
+              ? { template: DEFAULT_TEMPLATE }
+              : {} ) }
 						templateLock={ false }
 					/>
 				</div>

@@ -126,6 +126,7 @@ import {
 
 import Edit from './edit';
 import Save from './save';
+import { getChildTemplate } from '../{{slugKebabCase}}/children';
 import metadata from './block-metadata';
 import '../{{slugKebabCase}}/style.scss';
 
@@ -138,6 +139,7 @@ const registration = buildScaffoldBlockRegistration(
   {
     edit: Edit,
     save: Save,
+    template: getChildTemplate(metadata.name),
   },
 );
 

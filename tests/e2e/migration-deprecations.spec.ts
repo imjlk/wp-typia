@@ -335,6 +335,41 @@ test.describe('generated block deprecations', () => {
     await preview.close();
   });
 
+  test('compound insertion seeds an empty parent once and keeps supplied children', async ({ page }) => {
+    const warnings: string[] = [];
+    page.on('console', (message) => {
+      if (/template prop of InnerBlocks/.test(message.text())) {
+        warnings.push(message.text());
+      }
+    });
+
+    const template = await page.evaluate(([parent, item]) => {
+      const { blocks, data } = (window as any).wp;
+      const supplied = blocks.createBlock(item, { title: 'Already here' });
+      data.dispatch('core/block-editor').insertBlocks([
+        blocks.createBlock(parent),
+        blocks.createBlock(parent, {}, [supplied]),
+      ]);
+      return blocks.getBlockType(parent).template;
+    }, [COMPOUND_NAME, COMPOUND_ITEM_NAME]);
+    expect(template).toHaveLength(2);
+
+    const titles = () => page.evaluate((name) => {
+      const store = (window as any).wp.data.select('core/block-editor');
+      const parents: ParsedBlock[] = store.getBlocks().filter(
+        (block: { name: string }) => block.name === name,
+      );
+      return parents.map((block) =>
+        block.innerBlocks.map((item) => item.attributes.title),
+      );
+    }, COMPOUND_NAME);
+    const expected = [['First Item', 'Second Item'], ['Already here']];
+    await expect.poll(titles).toEqual(expected);
+    await saveAndReopen(wpPage, COMPOUND_NAME);
+    await expect.poll(titles).toEqual(expected);
+    expect(warnings).toEqual([]);
+  });
+
   test('the Playground parent updates its children exactly once', async () => {
     const source = fs.readFileSync('apps/docs/playground/compound.html', 'utf8');
     const first = await openSavedContent(wpPage, source, COMPOUND_NAME);

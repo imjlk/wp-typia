@@ -1228,6 +1228,7 @@ import {
 
 import Edit from './edit';
 import Save from './save';
+import { getChildTemplate } from '../${PARENT_BLOCK_SLUG}/children';
 import metadata from './block-metadata';
 import '${PARENT_STYLE_IMPORT}';
 
@@ -1240,6 +1241,7 @@ const registration = buildScaffoldBlockRegistration(
   {
     edit: Edit,
     save: Save,
+    template: getChildTemplate(metadata.name),
   },
 );
 

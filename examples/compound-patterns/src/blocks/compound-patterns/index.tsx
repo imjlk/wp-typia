@@ -7,7 +7,7 @@ import {
   parseScaffoldBlockMetadata,
 } from '@wp-typia/block-runtime/blocks';
 
-import Edit from './edit';
+import Edit, { DEFAULT_TEMPLATE } from './edit';
 import Save from './save';
 import metadata from './block.json';
 import './style.scss';
@@ -21,6 +21,7 @@ const registration = buildScaffoldBlockRegistration(
   {
     edit: Edit,
     save: Save,
+    template: DEFAULT_TEMPLATE,
   },
 );
 

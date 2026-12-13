@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 
 import { syncBlockMetadata } from '@wp-typia/block-runtime/metadata-core';
+import { COMPOUND_TEMPLATE_COMPATIBILITY_PHP } from './built-in-block-non-ts-compound-templates.js';
 
 import {
   applyGeneratedProjectDxPackageJson,
@@ -429,7 +430,16 @@ export async function applyBuiltInScaffoldProjectFiles({
     phase: 'generate-files',
     title: 'Generating project files',
   });
-  await copyInterpolatedDirectory(templateDir, projectDir, variables);
+  await copyInterpolatedDirectory(
+    templateDir,
+    projectDir,
+    templateId === 'compound'
+      ? {
+          ...variables,
+          compoundTemplateCompatibility: COMPOUND_TEMPLATE_COMPATIBILITY_PHP,
+        }
+      : variables,
+  );
   if (codeArtifacts && codeArtifacts.length > 0) {
     await writeBuiltInCodeArtifacts(projectDir, codeArtifacts);
   }

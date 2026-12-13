@@ -120,37 +120,27 @@ The child block is an internal implementation detail.
 
 ## Step 4: How the Parent Tracks Child Blocks
 
-The parent block now keeps its scaffold-owned child registry in `src/blocks/<parent>/children.ts`:
+The parent keeps child definitions in `src/blocks/<parent>/children.ts`.
+Each entry in `COMPOUND_CHILD_SPECS` describes where the child belongs and
+which instances to create. A new parent starts with **First Item** and
+**Second Item**. Change `templateInstances` to customize the starter content.
 
-```tsx
-export const DEFAULT_CHILD_BLOCK_NAME = 'create-block/compound-demo-item';
+The parent's `index.tsx` registers `DEFAULT_CHILD_TEMPLATE` with the
+block type. A nested container gets its own template from
+`getChildTemplate(metadata.name)`. A leaf has no child template.
 
-export const ALLOWED_CHILD_BLOCKS = [DEFAULT_CHILD_BLOCK_NAME];
+[WordPress 7.2 and Gutenberg 23.8](https://developer.wordpress.org/news/2026/09/whats-new-for-developers-september-2026/#inner-block-templates-move-into-block-settings)
+read the template from these settings when inserting a block. In earlier
+editors, the generated PHP enables the `InnerBlocks` template prop so a new
+block still starts with children. The preset controls `templateLock`,
+orientation and the appender in either editor. The allowed children are
+declared in `block.json`.
 
-export const DEFAULT_CHILD_TEMPLATE = [
-  [
-    DEFAULT_CHILD_BLOCK_NAME,
-    {
-      title: 'First Item',
-      body: 'Add supporting details for the first internal item.',
-    },
-  ],
-  [
-    DEFAULT_CHILD_BLOCK_NAME,
-    {
-      title: 'Second Item',
-      body: 'Add supporting details for the second internal item.',
-    },
-  ],
-];
-```
-
-The parent edit component consumes that registry to drive:
-
-- `allowedBlocks` so only the child block can be inserted inside the parent
-- the default seeded child template
-- `templateLock={ false }` so users can reorder and add more internal items
-- `InnerBlocks.ButtonBlockAppender` so the parent owns the insertion affordance
+To check a new build, insert an empty parent and confirm that it has two
+items. Then open a saved freeform parent with a single custom item. Edit a
+different paragraph, save and reload. The parent should still have only
+that custom item. [Try the migration demo](../guides/playground.md) to
+check how a rule can update existing children.
 
 ## Step 5: How the Child Stays Internal
 
@@ -183,7 +173,17 @@ That command:
 - creates `src/blocks/compound-demo-faq-item/`
 - updates `scripts/block-config.ts`
 - updates `src/blocks/compound-demo/children.ts`
-- keeps the default seeded template unchanged, so existing content does not churn
+- keeps the starter template unchanged for this hidden leaf
+
+To add a nested container and one starter child instead, run
+
+```bash
+npm run add-child -- --slug section --title "Section" --container
+npm run add-child -- --slug note --title "Note" --ancestor section
+```
+
+A new parent now includes a section with a note. If the block has already
+shipped, review what the new structure means for [existing posts](../guides/check-saved-posts.md).
 
 After adding the child block type, run:
 

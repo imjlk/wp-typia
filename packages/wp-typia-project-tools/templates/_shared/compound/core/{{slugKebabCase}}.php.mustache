@@ -47,5 +47,7 @@ function {{phpPrefix}}_register_blocks() {
 	// add-child: register generated child blocks here
 }
 
+{{compoundTemplateCompatibility}}
+
 add_action( 'init', '{{phpPrefix}}_load_textdomain' );
 add_action( 'init', '{{phpPrefix}}_register_blocks' );

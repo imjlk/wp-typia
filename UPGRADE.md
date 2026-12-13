@@ -36,6 +36,28 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Register compound templates for WordPress 7.2
+
+Compound projects generated with CLI 0.31.0 and earlier pass a starter
+template to `InnerBlocks`. WordPress 7.2 and Gutenberg 23.8 warn about that
+prop. Updating the CLI leaves existing plugin files in place. The warning
+alone requires no changes to saved posts or snapshots.
+
+To update an existing plugin, generate a separate compound project with the
+same options on the newer CLI and compare the following files.
+
+1. Move the parent's `DEFAULT_CHILD_TEMPLATE` and each container's
+   `getChildTemplate(metadata.name)` into the registration settings in
+   `index.tsx`. Update `scripts/add-compound-child.ts` for future children.
+2. Port the `children.ts` editor options and the matching PHP hook together.
+   Standalone projects put the hook in the main plugin file. Workspaces
+   load it from the parent's `server.php`. Earlier editors still need the
+   prop to seed a new block. Keep your existing specs and locks.
+3. Rebuild and [check new and saved blocks](https://imjlk.github.io/wp-typia/tutorials/compound-block-tutorial/#step-4-how-the-parent-tracks-child-blocks)
+   on your oldest supported editor and on 7.2. If starter children disappear,
+   restore the registration, options and PHP files together from version
+   control.
+
 ### Initialize persistence blocks once in CLI 0.31.0
 
 Older persistence blocks could send two sets of requests for one counter.

@@ -46,5 +46,22 @@ function compound_patterns_register_blocks() {
 	}
 }
 
+// Older editors read the starter template from InnerBlocks at mount time.
+add_action(
+	'enqueue_block_editor_assets',
+	static function () {
+		if ( version_compare( get_bloginfo( 'version' ), '7.2-alpha', '>=' ) ) {
+			return;
+		}
+
+		// Gutenberg shipped block type templates before WordPress 7.2.
+		if ( defined( 'GUTENBERG_VERSION' ) && version_compare( GUTENBERG_VERSION, '23.8', '>=' ) ) {
+			return;
+		}
+
+		wp_add_inline_script( 'wp-block-editor', 'window.wpTypiaLegacyInnerBlocksTemplate = true;', 'before' );
+	}
+);
+
 add_action( 'init', 'compound_patterns_load_textdomain' );
 add_action( 'init', 'compound_patterns_register_blocks' );
