@@ -272,6 +272,9 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         fs.existsSync(path.join(targetDir, 'inc', 'rest-public.php')),
       ).toBe(false);
       expect(parentBlockJson.name).toBe('create-block/demo-compound');
+      expect(parentBlockJson.attributes.heading.source).toBe('html');
+      expect(parentBlockJson.attributes.intro.source).toBe('html');
+      expect(childBlockJson.attributes.title.source).toBe('html');
       expect(parentBlockJson.version).toBe('0.1.0');
       expect(parentBlockJson.category).toBe('widgets');
       expect(parentBlockJson.icon).toBe('screenoptions');
@@ -892,6 +895,16 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       expect(pluginBootstrap).toContain("return 'wpt_pcl_' . md5(");
       expect(parentBlockJson.render).toBe('file:./render.php');
       expect(parentBlockJson.viewScriptModule).toBe('file:./interactivity.js');
+      const parentSave = fs.readFileSync(
+        path.join(targetDir, 'src/blocks/demo-compound-storage/save.tsx'),
+        'utf8',
+      );
+      expect(parentSave).toContain('return <InnerBlocks.Content />');
+      for (const key of ['heading', 'intro']) {
+        expect(parentBlockJson.attributes[key]).not.toHaveProperty('source');
+        expect(parentBlockJson.attributes[key]).not.toHaveProperty('selector');
+        expect(parentManifest.attributes[key].wp).not.toHaveProperty('source');
+      }
       expect(parentBlockJson.attributes.resourceKey).not.toHaveProperty(
         'default',
       );

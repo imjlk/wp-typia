@@ -36,6 +36,62 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Preserve the text and children of PHP-rendered blocks
+
+Check projects generated with CLI 0.31.0 or earlier if you use `persistence`
+or a `compound` block with persistence enabled. A saved post could lose an
+edited title or body. A compound parent could also reopen with two starter
+items in place of its actual children. Updating the CLI leaves existing
+source files in place.
+
+1. Back up the post and plugin. On a test site, check the block comment in
+   **Code editor** before saving again. For a single dynamic block, look for
+   its edited `content`. For a dynamic compound block, look for the edited
+   `heading` and `intro` and the nested item comments.
+2. In the affected block's `types.ts`, remove `tags.Source<'html'>` and
+   `tags.Selector<…>` from those fields if the HTML is produced only by
+   PHP. Keep the constraints and defaults. Leave HTML selectors on static
+   parents and children that save their own markup.
+3. For a dynamic compound parent whose `save.tsx` returns `null`, save the
+   children with [WordPress's dynamic block pattern](https://developer.wordpress.org/block-editor/how-to-guides/block-tutorial/creating-dynamic-blocks/).
+
+   ```tsx
+   import { InnerBlocks } from '@wordpress/block-editor';
+
+   export default function Save() {
+     return <InnerBlocks.Content />;
+   }
+   ```
+
+4. Run `npm run sync`, review the generated metadata and follow your normal
+   [migration release process](https://imjlk.github.io/wp-typia/guides/migrations/)
+   if you keep snapshots. Keep released versions intact. Run
+   `npm run check:code` and `npm run build`.
+5. Test a draft with non-default text and one edited child. Save, reload
+   and preview the post. The text and exactly that child should remain.
+
+The change preserves future saves. If the original values were absent
+from the saved post, check older revisions, backups or the original source
+for a copy before re-entering them.
+
+### Keep WordPress script module dependencies
+
+If the browser reports that it cannot resolve `@wordpress/interactivity`,
+check the built `interactivity.asset.php` next to `interactivity.js`. When
+the JavaScript imports that module, the PHP dependency list must include
+its ID so WordPress can [build the import map](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-dependency-extraction-webpack-plugin/).
+
+- For a standalone plugin that calls `createTypiaWebpackConfig`, update
+  `@wp-typia/block-runtime` to 0.11.5 or later in the 0.11 series.
+- In an older workspace's `webpack.config.js`, remove the asset rewrites
+  that call `normalizeScriptModuleAssetSource` during compilation and
+  `normalizeScriptModuleAssetsInDirectory` after emit. Keep the metadata
+  copy step. Compare with the [current workspace configuration](https://github.com/imjlk/wp-typia/blob/main/packages/create-workspace-template/webpack.config.js.mustache).
+
+Rebuild and check the generated dependency list. Open the editor and the
+front end on the oldest WordPress version you support. Confirm that the
+module loads and the block's controls work.
+
 ### Register compound templates for WordPress 7.2
 
 Compound projects generated with CLI 0.31.0 and earlier pass a starter

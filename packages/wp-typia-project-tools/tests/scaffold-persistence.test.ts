@@ -179,6 +179,10 @@ test(
     expect(blockJson.category).toBe('widgets');
     expect(blockJson.icon).toBe('database');
     expect(blockJson.attributes.resourceKey).not.toHaveProperty('default');
+    expect(blockJson.attributes.content).not.toHaveProperty('source');
+    expect(blockJson.attributes.content).not.toHaveProperty('selector');
+    expect(generatedManifest.attributes.content.wp).not.toHaveProperty('source');
+    expect(generatedTypes).not.toContain('tags.Source');
     expect(generatedManifest.manifestVersion).toBe(2);
     expect(generatedManifest.sourceType).toBe(
       'DemoPersistencePublicAttributes',

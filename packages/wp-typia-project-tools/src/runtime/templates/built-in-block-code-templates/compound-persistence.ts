@@ -168,8 +168,11 @@ export default function Edit({
 }
 `;
 
-export const COMPOUND_PERSISTENCE_PARENT_SAVE_TEMPLATE = `export default function Save() {
-  return null;
+export const COMPOUND_PERSISTENCE_PARENT_SAVE_TEMPLATE = `import { InnerBlocks } from '@wordpress/block-editor';
+
+// PHP renders the wrapper. Keep the actual children in the saved post.
+export default function Save() {
+  return <InnerBlocks.Content />;
 }
 `;
 

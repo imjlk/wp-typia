@@ -11,23 +11,11 @@ const STATIC_METADATA_FILENAMES = new Set([
 	'typia-validator.php',
 	'typia-migration-registry.php',
 ]);
-const SCRIPT_MODULE_ASSET_FILENAMES = new Set([
-	'interactivity.asset.php',
-	'view.asset.php',
-]);
-
 function isMetadataAsset(filename) {
 	return (
 		STATIC_METADATA_FILENAMES.has(filename) ||
 		filename.endsWith('.schema.json') ||
 		filename.endsWith('.openapi.json')
-	);
-}
-
-function normalizeScriptModuleAssetSource(source) {
-	return String(source).replace(
-		/'dependencies'\s*=>\s*array\([^)]*\)/,
-		"'dependencies' => array()"
 	);
 }
 
@@ -55,47 +43,10 @@ class MetadataAssetPlugin {
 								)
 							);
 						}
-
-						for (const assetName of SCRIPT_MODULE_ASSET_FILENAMES) {
-							const asset = compilation.getAsset(assetName);
-							if (!asset) {
-								continue;
-							}
-
-							compilation.updateAsset(
-								assetName,
-								new compiler.webpack.sources.RawSource(
-									normalizeScriptModuleAssetSource(
-										asset.source.source()
-									)
-								)
-							);
-						}
 					}
 				);
 			}
 		);
-
-		compiler.hooks.afterEmit.tap('MetadataAssetPlugin', (compilation) => {
-			const outputPath = compilation.outputOptions.path;
-			if (!outputPath) {
-				return;
-			}
-
-			for (const assetName of SCRIPT_MODULE_ASSET_FILENAMES) {
-				const assetPath = path.join(outputPath, assetName);
-				if (!fs.existsSync(assetPath)) {
-					continue;
-				}
-
-				fs.writeFileSync(
-					assetPath,
-					normalizeScriptModuleAssetSource(
-						fs.readFileSync(assetPath, 'utf8')
-					)
-				);
-			}
-		});
 	}
 }
 

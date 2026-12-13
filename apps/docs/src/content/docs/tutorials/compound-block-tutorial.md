@@ -143,6 +143,14 @@ different paragraph, save and reload. The parent should still have only
 that custom item. [Try the migration demo](../guides/playground.md) to
 check how a rule can update existing children.
 
+With persistence enabled, PHP renders the parent's heading and intro
+from the block comment. The parent's `save.tsx` returns
+[`<InnerBlocks.Content />`](https://developer.wordpress.org/block-editor/how-to-guides/block-tutorial/creating-dynamic-blocks/)
+so the post also contains each child. Test with a custom heading and a
+single edited item. Both should survive a reload and appear in the
+front-end preview. If two starter items come back, check the
+[upgrade steps for older projects](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#preserve-the-text-and-children-of-php-rendered-blocks).
+
 ## Step 5: How the Child Stays Internal
 
 The child `block.json` keeps the block out of the global inserter:

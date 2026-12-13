@@ -256,15 +256,13 @@ const EXPECTED_ARTIFACT_ATTRIBUTE_SUMMARIES: Record<
         heading: {
           blockJson: {
             default: 'Demo Compound',
-            selector: '.wp-block-demo-space-demo-compound__heading',
-            source: 'html',
             type: 'string',
           },
           manifest: {
             defaultValue: 'Demo Compound',
             required: true,
-            selector: '.wp-block-demo-space-demo-compound__heading',
-            source: 'html',
+            selector: null,
+            source: null,
             type: 'string',
           },
         },
@@ -272,16 +270,14 @@ const EXPECTED_ARTIFACT_ATTRIBUTE_SUMMARIES: Record<
           blockJson: {
             default:
               'Add and reorder internal items inside this compound block.',
-            selector: '.wp-block-demo-space-demo-compound__intro',
-            source: 'html',
             type: 'string',
           },
           manifest: {
             defaultValue:
               'Add and reorder internal items inside this compound block.',
             required: false,
-            selector: '.wp-block-demo-space-demo-compound__intro',
-            source: 'html',
+            selector: null,
+            source: null,
             type: 'string',
           },
         },
@@ -527,15 +523,13 @@ const EXPECTED_ARTIFACT_ATTRIBUTE_SUMMARIES: Record<
         content: {
           blockJson: {
             default: 'Demo Persistence persistence block',
-            selector: '.wp-block-demo-space-demo-persistence__content',
-            source: 'html',
             type: 'string',
           },
           manifest: {
             defaultValue: 'Demo Persistence persistence block',
             required: true,
-            selector: '.wp-block-demo-space-demo-persistence__content',
-            source: 'html',
+            selector: null,
+            source: null,
             type: 'string',
           },
         },
@@ -659,7 +653,7 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
       '3cdd2d03d54e2405',
     'src/blocks/demo-compound/manifest-document.ts': '72d84597a2dbbf1d',
     'src/blocks/demo-compound/render.php': 'ea70308cb5ba874c',
-    'src/blocks/demo-compound/save.tsx': 'fa8ce0becc59866b',
+    'src/blocks/demo-compound/save.tsx': '12f4d0d762c72db7',
     'src/blocks/demo-compound/style.scss': 'd8ce3ab161da23fe',
     'src/blocks/demo-compound/validators.ts': '1f30c9542389b9f0',
     'src/hooks.ts': 'e95dea31e16a6ec7',
