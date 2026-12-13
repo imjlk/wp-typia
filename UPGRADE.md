@@ -36,6 +36,31 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Initialize persistence blocks once in CLI 0.31.0
+
+Older persistence blocks could send two sets of requests for one counter.
+If the responses arrived out of order, the button could appear ready while
+the first click failed validation.
+
+For an existing persistence or compound plugin, check `interactivity.ts`
+and the PHP that renders its web view. Move the hydration indicator and the
+initial reads from `callbacks.mounted` to the end of `callbacks.init`, after
+it sets up the local client state. Keep `data-wp-init="callbacks.init"` on
+the block wrapper. Remove the run directive for that startup callback from
+`render.php` or `render-targets.php`. Leave unrelated render hooks in place.
+
+Compare the two startup actions with a fresh scaffold. The new code passes
+the pending state read into `loadBootstrap`. Both requests start together.
+The button stays disabled until the initial read settles, so a delayed
+count cannot replace a newer click. If the public write token expires
+during the wait, the block retries the bootstrap before enabling the
+button. Later credential refreshes still use `loadBootstrap()` without a
+state read.
+
+Rebuild both the JavaScript and the PHP assets. On a clean page load with
+one block and successful requests, expect one state read and one bootstrap
+read. Click once, reload and check that the count remains 1.
+
 ### Signed-in persistence buttons in CLI 0.31.0
 
 In earlier generated plugins, an authenticated counter could stay disabled
@@ -232,10 +257,12 @@ exercises the example plugins on the stable release and 7.1.5.
 See the [compatibility matrix](https://imjlk.github.io/wp-typia/reference/compatibility/)
 for separate scaffold targets and test coverage.
 
-Earlier persistence and compound scaffolds may emit `data-wp-run--mounted` in
-PHP render templates and their attribute allowlists. Use `data-wp-run` for a
-single callback, or `data-wp-run---mounted` when the element needs a unique
-directive ID. Apply the same three-hyphen ID syntax to other lifecycle and
+For a callback that needs to run during render, use `data-wp-run` for a
+single callback or `data-wp-run---mounted` for a unique directive ID.
+Replace the old `data-wp-run--mounted` spelling in PHP and attribute
+allowlists. For startup requests, follow the [one-time initialization
+steps](#initialize-persistence-blocks-once-in-cli-0310) instead.
+Apply the same three-hyphen ID syntax to other lifecycle and
 event directives with legacy IDs. For example, rename `data-wp-on--click--save`
 to `data-wp-on--click---save`. WordPress 7.2 also removes `data-wp-ignore` and
 negation of action or callback functions in directive values. Use derived state

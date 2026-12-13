@@ -2037,6 +2037,8 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     );
     expect(restPublicHelper).toContain('SELECT GET_LOCK(%s, 5)');
     expect(restPublicHelper).toContain("return 'wpt_pwl_' . md5(");
+    expect(parentRender).toMatch(/'data-wp-init'\s*=>\s*'callbacks\.init'/);
+    expect(parentRender).not.toContain('callbacks.mounted');
     expect(parentRender).not.toContain('publicWriteToken');
     expect(parentRender).toContain(
       'demo_compound_public_record_rendered_block_instance',

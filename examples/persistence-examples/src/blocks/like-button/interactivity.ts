@@ -95,7 +95,7 @@ const { actions, state } = store( 'persistenceExamplesLikeButton', {
 				context.isLoading = false;
 			}
 		},
-		async loadBootstrap() {
+		async loadBootstrap( initialRead?: Promise< void > ) {
 			const context = getContext< PersistenceLikeButtonContext >();
 			const clientState = getClientState( context );
 			if ( context.postId <= 0 || ! context.resourceKey ) {
@@ -136,6 +136,10 @@ const { actions, state } = store( 'persistenceExamplesLikeButton', {
 						break;
 					}
 
+					// A late initial count must not overwrite the first click.
+					if ( initialRead ) {
+						await initialRead;
+					}
 					context.bootstrapReady = true;
 					clientState.writeNonce =
 						typeof result.data.restNonce === 'string' &&
@@ -245,17 +249,13 @@ const { actions, state } = store( 'persistenceExamplesLikeButton', {
 			context.isBootstrapping = false;
 			context.isLoading = false;
 			context.isSaving = false;
-		},
-		mounted() {
 			state.isHydrated = true;
 			if ( typeof document !== 'undefined' ) {
 				document.documentElement.dataset.persistenceLikeButtonHydrated =
 					'true';
 			}
-			void Promise.allSettled( [
-				actions.loadStatus(),
-				actions.loadBootstrap(),
-			] );
+			const initialRead = actions.loadStatus();
+			void actions.loadBootstrap( initialRead );
 		},
 	},
 } );

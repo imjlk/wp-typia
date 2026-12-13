@@ -326,7 +326,7 @@ const { actions, state } = store('{{slugKebabCase}}', {
         context.isLoading = false;
       }
     },
-    async loadBootstrap() {
+    async loadBootstrap(initialRead?: Promise<void>) {
       const context = getContext<{{pascalCase}}Context>();
       const clientState = getClientState(context);
       if (context.postId <= 0 || !context.resourceKey) {
@@ -390,13 +390,25 @@ const { actions, state } = store('{{slugKebabCase}}', {
             result.data.restNonce.length > 0
               ? result.data.restNonce
               : '';
-          context.bootstrapReady = true;
-          context.canWrite =
+          // A late initial count must not overwrite the first click.
+          if (initialRead) {
+            await initialRead;
+          }
+          const canWrite =
             result.data.canWrite === true &&
             (context.persistencePolicy === 'authenticated'
               ? clientState.writeNonce.length > 0
-              : clientState.writeToken.length > 0 &&
-                !hasExpiredPublicWriteToken(clientState.writeExpiry));
+              : clientState.writeToken.length > 0);
+          if (
+            canWrite &&
+            context.persistencePolicy === 'public' &&
+            hasExpiredPublicWriteToken(clientState.writeExpiry)
+          ) {
+            context.canWrite = false;
+            throw new Error('Write access expired before the counter was ready.');
+          }
+          context.bootstrapReady = true;
+          context.canWrite = canWrite;
           clearBootstrapError(context, clientState);
           bootstrapSucceeded = true;
           break;
@@ -512,14 +524,13 @@ const { actions, state } = store('{{slugKebabCase}}', {
       context.isBootstrapping = false;
       context.isLoading = false;
       context.isSaving = false;
-    },
-    mounted() {
       state.isHydrated = true;
       if (typeof document !== 'undefined') {
         const hydrationDatasetKey = '{{slugCamelCase}}Hydrated';
         document.documentElement.dataset[hydrationDatasetKey] = 'true';
       }
-      void Promise.allSettled([actions.loadState(), actions.loadBootstrap()]);
+      const initialRead = actions.loadState();
+      void actions.loadBootstrap(initialRead);
     },
   },
 });

@@ -101,7 +101,7 @@ const { actions, state } = store( 'persistenceExamplesCounter', {
 				context.isLoading = false;
 			}
 		},
-		async loadBootstrap() {
+		async loadBootstrap( initialRead?: Promise< void > ) {
 			const context = getContext< PersistenceCounterContext >();
 			const clientState = getClientState( context );
 			if ( context.postId <= 0 || ! context.resourceKey ) {
@@ -151,11 +151,21 @@ const { actions, state } = store( 'persistenceExamplesCounter', {
 						result.data.publicWriteToken.length > 0
 							? result.data.publicWriteToken
 							: '';
-					context.bootstrapReady = true;
-					context.canWrite =
+					// A late initial count must not overwrite the first click.
+					if ( initialRead ) {
+						await initialRead;
+					}
+					const canWrite =
 						result.data.canWrite === true &&
-						clientState.writeToken.length > 0 &&
-						! hasExpiredPublicWriteToken( clientState.writeExpiry );
+						clientState.writeToken.length > 0;
+					if ( canWrite && hasExpiredPublicWriteToken( clientState.writeExpiry ) ) {
+						context.canWrite = false;
+						throw new Error(
+							'Write access expired before the counter was ready.',
+						);
+					}
+					context.bootstrapReady = true;
+					context.canWrite = canWrite;
 					clearBootstrapError( context, clientState );
 					bootstrapSucceeded = true;
 					break;
@@ -254,17 +264,13 @@ const { actions, state } = store( 'persistenceExamplesCounter', {
 			context.isBootstrapping = false;
 			context.isLoading = false;
 			context.isSaving = false;
-		},
-		mounted() {
 			state.isHydrated = true;
 			if ( typeof document !== 'undefined' ) {
 				document.documentElement.dataset.persistenceCounterHydrated =
 					'true';
 			}
-			void Promise.allSettled( [
-				actions.loadCounter(),
-				actions.loadBootstrap(),
-			] );
+			const initialRead = actions.loadCounter();
+			void actions.loadBootstrap( initialRead );
 		},
 	},
 } );

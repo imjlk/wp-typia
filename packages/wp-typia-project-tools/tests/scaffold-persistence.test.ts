@@ -400,8 +400,8 @@ test(
     );
     expect(generatedSyncProject).toContain("spawnSync('ttsx', args");
     expect(generatedSyncProject).not.toContain('getLocalTtsxBinary');
-    expect(generatedRender).toContain("'data-wp-run' => 'callbacks.mounted'");
-    expect(generatedRender).not.toContain('data-wp-run--mounted');
+    expect(generatedRender).toMatch(/'data-wp-init'\s*=>\s*'callbacks\.init'/);
+    expect(generatedRender).not.toContain('callbacks.mounted');
     expect(generatedRender).not.toContain('publicWriteToken');
     expect(generatedRender).toContain(
       'demo_persistence_public_record_rendered_block_instance',
@@ -826,6 +826,8 @@ test('scaffoldProject emits alternate render target entries for persistence scaf
   expect(renderTargetsSource).toContain(
     "empty( $validation['valid'] ) || '' === $resource_key",
   );
+  expect(renderTargetsSource).toMatch(/'data-wp-init'\s*=>\s*'callbacks\.init'/);
+  expect(renderTargetsSource).not.toContain('callbacks.mounted');
   expect(webRenderSource).toContain("render_target( 'web'");
   expect(emailRenderSource).toContain("render_target( 'email'");
   expect(textRenderSource).toContain("render_target( 'plain-text'");
