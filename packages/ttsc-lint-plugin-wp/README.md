@@ -65,16 +65,9 @@ option payload, the compiled config keeps the severity and records the pair in
 `compiledPresets.recommended.optionDowngrades`. Consumers never receive an
 option tuple that the native host would silently ignore or reject.
 
-Rules that the native engine exposes but cannot yet execute with equivalent
-behavior are omitted and recorded in
-`compiledPresets.recommended.behaviorDowngrades`. The current baseline omits
-`no-shadow` because `@ttsc/lint` panics on catch clauses, and omits
-`jsx-a11y/click-events-have-key-events` plus
-`jsx-a11y/no-static-element-interactions` because imported WordPress
-components are misclassified as native DOM elements. It also omits
-`jsx-a11y/role-supports-aria-props` because the native baseline rejects valid
-`aria-valuemin` usage on `role="progressbar"`. Each rule returns to the compiled
-preset only after its engine or semantic parity regression passes.
+The only entry in `compiledPresets.recommended.behaviorDowngrades` is
+`no-shadow`. The host rule can panic on a catch clause. Keep that check in
+ESLint if you rely on it.
 
 Use `ttsc check --noEmit` as the combined TypeScript and lint gate, or `ttsc
 fix` to apply available lint and format fixes. Expose the combined gate under a clear script name such as
@@ -184,12 +177,50 @@ The Design System token rules embed the 183-token list from
 verifies that the embedded ordered list remains exactly equivalent while the
 published contributor retains no runtime dependency on the theme package.
 
-The upstream `react-hooks/rules-of-hooks` and
-`react-hooks/exhaustive-deps` identifiers map to the native
-`react/rules-of-hooks` and `react/exhaustive-deps` rules. The WordPress
-`additionalHooks` option for `useSelect` and `useSuspenseSelect` is recorded as
-an option downgrade because the current native rule accepts severity only.
-Standard React dependency hooks remain enabled.
+## Selectors, accessible controls and JSDoc
+
+With the **0.8.x** contributor, `configs.wpScriptsRecommended` uses
+`wordpress/exhaustive-deps` for React hooks and the two callback-based
+[WordPress data hooks](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-data/#useselect).
+The preset keeps `react/rules-of-hooks` and forwards
+`additionalHooks: '^(useSelect|useSuspenseSelect)$'`. Remove an explicit
+`react/exhaustive-deps` override to avoid running both dependency checks.
+
+```tsx
+import { useSelect } from '@wordpress/data';
+import { store as coreStore } from '@wordpress/core-data';
+
+export function usePostTitle(postId: number) {
+  return useSelect(
+    (select) =>
+      select(coreStore).getEntityRecord('postType', 'post', postId)?.title,
+    [postId],
+  );
+}
+```
+
+An empty array here can leave the old title on screen when `postId` changes.
+The checker follows the binding of `postId` into nested callbacks, including
+object shorthand. The imported `coreStore` stays outside the dependency list.
+Both `useSelect(store)` and a selector with no dependency argument are valid.
+For your own named hooks, supply an RE2 pattern through `additionalHooks`.
+Include both WordPress names when replacing the pattern. Hook aliases and
+callbacks passed through arbitrary wrappers can require manual review.
+
+Three native checks handle JSX interaction and ARIA props. A clickable
+`div` needs keyboard support. A native `button` handles it already. A
+component such as `Link` can render different HTML, so interaction checks
+apply to the element it renders. An explicit role still determines which
+ARIA props are allowed. For example, `role="progressbar"` allows
+`aria-valuemin`, while `role="button"` rejects `aria-checked`.
+
+The 22 `wordpress/jsdoc-*` checks cover access tags, alignment, parameter
+and property names, returns, yields, throws and documented types. Each can
+be disabled or promoted independently. They implement the WordPress 29
+settings, including its known browser and block types. Type expressions use
+the TypeScript parser. Keep other JSDoc checks for custom dialects, complex
+Closure signatures, project-wide type resolution or automatic fixes. The
+selector, accessibility and JSDoc additions only report diagnostics.
 
 ## Presets and compatibility
 
@@ -202,13 +233,13 @@ the supported ecosystem rules and file overrides.
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
 | WordPress-owned rules                          | 36 of 36 have native contributors                                              |
 | WordPress-owned rules enabled by `recommended` | 20 of 20, including all 10 i18n rules                                          |
-| Wider `recommended` configuration              | 114 rule IDs mapped to native checks, 10 handled by formatting, 83 unsupported |
-| Differences within the mapped set              | 11 upstream option payloads reduced to severity                                |
+| Wider `recommended` configuration              | 139 rule IDs mapped to native checks, 10 handled by formatting, 58 unsupported |
+| Differences within the mapped set              | 10 upstream option payloads reduced to severity                                |
 
 Counts span all 17 upstream entries. File overrides can disable an earlier
 rule, so these counts describe the inventory across scopes. They are not a
-per-file diagnostic count. The four behavior exclusions described above are
-included in the unsupported set.
+per-file diagnostic count. The unsupported set includes the
+`no-shadow` exclusion.
 
 With TypeScript and Prettier present at generation time, the pinned
 `recommended` configuration resolves to these representative file scopes.
@@ -216,14 +247,14 @@ The native column includes rules running with reduced options.
 
 | File                | Enabled upstream | Native | Formatting | Unsupported |
 | ------------------- | ---------------: | -----: | ---------: | ----------: |
-| `src/edit.tsx`      |              132 |     96 |          1 |          35 |
-| `src/view.js`       |              144 |    101 |          1 |          42 |
-| `src/view.test.jsx` |              142 |     99 |          1 |          42 |
+| `src/edit.tsx`      |              132 |    121 |          1 |          10 |
+| `src/view.js`       |              144 |    126 |          1 |          17 |
+| `src/view.test.jsx` |              142 |    124 |          1 |          17 |
 
 When moving an existing project, keep custom ESLint checks and review
 `unsupportedRules` and `optionDowngrades`. Examples include
-`@typescript-eslint/no-unused-vars`, `import/no-duplicates`, JSDoc checks
-and the WordPress-specific `additionalHooks` option. Keep Stylelint and
+`@typescript-eslint/no-unused-vars`, `import/no-duplicates` and, for
+JavaScript files, `jsdoc/require-param-type` and `jsdoc/require-returns-type`. Keep Stylelint and
 the project's formatting checks. The npm export `./compatibility.json`
 lists all 13 presets, including disabled rules.
 
@@ -251,6 +282,13 @@ verify both SHA-512 integrities, run the real ESLint rules as the oracle, and
 compare their diagnostics with a linked `ttsc` contributor host. Native fixes preserve
 template delimiters, non-range hyphens, concatenation separators, and quote
 escaping. Dedicated regressions pin those safety guarantees.
+
+The second comparison installs the full WordPress preset with the TypeScript
+6 parser API in a separate test directory. It checks the effective file
+counts and compares rule IDs, severities, lines and the first diagnostic
+sentence on a packed TypeScript 7 consumer. This covers the examples in
+`tests/fixtures/ecosystem`. Counts measure configuration coverage and
+cannot guarantee identical behavior on other code.
 
 ## Contributor boundary
 

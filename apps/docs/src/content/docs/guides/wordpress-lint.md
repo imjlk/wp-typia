@@ -21,8 +21,9 @@ translation tools can extract the string.
 
 ## What runs in a block project
 
-In a new wp-typia project, `check:code` checks the generated files with
-`sync --check` and runs `ttsc check --noEmit`. The latter combines the
+In a block project, `check:code` checks the generated files with
+`sync --check` and runs `ttsc check --noEmit`. A Query Loop variation runs
+only the ttsc command because it uses the core block. The command combines the
 TypeScript checker, native rules from `@ttsc/lint` and Go rules from
 `@wp-typia/ttsc-lint-plugin-wp`. The contributor runs without loading ESLint.
 Use `npm run check` for the project's additional style and formatting checks.
@@ -111,11 +112,51 @@ installation with the TypeScript 6 API could read the same rules. See
 [Microsoft's guidance on using the two versions together](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0).
 Keep the generated project's ttsc dependencies in place.
 
+## Catch stale selectors and check controls
+
+This section describes `@wp-typia/ttsc-lint-plugin-wp` **0.8.x**.
+CLI 0.32.0 selected `^0.7.0`. Check your installed version with
+`npm ls @wp-typia/ttsc-lint-plugin-wp` before comparing results.
+
+Suppose an inspector lets the author pick a post. If its ID changes while the
+editor is open, a [`useSelect`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-data/#useselect)
+callback with an empty dependency array can keep using the old ID.
+
+```tsx
+import { useSelect } from '@wordpress/data';
+import { store as coreStore } from '@wordpress/core-data';
+
+export function useSelectedPost(postId: number) {
+  return useSelect(
+    (select) => select(coreStore).getEntityRecord('postType', 'post', postId),
+    [postId],
+  );
+}
+```
+
+Change `[postId]` to `[]` and run `npm run check:code`.
+`wordpress/exhaustive-deps` warns about `postId`. The imported store is
+stable. Restore `[postId]` to refresh the selection when the author picks
+another post. The same check covers `useSuspenseSelect` and standard React
+dependency hooks. Keep the store-only overload `useSelect(coreStore)` as is.
+
+- **Keyboard access.** A clickable `div` needs keyboard handling even with
+  `role="button"`. Use a native `button` for an action. Interaction checks
+  skip custom components such as `Link` because their rendered element is
+  unknown. Test the rendered control with a keyboard.
+- **ARIA.** `aria-valuemin` is valid on `role="progressbar"`.
+  `aria-checked` on a button triggers `wordpress/role-supports-aria-props`.
+- **JSDoc.** If a documented function changes `title` to `headline`, update
+  its `@param` too. A stale name triggers `wordpress/jsdoc-check-param-names`.
+  The preset adds 22 checks for documented APIs, types, tags and layout.
+  These checks leave your source unchanged. Review custom JSDoc dialects,
+  complex Closure types and cross-file references separately.
+
 ## Review the remaining ESLint rules
 
 The [WordPress ESLint plugin](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-eslint-plugin/)
 ships WordPress rules and also enables rules from other packages. With
-`@wp-typia/ttsc-lint-plugin-wp` 0.7.0 the comparison baseline is
+`@wp-typia/ttsc-lint-plugin-wp` 0.8.x the comparison baseline is
 [`@wordpress/eslint-plugin` 29.0.0](https://www.npmjs.com/package/@wordpress/eslint-plugin/v/29.0.0).
 All 36 WordPress-owned rules have native implementations. The recommended
 preset enables 20 of them for ordinary block files.
@@ -126,22 +167,30 @@ Local overrides and dependency versions can change these numbers.
 
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
-| `src/edit.tsx`      |               132 |            96 |          1 |        35 |
-| `src/view.js`       |               144 |           101 |          1 |        42 |
-| `src/view.test.jsx` |               142 |            99 |          1 |        42 |
+| `src/edit.tsx`      |               132 |           121 |          1 |        10 |
+| `src/view.js`       |               144 |           126 |          1 |        17 |
+| `src/view.test.jsx` |               142 |           124 |          1 |        17 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
 Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
-rules. The new gate covered 93 of them natively. Formatting accounted for one
-and 30 remained. On `src/view.test.jsx`, the matching optional runner
+rules. The contributor covers 113 of those rule IDs. Formatting accounts
+for one and 10 remain. On `src/view.test.jsx`, the matching optional runner
 covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
-For an existing plugin, compare your current `wp-scripts lint-js` run with
-`npm run check:code` on the same files. Keep project-specific rules and
-checks you still rely on, such as JSDoc validation, import resolution and
-the React dependency option for `useSelect` and `useSuspenseSelect`.
-Keep your Stylelint and formatter checks as well.
+These counts measure active rule IDs. Eight native rules in each example
+use the upstream severity with different options. For `src/edit.tsx`,
+keep these ten checks in ESLint if your project relies on them.
+
+- `@typescript-eslint/no-shadow` and `@typescript-eslint/no-unused-vars`
+- `import/no-duplicates`, `import/no-extraneous-dependencies` and `array-callback-return`
+- `react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`,
+  `react/no-unknown-property` and `react/require-render-return`
+
+For JavaScript, keep `jsdoc/require-param-type` and
+`jsdoc/require-returns-type` where needed. Compare `wp-scripts lint-js`
+and `npm run check:code` on the same files before removing any CI checks.
+Keep project-specific ESLint rules, Stylelint and formatting checks.
 
 To see the full inventory for the installed contributor, run this in the
 project root. It lists differences across all scopes, including upstream rules
@@ -164,19 +213,28 @@ Commit or back up your working tree, then preview from the plugin root.
 [Create Block adoption](./create-block.md) follows the same workflow.
 
 ```sh
-npx wp-typia@0.32.0 init
-npx wp-typia@0.32.0 init --apply
+npx wp-typia@latest init
+npx wp-typia@latest init --apply
 npm install
 npm run sync
 npm run check:code
 npm run build
 ```
 
-Review the preview before applying. The upgrade recognizes previous managed
+After the release that selects the 0.8.x contributor, check that the preview
+lists the new dependency. Review the file changes before applying.
+The upgrade recognizes previous managed
 configs and adds missing project overrides. For generated projects, the plan
 can also list unchanged type declarations in the migration UI, registry,
 fuzz runner and Interactivity store. The changes leave the implementations
 and saved versions in place.
+
+The updated CLI adds a missing `@param` to the original migration helper
+or Query Loop extension only when both the comment and function still match
+the generated version. Document the parameter yourself if you edited the
+function. For an unchanged standalone Query Loop scaffold, skip `npm run sync`
+and run `npm run check:code` and `npm run build`. The lint upgrade leaves
+its variation registration and scripts intact.
 
 Check the CLI version in your `migration:*` scripts. An older pinned CLI can
 write the old signatures again when it regenerates `registry.ts` and
