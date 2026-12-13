@@ -29,7 +29,7 @@ import {
 import {
   findTtscLintConfigPath,
   findManagedLintConfigOutputConflict,
-  getManagedLintConfigOutputFilename,
+  buildManagedWordPressLintFiles,
   inspectTtscLintCompatFile,
   hasPreviousManagedTtsconfig,
   hasPreviousManagedWordPressTtscLintConfig,
@@ -69,6 +69,9 @@ const WORDPRESS_TTSC_TSCONFIG_PURPOSE =
   'Include JavaScript in the combined ttsc check gate using the current managed tsconfig baseline.';
 
 function buildProjectOwnedLintConfigNote(configPath: string): string {
+  if (path.basename(configPath).startsWith('lint.wp-')) {
+    return `Existing ${path.basename(configPath)} is project-owned. Move it or restore the WordPress preset re-export before applying this plan.`;
+  }
   return `Existing ${path.basename(configPath)} is project-owned and will not be overwritten. Extend it with @wp-typia/ttsc-lint-plugin-wp and the wordpress/i18n-text-domain rule before applying this plan.`;
 }
 
@@ -439,32 +442,35 @@ function buildWordPressLintConfigFilePlans(
   lintConfigPath: string | null,
   textDomain: string,
   purpose: string,
+  generated = false,
 ): InitFilePlan[] {
-  if (!lintConfigPath) {
-    return [{ action: 'add', path: 'lint.config.mts', purpose }];
-  }
-  if (!hasPreviousManagedWordPressTtscLintConfig(lintConfigPath, textDomain)) {
-    return [];
-  }
-  const currentPath = normalizeRelativePath(
-    path.relative(projectDir, lintConfigPath),
+  const files = buildManagedWordPressLintFiles(
+    projectDir,
+    textDomain,
+    lintConfigPath,
+    generated,
   );
-  const outputPath = getManagedLintConfigOutputFilename(lintConfigPath, true);
-  if (
-    findManagedLintConfigOutputConflict(projectDir, lintConfigPath, true)
-  ) {
-    return [];
+  const plans: InitFilePlan[] = [];
+  const currentPath = lintConfigPath ? path.basename(lintConfigPath) : null;
+  if (currentPath && !currentPath.endsWith('.mts') && files['lint.config.mts']) {
+    plans.push({
+      action: 'remove',
+      path: currentPath,
+      purpose: 'Remove the superseded managed lint config.',
+    });
   }
-  return currentPath === outputPath
-    ? [{ action: 'update', path: currentPath, purpose }]
-    : [
-        {
-          action: 'remove',
-          path: currentPath,
-          purpose: 'Remove the superseded managed lint config.',
-        },
-        { action: 'add', path: outputPath, purpose },
-      ];
+  for (const file of Object.keys(files)) {
+    plans.push({
+      action: currentPath === file || file.startsWith('src/') ? 'update' : 'add',
+      path: file,
+      purpose: file.startsWith('lint.wp-')
+        ? 'Resolve the WordPress preset file patterns from the project root.'
+        : file.startsWith('src/')
+          ? 'Convert unchanged generated method signatures to function properties for TypeScript lint.'
+          : purpose,
+    });
+  }
+  return plans;
 }
 
 function buildOfficialWorkspaceLintFilePlans(
@@ -488,6 +494,7 @@ function buildOfficialWorkspaceLintFilePlans(
       lintConfigPath,
       textDomain,
       WORDPRESS_TTSC_LINT_CONFIG_PURPOSE,
+      true,
     ),
     ...(hasPreviousManagedTtsconfig(projectDir)
       ? [
@@ -667,6 +674,7 @@ export function getInitPlan(
       yarnPnpNodeModulesConfig === undefined &&
       rawPlannedFiles.length === 0 &&
       wordpressLintIntegrated &&
+      !projectOwnedLintConfigPath &&
       !ttscLintCompatFileState.conflictPath &&
       !historicalGeneratedExports &&
       javascriptCoverageIssue === null
@@ -832,6 +840,7 @@ export function getInitPlan(
 		yarnPnpNodeModulesConfig === undefined &&
 		rawPlannedFiles.length === 0 &&
 		wordpressLintIntegrated &&
+		!projectOwnedLintConfigPath &&
 		!ttscLintCompatFileState.conflictPath &&
 		javascriptCoverageIssue === null
 			? 'already-initialized'

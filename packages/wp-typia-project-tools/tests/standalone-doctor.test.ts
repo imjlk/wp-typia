@@ -368,6 +368,16 @@ describe('@wp-typia/project-tools standalone doctor', () => {
 
     const lintConfigPath = path.join(targetDir, 'lint.config.mts');
     const originalLintConfigSource = fs.readFileSync(lintConfigPath, 'utf8');
+    const scope = path.join(targetDir, 'lint.wp-typescript.mts');
+    const scopeSource = fs.readFileSync(scope, 'utf8');
+    fs.unlinkSync(scope);
+    const missingScope = getCheck(
+      await getDoctorChecks(targetDir),
+      STANDALONE_DOCTOR_CODES.PACKAGE,
+    );
+    expect(missingScope?.status).toBe('fail');
+    expect(missingScope?.detail).toContain('missing lint.wp-typescript.mts');
+    fs.writeFileSync(scope, scopeSource);
     fs.writeFileSync(
       lintConfigPath,
       originalLintConfigSource.replace(

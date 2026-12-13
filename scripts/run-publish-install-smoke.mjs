@@ -256,6 +256,8 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 				.split("\n");
 			const missingEntries = [
 				"package/lint.config.mts.mustache",
+				"package/lint.wp-typescript.mts.mustache",
+				"package/lint.wp-tests.mts.mustache",
 				"package/prettier.config.mjs.mustache",
 				"package/scripts/sync-php-entrypoints.ts.mustache",
 				"package/src/bindings/wp-typia-modules.php.mustache",
@@ -771,6 +773,8 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"@wordpress/blocks": "~15.27.0",
 	});
 	assertFilesExist(basicDir, [
+		"lint.wp-typescript.mts",
+		"lint.wp-tests.mts",
 		"src/block-metadata.ts",
 		"src/manifest-document.ts",
 		"src/manifest-defaults-document.ts",
@@ -833,6 +837,8 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	}
 	assertFilesExist(adminViewDir, [
 		"lint.config.mts",
+		"lint.wp-typescript.mts",
+		"lint.wp-tests.mts",
 		"scripts/sync-php-entrypoints.ts",
 		"src/admin-views/snapshots/index.tsx",
 		"src/admin-views/snapshots/Screen.tsx",

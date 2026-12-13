@@ -36,6 +36,36 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Activate WordPress file overrides in existing projects
+
+CLI 0.32.0 and project-tools 0.33.0 generate configs for
+`@wp-typia/ttsc-lint-plugin-wp` 0.7.0. In 0.6.x the global rules ran,
+but file globs inside the installed package could miss project files.
+Two project-root re-exports now put TypeScript-specific checks and
+JavaScript test exceptions in scope. The new baseline matches the
+WordPress-owned rules in `@wordpress/eslint-plugin` 29.0.0. Plural strings
+can now trigger `wordpress/i18n-plural-placeholder`. Review trailing and
+leading whitespace by hand because `ttsc fix` leaves it in place.
+
+1. Commit or back up your plugin and lockfile. Run `npx wp-typia@0.32.0 init`
+   and review the plan. On an existing generated project the plan may
+   include type-only edits to unchanged migration and Interactivity
+   interfaces. Released snapshots, rule logic and edited declarations stay
+   intact.
+2. Run `npx wp-typia@0.32.0 init --apply` followed by `npm install`.
+   Keep `lint.wp-tests.mts` and `lint.wp-typescript.mts` next to
+   `lint.config.mts`. If a file is project-owned, follow the
+   [manual setup](packages/ttsc-lint-plugin-wp/README.md#install) and keep
+   your domain and overrides.
+3. Run `npm run sync`, `npm run check:code` and `npm run build`.
+   For edited interfaces, convert flagged signatures such as
+   `migrate(value: Input): Output` to `migrate: (value: Input) => Output`.
+   Keep method implementations unchanged. Compare the
+   [remaining ESLint rules](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+   with your CI checks before removing any of them.
+4. To roll back, restore the original configs, helper files, package
+   manifest and lockfile together, then reinstall from the lockfile.
+
 ### Preserve the text and children of PHP-rendered blocks
 
 Check projects generated with CLI 0.31.0 or earlier if you use `persistence`

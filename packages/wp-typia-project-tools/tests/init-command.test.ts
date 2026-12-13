@@ -42,6 +42,13 @@ import {
   wpTypiaPackageManifest,
 } from './helpers/scaffold-test-harness.js';
 
+function unscopedConfig(domain: string): string {
+  return fs.readFileSync(
+    path.join(import.meta.dir, 'fixtures/ttsc-lint-history/lint.config.0.6.3.mts.mustache'),
+    'utf8',
+  ).split('{{textDomain}}').join(domain);
+}
+
 const previousHelperVersions = [
   '0.23.0',
   '0.30.4',
@@ -171,7 +178,9 @@ describe('wp-typia init', () => {
 			})),
 		).toEqual([
 			{ action: 'add', path: 'scripts/apply-ttsc-lint-compat.mjs' },
-				{ action: 'add', path: 'lint.config.mts' },
+			{ action: 'add', path: 'lint.config.mts' },
+			{ action: 'add', path: 'lint.wp-typescript.mts' },
+			{ action: 'add', path: 'lint.wp-tests.mts' },
 			{ action: 'add', path: 'scripts/block-config.ts' },
 			{ action: 'add', path: 'scripts/sync-types-to-block-json.ts' },
 			{ action: 'add', path: 'scripts/sync-project.ts' },
@@ -2353,6 +2362,170 @@ describe('wp-typia init', () => {
 		}
 	});
 
+  test('previews and updates only old generated signatures in the current block', async () => {
+    const slug = 'legacy-store';
+    const projectDir = path.join(tempRoot, slug);
+    await scaffoldProject({
+      projectDir,
+      templateId: 'interactivity',
+      withMigrationUi: true,
+      packageManager: 'npm',
+      noInstall: true,
+      answers: {
+        author: 'Test Runner',
+        description: 'Scoped lint upgrade',
+        namespace: 'test',
+        slug,
+        textDomain: 'studio',
+        title: 'Legacy Store',
+      },
+    });
+    const file = (name: string) => path.join(projectDir, name);
+    const read = (name: string) => fs.readFileSync(file(name), 'utf8');
+    const write = (name: string, source: string) => fs.writeFileSync(file(name), source);
+    const main = 'src/migrations/index.ts';
+    const registry = 'src/migrations/generated/' + slug + '/registry.ts';
+    const store = 'src/interactivity-store.ts';
+    const current = [main, registry, store].map(read);
+    const legacy = [
+      current[0]
+        .replace('migrate: (input: Record<string, unknown>) =>', 'migrate(input: Record<string, unknown>):')
+        .replace('validate: (attributes: unknown) =>', 'validate(attributes: unknown):'),
+      current[1].replace('migrate: (input: Record<string, unknown>) =>', 'migrate(input: Record<string, unknown>):'),
+      current[2]
+        .replace(/^(  (?:action|callback|state|context|negate|createContext)): (?=[<(])/gmu, '$1')
+        .replace(/\) => (InteractivityDirectivePath|NegatedInteractivityDirectivePath|Context;)/gu, '): $1'),
+    ];
+    const crlf = (value: string) => value.replace(/\r?\n/gu, '\r\n');
+    const footer = '\n// User-owned code stays here.\n';
+    write(main, crlf(legacy[0]) + footer);
+    write(registry, legacy[1]);
+    write(store, legacy[2]);
+    const frozen = 'src/migrations/versions/v1/interactivity-store.ts';
+    write(frozen, legacy[2]);
+    const customized = 'src/migrations/generated/custom/registry.ts';
+    fs.mkdirSync(path.dirname(file(customized)));
+    const edited = legacy[1].replace('riskSummary:', 'customRiskSummary:');
+    write(customized, edited);
+    const linked = 'src/migrations/generated/link/registry.ts';
+    fs.mkdirSync(path.dirname(file(linked)));
+    fs.symlinkSync(file(frozen), file(linked), 'file');
+
+    write('lint.config.mts', unscopedConfig('studio'));
+    for (const name of ['lint.wp-typescript.mts', 'lint.wp-tests.mts']) {
+      fs.rmSync(file(name));
+    }
+    const preview = getInitPlan(projectDir);
+    const updates = preview.plannedFiles.filter(({ path }) => path.startsWith('src/'));
+    expect(updates.map(({ path }) => path).sort()).toEqual([main, store, registry].sort());
+    expect(updates.every(({ action }) => action === 'update')).toBe(true);
+    expect(read(store)).toBe(legacy[2]);
+    await applyInitPlan(projectDir);
+    expect(read(store)).toBe(current[2]);
+    expect(read(main)).toBe(crlf(current[0]) + footer);
+    expect(read(registry)).toBe(current[1]);
+    expect(read(frozen)).toBe(legacy[2]);
+    expect(read(customized)).toBe(edited);
+    expect(fs.lstatSync(file(linked)).isSymbolicLink()).toBe(true);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+  }, 30_000);
+
+  test('upgrades the unmodified global preset and repairs a missing project override', async () => {
+    const projectDir = path.join(tempRoot, 'wp-lint-project-upgrade');
+    const domain = 'scope-upgrade';
+    await scaffoldOfficialWorkspace(projectDir, { textDomain: domain });
+    const config = path.join(projectDir, 'lint.config.mts');
+    const tests = path.join(projectDir, 'lint.wp-tests.mts');
+    const types = path.join(projectDir, 'lint.wp-typescript.mts');
+    const source = fs.readFileSync(config, 'utf8');
+    const testSource = fs.readFileSync(tests, 'utf8');
+    const typeSource = fs.readFileSync(types, 'utf8');
+    fs.unlinkSync(types);
+    fs.unlinkSync(tests);
+    const oldConfig = unscopedConfig(domain).replace(/\n/gu, '\r\n');
+    fs.writeFileSync(config, oldConfig);
+    expect(getInitPlan(projectDir).plannedFiles).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'update', path: 'lint.config.mts' }),
+        expect.objectContaining({ action: 'add', path: 'lint.wp-typescript.mts' }),
+        expect.objectContaining({ action: 'add', path: 'lint.wp-tests.mts' }),
+      ]),
+    );
+    expect(fs.readFileSync(config, 'utf8')).toBe(oldConfig);
+    expect(fs.existsSync(types)).toBe(false);
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(config, 'utf8')).toBe(source);
+    expect(fs.readFileSync(tests, 'utf8')).toBe(testSource);
+    expect(fs.readFileSync(types, 'utf8')).toBe(typeSource);
+    expect(hasWordPressTtscLintConfig(config, domain)).toBe(true);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+
+    fs.unlinkSync(types);
+    expect(hasWordPressTtscLintConfig(config, domain)).toBe(false);
+    expect(getInitPlan(projectDir).plannedFiles.map(({ path }) => path)).toEqual([
+      'lint.wp-typescript.mts',
+    ]);
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(types, 'utf8')).toBe(typeSource);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+  });
+
+  test('preserves custom global presets and refuses to replace project-owned scope files', async () => {
+    const projectDir = path.join(tempRoot, 'wp-lint-conflict');
+    scaffoldRetrofitProject(projectDir);
+    const config = path.join(projectDir, 'lint.config.mts');
+    const types = path.join(projectDir, 'lint.wp-typescript.mts');
+    const tests = path.join(projectDir, 'lint.wp-tests.mts');
+    const manifest = path.join(projectDir, 'package.json');
+    const original = fs.readFileSync(manifest, 'utf8');
+    const custom = 'export default { rules: {} };\n';
+    fs.writeFileSync(tests, custom);
+    expect(getInitPlan(projectDir).notes.join(' ')).toContain('lint.wp-tests.mts is project-owned');
+    await expect(applyInitPlan(projectDir)).rejects.toThrow(/lint\.wp-tests\.mts/u);
+    expect(fs.readFileSync(manifest, 'utf8')).toBe(original);
+    expect(fs.readFileSync(tests, 'utf8')).toBe(custom);
+    expect(fs.existsSync(types)).toBe(false);
+    expect(fs.existsSync(config)).toBe(false);
+
+    fs.unlinkSync(tests);
+    fs.symlinkSync('missing-owner.mts', types, 'file');
+    await expect(applyInitPlan(projectDir)).rejects.toThrow(/lint\.wp-typescript\.mts/u);
+    expect(fs.lstatSync(types).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(path.join(projectDir, 'missing-owner.mts'))).toBe(false);
+
+    const owned = '// Only use global checks.\n' + unscopedConfig('wp-lint-conflict');
+    fs.writeFileSync(config, owned);
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(config, 'utf8')).toBe(owned);
+    expect(fs.existsSync(tests)).toBe(false);
+    expect(fs.lstatSync(types).isSymbolicLink()).toBe(true);
+  });
+
+  test('rejects a missing or executable override without loading project code', async () => {
+    const projectDir = path.join(tempRoot, 'wp-lint-scope-validation');
+    scaffoldRetrofitProject(projectDir);
+    await applyInitPlan(projectDir);
+    const config = path.join(projectDir, 'lint.config.mts');
+    const domain = 'wp-lint-scope-validation';
+    const types = path.join(projectDir, 'lint.wp-typescript.mts');
+    const source = fs.readFileSync(types, 'utf8');
+    expect(hasWordPressTtscLintConfig(config, domain)).toBe(true);
+    for (const invalid of [
+      source.replace('wpScriptsTypeScript', 'wpScriptsTests'),
+      source.replace('export {', 'export type {'),
+      source.replace('@wp-typia/ttsc-lint-plugin-wp', './local-plugin'),
+      source + '\nthrow new Error("Unexpected execution");\n',
+      source + '\n!\n',
+    ]) {
+      fs.writeFileSync(types, invalid);
+      expect(hasWordPressTtscLintConfig(config, domain)).toBe(false);
+      await expect(applyInitPlan(projectDir)).rejects.toThrow(/lint\.wp-typescript\.mts/u);
+      expect(fs.readFileSync(types, 'utf8')).toBe(invalid);
+    }
+    fs.writeFileSync(types, '// Local comment\n' + source.replace(/'/gu, '"'));
+    expect(hasWordPressTtscLintConfig(config, domain)).toBe(true);
+  });
+
 	test('keeps retrofit lint config output aligned with the scaffold template', () => {
 		const templateSource = fs.readFileSync(
 			path.join(
@@ -2380,7 +2553,7 @@ describe('wp-typia init', () => {
 	test('validates ignores against actual compound block sources', async () => {
 		const projectDir = path.join(tempRoot, 'compound-lint-ignore');
 		const configPath = path.join(projectDir, 'lint.config.mts');
-		const canonicalSource = buildWordPressTtscLintConfigSource('fixture-domain');
+		const canonicalSource = unscopedConfig('fixture-domain');
 		fs.mkdirSync(path.join(projectDir, 'src', 'blocks', 'container'), {
 			recursive: true,
 		});
@@ -2558,7 +2731,7 @@ describe('wp-typia init', () => {
 	});
 
 	test('requires the contributor preset and expected text domain', () => {
-		const canonicalSource = buildWordPressTtscLintConfigSource('fixture-domain');
+		const canonicalSource = unscopedConfig('fixture-domain');
 		const esmJavaScriptSource = canonicalSource
 			.replace("import type { ITtscLintConfig } from '@ttsc/lint';\n", '')
 			.replace('} satisfies ITtscLintConfig;', '};');

@@ -295,7 +295,7 @@ type FuzzEdge = {
 \t\tcompatibleMappings: Array<{ currentPath: string; legacyPath: string }>;
 \t};
 \trule: {
-\t\tmigrate(input: Record<string, unknown>): unknown;
+\t\tmigrate: (input: Record<string, unknown>) => unknown;
 \t};
 \ttoMigrationVersion: string;
 };

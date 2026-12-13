@@ -124,7 +124,7 @@ interface MigrationRegistryEntry {
   manifest: ManifestDocument;
   riskSummary: MigrationRiskSummary;
   rule: {
-    migrate(input: Record<string, unknown>): ${currentTypeName};
+    migrate: (input: Record<string, unknown>) => ${currentTypeName};
     unresolved?: readonly string[];
   };
 }

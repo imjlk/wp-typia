@@ -3,6 +3,9 @@ import path from 'node:path';
 
 import ts from '@typescript/typescript6';
 
+const WP_TYPESCRIPT_LINT_EXTENDS = './lint.wp-typescript.mts';
+export const WP_LINT_CONTRIBUTOR = '@wp-typia/ttsc-lint-plugin-wp';
+
 /**
  * Supported ttsc lint configuration filenames in discovery precedence order.
  */
@@ -286,7 +289,7 @@ function isWordPressLintPluginRequire(expression: ts.Expression): boolean {
   const moduleSpecifier = unwrapExpression(current.arguments[0]);
   return (
     ts.isStringLiteral(moduleSpecifier) &&
-    moduleSpecifier.text === '@wp-typia/ttsc-lint-plugin-wp'
+    moduleSpecifier.text === WP_LINT_CONTRIBUTOR
   );
 }
 
@@ -342,7 +345,7 @@ function getWordPressLintConfigBindings(
     if (
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.moduleSpecifier.text !== '@wp-typia/ttsc-lint-plugin-wp'
+      statement.moduleSpecifier.text !== WP_LINT_CONTRIBUTOR
     ) {
       continue;
     }
@@ -1245,9 +1248,42 @@ function findEffectiveProperty(
   return property && ts.isPropertyAssignment(property) ? property : null;
 }
 
+/** Only accept a single value re-export. Reading a config must not run it. */
+export function isWordPressLintScopeExport(
+  source: string,
+  file: string,
+  name: string,
+): boolean {
+  const module = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const [statement] = module.statements;
+  if (
+    module.statements.length !== 1 ||
+    !ts.isExportDeclaration(statement) ||
+    statement.isTypeOnly ||
+    statement.attributes ||
+    !statement.moduleSpecifier ||
+    !ts.isStringLiteral(statement.moduleSpecifier) ||
+    statement.moduleSpecifier.text !== WP_LINT_CONTRIBUTOR ||
+    !statement.exportClause ||
+    !ts.isNamedExports(statement.exportClause) ||
+    statement.exportClause.elements.length !== 1
+  ) {
+    return false;
+  }
+  const [binding] = statement.exportClause.elements;
+  return (
+    !binding.isTypeOnly &&
+    binding.propertyName?.text === name &&
+    binding.name.text === 'default' &&
+    !(module as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] })
+      .parseDiagnostics?.length
+  );
+}
+
 function hasEffectiveWordPressConfigExtends(
   objectLiteral: ts.ObjectLiteralExpression,
   bindings: WordPressLintConfigBindings,
+  projectScopesAvailable: boolean,
 ): boolean {
   let enabled = false;
   for (const property of objectLiteral.properties) {
@@ -1264,10 +1300,13 @@ function hasEffectiveWordPressConfigExtends(
     }
     enabled = Boolean(
       ts.isPropertyAssignment(property) &&
-        isWordPressConfigPath(property.initializer, bindings, [
+        (isWordPressConfigPath(property.initializer, bindings, [
           'wpScriptsRecommended',
           'extends',
-        ]),
+        ]) ||
+          (projectScopesAvailable &&
+            ts.isStringLiteral(property.initializer) &&
+            property.initializer.text === WP_TYPESCRIPT_LINT_EXTENDS)),
     );
   }
   return enabled;
@@ -2075,6 +2114,7 @@ function sourceTerminatesModuleEvaluation(sourceFile: ts.SourceFile): boolean {
  * @param packageModuleType Nearest package type used for ambiguous .js and
  * .ts files. Omit it only when validating a format-independent source fixture.
  * @param managedSourcePaths Actual source files that must remain lint-visible.
+ * @param projectScopesAvailable Whether both project-local preset re-exports were verified.
  * @returns Whether the exported config satisfies the managed contract.
  */
 export function hasWordPressTtscLintConfigSource(
@@ -2083,6 +2123,7 @@ export function hasWordPressTtscLintConfigSource(
   configFilename = 'lint.config.ts',
   packageModuleType?: 'commonjs' | 'module',
   managedSourcePaths: readonly string[] = MANAGED_WORDPRESS_SOURCE_PATHS,
+  projectScopesAvailable = false,
 ): boolean {
   let moduleFormat: TtscLintConfigModuleFormat = 'flexible';
   if (configFilename.endsWith('.cjs')) {
@@ -2157,7 +2198,7 @@ export function hasWordPressTtscLintConfigSource(
   const config = resolveObjectLiteral(exportExpression, sourceFile);
   if (
     !config ||
-    !hasEffectiveWordPressConfigExtends(config, bindings)
+    !hasEffectiveWordPressConfigExtends(config, bindings, projectScopesAvailable)
   ) {
     return false;
   }

@@ -18,6 +18,10 @@ import {
   hasWordPressTtscLintConfigSource,
   TTSC_LINT_CONFIG_FILENAMES,
 } from '../shared/ttsc-lint-config.js';
+import {
+  inspectWordPressLintScopesAsync,
+  lintScopeIssue,
+} from '../shared/ttsc-lint-scopes.js';
 import { getPackageVersions } from '../shared/package-versions.js';
 import { canResolveFromProject } from '../shared/project-package-resolution.js';
 import { WORKSPACE_TEMPLATE_PACKAGE } from '../workspace/workspace-project.js';
@@ -46,6 +50,8 @@ export interface WorkspacePackageDoctorSnapshot {
   ttscLintConfigReadError: string | null;
 	/** Source of the discovered ttsc lint config, when readable. */
   ttscLintConfigSource: string | null;
+  /** Missing or conflicting project-level WordPress file overrides. */
+  ttscLintScopeIssue: string | null;
 	/** Actual block source paths used to validate lint exclusions. */
   ttscLintManagedSourcePaths: string[];
   /** Effective tsconfig coverage problem for JavaScript, when present. */
@@ -151,6 +157,7 @@ export async function prepareWorkspacePackageDoctorSnapshot(
     migrationConfigExists,
     ttscLintCompatCurrent,
     ttscLintConfig,
+    lintScopes,
     ttscLintManagedSourcePaths,
   ] =
     await Promise.all([
@@ -158,6 +165,7 @@ export async function prepareWorkspacePackageDoctorSnapshot(
       pathExists(path.join(workspace.projectDir, migrationConfigRelativePath)),
       readWorkspaceTtscLintCompatCurrent(workspace.projectDir),
       readWorkspaceTtscLintConfig(workspace.projectDir),
+      inspectWordPressLintScopesAsync(workspace.projectDir),
       findManagedWordPressSourcePathsAsync(workspace.projectDir),
     ]);
   const ttscLintMissingInstalledPackages =
@@ -178,6 +186,7 @@ export async function prepareWorkspacePackageDoctorSnapshot(
     ttscLintConfigRelativePath: ttscLintConfig.relativePath,
     ttscLintConfigReadError: ttscLintConfig.readError,
     ttscLintConfigSource: ttscLintConfig.source,
+    ttscLintScopeIssue: lintScopeIssue(lintScopes),
     ttscLintManagedSourcePaths,
     ttscLintCompatCurrent,
     ttscLintMissingInstalledPackages,
@@ -265,10 +274,13 @@ export function getWorkspaceTtscLintCheck(
       snapshot.ttscLintConfigRelativePath ?? undefined,
       packageJson.type === 'module' ? 'module' : 'commonjs',
       snapshot.ttscLintManagedSourcePaths,
+      snapshot.ttscLintScopeIssue === null,
     )
   ) {
     issues.push(
-      `${snapshot.ttscLintConfigRelativePath} does not enable the WordPress contributor and text-domain rule`,
+      snapshot.ttscLintScopeIssue && snapshot.ttscLintConfigSource.includes('lint.wp-typescript.mts')
+        ? `${snapshot.ttscLintConfigRelativePath} cannot load the WordPress overrides (${snapshot.ttscLintScopeIssue})`
+        : `${snapshot.ttscLintConfigRelativePath} does not enable the WordPress contributor and text-domain rule`,
     );
   }
   if (!hasTtscCheckNoEmitCommand(packageJson.scripts?.['check:code'])) {

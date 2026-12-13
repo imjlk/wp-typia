@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "rewriteRelativeImportExtensions": true,
     "paths": {
       "@wp-typia/project-tools": [
         "./packages/wp-typia-project-tools/src/runtime/index.ts"

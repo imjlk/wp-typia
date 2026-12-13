@@ -11,6 +11,10 @@ import {
   TTSC_LINT_CONFIG_FILENAMES,
 } from '../shared/ttsc-lint-config.js';
 import {
+  inspectWordPressLintScopes,
+  lintScopeIssue,
+} from '../shared/ttsc-lint-scopes.js';
+import {
   SHARED_BASE_TEMPLATE_ROOT,
   SHARED_PERSISTENCE_TEMPLATE_ROOT,
 } from '../templates/template-registry.js';
@@ -18,6 +22,7 @@ import {
   CLI_DIAGNOSTIC_CODES,
   createCliDiagnosticCodeError,
 } from './cli-diagnostics.js';
+import { upgradeGeneratedLintSignatures } from './cli-init-lint-signatures.js';
 import type {
   ProjectPackageJson,
   RetrofitInitBlockTarget,
@@ -68,9 +73,12 @@ export function findManagedLintConfigOutputConflict(
   existingLintConfigPath: string | null,
   previousManagedLintConfig: boolean,
 ): string | null {
-  if (!existingLintConfigPath || !previousManagedLintConfig) {
+  if (existingLintConfigPath && !previousManagedLintConfig) {
     return null;
   }
+  const { conflict } = inspectWordPressLintScopes(projectDir);
+  if (conflict) return path.join(projectDir, conflict);
+  if (!existingLintConfigPath) return null;
   const outputPath = path.join(
     projectDir,
     getManagedLintConfigOutputFilename(
@@ -143,6 +151,7 @@ export function hasWordPressTtscLintConfig(
     path.basename(configPath),
     packageModuleType,
     findManagedWordPressSourcePaths(path.dirname(configPath)),
+    lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) === null,
   );
 }
 
@@ -221,15 +230,69 @@ export function hasPreviousManagedWordPressTtscLintConfig(
     if (!fs.lstatSync(configPath).isFile()) {
       return false;
     }
+    const source = normalizeLineEndings(fs.readFileSync(configPath, 'utf8'));
+    const previous = buildPreviousManagedWordPressTtscLintConfigSource(
+      expectedTextDomain,
+    );
+    // Reconstruct the two previously shipped templates without matching
+    // arbitrary configs that happen to import the same contributor.
+    const unscoped = previous
+      .replace('...configs.recommended,', '...configs.wpScriptsRecommended,')
+      .replace("severity: 'error'", "severity: 'off'")
+      .replace('    ...configs.recommended.rules,\n', '');
+    if (source === previous || source === unscoped) return true;
     return (
-      normalizeLineEndings(fs.readFileSync(configPath, 'utf8')) ===
-      normalizeLineEndings(
-        buildPreviousManagedWordPressTtscLintConfigSource(expectedTextDomain),
-      )
+      source === buildWordPressTtscLintConfigSource(expectedTextDomain) &&
+      lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) !== null
     );
   } catch {
     return false;
   }
+}
+
+/** Use the same file list for the preview and both apply paths. */
+export function buildManagedWordPressLintFiles(
+  projectDir: string,
+  textDomain: string,
+  existingLintConfigPath = findTtscLintConfigPath(projectDir),
+  generated = false,
+): Record<string, string> {
+  const previous = hasPreviousManagedWordPressTtscLintConfig(
+    existingLintConfigPath,
+    textDomain,
+  );
+  if (
+    (existingLintConfigPath && !previous) ||
+    findManagedLintConfigOutputConflict(projectDir, existingLintConfigPath, previous)
+  ) {
+    return {};
+  }
+  const filename = getManagedLintConfigOutputFilename(
+    existingLintConfigPath,
+    previous,
+  );
+  const config = buildWordPressTtscLintConfigSource(textDomain);
+  const current =
+    existingLintConfigPath && path.basename(existingLintConfigPath) === filename &&
+    normalizeLineEndings(fs.readFileSync(existingLintConfigPath, 'utf8')) === config;
+  const files: Record<string, string> = {
+    ...(current ? {} : { [filename]: config }),
+    ...inspectWordPressLintScopes(projectDir).missing,
+  };
+  if (generated && previous) {
+    for (const file of findManagedWordPressSourcePaths(projectDir)) {
+      const update = upgradeGeneratedLintSignatures(file, () => {
+        const location = path.join(projectDir, file);
+        if (hasUnsafeExistingParent(projectDir, location)) return null;
+        const entry = fs.lstatSync(location);
+        return entry.isFile() && entry.nlink === 1
+          ? fs.readFileSync(location, 'utf8')
+          : null;
+      });
+      if (update !== null) files[file] = update;
+    }
+  }
+  return files;
 }
 
 /** Check whether tsconfig.json is the untouched preceding managed template. */
@@ -749,22 +812,6 @@ export function buildRetrofitHelperFiles(
 		textDomain: string;
 	},
 ): Record<string, string> {
-  const existingLintConfigPath = options
-    ? findTtscLintConfigPath(options.projectDir)
-    : null;
-  const previousManagedLintConfig = options
-    ? hasPreviousManagedWordPressTtscLintConfig(
-        existingLintConfigPath,
-        options.textDomain,
-      )
-    : false;
-  const managedLintConfigOutputConflict = options
-    ? findManagedLintConfigOutputConflict(
-        options.projectDir,
-        existingLintConfigPath,
-        previousManagedLintConfig,
-      )
-    : null;
   const ttscLintCompatOutputConflict = options
     ? inspectTtscLintCompatFile(options.projectDir).conflictPath
     : null;
@@ -781,18 +828,9 @@ export function buildRetrofitHelperFiles(
 			buildRetrofitSyncProjectScriptSource(),
 		[path.join('scripts', 'sync-types-to-block-json.ts')]:
 			buildRetrofitSyncTypesScriptSource(),
-		...(options &&
-    !managedLintConfigOutputConflict &&
-    (!existingLintConfigPath || previousManagedLintConfig)
-			? {
-					[getManagedLintConfigOutputFilename(
-						existingLintConfigPath,
-						previousManagedLintConfig,
-					)]: buildWordPressTtscLintConfigSource(
-						options.textDomain,
-					),
-			  }
-			: {}),
+    ...(options
+      ? buildManagedWordPressLintFiles(options.projectDir, options.textDomain)
+      : {}),
 	};
 }
 
@@ -805,17 +843,6 @@ export function buildOfficialWorkspaceLintFiles(options: {
   projectDir: string;
   textDomain: string;
 }): Record<string, string> {
-  const existingLintConfigPath = findTtscLintConfigPath(options.projectDir);
-  const previousManagedLintConfig =
-    hasPreviousManagedWordPressTtscLintConfig(
-      existingLintConfigPath,
-      options.textDomain,
-    );
-  const managedLintConfigOutputConflict = findManagedLintConfigOutputConflict(
-    options.projectDir,
-    existingLintConfigPath,
-    previousManagedLintConfig,
-  );
   const ttscLintCompatFileState = inspectTtscLintCompatFile(options.projectDir);
   return {
     ...(ttscLintCompatFileState.current ||
@@ -825,16 +852,12 @@ export function buildOfficialWorkspaceLintFiles(options: {
           [path.join('scripts', 'apply-ttsc-lint-compat.mjs')]:
             getTtscLintCompatSource(),
         }),
-    ...(managedLintConfigOutputConflict ||
-    (existingLintConfigPath && !previousManagedLintConfig)
-      ? {}
-      : {
-          [getManagedLintConfigOutputFilename(
-            existingLintConfigPath,
-            previousManagedLintConfig,
-          )]:
-            buildWordPressTtscLintConfigSource(options.textDomain),
-        }),
+    ...buildManagedWordPressLintFiles(
+      options.projectDir,
+      options.textDomain,
+      undefined,
+      true,
+    ),
     ...(hasPreviousManagedTtsconfig(options.projectDir)
       ? { 'tsconfig.json': getCurrentManagedTtsconfigSource() }
       : {}),

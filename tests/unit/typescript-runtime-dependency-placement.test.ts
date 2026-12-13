@@ -43,6 +43,9 @@ describe('typescript-runtime-policy', () => {
 			'src/runtime/shared/ttsc-lint-config.ts',
 		);
 		expect(importFiles).toContain(
+			'src/runtime/cli/cli-init-lint-signatures.ts',
+		);
+		expect(importFiles).toContain(
 			'src/runtime/migration/migration-reuse-source.ts',
 		);
 	});
