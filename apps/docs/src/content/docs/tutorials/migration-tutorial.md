@@ -46,21 +46,14 @@ test site. Create a draft. In **Code editor**, paste these two blocks. If you
 chose a different name or namespace, adjust the block comments and CSS
 classes to match your build.
 
+<!-- prettier-ignore -->
 ```html
 <!-- wp:my-block/my-block {"content":"Hidden notice","isVisible":false} -->
-<div class="wp-block-my-block-my-block is-hidden" hidden aria-hidden="true">
-  <div class="wp-block-my-block-my-block__content" data-align="left">
-    <p>Hidden notice</p>
-  </div>
-</div>
+<div class="wp-block-my-block-my-block wp-block-my-block-block is-hidden" hidden aria-hidden="true"><div class="wp-block-my-block-block__content" data-align="left"><p>Hidden notice</p></div></div>
 <!-- /wp:my-block/my-block -->
 
 <!-- wp:my-block/my-block {"content":"Visible notice","schemaVersion":3} -->
-<div class="wp-block-my-block-my-block">
-  <div class="wp-block-my-block-my-block__content" data-align="left">
-    <p>Visible notice</p>
-  </div>
-</div>
+<div class="wp-block-my-block-my-block wp-block-my-block-block"><div class="wp-block-my-block-block__content" data-align="left"><p>Visible notice</p></div></div>
 <!-- /wp:my-block/my-block -->
 ```
 
@@ -92,9 +85,10 @@ Edit `src/types.ts`. Rename the two attributes and add `subtitle`:
 +  subtitle?: string & tags.MaxLength<200> & tags.Default<''>;
 ```
 
-Then update the code that reads the old names: `attributes.isVisible` in
-`src/save.tsx` and `src/edit.tsx`, and the `schemaVersion` entry in the
-inspector's hidden fields in `src/edit.tsx`.
+In `src/edit.tsx`, change every use of `isVisible` to `show`, including the
+inspector label and `paths` list. Change `schemaVersion` to `schemaRevision`
+in the inspector's hidden fields. In `src/save.tsx`, change
+`attributes.isVisible` to `attributes.show`. Leave the v1 snapshot intact.
 
 ## Step 3: Release version 2
 
@@ -199,10 +193,28 @@ Then regenerate `src/migrations/generated/` from the edited rule:
 npm run migration:scaffold -- --all
 ```
 
-`migration:scaffold` keeps the rule and fixture files that exist; it only
-writes the missing ones and regenerates the generated files.
+`migration:scaffold` keeps existing rules and fixtures. It fills in missing
+files and refreshes the generated code.
 
 ## Step 5: Check the migration
+
+The generated cases check the new subtitle and the automatic rename to
+`show`. You chose the other rename yourself. A rule that silently resets
+the revision to its default of `1` could still pass both cases.
+
+Append this object to the `cases` array in
+`src/migrations/fixtures/my-block/v1-to-v2.json`. It uses the visible
+notice from Step 1 and checks that its saved revision survives.
+
+```json
+{
+  "name": "visible notice saved in v1",
+  "input": { "content": "Visible notice", "schemaVersion": 3 },
+  "expected": { "schemaRevision": 3 }
+}
+```
+
+Run the checks with all three cases in place.
 
 ```bash
 npm run migration:doctor
@@ -213,7 +225,7 @@ npm run migration:fuzz -- --iterations 25 --seed 1
 ```text
 PASS Risk summary my-block/my-block @ v1: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
 PASS Migration doctor summary: 23/23 checks passed
-Verified v1 -> v2 (2 case(s))
+Verified v1 -> v2 (3 case(s))
 Migration verification passed for my-block/my-block
 Migration fuzzing passed for my-block/my-block
 ```
@@ -240,11 +252,9 @@ The fixture lists what each case must produce:
 }
 ```
 
-The rename case saves a value that differs from the default, so it shows that
-the value moved rather than that the default filled it in. Add cases with real
-v1 content you want to keep working, with the values they must migrate to.
-
-Then build and check the project as usual:
+The rename case uses `false` because the default is `true`. A rule that
+lost the saved value would fail this check. Add cases for other v1 content
+your site depends on, then check and build the project.
 
 ```bash
 npm run check

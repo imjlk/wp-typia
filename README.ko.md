@@ -88,9 +88,14 @@ npx --yes wp-typia@0.30.1 migrate doctor --all --format text
 
 `NOTE Supports`가 뜨면 표시된 스냅샷과 당시의 `src/index.tsx`를 비교해 실제 제공했던 폭만 복원하세요. `package.json`의 `migration:*` 스크립트가 0.30.0에 고정돼 있다면 버전도 확인하세요. 이미 저장한 글은 이전 리비전에서 원래 폭을 확인한 뒤 편집기에서 복구해야 합니다.
 
-0.29.4에서 만든 규칙이나 0.30.1에서 만든 타입 변환 테스트가 있다면 `npx wp-typia@0.31.0 migrate upgrade-rules --all --format text`로 수정안을 확인하세요. 파일은 바뀌지 않습니다. 예를 들어 숫자 `2`가 문자열 `"2"`가 되는지 검사하는 사례를 기존 입력과 별도로 추가할 수 있습니다.
+구형 규칙과 테스트는 최신 CLI로 점검할 수 있습니다. 두 명령 모두 파일을 변경하지 않습니다.
 
-기존 테스트에 `expected`가 있으면 수정안이 나오지 않을 수 있습니다. 다른 필드만 검사하고 있다면 변환된 값도 직접 추가하세요. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
+```bash
+npx wp-typia@latest migrate doctor --all --format text
+npx wp-typia@latest migrate upgrade-rules --all --format text
+```
+
+`NOTE Fixture assertions`는 테스트에서 확인하지 않은 값을 알려 줍니다. 예를 들어 `size: 3`만 검사하면 숫자 `2`가 엉뚱한 문자열로 바뀌어도 통과할 수 있습니다. 기존 검사는 보존하고, 같은 사례에 `input.schemaVersion`이 숫자 `2`일 때 `expected.schemaVersion`이 문자열 `"2"`라는 검사를 추가하세요. 두 값을 담은 별도 사례를 만들어도 됩니다. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
 
 - [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
 - [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)
