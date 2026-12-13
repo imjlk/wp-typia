@@ -454,10 +454,13 @@ that always returns `"dropped"` pass. The diagnostic names the fixture,
 the input and the missing target. It is advisory. Missing required cases
 still fail the separate coverage check.
 
-For generated defaults, automatic renames and conversions with a known
-expected value, the CLI checks the target path across all cases. A single
-case must pair a legacy input of the right type with the corresponding
-assertion. For an added default, leave that field out of the input.
+The CLI checks generated defaults, automatic renames and conversions with
+a known expected value. It also checks scalar renames and transforms you
+enabled in the rule, even if the original suggestion had no example.
+For a manual mapping such as `schemaRevision: 'schemaVersion'`, put the
+saved number in `input.schemaVersion` and assert `expected.schemaRevision`
+in the same case. You decide what value is correct. For an added default,
+leave that field out of the input.
 A custom case name is fine. Keep existing assertions and add the converted
 value to the same case, or add a separate example.
 

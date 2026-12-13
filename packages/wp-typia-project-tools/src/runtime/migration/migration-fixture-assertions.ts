@@ -1,6 +1,60 @@
 import { isPlainObject } from '../shared/object-utils.js';
-import { getValueAtPath } from './migration-utils.js';
-import type { MigrationDiff, MigrationFixtureCase } from './migration-types.js';
+import { getSnapshotManifestPath } from './migration-project.js';
+import { getValueAtPath, readJson } from './migration-utils.js';
+import type {
+  ManifestAttribute,
+  ManifestDocument,
+  MigrationDiff,
+  MigrationFixtureCase,
+  ResolvedMigrationBlockTarget,
+  RuleMetadata,
+} from './migration-types.js';
+
+function scalarKind(manifest: ManifestDocument, path: string) {
+  const [root, ...keys] = path.split('.');
+  let attribute: ManifestAttribute | undefined = manifest.attributes?.[root];
+  for (const key of keys) {
+    // Array items and union branches do not name one saved property.
+    if (attribute?.ts?.kind !== 'object') return;
+    attribute = attribute.ts.properties?.[key];
+  }
+  const kind = attribute?.ts?.kind;
+  if (kind === 'number' || kind === 'string' || kind === 'boolean') return kind;
+}
+
+type RuleInput = { source: string; kind: string; action: 'transform' | 'rename' };
+
+// A suggestion becomes a decision only when it is active in the rule.
+// Read the two contracts, never a result produced by the code under test.
+export function readRuleAssertionSources(
+  projectDir: string,
+  block: ResolvedMigrationBlockTarget,
+  version: string,
+  metadata: RuleMetadata,
+) {
+  const sources = new Map<string, RuleInput>();
+  if (!metadata.renameMap.length && !metadata.transforms.length) return sources;
+  const legacy = readJson<ManifestDocument>(
+    getSnapshotManifestPath(projectDir, block, version),
+  );
+  const targets = new Map(
+    metadata.transforms.map((target) => [target, target]),
+  );
+  for (const { currentPath, legacyPath } of metadata.renameMap) {
+    targets.set(currentPath, legacyPath);
+  }
+  for (const [target, source] of targets) {
+    const kind = scalarKind(legacy, source);
+    if (kind && scalarKind(block.currentManifest, target)) {
+      sources.set(target, {
+        source,
+        kind,
+        action: metadata.transforms.includes(target) ? 'transform' : 'rename',
+      });
+    }
+  }
+  return sources;
+}
 
 // verify reads each expected key as a dotted path. A whole-object assertion
 // also checks its children because the comparison is recursive.
@@ -24,6 +78,7 @@ export function inspectFixtureAssertions(
   existing: MigrationFixtureCase[],
   generated: MigrationFixtureCase[],
   diff: MigrationDiff,
+  ruleInputs: ReadonlyMap<string, RuleInput> = new Map(),
 ) {
   const cases = new Map(existing.map((entry) => [entry.name, entry]));
   const renames = new Map(
@@ -33,28 +88,37 @@ export function inspectFixtureAssertions(
   );
   const additions: MigrationFixtureCase[] = [];
   const review: string[] = [];
+  const pending = new Map(ruleInputs);
+  function findGap(name: string, target: string, source: string, kind: string) {
+    const isDefault = name === 'default';
+    const covered = existing.some(({ input, expected }) =>
+      isPlainObject(input) &&
+      checksPath(expected, target) &&
+      (isDefault
+        ? getValueAtPath(input, target) === undefined
+        : typeof getValueAtPath(input, source) === kind),
+    );
+    if (covered) return;
+    const input = isDefault
+      ? `omit ${target} from input`
+      : `use a legacy ${kind} at input.${source}`;
+    return `${name}: ${input} and check expected[${JSON.stringify(target)}] in the same case`;
+  }
   for (const example of generated) {
     if (!example.expected) continue;
     const missing = new Map<string, string>();
     for (const target of Object.keys(example.expected)) {
-      const isDefault = example.name === 'default';
       const source = renames.get(target) ?? target;
-      const legacyType = typeof getValueAtPath(example.input, source);
-      const covered = existing.some(({ input, expected }) =>
-        isPlainObject(input) &&
-        checksPath(expected, target) &&
-        (isDefault
-          ? getValueAtPath(input, target) === undefined
-          : typeof getValueAtPath(input, source) === legacyType),
-      );
-      if (covered) continue;
-      const input = isDefault
-        ? `omit ${target} from input`
-        : `use a legacy ${legacyType} at input.${source}`;
-      missing.set(
-        target,
-        `${example.name}: ${input} and check expected[${JSON.stringify(target)}] in the same case`,
-      );
+      const kind = typeof getValueAtPath(example.input, source);
+      const decision = ruleInputs.get(target);
+      // Do not propose a generated default or a guess about another source
+      // when the author chose a specific legacy value for this field.
+      if (decision && (example.name === 'default' || decision.source !== source || decision.kind !== kind)) {
+        continue;
+      }
+      pending.delete(target);
+      const gap = findGap(example.name, target, source, kind);
+      if (gap) missing.set(target, gap);
     }
     if (!missing.size) continue;
 
@@ -70,6 +134,10 @@ export function inspectFixtureAssertions(
     } else {
       review.push(...missing.values());
     }
+  }
+  for (const [target, { source, kind, action }] of pending) {
+    const gap = findGap(`${action}:${source}->${target}`, target, source, kind);
+    if (gap) review.push(gap);
   }
   return { additions, review };
 }

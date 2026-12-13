@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +14,12 @@ import {
   writeJson,
 } from './helpers/migration-test-harness.js';
 import { doctorProjectMigrations } from '../src/runtime/migrations.js';
+
+import { inspectFixtureAssertions } from '../src/runtime/migration/migration-fixture-assertions.js';
+import type {
+  MigrationDiff,
+  MigrationFixtureCase,
+} from '../src/runtime/migration/migration-types.js';
 
 const temp = createMigrationTempRoot('wp-typia-upgrade-rules-');
 afterAll(() => cleanupMigrationTempRoot(temp));
@@ -157,6 +163,44 @@ test('doctor reports the missing converted field without replacing a custom expe
   expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
 }, { timeout: 60_000 });
 
+test('a reviewed rename needs a paired input and expectation even without a generated case', () => {
+  const cwd = path.join(temp, 'reviewed-rename');
+  createVersionedMigrationProject(cwd);
+  const root = path.join(cwd, 'src/migrations');
+  const manifestFile = path.join(root, 'versions/v1/typia.manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  manifest.attributes.label = manifest.attributes.content;
+  writeJson(manifestFile, manifest);
+  migrate(cwd, 'scaffold', '--all');
+  const rule = path.join(root, 'rules/v1-to-v3.ts');
+  const source = fs.readFileSync(rule, 'utf8')
+    .replace(/export const renameMap: RenameMap = \{[\s\S]*?\};/, `export const renameMap: RenameMap = {
+  // content: 'label',
+};`);
+  fs.writeFileSync(rule, source);
+  expect(migrate(cwd, 'upgrade-rules', '--all')).not.toContain('input.label');
+  fs.writeFileSync(rule, source.replace('// content:', 'content:'));
+  migrate(cwd, 'scaffold', '--all');
+  const before = snapshot(cwd);
+  for (const command of ['doctor', 'upgrade-rules']) {
+    const report = migrate(cwd, command, '--all');
+    expect(report).toContain('legacy string at input.label');
+    expect(report).toContain('expected["content"]');
+    expect(report).not.toContain('+++ b/');
+  }
+  expect(snapshot(cwd)).toEqual(before);
+  const fixture = path.join(root, 'fixtures/v1-to-v3.json');
+  const doc = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+  doc.cases.push({
+    name: 'previous notice',
+    input: { label: 'Welcome' },
+    expected: { content: 'Welcome' },
+  });
+  writeJson(fixture, doc);
+  expect(migrate(cwd, 'doctor', '--all')).not.toContain('NOTE Fixture assertions');
+  expect(migrate(cwd, 'upgrade-rules', '--all')).toContain('No legacy changes');
+}, { timeout: 60_000 });
+
 test('preview respects a single version and preserves existing assertions', () => {
   const cwd = path.join(temp, 'versions');
   createVersionedMigrationProject(cwd);
@@ -236,4 +280,147 @@ test('preserves literal JSON and leaves unrecognized custom rule imports for rev
   expect(() => migrate(cwd, 'upgrade-rules', '--all')).toThrow(
     /Expected named cases.*v1-to-v3.json/,
   );
+});
+
+describe('fixture assertion coverage', () => {
+  const diff: MigrationDiff = {
+    currentTypeName: 'Example',
+    fromVersion: 'v1',
+    toVersion: 'v2',
+    summary: {
+      auto: 1,
+      autoItems: [],
+      manual: 0,
+      manualItems: [],
+      renameCandidates: [
+        {
+          autoApply: true,
+          currentPath: 'settings.show',
+          legacyPath: 'settings.isVisible',
+          reason: 'same type',
+          score: 1,
+        },
+      ],
+      transformSuggestions: [],
+    },
+  };
+
+  const rename = {
+    name: 'rename:settings.isVisible->settings.show',
+    input: { settings: { isVisible: false } },
+    expected: { 'settings.show': false },
+  };
+  const conversion = {
+    name: 'transform:schemaVersion->schemaVersion',
+    input: { schemaVersion: 2 },
+    expected: { schemaVersion: '2' },
+  };
+
+  test('matches typed inputs and assertions within a case, not across unrelated cases', () => {
+    const unrelated: MigrationFixtureCase[] = [
+      { ...rename, expected: { 'settings.className': '' } },
+      { ...conversion, expected: { size: 3 } },
+    ];
+    const split: MigrationFixtureCase[] = [
+      ...unrelated,
+      {
+        name: 'new values',
+        input: {
+          settings: { show: false },
+          schemaVersion: 'legacy:schemaVersion',
+        },
+        expected: { ...rename.expected, ...conversion.expected },
+      },
+    ];
+    const plan = inspectFixtureAssertions(split, [rename, conversion], diff);
+    expect(plan.additions).toEqual([]);
+    expect(plan.review).toHaveLength(2);
+    expect(plan.review[0]).toContain('input.settings.isVisible');
+    expect(plan.review[0]).toContain('expected["settings.show"]');
+    expect(plan.review[1]).toContain('legacy number at input.schemaVersion');
+    expect(plan.review[1]).toContain('expected["schemaVersion"]');
+  });
+
+  test('accepts custom case names, nested expected objects, dotted keys and falsy values', () => {
+    const examples: NonNullable<MigrationFixtureCase['expected']>[] = [
+      { settings: { show: false } },
+      { 'settings.show': false },
+    ];
+    for (const expected of examples) {
+      const cases: MigrationFixtureCase[] = [
+        { name: 'my notice', input: rename.input, expected },
+        {
+          name: 'format zero',
+          input: { schemaVersion: 0 },
+          expected: { schemaVersion: '' },
+        },
+      ];
+      expect(inspectFixtureAssertions(cases, [rename, conversion], diff)).toEqual(
+        {
+          additions: [],
+          review: [],
+        },
+      );
+    }
+  });
+
+  test('requires each added default to be exercised with the target omitted', () => {
+    const generated = {
+      name: 'default',
+      input: {},
+      expected: { size: 3, subtitle: '' },
+    };
+    const cases: MigrationFixtureCase[] = [
+      { name: 'default', input: {}, expected: { size: 3 } },
+      {
+        name: 'supplied',
+        input: { subtitle: 'Hello' },
+        expected: { subtitle: 'Hello' },
+      },
+    ];
+    const plan = inspectFixtureAssertions(cases, [generated], diff);
+    expect(plan.review).toHaveLength(1);
+    expect(plan.review[0]).toContain('omit subtitle');
+    expect(plan.additions).toEqual([]);
+  });
+
+  test('an additive patch only suggests targets that a custom case did not cover', () => {
+    const input = {};
+    const original = { name: 'default', input };
+    const generated = { ...original, expected: { size: 3, title: 'Welcome' } };
+    const custom = {
+      name: 'display',
+      input,
+      expected: { title: 'My custom default' },
+    };
+    expect(inspectFixtureAssertions([original, custom], [generated], diff)).toEqual(
+      {
+        additions: [{ name: 'default:expected', input, expected: { size: 3 } }],
+        review: [],
+      },
+    );
+  });
+
+  test('preserves occupied :expected names, skips unassertable examples and avoids redundant patches', () => {
+    const original = { name: conversion.name, input: { schemaVersion: 'old' } };
+    const reserved = {
+      name: conversion.name + ':expected',
+      input: {},
+      expected: {},
+    };
+    const plan = inspectFixtureAssertions(
+      [original, reserved],
+      [conversion],
+      diff,
+    );
+    expect(plan.additions).toEqual([]);
+    expect(plan.review).toHaveLength(1);
+    const custom = { ...conversion, name: 'my own example' };
+    expect(inspectFixtureAssertions([original, custom], [conversion, { input: {}, name: 'union' }], diff)).toEqual(
+      {
+        additions: [],
+        review: [],
+      },
+    );
+  });
 });

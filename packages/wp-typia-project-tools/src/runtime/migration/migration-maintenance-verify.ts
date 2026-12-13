@@ -6,7 +6,10 @@ import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
-import { inspectFixtureAssertions } from './migration-fixture-assertions.js';
+import {
+  inspectFixtureAssertions,
+  readRuleAssertionSources,
+} from './migration-fixture-assertions.js';
 import {
   createEdgeFixtureDocument,
 } from './migration-fixtures.js';
@@ -551,10 +554,12 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
+        const metadata = readRuleMetadata(rulePath);
         const { additions, review } = inspectFixtureAssertions(
           fixtureDocument.cases ?? [],
           expectedFixture.cases,
           diff,
+          readRuleAssertionSources(projectDir, block, version, metadata),
         );
         for (const gap of review) {
           renderLine(
@@ -590,7 +595,7 @@ export function doctorProjectMigrations(
         // Removed attributes are dropped on migration unless the rule maps
         // them: a deliberate removal is fine, an accidental one loses data.
         const mappedLegacyPaths = new Set(
-          readRuleMetadata(rulePath).renameMap.map((entry) => entry.legacyPath),
+          metadata.renameMap.map((entry) => entry.legacyPath),
         );
         const droppedPaths = diff.summary.autoItems
           .filter(
