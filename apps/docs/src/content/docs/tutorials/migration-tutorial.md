@@ -41,16 +41,32 @@ src/migrations/config.ts                     currentMigrationVersion: 'v1'
 src/migrations/versions/v1/my-block/         block.json, typia.manifest.json, save.tsx
 ```
 
-That snapshot is what saved v1 content looks like. Ship the plugin, and posts
-start to store blocks such as:
+To try both editor paths, run `npm run build` and activate the v1 plugin on a
+test site. Create a draft. In **Code editor**, paste these two blocks. If you
+chose a different name or namespace, adjust the block comments and CSS
+classes to match your build.
 
 ```html
-<!-- wp:my-block/my-block {"content":"Hello","isVisible":false,"schemaVersion":3} -->
+<!-- wp:my-block/my-block {"content":"Hidden notice","isVisible":false} -->
 <div class="wp-block-my-block-my-block is-hidden" hidden aria-hidden="true">
-  …
+  <div class="wp-block-my-block-my-block__content" data-align="left">
+    <p>Hidden notice</p>
+  </div>
+</div>
+<!-- /wp:my-block/my-block -->
+
+<!-- wp:my-block/my-block {"content":"Visible notice","schemaVersion":3} -->
+<div class="wp-block-my-block-my-block">
+  <div class="wp-block-my-block-my-block__content" data-align="left">
+    <p>Visible notice</p>
+  </div>
 </div>
 <!-- /wp:my-block/my-block -->
 ```
+
+Switch back to **Visual editor** and save the draft. The first block has
+hidden markup. In the second block, the only sign of the old schema is
+`schemaVersion` in its comment. Close the editor until Step 6.
 
 :::note[When to snapshot]
 A snapshot records the source as it is when you run the command. Take one each
@@ -243,11 +259,11 @@ block through the generated deprecation:
 - The hidden block from Step 1 saved `is-hidden` markup. v2 renders that markup
   only for `show: false`, so the editor tries the v1 deprecation, which
   migrates `isVisible: false` to `show: false`.
-- A block whose markup did not change, such as one that only stored
-  `schemaVersion: 3`, is still valid in v2. The generated `isEligible` sees the
-  v1-only attribute and migrates it to `schemaRevision: 3`.
+- The second block still has valid markup in v2. The generated `isEligible`
+  sees the v1-only attribute and migrates `schemaVersion: 3` to
+  `schemaRevision: 3`.
 
-Edit a paragraph outside the block. Save the draft and reopen it. Check
+Add a paragraph below both blocks. Save the draft and reopen it. Check
 **Code editor** for `"show":false` on the hidden block and
 `"schemaRevision":3` on the second example. Check the front end too.
 Opening a post alone leaves its database content unchanged.

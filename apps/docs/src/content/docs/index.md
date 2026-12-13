@@ -20,9 +20,10 @@ a direct upgrade to v3 and edits to inner blocks affect saved content.
 
 ## [Start a new block](./tutorials/basic-block-tutorial.md)
 
-Choose a [template](./guides/templates.md). Edit `src/types.ts` and run
-`npm run sync` to keep WordPress metadata and runtime validation in step.
-For a single block with a v1 snapshot, run
+For the `basic` template, edit `src/types.ts` and run `npm run sync` to
+keep WordPress metadata and runtime validation in step. Other
+[templates](./guides/templates.md) have their own layouts and setup steps.
+To create a basic block with a v1 snapshot, run
 
 ```bash
 npx wp-typia create my-block --template basic --with-migration-ui --package-manager npm --yes
