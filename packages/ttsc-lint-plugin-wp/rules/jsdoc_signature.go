@@ -114,17 +114,18 @@ func (b *docBlock) checkParameters(fn *shimast.Node) {
 			}
 		}
 		expected = append(expected, name)
-		required = append(required, name)
 		// Named contract types document their fields separately. Expand
 		// destructured bindings and inline object types only for plain objects.
-		if root.typ != "" && !strings.EqualFold(root.typ, "object") && root.typ != "*" {
-			continue
-		}
 		var children []string
-		if binding.Kind == shimast.KindObjectBindingPattern || binding.Kind == shimast.KindArrayBindingPattern {
-			children = docBindingPaths(binding, name)
-		} else if typ := param.Type(); typ != nil && typ.Kind == shimast.KindTypeLiteral {
-			children = docMemberPaths(typ, name)
+		if root.typ == "" || strings.EqualFold(root.typ, "object") {
+			if typ := param.Type(); typ != nil && typ.Kind == shimast.KindTypeLiteral {
+				children = docMemberPaths(typ, name)
+			} else if binding.Kind == shimast.KindObjectBindingPattern || binding.Kind == shimast.KindArrayBindingPattern {
+				children = docBindingPaths(binding, name)
+			}
+		}
+		if len(children) > 0 || identifierText(binding) != "" {
+			required = append(required, name)
 		}
 		required = append(required, children...)
 		if checkNames && root.name == name {
@@ -168,6 +169,9 @@ func docBindingPaths(binding *shimast.Node, root string) []string {
 		name := identifierText(elem.Name())
 		if elem.PropertyName != nil {
 			name = identifierText(elem.PropertyName)
+			if key, ok := stringLiteralText(elem.PropertyName); ok {
+				name = "'" + key + "'"
+			}
 		}
 		if binding.Kind == shimast.KindArrayBindingPattern {
 			name = strconv.Itoa(index)

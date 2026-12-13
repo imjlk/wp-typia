@@ -191,6 +191,10 @@ For JavaScript, keep `jsdoc/require-param-type` and
 `jsdoc/require-returns-type` where needed. Compare `wp-scripts lint-js`
 and `npm run check:code` on the same files before removing any CI checks.
 Keep project-specific ESLint rules, Stylelint and formatting checks.
+Review `eslint-disable` comments when you switch. They refer to ESLint
+rule IDs, so a previously suppressed warning can appear under a new
+`wordpress/` name. Check why the code needed the exception before
+changing the dependency list.
 
 To see the full inventory for the installed contributor, run this in the
 project root. It lists differences across all scopes, including upstream rules

@@ -65,10 +65,36 @@ func (b *docBlock) checkLayout() {
 	}
 }
 
+// WordPress sets widths in UTF-16 code units, including the raw type
+// delimiters, optional names and their default values.
+func docWidth(s string) int {
+	units := utf8.RuneCountInString(s)
+	for _, r := range s {
+		if r > 0xffff {
+			units++
+		}
+	}
+	return units
+}
+
 func (b *docBlock) unalignedColumns() bool {
+	if len(b.lines) == 1 {
+		return false
+	}
 	var rows []docTag
 	tagWidth, typeWidth, nameWidth := 0, 0, 0
+	anyTypes := false
+	namedWidth := 0
 	for _, tag := range b.tags {
+		if tag.typ != "" {
+			anyTypes = true
+		}
+		switch tag.tag {
+		case "template", "typedef", "callback", "class", "namespace", "deprecated", "interface":
+			if tag.name != "" {
+				namedWidth = max(namedWidth, len(tag.tag)+1)
+			}
+		}
 		switch tag.tag {
 		case "param", "arg", "argument", "property", "prop":
 			if tag.name == "" || tag.nameCol < 0 {
@@ -77,22 +103,25 @@ func (b *docBlock) unalignedColumns() bool {
 			rows = append(rows, tag)
 			tagWidth = max(tagWidth, 1+len(tag.tag))
 			if tag.typ != "" {
-				typeWidth = max(typeWidth, 2+utf8.RuneCountInString(tag.typ))
+				typeWidth = max(typeWidth, tag.typeLen)
 			}
-			nameWidth = max(nameWidth, utf8.RuneCountInString(tag.rawName))
+			nameWidth = max(nameWidth, docWidth(tag.rawName))
 		}
 	}
 	for _, row := range rows {
 		nameCol := tagWidth + 1
-		if typeWidth > 0 {
+		if anyTypes {
+			// Keep both gaps when only a return/throws tag supplies a type.
 			nameCol += typeWidth + 1
+		} else {
+			nameCol = max(tagWidth, namedWidth) + 1
 		}
 		source := b.lines[row.line].content
 		if row.nameCol > len(source) || row.descCol > len(source) {
 			continue
 		}
-		if (row.typ != "" && row.typeCol != tagWidth+1) || utf8.RuneCountInString(source[:row.nameCol]) != nameCol ||
-			(row.description != "" && utf8.RuneCountInString(source[:row.descCol]) != nameCol+nameWidth+1) {
+		if (row.typ != "" && row.typeCol != tagWidth+1) || docWidth(source[:row.nameCol]) != nameCol ||
+			(row.description != "" && docWidth(source[:row.descCol]) != nameCol+nameWidth+1) {
 			return true
 		}
 	}

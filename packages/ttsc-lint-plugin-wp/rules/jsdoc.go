@@ -103,8 +103,8 @@ type docTag struct {
 	line                              int
 	tag, body, typ, name, description string
 	// Source columns after the delimiter, before optional name normalization.
-	typeCol, nameCol, descCol int
-	rawName                   string
+	typeCol, typeLen, nameCol, descCol int
+	rawName                            string
 }
 
 type docBlock struct {
@@ -261,15 +261,16 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 		t := docTag{line: i, tag: tag[1:], body: rest}
 		if strings.HasPrefix(rest, "{") {
 			t.typeCol = len(line.content) - len(rest)
-			for next := i + 1; docTypeEnd(rest) < 0 && next < len(b.lines)-1; next++ {
+			for next := i + 1; docDelimiterEnd(rest, '{', '}') < 0 && next < len(b.lines)-1; next++ {
 				more := b.lines[next].content
 				if strings.HasPrefix(more, "@") {
 					break
 				}
 				rest += " " + more
 			}
-			if stop := docTypeEnd(rest); stop > 0 {
+			if stop := docDelimiterEnd(rest, '{', '}'); stop > 0 {
 				t.typ = strings.TrimSpace(rest[1:stop])
+				t.typeLen = docWidth(rest[:stop+1])
 				rest = strings.TrimSpace(rest[stop+1:])
 			}
 		}
@@ -282,7 +283,7 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 	return b
 }
 
-func docTypeEnd(s string) int {
+func docDelimiterEnd(s string, open, close byte) int {
 	depth := 0
 	var quote byte
 	for i := 0; i < len(s); i++ {
@@ -298,9 +299,9 @@ func docTypeEnd(s string) int {
 		switch ch {
 		case '\'', '"', 96:
 			quote = ch
-		case '{':
+		case open:
 			depth++
-		case '}':
+		case close:
 			depth--
 			if depth == 0 {
 				return i
@@ -312,7 +313,7 @@ func docTypeEnd(s string) int {
 
 func docWord(s string) (string, string) {
 	if strings.HasPrefix(s, "[") {
-		if end := strings.IndexByte(s, ']'); end >= 0 {
+		if end := docDelimiterEnd(s, '[', ']'); end >= 0 {
 			return s[:end+1], strings.TrimSpace(s[end+1:])
 		}
 	}

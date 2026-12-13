@@ -13,3 +13,8 @@ export const legacy = (postId) => postId;
 
 /** @type {WordPressTypo} */
 export const settings = {};
+
+/** @param {slug?} slug Post slug. */
+export function postSlug(slug) {
+  return slug;
+}

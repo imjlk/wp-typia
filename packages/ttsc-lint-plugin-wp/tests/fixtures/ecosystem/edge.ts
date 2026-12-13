@@ -49,3 +49,21 @@ export function repeated(value: string) { return value; }
  * @typedef {Object} Example
  * @property {string} details.name Missing parent.
  */
+
+/** Render a label. */
+export function renderLabel({ 'aria-label': label }: { 'aria-label': string }) {
+  return label;
+}
+
+/**
+ * @param {Object} props    Props.
+ * @param {string} props... Other props.
+ */
+export const brokenPath = (props: object) => props;
+
+type ButtonProps = { 'aria-describedby': string };
+
+/** Read a control description. */
+export function readDescription({ 'aria-describedby': id }: ButtonProps) {
+  return id;
+}

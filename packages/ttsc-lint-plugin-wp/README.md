@@ -206,6 +206,8 @@ Both `useSelect(store)` and a selector with no dependency argument are valid.
 For your own named hooks, supply an RE2 pattern through `additionalHooks`.
 Include both WordPress names when replacing the pattern. Hook aliases and
 callbacks passed through arbitrary wrappers can require manual review.
+Check any `eslint-disable` comments separately during adoption. Suppressions
+using the ESLint rule name do not configure the contributor.
 
 Three native checks handle JSX interaction and ARIA props. A clickable
 `div` needs keyboard support. A native `button` handles it already. A

@@ -78,3 +78,52 @@ export const quoted = '/** @access invalid */';
 export const sample = `before ${quoted} /** @access invalid */`;
 export const inlineExample = <code>/** @access invalid */</code>;
 // /** @access invalid */
+
+/**
+ * @template T
+ * @param    item Item from the store.
+ * @return Selected item.
+ */
+export function selectItem<T>(item: T) {
+  return item;
+}
+
+/**
+ * @param  title Post title.
+ * @return {string} Trimmed title.
+ */
+export const normalizeTitle = (title: string) => title.trim();
+
+/**
+ * @param {Object}                    options      Inspector options.
+ * @param {( title: string ) => void} options.edit Handler.
+ */
+export function panel(options: object) {
+  return options;
+}
+
+/**
+ * @typedef Labels
+ * @property {string[]} [visible=[]] Visible labels.
+ * @property {number}   [limit=3]    Maximum count.
+ */
+
+/** @type {Record<string, object>} */
+export const entities = {};
+/** @type {object[]} */
+export const items = [];
+/** @type {(function(Object): (Object|boolean))} */
+export const legacyTransform = null;
+
+/**
+ * @param {unknown} value Value to narrow.
+ * @return {value is string} Whether the value is text.
+ */
+export function isText(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+/** @param {*} props Inspector data. */
+export function inspector({ name }: { name: string }) {
+  return name;
+}

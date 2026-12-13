@@ -59,3 +59,34 @@ export function useUnstable(postId: number) {
   useEffect(() => { void keys; }, [keys]);
   useSelect(() => postId, [postId, 'postId']);
 }
+
+type Ref = { current: { focus: () => void } };
+
+export function useCleanup(ref: Ref, other: Ref) {
+  useEffect(() => {
+    return () => ref.current.focus();
+  }, [ref]);
+  useEffect(() => {
+    const element = ref.current;
+    return () => element.focus();
+  }, [ref]);
+  useEffect(() => {
+    other.current = ref.current;
+    return () => other.current.focus();
+  }, [ref, other]);
+}
+
+export function usePanel(Stack: { Screen: () => null }) {
+  useMemo(() => <Stack.Screen />, []);
+  useMemo(() => <Stack.Screen />, [Stack]);
+}
+
+export function useSuppliedReader(props: { load: () => number }) {
+  const { load } = props;
+  useCallback(load, []);
+  useCallback(load, [load]);
+  useSelect(load, []);
+  const read = props.load;
+  useSelect(read, []);
+  useMemo(() => props?.load, [props, props?.load]);
+}

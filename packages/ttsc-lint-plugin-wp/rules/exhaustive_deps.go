@@ -97,19 +97,26 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		return
 	}
 	callback := hookUnwrap(args[index])
+	var deps *shimast.Node
 	if len(args) <= index+1 || identifierText(args[index+1]) == "undefined" {
 		// useSelect(store) and useSelect(callback) are both legal overloads.
 		if name := calleeName(target); name == "useCallback" || name == "useMemo" {
 			h.ctx.Report(target, h.name+" does nothing when called with only one argument. Did you forget to pass an array of dependencies?")
 		}
-		return
+		if !h.effect || wpAsFunctionLike(callback) == nil {
+			return
+		}
+	} else {
+		deps = hookUnwrap(args[index+1])
+		if deps == nil {
+			return
+		}
 	}
-	deps := hookUnwrap(args[index+1])
-	if deps == nil || callback == nil {
+	if callback == nil {
 		return
 	}
 	if callback.Kind == shimast.KindIdentifier {
-		if deps.Kind == shimast.KindArrayLiteralExpression {
+		if deps != nil && deps.Kind == shimast.KindArrayLiteralExpression {
 			for _, entry := range deps.Elements() {
 				if identifierText(entry) == identifierText(callback) {
 					return
@@ -118,6 +125,10 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		}
 		declaration := h.localDeclaration(callback)
 		if declaration == nil {
+			return
+		}
+		if hookVariableCallback(declaration) {
+			h.report(target, map[string]bool{identifierText(callback): true}, "a missing", "include")
 			return
 		}
 		callback = hookFunction(declaration)
@@ -134,6 +145,12 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		}
 	}
 
+	if h.effect {
+		h.checkCleanup(callback)
+	}
+	if deps == nil {
+		return
+	}
 	captures := map[string]string{}
 	walkAllNodes(callback, func(node *shimast.Node) {
 		if !hookReference(node) {
@@ -212,7 +229,11 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 	}
 	for path := range supplied {
 		if !used[path] && (!h.effect || outer[path] || strings.HasSuffix(path, ".current")) {
-			unnecessary[path] = true
+			label := path
+			if display := captures[path]; display != "" {
+				label = display
+			}
+			unnecessary[label] = true
 		}
 	}
 	switch {
@@ -284,6 +305,10 @@ func hookReference(node *shimast.Node) bool {
 		return false
 	}
 	switch node.Parent.Kind {
+	case shimast.KindPropertyAccessExpression:
+		if hookJSXMember(node.Parent) {
+			return node.Parent.AsPropertyAccessExpression().Expression == node
+		}
 	case shimast.KindShorthandPropertyAssignment, shimast.KindTypeOfExpression:
 		return true
 	case shimast.KindJsxOpeningElement, shimast.KindJsxSelfClosingElement:
@@ -308,6 +333,26 @@ func (h *hookAnalysis) localDeclaration(node *shimast.Node) *shimast.Node {
 		}
 	}
 	return nil
+}
+
+// A local callback read from a prop or returned by another hook has a
+// binding we can depend on, even when its function body is unavailable.
+func hookVariableCallback(decl *shimast.Node) bool {
+	if decl.Kind == shimast.KindVariableDeclaration {
+		return hookFunction(decl) == nil
+	}
+	if decl.Kind != shimast.KindBindingElement {
+		return false
+	}
+	for owner := decl.Parent; owner != nil; owner = owner.Parent {
+		switch owner.Kind {
+		case shimast.KindVariableDeclaration:
+			return true
+		case shimast.KindParameter:
+			return false
+		}
+	}
+	return false
 }
 
 func hookFunction(decl *shimast.Node) *shimast.Node {
@@ -394,7 +439,7 @@ func hookCapturePath(node *shimast.Node) (string, string) {
 		}
 		access := parent.AsPropertyAccessExpression()
 		key := identifierText(access.Name())
-		if key == "" || key == "current" {
+		if key == "" || key == "current" || hookJSXMember(parent) {
 			break
 		}
 		if next := parent.Parent; next != nil {
@@ -475,4 +520,61 @@ func (h *hookAnalysis) checkConstruction(dependency, deps *shimast.Node) {
 		name := identifierText(dependency)
 		h.ctx.Report(decl, "The '"+name+"' "+kind+" makes the dependencies of "+strings.TrimPrefix(h.name, "React Hook ")+" Hook (at line "+line+") change on every render. Wrap the "+operation+" of '"+name+"' in its own "+memo+"() Hook.")
 	}
+}
+
+func hookJSXMember(node *shimast.Node) bool {
+	for node.Parent != nil && node.Parent.Kind == shimast.KindPropertyAccessExpression {
+		node = node.Parent
+	}
+	return node.Parent != nil && domGlobalsIsJsxTagName(node)
+}
+
+// Reading ref.current again on cleanup can target a different DOM node. A
+// write to this exact binding indicates a ref that the author manages.
+func (h *hookAnalysis) checkCleanup(callback *shimast.Node) {
+	reads := map[*shimast.Node]*shimast.Node{}
+	walkAllNodes(callback, func(node *shimast.Node) {
+		root := hookRefObject(node)
+		if root == nil {
+			return
+		}
+		for fn := closestFunctionNode(node); fn != nil && fn != callback; fn = closestFunctionNode(fn) {
+			if fn.Parent != nil && fn.Parent.Kind == shimast.KindReturnStatement && closestFunctionNode(fn) == callback {
+				if decl := h.localDeclaration(root); decl != nil && !hookInside(decl, callback) {
+					reads[decl] = node
+				}
+				return
+			}
+		}
+	})
+	if len(reads) == 0 {
+		return
+	}
+	walkAllNodes(h.scope, func(node *shimast.Node) {
+		if node.Kind != shimast.KindBinaryExpression {
+			return
+		}
+		binary := node.AsBinaryExpression()
+		if binary.OperatorToken == nil || !wpIsAssignmentOperator(binary.OperatorToken.Kind) {
+			return
+		}
+		if obj := hookRefObject(binary.Left); obj != nil {
+			delete(reads, h.localDeclaration(obj))
+		}
+	})
+	for _, node := range reads {
+		name := identifierText(hookRefObject(node)) + ".current"
+		h.ctx.Report(node.AsPropertyAccessExpression().Name(), "The ref value '"+name+"' will likely have changed by the time this effect cleanup function runs. Copy '"+name+"' to a variable inside the effect and use that variable in the cleanup function.")
+	}
+}
+
+func hookRefObject(node *shimast.Node) *shimast.Node {
+	if node == nil || node.Kind != shimast.KindPropertyAccessExpression {
+		return nil
+	}
+	prop := node.AsPropertyAccessExpression()
+	if identifierText(prop.Name()) != "current" || identifierText(prop.Expression) == "" {
+		return nil
+	}
+	return prop.Expression
 }

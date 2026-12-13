@@ -56,8 +56,11 @@ func (b *docBlock) checkTypes(defined map[string]bool) {
 		default:
 			continue
 		}
+		if (tag.tag == "param" || tag.tag == "property") && strings.HasSuffix(tag.name, "...") {
+			b.report("valid-types", tag.line, "Syntax error in namepath: "+tag.name)
+		}
 		if tag.typ == "" {
-			if strings.HasPrefix(tag.body, "{") && docTypeEnd(tag.body) < 0 {
+			if strings.HasPrefix(tag.body, "{") && docDelimiterEnd(tag.body, '{', '}') < 0 {
 				b.report("valid-types", tag.line, "Invalid name: unpaired curlies")
 			}
 			continue
@@ -78,12 +81,16 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 	expr = strings.TrimSuffix(expr, "=")
 	expr = strings.Trim(expr, "!?")
 	expr = strings.ReplaceAll(expr, ".<", "<")
-	if strings.HasPrefix(expr, "function(") || strings.HasPrefix(expr, "function (") {
+	signature := strings.TrimLeft(expr, "( ")
+	if strings.HasPrefix(signature, "function(") || strings.HasPrefix(signature, "function (") {
 		// Closure function types are not TS function type syntax.
 		if !strings.Contains(expr, ")") {
 			b.report("valid-types", tag.line, "Syntax error in type: "+tag.typ)
 		}
 		return
+	}
+	if (tag.tag == "return" || tag.tag == "returns") && (strings.Contains(expr, " is ") || strings.HasPrefix(expr, "asserts ")) {
+		expr = "() => " + expr
 	}
 	file := shimparser.ParseSourceFile(shimast.SourceFileParseOptions{FileName: "/jsdoc.ts"}, "type Documented = "+expr+";", shimcore.ScriptKindTS)
 	if len(file.Diagnostics()) > 0 || file.Statements == nil || len(file.Statements.Nodes) != 1 || file.Statements.Nodes[0].Kind != shimast.KindTypeAliasDeclaration {
@@ -104,11 +111,15 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 		case shimast.KindTypeReference:
 			name := sourceNodeText(file, node.AsTypeReferenceNode().TypeName)
 			if !parameters[name] {
-				checkName(name, tag.line)
+				if name != tag.name || (tag.tag != "param" && tag.tag != "property") {
+					checkName(name, tag.line)
+				}
 				b.checkPreferred(tag, name)
 			}
 		case shimast.KindObjectKeyword:
-			b.checkPreferred(tag, "object")
+			if tag.typ == "object" {
+				b.checkPreferred(tag, "object")
+			}
 		}
 	})
 }
