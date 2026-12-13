@@ -2998,6 +2998,7 @@ test('canonical CLI can add a compound persistence block to an official workspac
   expect(blockConfigSource).toContain('defineEndpointManifest');
   expect(blockConfigSource).toContain("slug: 'faq-stack-item'");
   expect(serverModuleSource).toContain('rest-public.php');
+  expect(serverModuleSource).toContain('wpTypiaLegacyInnerBlocksTemplate = true');
   expect(serverModuleSource).toContain(
     "array_key_exists( 'resourceKey', $attributes )",
   );
@@ -3179,6 +3180,15 @@ test('add compound block repairs a legacy shared validator toolkit in an officia
     {
       cwd: targetDir,
     },
+  );
+
+  const compatibility = fs.readFileSync(
+    path.join(targetDir, 'src', 'blocks', 'feature-grid', 'server.php'),
+    'utf8',
+  );
+  expect(compatibility).toContain('wpTypiaLegacyInnerBlocksTemplate = true');
+  expect(fs.readFileSync(path.join(targetDir, 'src', 'blocks', 'wp-typia-modules.php'), 'utf8')).toContain(
+    "require_once __DIR__ . '/feature-grid/server.php';",
   );
 
   const validatorToolkitSource = fs.readFileSync(

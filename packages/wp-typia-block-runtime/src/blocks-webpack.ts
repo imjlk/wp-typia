@@ -68,9 +68,15 @@ interface WebpackCompilationLike {
   updateAsset(name: string, source: unknown): void;
 }
 
-function normalizeScriptModuleAssetSource(source: unknown): string {
-  return String(source).replace(
-    /'dependencies'\s*=>\s*array\([^)]*\)/,
+function normalizeScriptModuleAssetSource(source: string): string {
+  // wp-scripts uses these IDs to build the browser import map. In particular,
+  // dependencies can contain nested PHP arrays for dynamic imports.
+  if (/'type'\s*=>\s*'module'/.test(source)) return source;
+
+  // Older builds could put classic script handles in an untyped view asset.
+  // Only clear a flat list made up entirely of those handles.
+  return source.replace(
+    /'dependencies'\s*=>\s*array\(\s*(?:'wp-[\w-]+'\s*,\s*)*'wp-[\w-]+'\s*,?\s*\)/,
     "'dependencies' => array()",
   );
 }
@@ -425,12 +431,14 @@ export async function createTypiaWebpackConfig(
                   continue;
                 }
 
-                compilation.updateAsset(
-                  asset.name,
-                  new compiler.webpack.sources.RawSource(
-                    normalizeScriptModuleAssetSource(asset.source.source()),
-                  ),
-                );
+                const source = String(asset.source.source());
+                const normalized = normalizeScriptModuleAssetSource(source);
+                if (source !== normalized) {
+                  compilation.updateAsset(
+                    asset.name,
+                    new compiler.webpack.sources.RawSource(normalized),
+                  );
+                }
               }
             },
           );
@@ -463,12 +471,11 @@ export async function createTypiaWebpackConfig(
               continue;
             }
 
-            fs.writeFileSync(
-              assetPath,
-              normalizeScriptModuleAssetSource(
-                fs.readFileSync(assetPath, 'utf8'),
-              ),
-            );
+            const source = String(fs.readFileSync(assetPath, 'utf8'));
+            const normalized = normalizeScriptModuleAssetSource(source);
+            if (source !== normalized) {
+              fs.writeFileSync(assetPath, normalized);
+            }
           }
         },
       );

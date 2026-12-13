@@ -36,6 +36,85 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Preserve the text and children of PHP-rendered blocks
+
+Check projects generated with CLI 0.31.0 or earlier if you use `persistence`
+or a `compound` block with persistence enabled. A saved post could lose an
+edited title or body. A compound parent could also reopen with two starter
+items in place of its actual children. Updating the CLI leaves existing
+source files in place.
+
+1. Back up the post and plugin. On a test site, check the block comment in
+   **Code editor** before saving again. For a single dynamic block, look for
+   its edited `content`. For a dynamic compound block, look for the edited
+   `heading` and `intro` and the nested item comments.
+2. In the affected block's `types.ts`, remove `tags.Source<'html'>` and
+   `tags.Selector<…>` from those fields if the HTML is produced only by
+   PHP. Keep the constraints and defaults. Leave HTML selectors on static
+   parents and children that save their own markup.
+3. For a dynamic compound parent whose `save.tsx` returns `null`, save the
+   children with [WordPress's dynamic block pattern](https://developer.wordpress.org/block-editor/how-to-guides/block-tutorial/creating-dynamic-blocks/).
+
+   ```tsx
+   import { InnerBlocks } from '@wordpress/block-editor';
+
+   export default function Save() {
+     return <InnerBlocks.Content />;
+   }
+   ```
+
+4. Run `npm run sync`, review the generated metadata and follow your normal
+   [migration release process](https://imjlk.github.io/wp-typia/guides/migrations/)
+   if you keep snapshots. Keep released versions intact. Run
+   `npm run check:code` and `npm run build`.
+5. Test a draft with non-default text and one edited child. Save, reload
+   and preview the post. The text and exactly that child should remain.
+
+The change preserves future saves. If the original values were absent
+from the saved post, check older revisions, backups or the original source
+for a copy before re-entering them.
+
+### Keep WordPress script module dependencies
+
+If the browser reports that it cannot resolve `@wordpress/interactivity`,
+check the built `interactivity.asset.php` next to `interactivity.js`. When
+the JavaScript imports that module, the PHP dependency list must include
+its ID so WordPress can [build the import map](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-dependency-extraction-webpack-plugin/).
+
+- For a standalone plugin that calls `createTypiaWebpackConfig`, update
+  `@wp-typia/block-runtime` to 0.11.5 or later in the 0.11 series.
+- In an older workspace's `webpack.config.js`, remove the asset rewrites
+  that call `normalizeScriptModuleAssetSource` during compilation and
+  `normalizeScriptModuleAssetsInDirectory` after emit. Keep the metadata
+  copy step. Compare with the [current workspace configuration](https://github.com/imjlk/wp-typia/blob/main/packages/create-workspace-template/webpack.config.js.mustache).
+
+Rebuild and check the generated dependency list. Open the editor and the
+front end on the oldest WordPress version you support. Confirm that the
+module loads and the block's controls work.
+
+### Register compound templates for WordPress 7.2
+
+Compound projects generated with CLI 0.31.0 and earlier pass a starter
+template to `InnerBlocks`. WordPress 7.2 and Gutenberg 23.8 warn about that
+prop. Updating the CLI leaves existing plugin files in place. The warning
+alone requires no changes to saved posts or snapshots.
+
+To update an existing plugin, generate a separate compound project with the
+same options on the newer CLI and compare the following files.
+
+1. Move the parent's `DEFAULT_CHILD_TEMPLATE` and each container's
+   `getChildTemplate(metadata.name)` into the registration settings in
+   `index.tsx`. Update the generated `add-compound-child.ts` in the plugin's
+   scripts directory for future children.
+2. Port the `children.ts` editor options and the matching PHP hook together.
+   Standalone projects put the hook in the main plugin file. Workspaces
+   load it from the parent's `server.php`. Earlier editors still need the
+   prop to seed a new block. Keep your existing specs and locks.
+3. Rebuild and [check new and saved blocks](https://imjlk.github.io/wp-typia/tutorials/compound-block-tutorial/#step-4-how-the-parent-tracks-child-blocks)
+   on your oldest supported editor and on 7.2. If starter children disappear,
+   restore the registration, options and PHP files together from version
+   control.
+
 ### Initialize persistence blocks once in CLI 0.31.0
 
 Older persistence blocks could send two sets of requests for one counter.

@@ -26,6 +26,9 @@
  * `migration-type` keeps all names and markup. Only the stored scalar type
  * changes. It exercises both the legacy and current parse in the editor.
  *
+ * `migration-persistence` checks what the generated PHP-rendered parents
+ * and their children actually store when a post is saved.
+ *
  * The script writes the projects to `.e2e/` and adds them to the test
  * environment through `.wp-env.test.override.json`. Both are ignored by git.
  * Run it after `bun run packages:build` and before starting wp-env.
@@ -33,6 +36,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { typeChangeFixture } from './lib/migration-type-fixture.mts';
+import { buildPersistenceEditorFixture } from './lib/migration-smoke.mts';
 
 import {
   getInstallCommand,
@@ -164,6 +168,12 @@ function renameAttributes(projectDir, renames) {
   run('npm', ['run', 'sync'], { cwd: projectDir });
 }
 
+function installFixture(projectDir) {
+  rewriteWorkspaceDependencies(projectDir, packageManager);
+  const [installCommand, installArgs] = getInstallCommand(packageManager);
+  run(installCommand, installArgs, { cwd: projectDir });
+}
+
 function buildFixture({
   expectedReview,
   prepareV1,
@@ -203,9 +213,7 @@ function buildFixture({
   ]);
 
   prepareV1?.(projectDir);
-  rewriteWorkspaceDependencies(projectDir, packageManager);
-  const [installCommand, installArgs] = getInstallCommand(packageManager);
-  run(installCommand, installArgs, { cwd: projectDir });
+  installFixture(projectDir);
 
   const packageJson = JSON.parse(
     fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'),
@@ -288,7 +296,10 @@ function buildFixture({
 }
 
 fs.mkdirSync(fixtureRoot, { recursive: true });
-const projectDirs = FIXTURES.map(buildFixture);
+const projectDirs = [
+  ...FIXTURES.map(buildFixture),
+  buildPersistenceEditorFixture(repoRoot, fixtureRoot, installFixture),
+];
 
 const testConfig = JSON.parse(
   fs.readFileSync(path.join(repoRoot, '.wp-env.test.json'), 'utf8'),

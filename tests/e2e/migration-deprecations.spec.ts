@@ -14,12 +14,15 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
  *   identical names and save markup.
  * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
  *   migrates the item blocks inside it.
+ * - `migration-persistence`: PHP renders parent text and saved inner blocks.
  */
 const BLOCK_NAME = 'wp-typia-e2e/migration-fixture';
 const DYNAMIC_NAME = 'wp-typia-e2e/migration-dynamic';
 const TYPE_NAME = 'wp-typia-e2e/migration-type';
 const COMPOUND_NAME = 'wp-typia-e2e/migration-compound';
 const COMPOUND_ITEM_NAME = 'wp-typia-e2e/migration-compound-item';
+const STEPS_NAME = 'wp-typia-e2e/saved-steps';
+const NOTE_NAME = 'wp-typia-e2e/saved-note';
 
 interface ParsedBlock {
   attributes: Record<string, unknown>;
@@ -157,7 +160,7 @@ test.describe('generated block deprecations', () => {
         blockNames.every((blockName) =>
           Boolean((window as any).wp.blocks.getBlockType(blockName)),
         ),
-      [BLOCK_NAME, DYNAMIC_NAME, TYPE_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME],
+      [BLOCK_NAME, DYNAMIC_NAME, TYPE_NAME, COMPOUND_NAME, COMPOUND_ITEM_NAME, STEPS_NAME, STEPS_NAME + '-item', NOTE_NAME],
     );
     const hint =
       'Run `node scripts/build-migration-e2e-fixture.mjs` before starting wp-env.';
@@ -333,6 +336,82 @@ test.describe('generated block deprecations', () => {
       'Hidden: Second notice, saved in v2',
     ]);
     await preview.close();
+  });
+
+  test('compound insertion seeds an empty parent once and keeps supplied children', async ({ page }) => {
+    const warnings: string[] = [];
+    page.on('console', (message) => {
+      if (/template prop of InnerBlocks/.test(message.text())) {
+        warnings.push(message.text());
+      }
+    });
+
+    const template = await page.evaluate(([parent, item]) => {
+      const { blocks, data } = (window as any).wp;
+      const supplied = blocks.createBlock(item, { title: 'Already here' });
+      data.dispatch('core/block-editor').insertBlocks([
+        blocks.createBlock(parent),
+        blocks.createBlock(parent, {}, [supplied]),
+      ]);
+      return blocks.getBlockType(parent).template;
+    }, [COMPOUND_NAME, COMPOUND_ITEM_NAME]);
+    expect(template).toHaveLength(2);
+
+    const titles = () => page.evaluate((name) => {
+      const store = (window as any).wp.data.select('core/block-editor');
+      const parents: ParsedBlock[] = store.getBlocks().filter(
+        (block: { name: string }) => block.name === name,
+      );
+      return parents.map((block) =>
+        block.innerBlocks.map((item) => item.attributes.title),
+      );
+    }, COMPOUND_NAME);
+    const expected = [['First Item', 'Second Item'], ['Already here']];
+    await expect.poll(titles).toEqual(expected);
+    await saveAndReopen(wpPage, COMPOUND_NAME);
+    await expect.poll(titles).toEqual(expected);
+    expect(warnings).toEqual([]);
+  });
+
+  test('PHP-rendered blocks keep authored text and the supplied item on save', async ({ page }) => {
+    await page.evaluate(([steps, note]) => {
+      const { blocks, data } = (window as any).wp;
+      const item = blocks.createBlock(steps + '-item', {
+        title: 'Edited step',
+        body: 'Only one step belongs here.',
+      });
+      data.dispatch('core/block-editor').insertBlocks([
+        blocks.createBlock(steps, { heading: 'My steps', intro: 'Read this first' }, [item]),
+        blocks.createBlock(note, { content: 'My saved note' }),
+      ]);
+    }, [STEPS_NAME, NOTE_NAME]);
+
+    // A self-closing parent would silently bring back the starter items.
+    const { block, saved } = await saveAndReopen(wpPage, STEPS_NAME);
+    expect(saved).toContain('"heading":"My steps"');
+    expect(saved).toContain('"intro":"Read this first"');
+    expect(saved).toContain('"content":"My saved note"');
+    expect(saved).toContain('<!-- wp:' + STEPS_NAME + '-item');
+    expect(block.attributes).toMatchObject({ heading: 'My steps', intro: 'Read this first' });
+    expect(block.innerBlocks).toEqual([
+      {
+        name: STEPS_NAME + '-item',
+        attributes: expect.objectContaining({ title: 'Edited step', body: 'Only one step belongs here.' }),
+      },
+    ]);
+    const note = await readEditorBlock(wpPage, NOTE_NAME);
+    expect(note.isValid).toBe(true);
+    expect(note.attributes.content).toBe('My saved note');
+
+    const preview = await wpPage.previewPost();
+    try {
+      await expect(preview.getByText('My steps', { exact: true })).toBeVisible();
+      await expect(preview.getByText('Read this first', { exact: true })).toBeVisible();
+      await expect(preview.getByText('Edited step', { exact: true })).toBeVisible();
+      await expect(preview.getByText('My saved note', { exact: true })).toBeVisible();
+    } finally {
+      await preview.close();
+    }
   });
 
   test('the Playground parent updates its children exactly once', async () => {

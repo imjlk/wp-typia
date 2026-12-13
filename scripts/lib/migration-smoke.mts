@@ -69,6 +69,68 @@ export function runGeneratedProjectBuild(
   );
 }
 
+/** Build both PHP-rendered families in one workspace with the local CLI. */
+export function buildPersistenceEditorFixture(
+  repoRoot: string,
+  fixtureRoot: string,
+  install: (projectDir: string) => void,
+): string {
+  const projectDir = path.join(fixtureRoot, 'migration-persistence');
+  const cli = path.join(repoRoot, 'packages/wp-typia/bin/wp-typia.js');
+  fs.rmSync(projectDir, { recursive: true, force: true });
+  run(process.execPath, [
+    cli,
+    'create',
+    projectDir,
+    '--template',
+    path.join(repoRoot, 'packages/create-workspace-template'),
+    '--namespace',
+    'wp-typia-e2e',
+    '--package-manager',
+    'npm',
+    '--yes',
+    '--no-install',
+  ]);
+  install(projectDir);
+  for (const [slug, template, policy, storage] of [
+    ['saved-steps', 'compound', 'public', 'custom-table'],
+    ['saved-note', 'persistence', 'authenticated', 'post-meta'],
+  ]) {
+    run(
+      process.execPath,
+      [
+        cli,
+        'add',
+        'block',
+        slug,
+        '--template',
+        template,
+        '--persistence-policy',
+        policy,
+        '--data-storage',
+        storage,
+      ],
+      { cwd: projectDir },
+    );
+  }
+  run(getNpmCommand(), ['run', 'sync'], { cwd: projectDir });
+  runGeneratedProjectBuild(projectDir, 'npm');
+  for (const slug of ['saved-steps', 'saved-note']) {
+    const asset = path.join(
+      projectDir,
+      'build/blocks',
+      slug,
+      'interactivity.asset.php',
+    );
+    assert.match(
+      fs.readFileSync(asset, 'utf8'),
+      /@wordpress\/interactivity/u,
+      asset,
+    );
+  }
+  return projectDir;
+}
+
 export function addMigrationReleaseAttribute(projectDir: string): void {
   const typesPath = path.join(projectDir, 'src', 'types.ts');
   if (!fs.existsSync(typesPath)) {

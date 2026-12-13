@@ -371,6 +371,19 @@ describe('block runtime helpers', () => {
     const projectRoot = createSupportedWebpackProjectRoot();
     const artifactPath = path.join(outputDir, 'typia.manifest.json');
     const emittedAssetPath = path.join(outputDir, 'view.asset.php');
+    const modules = {
+      'interactivity.asset.php':
+        "<?php return array('dependencies' => array('@wordpress/interactivity'), 'type' => 'module');",
+      'async.asset.php':
+        "<?php return array('dependencies' => array(array('id' => '@wordpress/interactivity-router', 'import' => 'dynamic')));",
+      'custom.asset.php':
+        "<?php return array('dependencies' => array('wp-custom'), 'type' => 'module');",
+      'untyped.asset.php':
+        "<?php return array('dependencies' => array('@wordpress/interactivity'));",
+    };
+    for (const [file, contents] of Object.entries(modules)) {
+      writeTextFile(path.join(outputDir, file), contents);
+    }
     const rawAssetSource =
       "<?php return array( 'dependencies' => array( 'wp-i18n' ), 'version' => '1' );";
 
@@ -391,7 +404,7 @@ describe('block runtime helpers', () => {
       importTypiaWebpackPlugin: async () => ({
         default: () => ({ name: 'typia-plugin' }),
       }),
-      isScriptModuleAsset: (assetName) => assetName === 'view.asset.php',
+      isScriptModuleAsset: (assetName) => assetName.endsWith('.asset.php'),
       path,
       projectRoot,
     });
@@ -404,6 +417,7 @@ describe('block runtime helpers', () => {
       | undefined;
     const compilation = createFakeCompilation(
       {
+        ...modules,
         'style.css': 'body{color:red;}',
         'view.asset.php': rawAssetSource,
       },
@@ -415,6 +429,10 @@ describe('block runtime helpers', () => {
     plugin!.apply(compiler);
     compiler.runLifecycle();
 
+    for (const [file, contents] of Object.entries(modules)) {
+      expect(assetToString(compilation.readAsset(file))).toBe(contents);
+      expect(fs.readFileSync(path.join(outputDir, file), 'utf8')).toBe(contents);
+    }
     expect(assetToString(compilation.readAsset('typia.manifest.json'))).toBe(
       '{"manifestVersion":2}',
     );

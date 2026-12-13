@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -14,6 +15,7 @@ import {
   wpTypiaPackageManifest,
 } from './helpers/scaffold-test-harness.js';
 import { scaffoldProject } from '../src/runtime/index.js';
+import { COMPOUND_TEMPLATE_COMPATIBILITY_PHP } from '../src/runtime/templates/built-in-block-non-ts-compound-templates.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
 
 describe('@wp-typia/project-tools scaffold compound', () => {
@@ -23,6 +25,31 @@ describe('@wp-typia/project-tools scaffold compound', () => {
 
   afterAll(() => {
     cleanupScaffoldTempRoot(tempRoot);
+  });
+
+  test.skipIf(!Bun.which('php'))('the active editor determines which template API seeds starter children', () => {
+    const run = (core: string, gutenberg = '') => execFileSync('php', [
+      '-r',
+      `
+        function add_action($hook, $callback) {
+          if ($hook === 'enqueue_block_editor_assets') $callback();
+        }
+        function get_bloginfo($key) { return $GLOBALS['argv'][1]; }
+        function wp_add_inline_script($handle, $js, $position) {
+          echo "$handle $position $js";
+        }
+        if ($argv[2] !== '') define('GUTENBERG_VERSION', $argv[2]);
+        ${COMPOUND_TEMPLATE_COMPATIBILITY_PHP}
+      `,
+      core,
+      gutenberg,
+    ], { encoding: 'utf8' });
+    const legacy = 'wp-block-editor before window.wpTypiaLegacyInnerBlocksTemplate = true;';
+    expect(run('7.1.5')).toBe(legacy);
+    expect(run('7.2')).toBe('');
+    expect(run('7.1.5', '23.8.0')).toBe('');
+    expect(run('7.2', '23.7.0')).toBe(legacy);
+    expect(run('7.2', '23.8.0')).toBe('');
   });
 
   test(
@@ -230,6 +257,11 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         'npm run sync -- --check && ttsc check --noEmit',
       );
       expect(pluginBootstrap).toContain('build/blocks');
+      expect(pluginBootstrap).toContain("get_bloginfo( 'version' )");
+      expect(pluginBootstrap).toContain("version_compare( GUTENBERG_VERSION, '23.8'");
+      expect(pluginBootstrap).toContain("wp_add_inline_script( 'wp-block-editor'");
+      expect(pluginBootstrap).toContain('wpTypiaLegacyInnerBlocksTemplate = true');
+      expect(parentChildren).toContain('editor.wpTypiaLegacyInnerBlocksTemplate');
       expect(
         fs.existsSync(path.join(targetDir, 'inc', 'rest-shared.php')),
       ).toBe(false);
@@ -240,6 +272,9 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         fs.existsSync(path.join(targetDir, 'inc', 'rest-public.php')),
       ).toBe(false);
       expect(parentBlockJson.name).toBe('create-block/demo-compound');
+      expect(parentBlockJson.attributes.heading.source).toBe('html');
+      expect(parentBlockJson.attributes.intro.source).toBe('html');
+      expect(childBlockJson.attributes.title.source).toBe('html');
       expect(parentBlockJson.version).toBe('0.1.0');
       expect(parentBlockJson.category).toBe('widgets');
       expect(parentBlockJson.icon).toBe('screenoptions');
@@ -504,6 +539,12 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     expect(fs.readFileSync(parentIndexPath, 'utf8')).toContain(
       '../../migrations/generated/demo-compound-migration/deprecated',
     );
+    expect(fs.readFileSync(parentIndexPath, 'utf8')).toContain(
+      'template: DEFAULT_CHILD_TEMPLATE,',
+    );
+    expect(fs.readFileSync(childIndexPath, 'utf8')).toContain(
+      'template: getChildTemplate(metadata.name),',
+    );
     expect(fs.readFileSync(childIndexPath, 'utf8')).toContain(
       '../../migrations/generated/demo-compound-migration-item/deprecated',
     );
@@ -527,6 +568,13 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       'FAQ Item',
     ]);
 
+    const newIndex = fs.readFileSync(
+      path.join(targetDir, 'src', 'blocks', 'demo-compound-migration-faq-item', 'index.tsx'),
+      'utf8',
+    );
+    expect(newIndex).toContain("import { getChildTemplate } from '../demo-compound-migration/children';");
+    expect(newIndex).toContain('template: getChildTemplate(metadata.name),');
+    expect(newIndex).toContain('    deprecated,');
     const nextMigrationConfig = fs.readFileSync(migrationConfigPath, 'utf8');
     expect(nextMigrationConfig).toContain(
       "key: 'demo-compound-migration-faq-item'",
@@ -829,6 +877,8 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         true,
       );
       expect(pluginBootstrap).toContain('can_write_authenticated');
+      expect(pluginBootstrap).toContain('wpTypiaLegacyInnerBlocksTemplate = true');
+      expect(parentIndex).toContain('template: DEFAULT_CHILD_TEMPLATE,');
       expect(pluginBootstrap).toContain('is_post_publicly_viewable( $post )');
       expect(pluginBootstrap).toContain(
         "current_user_can( 'read_post', $post->ID )",
@@ -845,6 +895,16 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       expect(pluginBootstrap).toContain("return 'wpt_pcl_' . md5(");
       expect(parentBlockJson.render).toBe('file:./render.php');
       expect(parentBlockJson.viewScriptModule).toBe('file:./interactivity.js');
+      const parentSave = fs.readFileSync(
+        path.join(targetDir, 'src/blocks/demo-compound-storage/save.tsx'),
+        'utf8',
+      );
+      expect(parentSave).toContain('return <InnerBlocks.Content />');
+      for (const key of ['heading', 'intro']) {
+        expect(parentBlockJson.attributes[key]).not.toHaveProperty('source');
+        expect(parentBlockJson.attributes[key]).not.toHaveProperty('selector');
+        expect(parentManifest.attributes[key].wp).not.toHaveProperty('source');
+      }
       expect(parentBlockJson.attributes.resourceKey).not.toHaveProperty(
         'default',
       );
@@ -2006,6 +2066,7 @@ describe('@wp-typia/project-tools scaffold compound', () => {
     expect(pluginBootstrap).toContain('HOUR_IN_SECONDS');
     expect(pluginBootstrap).toContain('PUBLIC_WRITE_RATE_LIMIT_WINDOW');
     expect(pluginBootstrap).toContain('PUBLIC_WRITE_RATE_LIMIT_MAX');
+    expect(pluginBootstrap).toContain('wpTypiaLegacyInnerBlocksTemplate = true');
     expect(pluginBootstrap).toContain(
       'demo_compound_public_handle_get_bootstrap',
     );

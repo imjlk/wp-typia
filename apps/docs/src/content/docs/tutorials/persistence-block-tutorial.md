@@ -99,7 +99,15 @@ The same `npm run sync` flow also refreshes the REST-derived artifacts:
 
 ## Step 3: Define Your Block Types
 
-Open `src/types.ts` to see the generated types:
+The counter and the text have different storage. PHP reads the count from
+the configured storage backend. WordPress saves an edited `content` value
+in the block comment. The block's `save.tsx` returns `null`, so an HTML
+selector would have no saved paragraph to read. Edit the text, save the
+draft and confirm the new text survives a reload and a front-end preview.
+See the [upgrade steps for older projects](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#preserve-the-text-and-children-of-php-rendered-blocks)
+if the text reverts to its default.
+
+Open `src/types.ts` to see the generated types.
 
 ```typescript
 import type { TextAlignment } from '@wp-typia/block-types/block-editor/alignment';

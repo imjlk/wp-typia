@@ -1,5 +1,6 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
+import { COMPOUND_TEMPLATE_COMPATIBILITY_PHP } from '../templates/built-in-block-non-ts-compound-templates.js';
 
 import {
 	syncBlockMetadata,
@@ -240,8 +241,25 @@ async function copyScaffoldedBlockSlice(
       ),
       path.join(projectDir, 'src', 'blocks', `${variables.slugKebabCase}-item`),
     );
+    const serverPath = path.join(
+      projectDir,
+      'src',
+      'blocks',
+      variables.slugKebabCase,
+      'server.php',
+    );
     if (isCompoundPersistenceEnabled(variables)) {
       await renderWorkspacePersistenceServerModule(projectDir, variables);
+      await fsp.appendFile(
+        serverPath,
+        `\n${COMPOUND_TEMPLATE_COMPATIBILITY_PHP}\n`,
+      );
+    } else {
+      await fsp.writeFile(
+        serverPath,
+        `<?php\nif ( ! defined( 'ABSPATH' ) ) {\n\texit;\n}\n\n${COMPOUND_TEMPLATE_COMPATIBILITY_PHP}\n`,
+        { flag: 'wx' },
+      );
     }
     return;
   }

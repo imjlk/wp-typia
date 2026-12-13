@@ -142,6 +142,7 @@ import {
 
 import Edit from './edit';
 import Save from './save';
+import { DEFAULT_CHILD_TEMPLATE } from './children';
 import metadata from './block-metadata';
 import './style.scss';
 
@@ -154,6 +155,7 @@ const registration = buildScaffoldBlockRegistration(
   {
     edit: Edit,
     save: Save,
+    template: DEFAULT_CHILD_TEMPLATE,
   },
 );
 
@@ -323,8 +325,14 @@ function buildDefaultBlockEntry(
 function buildInnerBlocksPropsOptions(
   config: CompoundInnerBlocksConfig,
 ): CompoundInnerBlocksPropsOptions {
+  const { template, ...options } = config;
+  const editor = globalThis as typeof globalThis & {
+    wpTypiaLegacyInnerBlocksTemplate?: boolean;
+  };
+
   return {
-    ...config,
+    ...options,
+    ...(editor.wpTypiaLegacyInnerBlocksTemplate && template ? { template } : {}),
     renderAppender:
       config.templateLock === 'all'
         ? undefined

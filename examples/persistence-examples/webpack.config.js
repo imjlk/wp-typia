@@ -20,13 +20,6 @@ function isMetadataAsset(filename) {
 	);
 }
 
-function normalizeScriptModuleAssetSource(source) {
-	return String(source).replace(
-		/'dependencies'\s*=>\s*array\([^)]*\)/,
-		"'dependencies' => array()"
-	);
-}
-
 function getBlockDirs() {
 	const blocksRoot = path.resolve(process.cwd(), 'src/blocks');
 
@@ -83,34 +76,6 @@ function findMetadataFiles(directory) {
 	return metadataFiles;
 }
 
-function isScriptModuleAsset(assetName) {
-	return /(^|\/)(interactivity|view)\.asset\.php$/.test(assetName);
-}
-
-function normalizeScriptModuleAssetsInDirectory(directory) {
-	if (!fs.existsSync(directory)) {
-		return;
-	}
-
-	for (const entry of fs.readdirSync(directory, {
-		withFileTypes: true,
-	})) {
-		const entryPath = path.join(directory, entry.name);
-		if (entry.isDirectory()) {
-			normalizeScriptModuleAssetsInDirectory(entryPath);
-			continue;
-		}
-		if (entry.isFile() && isScriptModuleAsset(entryPath)) {
-			fs.writeFileSync(
-				entryPath,
-				normalizeScriptModuleAssetSource(
-					fs.readFileSync(entryPath, 'utf8')
-				)
-			);
-		}
-	}
-}
-
 class MetadataAssetPlugin {
 	apply(compiler) {
 		compiler.hooks.thisCompilation.tap(
@@ -135,35 +100,7 @@ class MetadataAssetPlugin {
 								)
 							);
 						}
-
-						for (const asset of compilation.getAssets()) {
-							if (!isScriptModuleAsset(asset.name)) {
-								continue;
-							}
-
-							compilation.updateAsset(
-								asset.name,
-								new compiler.webpack.sources.RawSource(
-									normalizeScriptModuleAssetSource(
-										asset.source.source()
-									)
-								)
-							);
-						}
 					}
-				);
-			}
-		);
-
-		compiler.hooks.afterEmit.tap(
-			'PersistenceExamplesMetadataAssetPlugin',
-			(compilation) => {
-				if (!compilation.outputOptions.path) {
-					return;
-				}
-
-				normalizeScriptModuleAssetsInDirectory(
-					compilation.outputOptions.path
 				);
 			}
 		);

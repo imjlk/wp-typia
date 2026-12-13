@@ -177,9 +177,7 @@ const PERSISTENCE_ATTRIBUTE_SPECS = [
 			`${variables.title} persistence block`,
 		name: 'content',
 		optional: false,
-		selector: (variables: ScaffoldTemplateVariables) =>
-			`.${variables.cssClassName}__content`,
-		source: 'html',
+		// A PHP-rendered block saves its text in the block comment.
 		typeExpression: (variables: ScaffoldTemplateVariables) =>
 			`string & tags.MinLength<1> & tags.MaxLength<250> & tags.Default<${quoteTypeScriptString(`${variables.title} persistence block`)}>`,
 	},
@@ -382,7 +380,13 @@ export function buildCompoundParentAttributes(
   return buildAttributesFromSpecs(
     isCompoundPersistenceEnabled(variables)
       ? [
-          ...COMPOUND_PARENT_BASE_ATTRIBUTE_SPECS,
+          // The dynamic parent saves only its children. Its own heading
+          // and intro are rendered by PHP, so there is no HTML to parse.
+          ...COMPOUND_PARENT_BASE_ATTRIBUTE_SPECS.map((spec) => ({
+            ...spec,
+            selector: null,
+            source: null,
+          })),
           ...COMPOUND_PARENT_PERSISTENCE_ATTRIBUTE_SPECS,
         ]
       : COMPOUND_PARENT_BASE_ATTRIBUTE_SPECS,
