@@ -15,6 +15,7 @@ import {
   UPSTREAM_VERSION,
   renderWordPressRuleData,
 } from './upstream-wordpress.js';
+
 const TTSC_BASELINE = '0.23.0';
 const TTSC_SUPPORTED_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
 const IMPLEMENTED_RULES = new Map<string, string>();
@@ -127,13 +128,14 @@ interface WordPressEslintPlugin {
   rules: Readonly<Record<string, unknown>>;
 }
 
-const packageRoot = process.env.WP_ESLINT_PLUGIN_DIR;
-if (!packageRoot) {
+const inputDir = process.env.WP_ESLINT_PLUGIN_DIR;
+if (!inputDir) {
   throw new Error(
     `Set WP_ESLINT_PLUGIN_DIR to an installed ${UPSTREAM_PACKAGE} ${UPSTREAM_VERSION} directory.`,
   );
 }
 
+const packageRoot = path.resolve(inputDir);
 const packageJson = JSON.parse(
   fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'),
 ) as { name?: string; version?: string };

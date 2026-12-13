@@ -57,7 +57,20 @@ func stringLiteralText(node *shimast.Node) (string, bool) {
 	return "", false
 }
 
+// espree strips these wrappers from both call targets and literal operands.
+func translationUnwrap(node *shimast.Node) *shimast.Node {
+	for node != nil && node.Kind == shimast.KindParenthesizedExpression {
+		group := node.AsParenthesizedExpression()
+		if group == nil {
+			return nil
+		}
+		node = group.Expression
+	}
+	return node
+}
+
 func calleeName(node *shimast.Node) string {
+	node = translationUnwrap(node)
 	if node == nil {
 		return ""
 	}

@@ -40,7 +40,7 @@ function goMap(
 
 /** Embed the same component policy and token names used by the ESLint oracle. */
 export function renderWordPressRuleData(upstreamRoot: string): string {
-  const require = createRequire(path.join(upstreamRoot, 'package.json'));
+  const require = createRequire(path.resolve(upstreamRoot, 'package.json'));
   const theme = require('@wordpress/theme/package.json') as { version: string };
   assert.equal(theme.version, UPSTREAM_THEME_VERSION);
   const design = require('@wordpress/theme/design-tokens.js') as {

@@ -63,6 +63,18 @@ sprintf(`%s`, value);
 sprintf(_n('%s item', 'items', 2, 'my-plugin'), value);
 // wordpress/i18n-plural-placeholder checks the two forms, not the context.
 _n('Entry', 'Entries', 2, 'my-plugin');
+(_n)('Entry', 'Entries', 2, 'my-plugin');
+((i18n._nx))('One', 'Many', 2, 'context', 'my-plugin');
+(i18n._n)('%d entry', 'Entries', 2, 'my-plugin');
+_n('Entry ' + 1, 'Entries', 2, 'my-plugin');
+_n(1 + ' post', 'Posts', 2, 'my-plugin');
+_n('Entry ' + (1) + ' saved', 'Entries', 2, 'my-plugin');
+_n('Entry ' + count, 'Entries', 2, 'my-plugin');
+_n('Entry ' + true, 'Entries', 2, 'my-plugin');
+_n('Entry ' + null, 'Entries', 2, 'my-plugin');
+_n('Entry ' + false, 'Entries', 2, 'my-plugin');
+_n('Entry ' + (1 + 2), 'Entries', 2, 'my-plugin');
+_n('%' + 1 + '$d entry', 'Entries', 2, 'my-plugin');
 _nx('Entry', 'Entries', 2, '%d details', 'my-plugin');
 i18n._n('100%% done', '100%% done', 2, 'my-plugin');
 _n('One <a>link</a>', 'Several <a>links</a>', 3, 'my-plugin');
