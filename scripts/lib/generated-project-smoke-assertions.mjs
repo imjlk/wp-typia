@@ -42,7 +42,7 @@ function listSourceBlockSlugs(projectDir) {
 
 // A Query Loop variation extends core/query. Its editor script and asset
 // metadata replace the per-block artifacts expected by other templates.
-export function assertQueryLoopArtifacts(projectDir) {
+function assertQueryLoopArtifacts(projectDir) {
   const read = (file) => fs.readFileSync(path.join(projectDir, file), 'utf8');
   const editor = read('build/index.js');
   if (!editor.includes('registerBlockVariation') || !editor.includes('core/query')) {

@@ -54,10 +54,14 @@ ARIA properties, and 22 more JSDoc rules. New errors can fail
    when adding custom hooks. Remove the old rule override to avoid duplicate warnings.
 2. For managed projects, run `npx wp-typia@latest init --apply`, then
    `npm install`. The CLI recognizes unchanged 0.32.0 helpers in
-   `src/migrations/helpers.ts` and `src/query-extension.ts`. For customized
-   functions, document `attribute` in `isOmittableAttribute` or `_context`
-   in `registerQueryLoopEditorExtensions` by hand. The generated Query Loop
-   plan lists `scaffoldedBy: 'query-loop'` and leaves the variation's scripts intact.
+   `src/migrations/helpers.ts`, `src/query-extension.ts` and the Interactivity
+   template's `src/validators.ts`. For customized functions, document
+   `attribute` in `isOmittableAttribute`, `_context` in
+   `registerQueryLoopEditorExtensions` or `obj` in the attribute type guard.
+   The generated Query Loop plan lists `scaffoldedBy: 'query-loop'` and leaves
+   the variation's scripts intact. In the original `useTrackElement` hook,
+   the upgrade removes `getElement` and `getBlockContext` from the two
+   dependency arrays, leaving `[]` and `[hasElement]`. Edited hooks are skipped.
 3. Run `npm run check:code` and `npm run build`. Check selector dependencies,
    keyboard behavior and documented parameter names before accepting fixes.
    If you need to defer the update, restore the saved files and reinstall

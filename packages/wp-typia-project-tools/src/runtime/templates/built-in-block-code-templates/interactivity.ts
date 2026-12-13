@@ -839,11 +839,11 @@ function useTrackElement(): void {
   useEffect(() => {
     const { ref } = getElement();
     setHasElement(ref !== null);
-  }, [getElement]);
+  }, []);
 
   useEffect(() => {
     getBlockContext().hasElement = hasElement;
-  }, [getBlockContext, hasElement]);
+  }, [hasElement]);
 }
 
 const callbacks: {{pascalCase}}StoreCallbacks = {
@@ -936,6 +936,8 @@ export const sanitize{{pascalCase}}Attributes =
 
 /**
  * Runtime type guard for checking if an object is {{pascalCase}}Attributes.
+ *
+ * @param obj Value to check against the block attributes.
  */
 export const is{{pascalCase}}Attributes = (
   obj: unknown,

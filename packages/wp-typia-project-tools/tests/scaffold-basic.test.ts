@@ -990,8 +990,11 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(generatedInteractivity).toContain(
         'trackElement: useTrackElement,',
       );
+      expect(generatedValidators).toContain('@param obj Value to check');
       expect(generatedInteractivity).toContain('useState(false)');
       expect(generatedInteractivity).toContain('useEffect(');
+      expect(generatedInteractivity).toContain('}, []);');
+      expect(generatedInteractivity).toContain('}, [hasElement]);');
       expect(generatedInteractivity).toContain('callbacks,');
       expect(generatedInteractivity).not.toContain(
         'callbacks: demoInteractivityStore.callbacks,',

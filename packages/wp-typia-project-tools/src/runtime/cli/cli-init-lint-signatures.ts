@@ -55,7 +55,21 @@ function declarationsFor(file: string): ReadonlyMap<string, string> | null {
 
 // Include the original comment and complete function in the fingerprint.
 // Both are editable in a generated project. Even a body-only change opts out.
-function generatedParameterDoc(file: string) {
+function generatedHelper(file: string) {
+  if (/^src\/(?:blocks\/[^/]+\/)?validators\.ts$/u.test(file)) {
+    return {
+      name: 'isBlockAttributes',
+      digest: '6b0dc2948adfe504e77c8536b336f5c8ae906b406b9a97d9db0990719a9811ef',
+      line: '@param obj Value to check against the block attributes.',
+    };
+  }
+  if (/^src\/(?:blocks\/[^/]+\/)?interactivity\.ts$/u.test(file)) {
+    return {
+      name: 'useTrackElement',
+      digest: '54096ce693301f037748922bfabd06bd4e7d14b73474969ba85ee2c575e259c8',
+      line: null,
+    };
+  }
   if (file === 'src/migrations/helpers.ts') {
     return {
       name: 'isOmittableAttribute',
@@ -81,8 +95,8 @@ export function upgradeGeneratedLintSource(
   read: () => string | null,
 ): string | null {
   const known = declarationsFor(file);
-  const doc = generatedParameterDoc(file);
-  if (!known && !doc) return null;
+  const helper = generatedHelper(file);
+  if (!known && !helper) return null;
   const source = read();
   if (!source) return null;
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -94,16 +108,42 @@ export function upgradeGeneratedLintSource(
   }
   let next = source;
   for (const item of [...ast.statements].reverse()) {
-    if (doc && ts.isFunctionDeclaration(item) && item.name?.text === doc.name) {
-      const start = item.getStart(ast, true);
-      const original = source.slice(start, item.end);
-      const normalized = original.replace(/\r\n/gu, '\n');
-      if (createHash('sha256').update(normalized).digest('hex') !== doc.digest) {
+    if (helper) {
+      // The type guard is an exported arrow function. Normalize only the
+      // block-specific type name before comparing the entire declaration.
+      let attributes: string | undefined;
+      if (helper.name === 'isBlockAttributes') {
+        if (!ts.isVariableStatement(item)) continue;
+        const name = item.declarationList.declarations[0]?.name.getText(ast);
+        attributes = name?.match(/^is([A-Za-z_$][\w$]*Attributes)$/u)?.[1];
+        if (!attributes) continue;
+      } else if (!ts.isFunctionDeclaration(item) || item.name?.text !== helper.name) {
         continue;
       }
-      const newline = original.includes('\r\n') ? '\r\n' : '\n';
-      const end = start + original.indexOf(' */');
-      next = next.slice(0, end) + ' *' + newline + ' * ' + doc.line + newline + next.slice(end);
+      const start = item.getStart(ast, true);
+      const original = source.slice(start, item.end);
+      let normalized = original.replace(/\r\n/gu, '\n');
+      if (attributes) {
+        // The comment, arrow name and type predicate must all name the same
+        // type. A hand-edited "BlockAttributes" must not match the placeholder.
+        const parts = normalized.split(attributes);
+        if (parts.length !== 4) continue;
+        normalized = parts.join('BlockAttributes');
+      }
+      if (createHash('sha256').update(normalized).digest('hex') !== helper.digest) {
+        continue;
+      }
+      if (helper.line === null) {
+        // Both module-level functions keep their identity across renders.
+        const updated = original
+          .replace('[getElement]', '[]')
+          .replace('[getBlockContext, hasElement]', '[hasElement]');
+        next = next.slice(0, start) + updated + next.slice(item.end);
+      } else {
+        const newline = original.includes('\r\n') ? '\r\n' : '\n';
+        const end = start + original.indexOf(' */');
+        next = next.slice(0, end) + ' *' + newline + ' * ' + helper.line + newline + next.slice(end);
+      }
       continue;
     }
     if (!known || (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item))) {

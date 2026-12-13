@@ -2540,6 +2540,122 @@ describe('wp-typia init', () => {
     }, 30_000);
   }
 
+  test('repairs only intact Interactivity helpers outside released snapshots', async () => {
+    const slug = 'notice-2026';
+    const projectDir = path.join(tempRoot, slug);
+    await scaffoldProject({
+      projectDir,
+      templateId: 'interactivity',
+      packageManager: 'npm',
+      noInstall: true,
+      answers: {
+        author: 'Test Runner',
+        namespace: 'test',
+        description: 'Interactivity lint upgrade',
+        slug,
+        title: 'Live Notice',
+      },
+    });
+    const file = (name: string) => path.join(projectDir, 'src', name);
+    const current = (name: string) => fs.readFileSync(file(name), 'utf8').replace(/\r?\n/gu, '\r\n');
+    const view = current('interactivity.ts');
+    const guard = current('validators.ts');
+    const oldView = view
+      .replace('}, []);', '}, [getElement]);')
+      .replace('}, [hasElement]);', '}, [getBlockContext, hasElement]);');
+    const oldGuard = guard.replace(/ \*\r\n \* @param obj [^\r\n]+\r\n/u, '');
+    expect(oldView).not.toBe(view);
+    expect(oldGuard).not.toBe(guard);
+    const snapshot = file('migrations/versions/v1/validators.ts');
+    fs.mkdirSync(path.dirname(snapshot), { recursive: true });
+    fs.writeFileSync(snapshot, oldGuard);
+    const footer = '\r\n// Keep local code.\r\n';
+    fs.writeFileSync(file('interactivity.ts'), oldView + footer);
+    fs.writeFileSync(file('validators.ts'), oldGuard + footer);
+    const plan = getInitPlan(projectDir);
+    expect(plan.plannedFiles.map((entry) => entry.path).sort()).toEqual([
+      'src/interactivity.ts',
+      'src/validators.ts',
+    ]);
+    expect(current('interactivity.ts')).toBe(oldView + footer);
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(file('interactivity.ts'), 'utf8')).toBe(view + footer);
+    expect(fs.readFileSync(file('validators.ts'), 'utf8')).toBe(guard + footer);
+    expect(fs.readFileSync(snapshot, 'utf8')).toBe(oldGuard);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+
+    const localView = oldView.replace('ref !== null', 'Boolean(ref)');
+    const localGuard = oldGuard.replace('validators.is(obj)', 'obj != null && validators.is(obj)');
+    fs.writeFileSync(file('interactivity.ts'), localView);
+    fs.writeFileSync(file('validators.ts'), localGuard);
+    expect(getInitPlan(projectDir).plannedFiles).toEqual([]);
+    const editedDoc = oldGuard.replace(/object is \w+Attributes\./u, 'object is BlockAttributes.');
+    expect(editedDoc).not.toBe(oldGuard);
+    fs.writeFileSync(file('validators.ts'), editedDoc);
+    expect(getInitPlan(projectDir).plannedFiles).toEqual([]);
+  }, 30_000);
+
+  test('upgrades a standalone Query Loop dependency only with intact managed files', async () => {
+    const slug = 'query-lint-upgrade';
+    const projectDir = path.join(tempRoot, slug);
+    await scaffoldProject({
+      projectDir,
+      templateId: 'query-loop',
+      packageManager: 'npm',
+      noInstall: true,
+      answers: {
+        author: 'Test Runner',
+        description: 'Existing Query Loop',
+        namespace: 'test',
+        slug,
+        title: 'Existing variation',
+        textDomain: slug,
+      },
+    });
+    const manifest = path.join(projectDir, 'package.json');
+    const original = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    const plugin = '@wp-typia/ttsc-lint-plugin-wp';
+    const legacy = structuredClone(original);
+    legacy.devDependencies[plugin] = '^0.6.3';
+    const source = JSON.stringify(legacy, null, 2) + '\n';
+    fs.writeFileSync(manifest, source);
+
+    const expectUnmanaged = () => {
+      const plan = getInitPlan(projectDir);
+      expect(plan.detectedLayout.kind).toBe('unsupported');
+      expect(plan.plannedFiles).toEqual([]);
+      expect(fs.readFileSync(manifest, 'utf8')).toBe(source);
+    };
+    const config = path.join(projectDir, 'lint.config.mts');
+    const generated = fs.readFileSync(config, 'utf8');
+    fs.appendFileSync(config, '// Local configuration\n');
+    expectUnmanaged();
+    fs.writeFileSync(config, generated);
+
+    const runtime = path.join(projectDir, 'inc/query-runtime.php');
+    const external = path.join(tempRoot, 'external-runtime.php');
+    fs.renameSync(runtime, external);
+    expectUnmanaged();
+    fs.symlinkSync(external, runtime, 'file');
+    expectUnmanaged();
+    fs.unlinkSync(runtime);
+    fs.renameSync(external, runtime);
+
+    const plan = await applyInitPlan(projectDir);
+    expect(plan.packageChanges.addDevDependencies).toEqual([
+      {
+        action: 'update',
+        currentValue: '^0.6.3',
+        name: plugin,
+        requiredValue: getPackageVersions().ttscLintPluginWpPackageVersion,
+      },
+    ]);
+    expect(plan.nextSteps.join(' ')).toContain('Install project dependencies');
+    expect(plan.nextSteps.join(' ')).not.toMatch(/sync|migrate/u);
+    expect(JSON.parse(fs.readFileSync(manifest, 'utf8'))).toEqual(original);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+  }, 30_000);
+
   test('upgrades the unmodified global preset and repairs a missing project override', async () => {
     const projectDir = path.join(tempRoot, 'wp-lint-project-upgrade');
     const domain = 'scope-upgrade';
