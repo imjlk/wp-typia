@@ -122,10 +122,17 @@ func (b *docBlock) checkType(tag docTag, checkName func(string, int)) {
 	})
 }
 
-// A generic function type only binds its parameters within that signature.
-// A sibling in a union must be checked independently of traversal order.
+// Only the matching branch of a conditional type sees its inferred names.
+// Generic function parameters stay within their own signature.
 func docTypeParameter(node *shimast.Node, name string) bool {
-	for owner := node.Parent; owner != nil; owner = owner.Parent {
+	for child := node; child.Parent != nil; child = child.Parent {
+		owner := child.Parent
+		if owner.Kind == shimast.KindConditionalType {
+			condition := owner.AsConditionalTypeNode()
+			if child == condition.TrueType && docInfers(condition.ExtendsType, name) {
+				return true
+			}
+		}
 		if owner.FunctionLikeData() == nil {
 			continue
 		}
@@ -136,6 +143,21 @@ func docTypeParameter(node *shimast.Node, name string) bool {
 		}
 	}
 	return false
+}
+
+func docInfers(pattern *shimast.Node, name string) bool {
+	// An inner conditional introduces a separate scope, even when it is
+	// nested inside the outer conditional's extends clause.
+	if pattern == nil || pattern.Kind == shimast.KindConditionalType {
+		return false
+	}
+	if pattern.Kind == shimast.KindInferType {
+		param := pattern.AsInferTypeNode().TypeParameter
+		return param != nil && identifierText(param.Name()) == name
+	}
+	return pattern.ForEachChild(func(child *shimast.Node) bool {
+		return docInfers(child, name)
+	})
 }
 
 func (b *docBlock) checkPreferred(tag docTag, name string) {

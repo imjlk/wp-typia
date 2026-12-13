@@ -27,3 +27,15 @@ export function postSlug(slug) {
 export function field(title, value) {
   return { title, value };
 }
+
+/** Forward remaining options. */
+export function forward({ ...rest }) { return rest; }
+
+/** @param {Object} options Options passed to the block. */
+export function documented({ ...rest }) { return rest; }
+
+/** Forward all items. */
+export function arrayRest([...items]) { return items; }
+
+/** Forward the last items. */
+export function remaining([, ...rest]) { return rest; }

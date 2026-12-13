@@ -96,3 +96,14 @@ export function paired(opts: object, test: string) { return [opts, test]; }
  * }} opts
  */
 export function offset(opts: object) { return opts; }
+
+/** @type {Array<string> extends Array<infer Entry> ? Entry : never} */
+export const entry = null;
+/** @type {Entry} */
+export const unrelated = null;
+/** @type {Promise<string[]> extends Promise<Array<infer Value>> ? { value: Value } : never} */
+export const nestedInference = null;
+/** @type {Outside | (string[] extends Array<infer Outside> ? Outside : never)} */
+export const sibling = null;
+/** @type {string[] extends Array<infer Value> ? UnknownResult : never} */
+export const misspelled = null;

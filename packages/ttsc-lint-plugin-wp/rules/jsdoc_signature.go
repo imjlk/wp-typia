@@ -114,17 +114,24 @@ func (b *docBlock) checkParameters(fn *shimast.Node) {
 			}
 		}
 		expected = append(expected, name)
-		// Named contract types document their fields separately. Expand
-		// destructured bindings and inline object types only for plain objects.
+		// Named contract types document their fields separately.
 		var children []string
-		if root.typ == "" || strings.EqualFold(root.typ, "object") {
+		if root.typ == "" || strings.EqualFold(root.typ, "object") ||
+			(binding.Kind == shimast.KindArrayBindingPattern && strings.EqualFold(root.typ, "array")) {
 			if typ := param.Type(); typ != nil && typ.Kind == shimast.KindTypeLiteral {
 				children = docMemberPaths(typ, name)
 			} else if binding.Kind == shimast.KindObjectBindingPattern || binding.Kind == shimast.KindArrayBindingPattern {
 				children = docBindingPaths(binding, name)
 			}
 		}
-		if len(children) > 0 || identifierText(binding) != "" {
+		// An object rest binding still needs a documented parameter, even
+		// though its dynamic keys have no individual documentation paths.
+		restOnly := false
+		if binding.Kind == shimast.KindObjectBindingPattern {
+			items := binding.Elements()
+			restOnly = len(items) == 1 && items[0].Kind == shimast.KindBindingElement && items[0].AsBindingElement().DotDotDotToken != nil
+		}
+		if restOnly || len(children) > 0 || identifierText(binding) != "" {
 			required = append(required, name)
 		}
 		required = append(required, children...)
@@ -159,6 +166,12 @@ func (b *docBlock) checkParameters(fn *shimast.Node) {
 func docBindingPaths(binding *shimast.Node, root string) []string {
 	var paths []string
 	for index, node := range binding.Elements() {
+		// The WordPress preset treats a top-level array as positional
+		// parameters, including holes and the final rest slot.
+		if binding.Kind == shimast.KindArrayBindingPattern && binding.Parent != nil && binding.Parent.Kind == shimast.KindParameter {
+			paths = append(paths, root+"."+strconv.Quote(strconv.Itoa(index)))
+			continue
+		}
 		if node.Kind != shimast.KindBindingElement {
 			continue
 		}
