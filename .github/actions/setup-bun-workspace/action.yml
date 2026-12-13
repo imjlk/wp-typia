@@ -36,17 +36,23 @@ runs:
       with:
         bun-version: ${{ inputs.bun-version }}
 
+    # Cache inputs are evaluated again at job teardown, when generated
+    # WordPress fixtures can contain several full dependency trees.
     - name: Configure ttsc source-plugin cache
+      id: ttsc-source
       shell: bash
+      env:
+        TTSC_SOURCE_HASH: ${{ hashFiles('bun.lock', 'patches/*.patch', 'packages/**/rules/**/*.go', '**/go.mod', '**/go.sum') }}
       run: |
         echo "TTSC_CACHE_DIR=$GITHUB_WORKSPACE/.ttsc-cache" >> "$GITHUB_ENV"
         echo "TTSC_GO_CACHE_DIR=$RUNNER_TEMP/ttsc-go-cache" >> "$GITHUB_ENV"
+        echo "hash=$TTSC_SOURCE_HASH" >> "$GITHUB_OUTPUT"
 
     - name: Cache ttsc source plugins
       uses: actions/cache@v6
       with:
         path: .ttsc-cache/plugins
-        key: ttsc-${{ inputs.ttsc-cache-scope }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bun-version }}-${{ hashFiles('bun.lock', 'patches/*.patch', 'packages/**/rules/**/*.go', '**/go.mod', '**/go.sum') }}
+        key: ttsc-${{ inputs.ttsc-cache-scope }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bun-version }}-${{ steps.ttsc-source.outputs.hash }}
         restore-keys: |
           ttsc-${{ inputs.ttsc-cache-scope }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.bun-version }}-
 
