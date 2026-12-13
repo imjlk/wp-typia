@@ -51,11 +51,12 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 		maxUnpackedBytes: 3_500_000,
 	}),
 	"@wp-typia/create-workspace-template": Object.freeze({
-		maxFileCount: 30,
+		// Two project-root lint configs anchor JS test and TypeScript overrides.
+		maxFileCount: 31,
 		maxUnpackedBytes: 90_000,
 	}),
 	"wp-typia": Object.freeze({
-		// The CLI also ships a CommonJS entry and 15 create-block templates.
+		// The CLI also ships a CommonJS entry and 17 create-block templates.
 		maxFileCount: 24,
 		maxUnpackedBytes: 320_000,
 	}),

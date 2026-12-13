@@ -3,7 +3,14 @@ import { configs } from '@wp-typia/ttsc-lint-plugin-wp';
 
 export default {
   ...configs.wpScriptsRecommended,
-  ignores: ['build/**', 'node_modules/**'],
+  extends: './lint.wp-typescript.mts',
+  ignores: [
+    'build/**',
+    'node_modules/**',
+    '**/*.d.ts',
+    '**/*.d.mts',
+    '**/*.d.cts',
+  ],
   format: {
     severity: 'off',
     printWidth: 80,

@@ -11,6 +11,7 @@ import {
   readJson,
   withTempDir,
 } from '../publish-package-utils.mjs';
+import { smokeWordPressLint } from './wordpress-lint-smoke.mts';
 
 type PackageManager = 'bun' | 'npm' | 'pnpm' | 'yarn';
 
@@ -343,6 +344,7 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   assert.equal(fs.readFileSync(config, 'utf8'), previous);
   assert.equal(fs.existsSync(path.join(root, 'versions/v3')), false);
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);
+  smokeWordPressLint(cwd, slug);
   runScript('check:code');
   runGeneratedProjectBuild(cwd, 'npm');
 }

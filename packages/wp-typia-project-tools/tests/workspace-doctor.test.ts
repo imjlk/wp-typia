@@ -114,6 +114,16 @@ test('doctor reports the managed WordPress ttsc lint integration', async () => {
   expect(currentLintCheck?.status).toBe('pass');
   expect(currentLintCheck?.detail).toContain('lint.config.mts');
 
+  const testConfig = path.join(targetDir, 'lint.wp-tests.mts');
+  const testSource = fs.readFileSync(testConfig, 'utf8');
+  fs.writeFileSync(testConfig, testSource.replace('wpScriptsTests', 'wpScriptsTypeScript'));
+  const badScope = (await getDoctorChecks(targetDir)).find(
+    (check) => check.label === 'WordPress ttsc lint',
+  );
+  expect(badScope?.status).toBe('warn');
+  expect(badScope?.detail).toContain('lint.wp-tests.mts');
+  fs.writeFileSync(testConfig, testSource);
+
   const tsconfigPath = path.join(targetDir, 'tsconfig.json');
   const tsconfigSource = fs.readFileSync(tsconfigPath, 'utf8');
   const tsconfig = JSON.parse(tsconfigSource) as {

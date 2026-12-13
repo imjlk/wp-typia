@@ -11,7 +11,7 @@ interface MigrationRegistryEntry {
   manifest: ManifestDocument;
   riskSummary: MigrationRiskSummary;
   rule: {
-    migrate(input: Record<string, unknown>): MyTypiaBlockAttributes;
+    migrate: (input: Record<string, unknown>) => MyTypiaBlockAttributes;
     unresolved?: readonly string[];
   };
 }

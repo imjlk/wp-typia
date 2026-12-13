@@ -1,0 +1,100 @@
+import { createHash } from 'node:crypto';
+
+import ts from '@typescript/typescript6';
+
+// Hash only the LF-normalized declarations shipped before the project-root
+// overrides. The generated registry's result type varies with the block.
+// An edited declaration must remain the author's responsibility.
+const ui = new Map([
+  [
+    'GeneratedMigrationRegistry',
+    '6c53b64c3024afe86afda0fd2ac88d1f1a6c20d7bd535853d1e15bc8c1c9d50f',
+  ],
+  [
+    'MigrationTargetRuntime',
+    '3b85042a67b9dbe99a36baa6a51085f2937b9050990ef81675a03a4b004e0a50',
+  ],
+]);
+const registry = new Map([
+  [
+    'MigrationRegistryEntry',
+    '374c7925123bebcf09e776fc8da44099680f4e6eb4558bfc97f70f018dcecece',
+  ],
+]);
+// A FuzzEdge type alias is emitted only after the first migration edge.
+const fuzz = new Map([
+  [
+    'FuzzEdge',
+    '9932dba1baf699ffac9a59df9fa001377b5b54d24a8996de893f9670083acc9e',
+  ],
+]);
+const store = new Map([
+  [
+    'TypedInteractivityDirectiveHelpers',
+    '3d21a664b47c80fd87b078f2ef60d989394a0c2de57b1559292fdd4d5a4c3d7e',
+  ],
+  [
+    'TypedInteractivityStore',
+    'cd5dc865fe88f7947f9cfe4ca9678002cb42ddd53470b7ce892ff09fd7af5e74',
+  ],
+]);
+
+function declarationsFor(file: string): ReadonlyMap<string, string> | null {
+  if (file === 'src/migrations/index.ts') return ui;
+  if (/^src\/migrations\/generated\/(?:[^/]+\/)?registry\.ts$/u.test(file)) {
+    return registry;
+  }
+  if (/^src\/migrations\/generated\/(?:[^/]+\/)?fuzz\.ts$/u.test(file)) {
+    return fuzz;
+  }
+  if (/^src\/(?:blocks\/[^/]+\/)?interactivity-store\.ts$/u.test(file)) {
+    return store;
+  }
+  return null;
+}
+
+/** Upgrade only complete, known declarations in current generated helpers.
+ * Read lazily so snapshots, custom sources and migration rules stay untouched.
+ */
+export function upgradeGeneratedLintSignatures(
+  file: string,
+  read: () => string | null,
+): string | null {
+  const known = declarationsFor(file);
+  if (!known) return null;
+  const source = read();
+  if (!source) return null;
+  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  if (
+    (ast as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] })
+      .parseDiagnostics?.length
+  ) {
+    return null;
+  }
+  let next = source;
+  for (const item of [...ast.statements].reverse()) {
+    if (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item)) {
+      continue;
+    }
+    const expected = known.get(item.name.text);
+    if (!expected) continue;
+    const declaration = item.getText(ast);
+    let normalized = declaration.replace(/\r\n/gu, '\n');
+    if (known === registry) {
+      normalized = normalized.replace(
+        /(migrate\(input: Record<string, unknown>\): )(?:[A-Za-z_$][\w$]*|Record<string, unknown>);/u,
+        '$1RESULT;',
+      );
+    }
+    if (createHash('sha256').update(normalized).digest('hex') !== expected)
+      continue;
+
+    // Only method signatures occur in these exact declarations. Don't
+    // reprint the file or change its newline convention or runtime code.
+    const updated = declaration
+      .replace(/^( +)(\w+)(?=[(<])/gmu, '$1$2: ')
+      .replace(/\): /gu, ') => ');
+    next = next.slice(0, item.getStart(ast)) + updated + next.slice(item.end);
+  }
+  return next === source ? null : next;
+}

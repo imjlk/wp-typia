@@ -10,6 +10,8 @@
     "prettier.config.mjs.mustache",
     "tsconfig.json.mustache",
     "lint.config.mts.mustache",
+    "lint.wp-tests.mts.mustache",
+    "lint.wp-typescript.mts.mustache",
     "webpack.config.js.mustache",
     "inc/",
     "scripts/",

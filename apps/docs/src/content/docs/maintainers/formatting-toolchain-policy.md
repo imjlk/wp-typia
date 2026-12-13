@@ -13,7 +13,7 @@ allowing each package to assemble a different lint stack.
 - the repository, generated projects and retrofit plans pin typia to
   `15.6.0` where they use it. A typia minor can raise the ttsc peer
   requirement, so check a clean npm install when changing this version.
-- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.6.3`
+- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.7.0`
 - the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
   `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate
@@ -67,7 +67,14 @@ Generated TypeScript configurations set `allowJs: true` and include project
 JavaScript, JSX, CJS, and MJS entrypoints. Consequently the compiled
 `configs.wpScriptsRecommended` preset applies supported WordPress, React,
 import, and TypeScript diagnostics across both JavaScript and TypeScript source
-files. The text-domain rule is specialized to the generated plugin slug.
+files. The text-domain rule uses the configured project text domain,
+which can differ from the block slug.
+
+The project-local `lint.wp-typescript.mts` and `lint.wp-tests.mts` files
+re-export the scoped overrides from contributor 0.7.0. The host resolves
+file globs relative to each declaring file. The
+[WordPress lint guide](../guides/wordpress-lint.md) distinguishes the
+WordPress-owned rules from the wider ecosystem checks.
 
 The compiled preset records intentional behavior downgrades when a nominally
 available native rule cannot safely reproduce WordPress behavior. The current

@@ -626,21 +626,21 @@ export interface TypedInteractivityDirectiveHelpers<
   Namespace extends string,
 > {
   readonly interactive: Namespace;
-  action<Key extends InteractivityMethodKey<Actions>>(
+  action: <Key extends InteractivityMethodKey<Actions>>(
     key: Key,
-  ): InteractivityDirectivePath<'actions', Key>;
-  callback<Key extends InteractivityMethodKey<Callbacks>>(
+  ) => InteractivityDirectivePath<'actions', Key>;
+  callback: <Key extends InteractivityMethodKey<Callbacks>>(
     key: Key,
-  ): InteractivityDirectivePath<'callbacks', Key>;
-  state<Key extends InteractivityKey<State>>(
+  ) => InteractivityDirectivePath<'callbacks', Key>;
+  state: <Key extends InteractivityKey<State>>(
     key: Key,
-  ): InteractivityDirectivePath<'state', Key>;
-  context<Key extends InteractivityKey<Context>>(
+  ) => InteractivityDirectivePath<'state', Key>;
+  context: <Key extends InteractivityKey<Context>>(
     key: Key,
-  ): InteractivityDirectivePath<'context', Key>;
-  negate<Path extends string>(
+  ) => InteractivityDirectivePath<'context', Key>;
+  negate: <Path extends string>(
     path: Path,
-  ): NegatedInteractivityDirectivePath<Path>;
+  ) => NegatedInteractivityDirectivePath<Path>;
 }
 
 export interface TypedInteractivityStore<
@@ -662,7 +662,7 @@ export interface TypedInteractivityStore<
     Callbacks,
     Namespace
   >;
-  createContext(value: Context): Context;
+  createContext: (value: Context) => Context;
 }
 
 export function defineInteractivityStore<

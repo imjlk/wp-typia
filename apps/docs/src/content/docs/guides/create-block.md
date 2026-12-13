@@ -165,6 +165,10 @@ npm run check:code
 npm run build
 ```
 
+Use the [WordPress lint checklist](./wordpress-lint.md) to confirm the
+plugin text domain and compare the native checks with your existing ESLint
+rules before removing a CI step.
+
 Commit the contract and its generated artifacts together. In CI,
 `npm run sync -- --check` reports drift without writing files.
 

@@ -211,6 +211,11 @@ with an index entry point. The plugin keeps its PHP registration and editor
 components. The [retrofit guide](https://imjlk.github.io/wp-typia/guides/retrofit-init/)
 lists supported attributes and other layouts.
 
+Run `npm run check:code` to catch mistakes such as a translation that uses
+the block slug instead of the plugin's text domain. The
+[WordPress lint guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+shows which checks run in `ttsc` and which ESLint rules to keep.
+
 `wp-typia migrate init` is a separate step for compatible layouts. It does
 not yet discover `src/<slug>/`. Preserve the last released types and save
 implementation before starting a migration.

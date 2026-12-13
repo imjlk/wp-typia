@@ -123,7 +123,7 @@ interface GeneratedMigrationRegistry {
     manifest: ManifestDocument;
     riskSummary: MigrationRiskSummary;
     rule: {
-      migrate(input: Record<string, unknown>): unknown;
+      migrate: (input: Record<string, unknown>) => unknown;
       unresolved?: readonly string[];
     };
   }>;
@@ -136,7 +136,7 @@ interface MigrationTargetRuntime {
   legacyMigrationVersions: readonly string[];
   registry: GeneratedMigrationRegistry;
   validators: {
-    validate(attributes: unknown): {
+    validate: (attributes: unknown) => {
       errors?: Array<{ expected?: string; path?: string }>;
       isValid: boolean;
     };

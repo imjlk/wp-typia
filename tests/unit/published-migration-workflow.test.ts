@@ -193,6 +193,7 @@ test('Node can load the typed smoke without installing workspace dependencies', 
     for (const file of [
       'scripts/smoke-published-migration.mjs',
       'scripts/lib/migration-smoke.mts',
+      'scripts/lib/wordpress-lint-smoke.mts',
       'scripts/publish-package-utils.mjs',
     ]) {
       fs.copyFileSync(path.resolve(import.meta.dir, '../..', file), path.join(dir, file));

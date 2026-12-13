@@ -68,6 +68,8 @@ export async function buildCreateBlockTemplate(outdir: string) {
   for (const file of [
     '{{slugKebabCase}}.php',
     'lint.config.mts',
+    'lint.wp-tests.mts',
+    'lint.wp-typescript.mts',
     'scripts/apply-ttsc-lint-compat.mjs',
     'scripts/sync-types-to-block-json.ts',
     'scripts/sync-project.ts',

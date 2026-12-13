@@ -615,7 +615,7 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
     'src/editor.scss': '7da532bf2acdc7c1',
     'src/hooks.ts': 'e95dea31e16a6ec7',
     'src/index.tsx': '339921f3d9acdafe',
-    'src/interactivity-store.ts': '163bb13ec5c4577d',
+    'src/interactivity-store.ts': '86e01b38e5c16c88',
     'src/interactivity.ts': 'b0f98adccd1d7301',
     'src/manifest-defaults-document.ts': '3cdd2d03d54e2405',
     'src/manifest-document.ts': '72d84597a2dbbf1d',

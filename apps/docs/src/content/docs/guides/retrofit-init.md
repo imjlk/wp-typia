@@ -125,12 +125,18 @@ migrations in such a project, write `src/migrations/config.ts` by hand.
 
 ## What stays yours
 
-Apply does not rewrite block PHP, `edit`/`save` components, or other product
-source. It also refuses to overwrite a project-owned lint setup:
+Apply keeps block PHP, `edit` and `save` components, migration rules and
+released snapshots intact. When upgrading a managed lint config in a
+generated project, the preview may list type-only corrections to unchanged
+generated interfaces. These let the existing migration UI, registry and
+Interactivity store pass the [TypeScript file overrides](./wordpress-lint.md).
+Edited declarations are left for you to review.
+
+Apply also preserves a project-owned lint setup. Conflicts include
 
 - an existing ttsc lint config that does not already include
   `@wp-typia/ttsc-lint-plugin-wp` and `wordpress/i18n-text-domain`
-- a lint config destination that already conflicts with the managed filename
+- a conflicting lint config destination or project-owned `lint.wp-tests.mts` or `lint.wp-typescript.mts`
 - a project-owned `scripts/apply-ttsc-lint-compat.mjs`
 
 Extend or move those files, then rerun `wp-typia init --apply`. If
@@ -146,7 +152,7 @@ On a supported single-block or multi-block project, apply adds the canonical
 - `scripts/sync-types-to-block-json.ts`
 - `scripts/sync-project.ts`
 - `scripts/apply-ttsc-lint-compat.mjs`
-- `lint.config.mts`, when the lint config write is safe
+- `lint.config.mts`, `lint.wp-typescript.mts` and `lint.wp-tests.mts` when the lint config write is safe
 
 Standard `webpack.config.*` imports move from `@typia/unplugin/webpack` to
 `@ttsc/unplugin/webpack`. An obsolete `@typia/unplugin` dependency is removed

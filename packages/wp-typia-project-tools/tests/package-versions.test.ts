@@ -169,7 +169,7 @@ describe('package version cache invalidation', () => {
       import { getPackageVersions } from ${JSON.stringify(packageVersionsModuleUrl)};
 
       const versions = getPackageVersions();
-      assert.equal(versions.ttscLintPluginWpPackageVersion, "^0.6.3");
+      assert.equal(versions.ttscLintPluginWpPackageVersion, "^0.7.0");
       assert.equal(versions.ttscLintPluginWpTtscPeerRange, ">=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0");
     `;
     const bunBinary =

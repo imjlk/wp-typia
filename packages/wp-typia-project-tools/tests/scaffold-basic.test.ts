@@ -170,6 +170,15 @@ describe('@wp-typia/project-tools scaffold core', () => {
         "from '@wp-typia/ttsc-lint-plugin-wp'",
       );
       expect(generatedLintConfig).toContain('...configs.wpScriptsRecommended');
+      expect(generatedLintConfig).toContain("extends: './lint.wp-typescript.mts'");
+      for (const [file, name] of [
+        ['lint.wp-tests.mts', 'wpScriptsTests'],
+        ['lint.wp-typescript.mts', 'wpScriptsTypeScript'],
+      ]) {
+        expect(fs.readFileSync(path.join(targetDir, file), 'utf8').trim()).toBe(
+          `export { ${name} as default } from '@wp-typia/ttsc-lint-plugin-wp';`,
+        );
+      }
       expect(generatedLintConfig).toContain(
         "allowedTextDomain: 'demo-npm'",
       );
@@ -1111,9 +1120,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
         '.wp-block-demo-space-demo-interactivity',
       );
       expect(generatedInteractivityStore).toContain('export function defineInteractivityStore<');
-      expect(generatedInteractivityStore).toContain('action<Key extends InteractivityMethodKey<Actions>>');
-      expect(generatedInteractivityStore).toContain('callback<Key extends InteractivityMethodKey<Callbacks>>');
-      expect(generatedInteractivityStore).toContain('negate<Path extends string>(');
+      expect(generatedInteractivityStore).toContain('action: <Key extends InteractivityMethodKey<Actions>>');
+      expect(generatedInteractivityStore).toContain('callback: <Key extends InteractivityMethodKey<Callbacks>>');
+      expect(generatedInteractivityStore).toContain('negate: <Path extends string>(');
       expect(generatedInteractivityStore).toContain('export interface DemoInteractivityStoreActions');
       expect(generatedInteractivityStore).toContain(
         'export interface DemoInteractivityStoreCallbacks {',

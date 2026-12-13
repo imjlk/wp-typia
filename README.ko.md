@@ -97,6 +97,10 @@ npx wp-typia@latest migrate upgrade-rules --all --format text
 
 `NOTE Fixture assertions`는 테스트에서 확인하지 않은 값을 알려 줍니다. 예를 들어 `size: 3`만 검사하면 숫자 `2`가 엉뚱한 문자열로 바뀌어도 통과할 수 있습니다. 기존 검사는 보존하고, 같은 사례에 `input.schemaVersion`이 숫자 `2`일 때 `expected.schemaVersion`이 문자열 `"2"`라는 검사를 추가하세요. 두 값을 담은 별도 사례를 만들어도 됩니다. [수정안 검토 및 적용 방법](https://imjlk.github.io/wp-typia/guides/migrations/#upgrade-older-rules-and-fixtures)
 
+## 기존 WordPress 린트는 어디까지 대체하나요?
+
+`npm run check:code`는 생성물 동기화와 타입 검사를 실행하고 플러그인의 텍스트 도메인 오류, 복수형 번역의 누락된 자리표시자, 편집기에서의 전역 DOM 접근 등을 잡습니다. WordPress ESLint 플러그인 29.0의 자체 규칙 36개를 모두 구현했고 일반 블록 파일에는 권장 규칙 20개를 적용합니다. JSDoc과 일부 React·접근성 규칙은 별도로 확인해야 합니다. [파일별 적용 범위와 기존 프로젝트 업데이트](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+
 - [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
 - [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)
 - [업그레이드 안내](UPGRADE.md) · [라이선스](LICENSE) · [기여 방법](CONTRIBUTING.md)

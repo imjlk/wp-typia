@@ -214,6 +214,13 @@ export async function applyInitPlan(
       previousManagedLintConfig,
     );
   if (managedLintConfigOutputConflict) {
+    const filename = path.basename(managedLintConfigOutputConflict);
+    if (filename.startsWith('lint.wp-')) {
+      throw createCliDiagnosticCodeError(
+        CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+        `wp-typia init --apply preserves the project-owned ${filename}. Move it or restore the WordPress preset re-export, then rerun the command.`,
+      );
+    }
     throw createCliDiagnosticCodeError(
       CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
       `\`wp-typia init --apply\` preserves the existing ${path.basename(managedLintConfigOutputConflict)} because it conflicts with the destination required to migrate ${path.basename(existingLintConfigPath ?? '')}. Reconcile the two lint configs, then rerun the command.`,

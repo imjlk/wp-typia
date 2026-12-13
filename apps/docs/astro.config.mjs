@@ -139,6 +139,7 @@ export default defineConfig({
           items: [
             { label: 'Architecture Guide', link: '/guides/architecture/' },
             { label: 'Interactivity Guide', link: '/guides/interactivity/' },
+            { label: 'WordPress Lint', link: '/guides/wordpress-lint/' },
             { label: 'Migration Guide', link: '/guides/migrations/' },
             { label: 'Playground Examples', link: '/guides/playground/' },
             { label: 'Migration FAQ', link: '/guides/migration-faq/' },
