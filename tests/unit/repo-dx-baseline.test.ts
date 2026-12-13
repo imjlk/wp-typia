@@ -402,6 +402,44 @@ describe('repository DX baseline', () => {
     );
   });
 
+  test('ttsc cache reuses the source hash during post-job cleanup', () => {
+    const source = fs.readFileSync(
+      path.join(repoRoot, '.github/actions/setup-bun-workspace/action.yml'),
+      'utf8',
+    );
+    const { runs } = Bun.YAML.parse(source) as {
+      runs: {
+        steps: Array<{
+          id?: string;
+          env?: Record<string, string>;
+          run?: string;
+          with?: { key?: string; path?: string };
+        }>;
+      };
+    };
+    const { steps } = runs;
+    const prepare = steps.findIndex((step) => step.id === 'ttsc-source');
+    const cache = steps.findIndex(
+      (step) => step.with?.path === '.ttsc-cache/plugins',
+    );
+    const install = steps.findIndex(
+      (step) => step.run?.includes('inputs.install-command'),
+    );
+    expect(prepare).toBeGreaterThanOrEqual(0);
+    expect(cache).toBeGreaterThan(prepare);
+    expect(install).toBeGreaterThan(cache);
+    expect(steps[prepare].env?.TTSC_SOURCE_HASH).toBe(
+      "${{ hashFiles('bun.lock', 'patches/*.patch', 'packages/**/rules/**/*.go', '**/go.mod', '**/go.sum') }}",
+    );
+    expect(steps[prepare].run).toContain(
+      'echo "hash=$TTSC_SOURCE_HASH" >> "$GITHUB_OUTPUT"',
+    );
+    expect(steps[cache].with?.key).toContain(
+      '${{ steps.ttsc-source.outputs.hash }}',
+    );
+    expect(steps[cache].with?.key).not.toContain('hashFiles(');
+  });
+
   test('CI keeps project-tools verification shared and enabled on main pushes', () => {
     const workflow = fs.readFileSync(
       path.join(repoRoot, '.github', 'workflows', 'ci.yml'),
@@ -436,7 +474,6 @@ describe('repository DX baseline', () => {
       'TTSC_GO_CACHE_DIR=$RUNNER_TEMP/ttsc-go-cache',
       'ttsc-cache-scope:',
       'default: workspace',
-      "hashFiles('bun.lock', 'patches/*.patch', 'packages/**/rules/**/*.go', '**/go.mod', '**/go.sum')",
     ];
     for (const cacheContract of ttscPluginCache) {
       expect(setupAction).toContain(cacheContract);
