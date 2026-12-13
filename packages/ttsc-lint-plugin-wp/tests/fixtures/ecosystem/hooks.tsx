@@ -1,5 +1,5 @@
 import { useSelect, useSuspenseSelect, store } from '@wordpress/data';
-import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { formatPost } from './helpers';
 
 type Attributes = { postId: number; title: string };
@@ -119,4 +119,14 @@ export function useTypedPost(postId: number | undefined, row: Attributes | null)
   useSelect(() => postId, [postId!]);
   useSelect(() => row!.postId, [row!.postId]);
   useSelect(() => postId, [postId]);
+}
+
+function increment(count: number) { return count + 1; }
+
+export function useSubmit() {
+  const [, dispatch] = useActionState(increment, 0);
+  const [, submit, pending] = useActionState(increment, 0);
+  useEffect(() => { dispatch(); }, []);
+  useEffect(() => { submit(); }, []);
+  return pending;
 }

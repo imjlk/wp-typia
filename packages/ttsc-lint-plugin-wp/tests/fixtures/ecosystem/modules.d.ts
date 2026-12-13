@@ -11,6 +11,7 @@ declare module '@wordpress/element' {
   export function useCallback<T>(fn: () => T, deps: readonly unknown[]): () => T;
   export function useMemo<T>(fn: () => T, deps?: readonly unknown[]): T;
   export function useRef(value: number): { current: number };
+  export function useActionState(fn: (previous: number) => number, initial: number): [number, () => void, boolean];
   export function useState(value: number): [number, (value: number) => void];
 }
 

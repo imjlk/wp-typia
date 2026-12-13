@@ -122,6 +122,15 @@ Suppose an inspector lets the author pick a post. If its ID changes while the
 editor is open, a [`useSelect`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-data/#useselect)
 callback with an empty dependency array can keep using the old ID.
 
+To try this example in a basic scaffold, install the two packages it
+imports. These versions work together with the scaffold's block packages.
+
+```sh
+npm install @wordpress/data@10.57.0 @wordpress/core-data@7.54.0
+```
+
+Save this hook as `src/use-selected-post.ts`.
+
 ```tsx
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
@@ -134,11 +143,13 @@ export function useSelectedPost(postId: number) {
 }
 ```
 
-Change `[postId]` to `[]` and run `npm run check:code`.
-`wordpress/exhaustive-deps` warns about `postId`. The imported store is
-stable. Restore `[postId]` to refresh the selection when the author picks
-another post. The same check covers `useSuspenseSelect` and standard React
-dependency hooks. Keep the store-only overload `useSelect(coreStore)` as is.
+Run `npm run check:code` once with `[postId]`. Change it to `[]` and run the
+same command again. Look for a `wordpress/exhaustive-deps` warning about
+`postId`. The command can still exit successfully because the default
+severity is `warn`. Restore `[postId]` so picking a new post refreshes the
+record. The imported store is stable. Keep the store-only overload
+`useSelect(coreStore)` as is. The check also covers `useSuspenseSelect` and
+standard React dependency hooks.
 
 - **Keyboard access.** A clickable `div` needs keyboard handling even with
   `role="button"`. Use a native `button` for an action. Interaction checks
@@ -230,15 +241,19 @@ lists the new dependency. Review the file changes before applying.
 The upgrade recognizes previous managed
 configs and adds missing project overrides. For generated projects, the plan
 can also list unchanged type declarations in the migration UI, registry,
-fuzz runner and Interactivity store. The changes leave the implementations
-and saved versions in place.
+fuzz runner and Interactivity store. Released snapshots stay intact.
 
-The updated CLI adds a missing `@param` to the original migration helper
-or Query Loop extension only when both the comment and function still match
-the generated version. Document the parameter yourself if you edited the
-function. For an unchanged standalone Query Loop scaffold, skip `npm run sync`
-and run `npm run check:code` and `npm run build`. The lint upgrade leaves
-its variation registration and scripts intact.
+The CLI adds a missing `@param` to the migration helper, Query Loop extension
+or Interactivity validator only when the comment and function still match
+the generated version. If you customized the function, document the
+parameter yourself. For the original `useTrackElement` in `interactivity.ts`,
+the plan also removes two stable module references from effect dependencies.
+The element check runs on mount with `[]`. The context update depends on
+`[hasElement]`. Review your own dependencies if you edited this hook.
+
+For a standalone Query Loop scaffold, skip `npm run sync` and run
+`npm run check:code` and `npm run build`. The lint upgrade leaves the
+variation registration and scripts intact.
 
 Check the CLI version in your `migration:*` scripts. An older pinned CLI can
 write the old signatures again when it regenerates `registry.ts` and

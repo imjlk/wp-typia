@@ -186,20 +186,31 @@ The preset keeps `react/rules-of-hooks` and forwards
 `additionalHooks: '^(useSelect|useSuspenseSelect)$'`. Remove an explicit
 `react/exhaustive-deps` override to avoid running both dependency checks.
 
+To try this example in a basic scaffold, install the two packages it
+imports. These versions work together with the scaffold's block packages.
+
+```sh
+npm install @wordpress/data@10.57.0 @wordpress/core-data@7.54.0
+```
+
+Save this hook as `src/use-selected-post.ts`.
+
 ```tsx
 import { useSelect } from '@wordpress/data';
 import { store as coreStore } from '@wordpress/core-data';
 
-export function usePostTitle(postId: number) {
+export function useSelectedPost(postId: number) {
   return useSelect(
-    (select) =>
-      select(coreStore).getEntityRecord('postType', 'post', postId)?.title,
+    (select) => select(coreStore).getEntityRecord('postType', 'post', postId),
     [postId],
   );
 }
 ```
 
-An empty array here can leave the old title on screen when `postId` changes.
+Run `npm run check:code`, change `[postId]` to `[]` and check again. The
+warning identifies the missing `postId` dependency. The default severity
+is `warn`, so the command can still succeed. Restore `[postId]` so selecting
+a new post refreshes the record.
 The checker follows the binding of `postId` into nested callbacks, including
 object shorthand. The imported `coreStore` stays outside the dependency list.
 Both `useSelect(store)` and a selector with no dependency argument are valid.
