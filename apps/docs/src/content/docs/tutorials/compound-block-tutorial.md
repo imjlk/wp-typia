@@ -130,7 +130,8 @@ block type. A nested container gets its own template from
 `getChildTemplate(metadata.name)`. A leaf has no child template.
 
 [WordPress 7.2 and Gutenberg 23.8](https://developer.wordpress.org/news/2026/09/whats-new-for-developers-september-2026/#inner-block-templates-move-into-block-settings)
-read the template from these settings when inserting a block. In earlier
+read the template from these settings when inserting a block. If the
+Gutenberg plugin is active, its version takes precedence. In earlier
 editors, the generated PHP enables the `InnerBlocks` template prop so a new
 block still starts with children. The preset controls `templateLock`,
 orientation and the appender in either editor. The allowed children are

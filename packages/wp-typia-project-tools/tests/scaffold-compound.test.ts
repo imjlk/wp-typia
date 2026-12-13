@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -14,6 +15,7 @@ import {
   wpTypiaPackageManifest,
 } from './helpers/scaffold-test-harness.js';
 import { scaffoldProject } from '../src/runtime/index.js';
+import { COMPOUND_TEMPLATE_COMPATIBILITY_PHP } from '../src/runtime/templates/built-in-block-non-ts-compound-templates.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
 
 describe('@wp-typia/project-tools scaffold compound', () => {
@@ -23,6 +25,31 @@ describe('@wp-typia/project-tools scaffold compound', () => {
 
   afterAll(() => {
     cleanupScaffoldTempRoot(tempRoot);
+  });
+
+  test.skipIf(!Bun.which('php'))('the active editor determines which template API seeds starter children', () => {
+    const run = (core: string, gutenberg = '') => execFileSync('php', [
+      '-r',
+      `
+        function add_action($hook, $callback) {
+          if ($hook === 'enqueue_block_editor_assets') $callback();
+        }
+        function get_bloginfo($key) { return $GLOBALS['argv'][1]; }
+        function wp_add_inline_script($handle, $js, $position) {
+          echo "$handle $position $js";
+        }
+        if ($argv[2] !== '') define('GUTENBERG_VERSION', $argv[2]);
+        ${COMPOUND_TEMPLATE_COMPATIBILITY_PHP}
+      `,
+      core,
+      gutenberg,
+    ], { encoding: 'utf8' });
+    const legacy = 'wp-block-editor before window.wpTypiaLegacyInnerBlocksTemplate = true;';
+    expect(run('7.1.5')).toBe(legacy);
+    expect(run('7.2')).toBe('');
+    expect(run('7.1.5', '23.8.0')).toBe('');
+    expect(run('7.2', '23.7.0')).toBe(legacy);
+    expect(run('7.2', '23.8.0')).toBe('');
   });
 
   test(

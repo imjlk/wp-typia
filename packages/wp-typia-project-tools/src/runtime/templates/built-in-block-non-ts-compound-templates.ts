@@ -300,12 +300,11 @@ export const COMPOUND_TEMPLATE_COMPATIBILITY_PHP = `// Older editors read the st
 add_action(
 	'enqueue_block_editor_assets',
 	static function () {
-		if ( version_compare( get_bloginfo( 'version' ), '7.2-alpha', '>=' ) ) {
-			return;
-		}
-
-		// Gutenberg shipped block type templates before WordPress 7.2.
-		if ( defined( 'GUTENBERG_VERSION' ) && version_compare( GUTENBERG_VERSION, '23.8', '>=' ) ) {
+		// An active Gutenberg plugin can replace core's editor in either direction.
+		$uses_block_templates = defined( 'GUTENBERG_VERSION' )
+			? version_compare( GUTENBERG_VERSION, '23.8', '>=' )
+			: version_compare( get_bloginfo( 'version' ), '7.2-alpha', '>=' );
+		if ( $uses_block_templates ) {
 			return;
 		}
 
