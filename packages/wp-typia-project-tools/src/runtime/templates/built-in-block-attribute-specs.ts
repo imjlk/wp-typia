@@ -91,8 +91,10 @@ const INTERACTIVITY_ATTRIBUTE_SPECS = [
 		defaultValue: '',
 		name: 'content',
 		optional: false,
+		// Read only RichText.Content. The outer wrapper also contains the
+		// counter, progress bar and controls, which save() renders separately.
 		selector: (variables: ScaffoldTemplateVariables) =>
-			`.${variables.cssClassName}__content`,
+			`.${variables.cssClassName}__text`,
 		source: 'html',
 		typeExpression: "string & tags.MaxLength<1000> & tags.Default<''>",
 	},

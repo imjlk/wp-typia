@@ -410,14 +410,14 @@ const EXPECTED_ARTIFACT_ATTRIBUTE_SUMMARIES: Record<
         content: {
           blockJson: {
             default: '',
-            selector: '.wp-block-demo-space-demo-interactivity__content',
+            selector: '.wp-block-demo-space-demo-interactivity__text',
             source: 'html',
             type: 'string',
           },
           manifest: {
             defaultValue: '',
             required: true,
-            selector: '.wp-block-demo-space-demo-interactivity__content',
+            selector: '.wp-block-demo-space-demo-interactivity__text',
             source: 'html',
             type: 'string',
           },

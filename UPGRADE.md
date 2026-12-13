@@ -36,6 +36,16 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Reopen Interactivity blocks created with CLI 0.32.0
+
+If the editor marks a saved counter as invalid, check the `content` selector.
+The original `__content` wrapper includes buttons and status text. The
+corrected template reads just the `__text` paragraph saved by `RichText.Content`.
+For an existing project, [check the saved class and update the selector](apps/docs/src/content/docs/guides/interactivity.md#reopen-a-saved-counter-without-a-validation-error)
+in `src/types.ts`, then sync and rebuild. Test the rebuilt plugin on the
+original post before attempting recovery. `init --apply` leaves this change
+to you because the selector depends on your saved markup.
+
 ### Adopt WordPress lint contributor 0.8.x
 
 CLI 0.32.0 and project-tools 0.33.0 selected `^0.7.0`. The next minor

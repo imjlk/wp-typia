@@ -1067,6 +1067,16 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(generatedSave).toContain(
         'wp-block-demo-space-demo-interactivity__content',
       );
+      // Gutenberg reads the inner HTML of this node when reopening a post.
+      // Selecting the wrapper would include the counter a second time.
+      const textClass = generatedSave.match(
+        /<RichText\.Content\b[^>]*\bclassName="([^"]+)"/u,
+      )?.[1];
+      expect(textClass).toBe('wp-block-demo-space-demo-interactivity__text');
+      const contentSource = { source: 'html', selector: '.' + textClass };
+      expect(blockJson.attributes.content).toMatchObject(contentSource);
+      expect(generatedManifest.attributes.content.wp).toMatchObject(contentSource);
+      expect(generatedTypes).toContain("tags.Selector<'." + textClass + "'>");
       expect(generatedSave).toContain(
         'const isAnimatingDirective =',
       );
