@@ -22,7 +22,7 @@ import {
   CLI_DIAGNOSTIC_CODES,
   createCliDiagnosticCodeError,
 } from './cli-diagnostics.js';
-import { upgradeGeneratedLintSignatures } from './cli-init-lint-signatures.js';
+import { upgradeGeneratedLintSource } from './cli-init-lint-signatures.js';
 import type {
   ProjectPackageJson,
   RetrofitInitBlockTarget,
@@ -287,7 +287,7 @@ export function buildManagedWordPressLintFiles(
   // when the project already has the scoped lint configuration.
   if (generated) {
     for (const file of findManagedWordPressSourcePaths(projectDir)) {
-      const update = upgradeGeneratedLintSignatures(file, () => {
+      const update = upgradeGeneratedLintSource(file, () => {
         const location = path.join(projectDir, file);
         if (hasUnsafeExistingParent(projectDir, location)) return null;
         const entry = fs.lstatSync(location);
@@ -538,6 +538,36 @@ main().catch( ( error ) => {
 \tprocess.exit( 1 );
 } );
 `;
+}
+
+// A generated Query Loop variation has neither a block.json nor a sync
+// script. Limit the lint upgrade to the managed variation, never a generic
+// plugin that merely registers a variation for core/query.
+export function generatedQueryLoopDomain(projectDir: string): string | null {
+  const configPath = findTtscLintConfigPath(projectDir);
+  const config = readManagedLintConfigSource(configPath);
+  const domain = config?.match(/allowedTextDomain: '([^']+)'/u)?.[1];
+  if (!domain || config !== buildWordPressTtscLintConfigSource(domain)) {
+    return null;
+  }
+  try {
+    const entry = path.join(projectDir, 'src/index.ts');
+    const runtime = path.join(projectDir, 'inc/query-runtime.php');
+    const extension = path.join(projectDir, 'src/query-extension.ts');
+    for (const file of [entry, runtime, extension]) {
+      if (hasUnsafeExistingParent(projectDir, file) || !fs.lstatSync(file).isFile()) {
+        return null;
+      }
+    }
+    const source = fs.readFileSync(entry, 'utf8');
+    return source.includes("registerBlockVariation('core/query', queryLoopVariation)") &&
+      source.includes('wpTypiaVariation: VARIATION_NAME') &&
+      source.includes("from './query-extension'")
+      ? domain
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Single-block scaffolds can put the target directly in the sync helper. */

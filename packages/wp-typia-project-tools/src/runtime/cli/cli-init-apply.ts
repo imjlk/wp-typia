@@ -25,6 +25,7 @@ import {
   buildOfficialWorkspaceLintFiles,
   buildRetrofitHelperFiles,
   findManagedLintConfigOutputConflict,
+  generatedQueryLoopDomain,
   findTtscLintCompatOutputConflict,
   findTtscLintConfigPath,
   hasPreviousManagedWordPressTtscLintConfig,
@@ -186,7 +187,11 @@ export async function applyInitPlan(
   const currentPackageJsonSource = fs.existsSync(packageJsonPath)
     ? fs.readFileSync(packageJsonPath, 'utf8')
     : '';
-  const expectedTextDomain = resolveRetrofitTextDomain({
+  const queryLoop = previewPlan.detectedLayout.scaffoldedBy === 'query-loop';
+  const queryDomain = queryLoop
+    ? generatedQueryLoopDomain(previewPlan.projectDir)
+    : null;
+  const expectedTextDomain = queryDomain ?? resolveRetrofitTextDomain({
     blockTargets: previewPlan.blockTargets,
     generatedProject: previewPlan.detectedLayout.kind === 'generated-project',
     packageJson: currentPackageJson,
@@ -253,7 +258,7 @@ export async function applyInitPlan(
     packageManager: previewPlan.packageManager,
     projectName: previewPlan.projectName,
     removeTypiaUnplugin:
-      previewPlan.detectedLayout.kind !== 'official-workspace',
+      !queryLoop && previewPlan.detectedLayout.kind !== 'official-workspace',
   });
   const helperFiles =
     previewPlan.detectedLayout.kind === 'official-workspace' ||
@@ -275,7 +280,7 @@ export async function applyInitPlan(
           }),
         };
   const webpackChanges =
-    previewPlan.detectedLayout.kind === 'official-workspace'
+    queryLoop || previewPlan.detectedLayout.kind === 'official-workspace'
       ? []
       : collectRetrofitWebpackChanges(previewPlan.projectDir);
   const yarnPnpNodeModulesConfig = getYarnPnpNodeModulesConfig(

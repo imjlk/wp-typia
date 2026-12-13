@@ -250,6 +250,8 @@ function resolveTracked(
  * Whether an attribute may be left out: it is optional and has no default.
  * Filling such an attribute with an empty value can fail its constraints,
  * such as a `uuid` format on an optional `id`.
+ *
+ * @param attribute Attribute definition with TypeScript and WordPress defaults.
  */
 function isOmittableAttribute(attribute: ManifestAttribute): boolean {
   return (

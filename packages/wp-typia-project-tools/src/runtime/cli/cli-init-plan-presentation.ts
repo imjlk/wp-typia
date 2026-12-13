@@ -80,8 +80,14 @@ export function buildInitPlanNextSteps(options: {
     cliSpecifier,
     'doctor',
   );
-  const followUp = [syncRun, doctorRun];
-  if (options.scaffoldedBy !== 'create-block') {
+  const queryLoop = options.scaffoldedBy === 'query-loop';
+  const followUp = queryLoop
+    ? [
+        formatRunScript(options.packageManager, 'check:code'),
+        formatRunScript(options.packageManager, 'build'),
+      ]
+    : [syncRun, doctorRun];
+  if (!queryLoop && options.scaffoldedBy !== 'create-block') {
     const migrationInitRun = formatPackageExecCommand(
       options.packageManager,
       cliSpecifier,
@@ -112,7 +118,9 @@ export function buildInitPlanNextSteps(options: {
     const nextSteps: string[] = [];
     if (options.dependencyChanges.length > 0) {
       nextSteps.push(
-        'Install or reinstall project dependencies so the retrofit sync scripts and metadata generators are available locally.',
+        queryLoop
+          ? 'Install project dependencies to pick up the WordPress lint updates.'
+          : 'Install or reinstall project dependencies so the retrofit sync scripts and metadata generators are available locally.',
         dependencyInstallCommand,
       );
     }
@@ -158,7 +166,14 @@ export function hasTtscLintCompatPlanChanges(
 export function buildRetrofitPlanSummary(options: {
   commandMode: InitCommandMode;
   status: InitPlanStatus;
+  scaffoldedBy?: RetrofitInitPlan['detectedLayout']['scaffoldedBy'];
 }): string {
+  if (options.scaffoldedBy === 'query-loop') {
+    if (options.status === 'already-initialized') return 'Query Loop lint is current.';
+    return options.commandMode === 'apply'
+      ? 'Updated WordPress lint for the Query Loop variation.'
+      : 'Preview WordPress lint updates for the Query Loop variation.';
+  }
   if (options.status === 'already-initialized') {
     return options.commandMode === 'apply'
       ? 'This project already exposes the minimum wp-typia retrofit surface. No files were changed.'

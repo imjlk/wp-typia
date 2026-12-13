@@ -53,15 +53,36 @@ function declarationsFor(file: string): ReadonlyMap<string, string> | null {
   return null;
 }
 
+// Include the original comment and complete function in the fingerprint.
+// Both are editable in a generated project. Even a body-only change opts out.
+function generatedParameterDoc(file: string) {
+  if (file === 'src/migrations/helpers.ts') {
+    return {
+      name: 'isOmittableAttribute',
+      digest: '85f29726411910ca213906130092d698d7bca2157393501727854d96370d0961',
+      line: '@param attribute Attribute definition with TypeScript and WordPress defaults.',
+    };
+  }
+  if (/^src\/(?:blocks\/[^/]+\/)?query-extension\.ts$/u.test(file)) {
+    return {
+      name: 'registerQueryLoopEditorExtensions',
+      digest: 'c7364071c583a2c38d42e31ca12b6ba28471a2316dcc458ec4bb72902fe2043c',
+      line: '@param _context Editor context containing the registered variation name.',
+    };
+  }
+  return null;
+}
+
 /** Upgrade only complete, known declarations in current generated helpers.
  * Read lazily so snapshots, custom sources and migration rules stay untouched.
  */
-export function upgradeGeneratedLintSignatures(
+export function upgradeGeneratedLintSource(
   file: string,
   read: () => string | null,
 ): string | null {
   const known = declarationsFor(file);
-  if (!known) return null;
+  const doc = generatedParameterDoc(file);
+  if (!known && !doc) return null;
   const source = read();
   if (!source) return null;
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -73,7 +94,19 @@ export function upgradeGeneratedLintSignatures(
   }
   let next = source;
   for (const item of [...ast.statements].reverse()) {
-    if (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item)) {
+    if (doc && ts.isFunctionDeclaration(item) && item.name?.text === doc.name) {
+      const start = item.getStart(ast, true);
+      const original = source.slice(start, item.end);
+      const normalized = original.replace(/\r\n/gu, '\n');
+      if (createHash('sha256').update(normalized).digest('hex') !== doc.digest) {
+        continue;
+      }
+      const newline = original.includes('\r\n') ? '\r\n' : '\n';
+      const end = start + original.indexOf(' */');
+      next = next.slice(0, end) + ' *' + newline + ' * ' + doc.line + newline + next.slice(end);
+      continue;
+    }
+    if (!known || (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item))) {
       continue;
     }
     const expected = known.get(item.name.text);

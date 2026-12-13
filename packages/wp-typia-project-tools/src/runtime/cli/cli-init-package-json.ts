@@ -465,8 +465,16 @@ function buildDependencyChangesForNames(
 
 export function buildDependencyChanges(
 	packageJson: ProjectPackageJson | null,
-	options: { createBlockProject?: boolean } = {},
+	options: { createBlockProject?: boolean; queryLoop?: boolean } = {},
 ): InitDependencyChange[] {
+  if (options.queryLoop) {
+    return buildDependencyChangesForNames(packageJson, [
+      '@wp-typia/ttsc-lint-plugin-wp',
+      '@ttsc/lint',
+      'ttsc',
+      'typescript',
+    ]);
+  }
   return buildDependencyChangesForNames(
     packageJson,
     options.createBlockProject

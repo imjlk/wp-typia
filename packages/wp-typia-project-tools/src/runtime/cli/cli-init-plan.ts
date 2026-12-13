@@ -30,6 +30,7 @@ import {
   findTtscLintConfigPath,
   findManagedLintConfigOutputConflict,
   buildManagedWordPressLintFiles,
+  generatedQueryLoopDomain,
   inspectTtscLintCompatFile,
   hasPreviousManagedTtsconfig,
   hasPreviousManagedWordPressTtscLintConfig,
@@ -465,9 +466,11 @@ function buildWordPressLintConfigFilePlans(
       path: file,
       purpose: file.startsWith('lint.wp-')
         ? 'Resolve the WordPress preset file patterns from the project root.'
-        : file.startsWith('src/')
-          ? 'Convert unchanged generated method signatures to function properties for TypeScript lint.'
-          : purpose,
+        : file === 'src/migrations/helpers.ts' || file.endsWith('/query-extension.ts')
+          ? 'Document the parameter on an unchanged generated function for WordPress JSDoc lint.'
+          : file.startsWith('src/')
+            ? 'Convert unchanged generated method signatures to function properties for TypeScript lint.'
+            : purpose,
     });
   }
   return plans;
@@ -561,6 +564,7 @@ export function createRetrofitPlan(options: {
 		projectName: options.projectName,
 		status: options.status,
 		summary: buildRetrofitPlanSummary({
+			scaffoldedBy: options.detectedLayout.scaffoldedBy,
 			commandMode: options.commandMode,
 			status: options.status,
 		}),
@@ -740,19 +744,33 @@ export function getInitPlan(
       ? packageJson.name
       : path.basename(resolvedProjectDir);
   const layout = buildInitLayoutDetails(resolvedProjectDir);
-  const hasExistingSurface = hasExistingWpTypiaProjectSurface(
-    resolvedProjectDir,
-    packageJson,
-  );
+  const queryDomain =
+    layout.kind === 'unsupported' &&
+    !layout.scaffoldedBy &&
+    layout.blockNames.length === 0 &&
+    packageJson?.scripts?.['check:code'] === 'ttsc check --noEmit' &&
+    packageJson?.devDependencies?.['@wp-typia/ttsc-lint-plugin-wp'] &&
+    packageJson?.devDependencies?.['@wp-typia/block-types'] &&
+    !hasObsoleteTypiaUnpluginDependency(packageJson)
+      ? generatedQueryLoopDomain(resolvedProjectDir)
+      : null;
+  const queryLoop = queryDomain !== null;
+  const hasExistingSurface =
+    queryLoop || hasExistingWpTypiaProjectSurface(resolvedProjectDir, packageJson);
   const existingLintConfigPath = findTtscLintConfigPath(resolvedProjectDir);
   const dependencyChanges = buildDependencyChanges(packageJson, {
+    queryLoop,
     createBlockProject:
       !hasExistingSurface && layout.scaffoldedBy === 'create-block',
   });
-  const scriptChanges = buildScriptChanges(packageJson, packageManager);
+  const scriptChanges = queryLoop
+    ? []
+    : buildScriptChanges(packageJson, packageManager);
   const obsoleteTypiaUnplugin =
 		hasObsoleteTypiaUnpluginDependency(packageJson);
-  const webpackChanges = collectRetrofitWebpackChanges(resolvedProjectDir);
+  const webpackChanges = queryLoop
+    ? []
+    : collectRetrofitWebpackChanges(resolvedProjectDir);
   const packageManagerFieldChange = buildPackageManagerFieldChange(
     packageJson,
     packageManager,
@@ -765,7 +783,7 @@ export function getInitPlan(
     packageManager,
     packageManagerFieldChange?.requiredValue,
   );
-  const expectedTextDomain = resolveRetrofitTextDomain({
+  const expectedTextDomain = queryDomain ?? resolveRetrofitTextDomain({
     blockTargets: layout.blockTargets,
     generatedProject: hasExistingSurface,
     packageJson,
@@ -855,6 +873,7 @@ export function getInitPlan(
 							? 'Existing generated wp-typia project integration is current.'
 							: 'Detected an existing generated wp-typia project; only managed lint and toolchain files will be updated.',
 					kind: 'generated-project' as const,
+					...(queryLoop ? { scaffoldedBy: 'query-loop' as const } : {}),
 					...(layout.scaffoldedBy
 						? { scaffoldedBy: layout.scaffoldedBy }
 						: {}),

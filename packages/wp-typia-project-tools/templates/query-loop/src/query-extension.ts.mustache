@@ -33,6 +33,8 @@ export function getQueryLoopCustomAllowedControls(): string[] {
  * keep variation registration focused on identity and default query values. If
  * those hooks introduce frontend-affecting query params, mirror them in
  * `inc/query-runtime.php` so editor preview and frontend rendering stay aligned.
+ *
+ * @param _context Editor context containing the registered variation name.
  */
 export function registerQueryLoopEditorExtensions(
   _context: QueryLoopEditorExtensionContext,

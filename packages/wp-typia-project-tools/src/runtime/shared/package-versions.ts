@@ -56,8 +56,8 @@ const DEFAULT_EXACT_VERSION = '0.0.0';
  */
 const DEFAULT_TTSC_PACKAGE_VERSION = '^0.40.1';
 const DEFAULT_TTSC_LINT_PACKAGE_VERSION = '0.40.1';
-// 0.7.0 adds the project-local scope exports used by generated lint configs.
-const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '^0.7.0';
+// 0.8.0 checks WordPress data hooks, accessible controls and JSDoc.
+const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '^0.8.0';
 const DEFAULT_TTSC_LINT_PLUGIN_WP_TTSC_PEER_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
 const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.40.1';
 const DEFAULT_TYPESCRIPT_PACKAGE_VERSION = '^7.0.2';
