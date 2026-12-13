@@ -1,4 +1,4 @@
-export const COMPOUND_CHILD_EDIT_TEMPLATE = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+export const COMPOUND_CHILD_EDIT_TEMPLATE: string = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
 import { InnerBlocks, RichText, useBlockProps } from '@wordpress/block-editor';
 import { Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
@@ -77,7 +77,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
 }
 `;
 
-export const COMPOUND_CHILD_SAVE_TEMPLATE = `import { InnerBlocks, RichText, useBlockProps } from '@wordpress/block-editor';
+export const COMPOUND_CHILD_SAVE_TEMPLATE: string = `import { InnerBlocks, RichText, useBlockProps } from '@wordpress/block-editor';
 
 import metadata from './block-metadata';
 import { hasNestedChildBlocks } from '../{{slugKebabCase}}/children';
@@ -115,7 +115,7 @@ export default function Save({
 }
 `;
 
-export const COMPOUND_CHILD_INDEX_TEMPLATE = `import {
+export const COMPOUND_CHILD_INDEX_TEMPLATE: string = `import {
   registerScaffoldBlockType,
   type BlockConfiguration,
 } from '@wp-typia/block-types/blocks/registration';
@@ -146,7 +146,7 @@ const registration = buildScaffoldBlockRegistration(
 registerScaffoldBlockType(registration.name, registration.settings);
 `;
 
-export const COMPOUND_CHILD_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const COMPOUND_CHILD_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 {{childValidationTypesImport}}
 import { createTemplateValidatorToolkit } from '../../validator-toolkit';

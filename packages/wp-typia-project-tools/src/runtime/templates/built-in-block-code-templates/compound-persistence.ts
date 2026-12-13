@@ -1,4 +1,4 @@
-export const COMPOUND_PERSISTENCE_PARENT_EDIT_TEMPLATE = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+export const COMPOUND_PERSISTENCE_PARENT_EDIT_TEMPLATE: string = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
 import { __ } from '@wordpress/i18n';
 import {
   InspectorControls,
@@ -168,7 +168,7 @@ export default function Edit({
 }
 `;
 
-export const COMPOUND_PERSISTENCE_PARENT_SAVE_TEMPLATE = `import { InnerBlocks } from '@wordpress/block-editor';
+export const COMPOUND_PERSISTENCE_PARENT_SAVE_TEMPLATE: string = `import { InnerBlocks } from '@wordpress/block-editor';
 
 // PHP renders the wrapper. Keep the actual children in the saved post.
 export default function Save() {
@@ -176,7 +176,7 @@ export default function Save() {
 }
 `;
 
-export const COMPOUND_PERSISTENCE_PARENT_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const COMPOUND_PERSISTENCE_PARENT_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 {{validationTypesImport}}
 import { generateResourceKey } from '@wp-typia/block-runtime/identifiers';
@@ -219,7 +219,7 @@ export const sanitize{{pascalCase}}Attributes =
 export const createAttributeUpdater = scaffoldValidators.createAttributeUpdater;
 `;
 
-export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE = `import { getContext, store } from '@wordpress/interactivity';
+export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE: string = `import { getContext, store } from '@wordpress/interactivity';
 import { generatePublicWriteRequestId } from '@wp-typia/block-runtime/identifiers';
 
 import { fetchBootstrap, fetchState, writeState } from './api';

@@ -1,4 +1,4 @@
-export const COMPOUND_PARENT_EDIT_TEMPLATE = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
+export const COMPOUND_PARENT_EDIT_TEMPLATE: string = `import type { BlockEditProps } from '@wp-typia/block-types/blocks/registration';
 import { __ } from '@wordpress/i18n';
 import {
   InspectorControls,
@@ -96,7 +96,7 @@ export default function Edit({ attributes, setAttributes }: EditProps) {
 }
 `;
 
-export const COMPOUND_PARENT_SAVE_TEMPLATE = `import { InnerBlocks, RichText, useBlockProps } from '@wordpress/block-editor';
+export const COMPOUND_PARENT_SAVE_TEMPLATE: string = `import { InnerBlocks, RichText, useBlockProps } from '@wordpress/block-editor';
 
 import type { {{pascalCase}}Attributes } from './types';
 
@@ -131,7 +131,7 @@ export default function Save({
 }
 `;
 
-export const COMPOUND_PARENT_INDEX_TEMPLATE = `import {
+export const COMPOUND_PARENT_INDEX_TEMPLATE: string = `import {
   registerScaffoldBlockType,
   type BlockConfiguration,
 } from '@wp-typia/block-types/blocks/registration';
@@ -162,7 +162,7 @@ const registration = buildScaffoldBlockRegistration(
 registerScaffoldBlockType(registration.name, registration.settings);
 `;
 
-export const COMPOUND_LOCAL_HOOKS_TEMPLATE = `export {
+export const COMPOUND_LOCAL_HOOKS_TEMPLATE: string = `export {
   formatValidationError,
   formatValidationErrors,
   useTypiaValidation,
@@ -175,7 +175,7 @@ export type {
 } from '../../hooks';
 `;
 
-export const COMPOUND_PARENT_VALIDATORS_TEMPLATE = `import typia from 'typia';
+export const COMPOUND_PARENT_VALIDATORS_TEMPLATE: string = `import typia from 'typia';
 import currentManifest from './manifest-defaults-document';
 {{validationTypesImport}}
 import { createTemplateValidatorToolkit } from '../../validator-toolkit';
@@ -210,7 +210,7 @@ export const sanitize{{pascalCase}}Attributes =
 export const createAttributeUpdater = scaffoldValidators.createAttributeUpdater;
 `;
 
-export const COMPOUND_CHILDREN_TEMPLATE = `import type { BlockTemplate } from '@wp-typia/block-types/blocks/registration';
+export const COMPOUND_CHILDREN_TEMPLATE: string = `import type { BlockTemplate } from '@wp-typia/block-types/blocks/registration';
 import { InnerBlocks } from '@wordpress/block-editor';
 
 export const DEFAULT_CHILD_BLOCK_NAME =

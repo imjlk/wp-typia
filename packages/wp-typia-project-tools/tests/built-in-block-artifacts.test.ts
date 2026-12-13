@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, expectTypeOf, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,6 +17,9 @@ import {
   type EmittedAttributeDefinition,
 } from '../src/runtime/templates/built-in-block-artifact-documents.js';
 import { buildBuiltInCodeArtifacts } from '../src/runtime/built-in-block-code-artifacts.js';
+import * as codeTemplates from '../src/runtime/templates/built-in-block-code-templates.js';
+import * as compoundTemplates from '../src/runtime/templates/built-in-block-non-ts-compound-templates.js';
+import * as persistenceTemplates from '../src/runtime/templates/built-in-block-non-ts-persistence-templates.js';
 import {
   getBuiltInTemplateLayerDirs,
   isOmittableBuiltInTemplateLayerDir,
@@ -660,6 +663,20 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
   },
 };
 
+test('template declarations describe strings without repeating the generated source', () => {
+  const templates = {
+    ...codeTemplates,
+    ...compoundTemplates,
+    ...persistenceTemplates,
+  };
+
+  // Inferred literal types would ship each template again in its .d.ts file.
+  expectTypeOf(templates).toEqualTypeOf<Record<keyof typeof templates, string>>();
+  for (const source of Object.values(templates)) {
+    expect(source.trim().length).toBeGreaterThan(0);
+  }
+});
+
 test('compound styles stay formatter-stable for long generated slugs', async () => {
   const answers = {
     ...buildAnswers('compound'),
@@ -806,31 +823,31 @@ describe('built-in block artifacts', () => {
     expect(assemblySource).toContain(
       "from './built-in-block-code-templates.js'",
     );
-    expect(assemblySource).not.toContain('const BASIC_EDIT_TEMPLATE =');
-    expect(assemblySource).not.toContain('const PERSISTENCE_EDIT_TEMPLATE =');
+    expect(assemblySource).not.toMatch(/const BASIC_EDIT_TEMPLATE\b/);
+    expect(assemblySource).not.toMatch(/const PERSISTENCE_EDIT_TEMPLATE\b/);
     expect(templateBarrelSource).toContain(
       "from './built-in-block-code-templates/basic.js'",
     );
     expect(templateBarrelSource).toContain(
       "from './built-in-block-code-templates/compound.js'",
     );
-    expect(basicTemplateSource).toContain('export const BASIC_EDIT_TEMPLATE =');
+    expect(basicTemplateSource).toMatch(/export const BASIC_EDIT_TEMPLATE\b/);
     expect(compoundTemplateSource).toContain("from './compound-parent.js'");
     expect(compoundTemplateSource).toContain("from './compound-child.js'");
     expect(compoundTemplateSource).toContain(
       "from './compound-persistence.js'",
     );
-    expect(compoundTemplateSource).not.toContain(
-      'export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE =',
+    expect(compoundTemplateSource).not.toMatch(
+      /export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE\b/,
     );
-    expect(compoundParentTemplateSource).toContain(
-      'export const COMPOUND_PARENT_EDIT_TEMPLATE =',
+    expect(compoundParentTemplateSource).toMatch(
+      /export const COMPOUND_PARENT_EDIT_TEMPLATE\b/,
     );
-    expect(compoundChildTemplateSource).toContain(
-      'export const COMPOUND_CHILD_EDIT_TEMPLATE =',
+    expect(compoundChildTemplateSource).toMatch(
+      /export const COMPOUND_CHILD_EDIT_TEMPLATE\b/,
     );
-    expect(compoundPersistenceTemplateSource).toContain(
-      'export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE =',
+    expect(compoundPersistenceTemplateSource).toMatch(
+      /export const COMPOUND_PERSISTENCE_PARENT_INTERACTIVITY_TEMPLATE\b/,
     );
   });
 
