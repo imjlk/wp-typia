@@ -259,7 +259,8 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 			continue
 		}
 		t := docTag{line: i, tag: tag[1:], body: rest}
-		if strings.HasPrefix(rest, "{") {
+		// An inline link in e.g. @see is prose, not a bracketed type.
+		if strings.HasPrefix(rest, "{") && !strings.HasPrefix(rest, "{@") {
 			t.typeCol = len(line.content) - len(rest)
 			for next := i + 1; docDelimiterEnd(rest, '{', '}') < 0 && next < len(b.lines)-1; next++ {
 				more := b.lines[next].content

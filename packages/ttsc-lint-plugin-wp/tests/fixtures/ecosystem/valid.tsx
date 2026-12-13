@@ -45,6 +45,17 @@ export function label({ name }: { name: string }) {
   return name;
 }
 
+/**
+ * @see {@link https://example.org/block-editor}
+ *
+ * @param before Previous post ID.
+ * @param next   New post ID.
+ * @return Whether the post changed.
+ */
+export function changed(before: number, next: number) {
+  return before !== next;
+}
+
 /** @type {Promise<Partial<Controls>[]>} */
 export const controls = Promise.resolve([]);
 /** @type {import('@wordpress/blocks').BlockInstance} */
