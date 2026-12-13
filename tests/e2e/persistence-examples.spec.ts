@@ -358,6 +358,32 @@ test.describe('Persistence examples', () => {
     await expect(page.locator('.persistence-counter-frontend__count')).toHaveText('1');
   });
 
+  test('an expired first bootstrap is refreshed before the first click', async ({ page }) => {
+    await wpPage.createPost('Counter with expired initial write access');
+    await wpPage.insertBlock(PERSISTENCE_COUNTER_BLOCK);
+    await wpPage.publishPost();
+    const postId = await wpPage.getCurrentPostId();
+    let requests = 0;
+    const bootstrapPath = '/persistence-examples/v1/counter/bootstrap';
+    await page.route((url) => restPath(url).endsWith(bootstrapPath), async (route) => {
+      requests += 1;
+      if (requests === 1) {
+        const response = await route.fetch();
+        const data = await response.json();
+        // Simulate an expired response without sleeping through the token lifetime.
+        await route.fulfill({ response, json: { ...data, publicWriteExpiresAt: 1 } });
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto('/?p=' + postId, { waitUntil: 'domcontentloaded' });
+    const button = page.getByRole('button', { name: 'Persist Count' });
+    await expect(button).toBeEnabled();
+    expect(requests).toBe(2);
+    await button.click();
+    await expect(page.locator('.persistence-counter-frontend__count')).toHaveText('1');
+  });
+
   test('authenticated like-button blocks logged-out writes and supports logged-in toggles', async ({ browser }) => {
     await wpPage.createPost('Persistence Like Button Example');
     await wpPage.insertBlock(PERSISTENCE_LIKE_BUTTON_BLOCK);

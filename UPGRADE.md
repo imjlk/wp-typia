@@ -52,8 +52,10 @@ the block wrapper. Remove the run directive for that startup callback from
 Compare the two startup actions with a fresh scaffold. The new code passes
 the pending state read into `loadBootstrap`. Both requests start together.
 The button stays disabled until the initial read settles, so a delayed
-count cannot replace a newer click. Later credential refreshes still use
-`loadBootstrap()` without a state read.
+count cannot replace a newer click. If the public write token expires
+during the wait, the block retries the bootstrap before enabling the
+button. Later credential refreshes still use `loadBootstrap()` without a
+state read.
 
 Rebuild both the JavaScript and the PHP assets. On a clean page load with
 one block and successful requests, expect one state read and one bootstrap

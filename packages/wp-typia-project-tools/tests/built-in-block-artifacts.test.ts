@@ -631,7 +631,7 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
     'src/edit.tsx': 'daee524b53c70327',
     'src/hooks.ts': 'e95dea31e16a6ec7',
     'src/index.tsx': 'b18acd5e44a4c395',
-    'src/interactivity.ts': 'a88f1f8d98d0afcd',
+    'src/interactivity.ts': '0a0a51eaaa2bda0e',
     'src/manifest-defaults-document.ts': '3cdd2d03d54e2405',
     'src/manifest-document.ts': '72d84597a2dbbf1d',
     'src/render.php': '1c206436370d8956',
@@ -654,7 +654,7 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
     'src/blocks/demo-compound/edit.tsx': '92a0bfc9f42d58c4',
     'src/blocks/demo-compound/hooks.ts': '35d4b1ace23be502',
     'src/blocks/demo-compound/index.tsx': 'e41dfb0b954670a5',
-    'src/blocks/demo-compound/interactivity.ts': '468fdf97d0f8e872',
+    'src/blocks/demo-compound/interactivity.ts': '86e2319d8e3f6239',
     'src/blocks/demo-compound/manifest-defaults-document.ts':
       '3cdd2d03d54e2405',
     'src/blocks/demo-compound/manifest-document.ts': '72d84597a2dbbf1d',

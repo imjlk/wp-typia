@@ -394,13 +394,21 @@ const { actions, state } = store('{{slugKebabCase}}', {
           if (initialRead) {
             await initialRead;
           }
-          context.bootstrapReady = true;
-          context.canWrite =
+          const canWrite =
             result.data.canWrite === true &&
             (context.persistencePolicy === 'authenticated'
               ? clientState.writeNonce.length > 0
-              : clientState.writeToken.length > 0 &&
-                !hasExpiredPublicWriteToken(clientState.writeExpiry));
+              : clientState.writeToken.length > 0);
+          if (
+            canWrite &&
+            context.persistencePolicy === 'public' &&
+            hasExpiredPublicWriteToken(clientState.writeExpiry)
+          ) {
+            context.canWrite = false;
+            throw new Error('Write access expired before the counter was ready.');
+          }
+          context.bootstrapReady = true;
+          context.canWrite = canWrite;
           clearBootstrapError(context, clientState);
           bootstrapSucceeded = true;
           break;
