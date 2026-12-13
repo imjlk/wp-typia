@@ -40,6 +40,22 @@ function listSourceBlockSlugs(projectDir) {
     .sort();
 }
 
+// A Query Loop variation extends core/query. Its editor script and asset
+// metadata replace the per-block artifacts expected by other templates.
+export function assertQueryLoopArtifacts(projectDir) {
+  const read = (file) => fs.readFileSync(path.join(projectDir, file), 'utf8');
+  const editor = read('build/index.js');
+  if (!editor.includes('registerBlockVariation') || !editor.includes('core/query')) {
+    throw new Error('Expected build/index.js to register a core/query variation.');
+  }
+  if (!read('build/index.asset.php').includes('wp-blocks')) {
+    throw new Error('Expected Query Loop asset metadata to depend on wp-blocks.');
+  }
+  if (!read('inc/query-runtime.php').includes('wpTypiaVariation')) {
+    throw new Error('Expected the Query Loop runtime to recognize its variation marker.');
+  }
+}
+
 function assertBuildArtifacts(projectDir, projectName) {
   const blockSlugs = listSourceBlockSlugs(projectDir);
   if (blockSlugs.length > 0) {
@@ -581,6 +597,8 @@ export function assertGeneratedProjectScaffold({
         addHookedBlockPosition,
       );
     }
+  } else if (template === 'query-loop') {
+    assertQueryLoopArtifacts(projectDir);
   } else if (template === 'compound') {
     assertCompoundTemplateArtifacts(projectDir, projectName);
   } else {
@@ -616,6 +634,8 @@ export function assertGeneratedProjectScaffold({
   assertPluginBootstrapExists(pluginBootstrapPath);
   for (const artifact of [
     pluginBootstrapPath,
+    path.join(projectDir, 'inc', 'query-runtime.php'),
+    path.join(projectDir, 'build', 'index.asset.php'),
     path.join(projectDir, 'inc', 'rest-shared.php'),
     path.join(projectDir, 'inc', 'rest-auth.php'),
     path.join(projectDir, 'inc', 'rest-public.php'),
