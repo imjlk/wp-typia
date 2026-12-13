@@ -1,5 +1,21 @@
 # @wp-typia/project-tools
 
+## 0.33.0 — 2026-12-13
+
+### Minor changes
+
+- [acf393a6](https://github.com/imjlk/wp-typia/commit/acf393a6dfa2e233ded282c53f128f700d0b29a0) Use `wp-typia migrate preview-reuse --all` to compare earlier rename and transform decisions with each direct rule for the current block. Pass a newer target label to preview before release, or `--format json` for a structured report. The preview reads synced contracts and TypeScript declarations without running rules or writing files. — Thanks @imjlk!
+
+### Patch changes
+
+- [04c7a04a](https://github.com/imjlk/wp-typia/commit/04c7a04a4a0b23a7a572e64a9a50ac83aef77b10) Use the WordPress 29 contributor and project-level file overrides in block templates, workspaces and Create Block projects. Preview `wp-typia init` to upgrade untouched lint configs, restore missing re-exports and update unchanged generated method signatures in the migration UI, registry, fuzz runner and Interactivity store. See the [WordPress lint guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/) before retiring existing ESLint checks. — Thanks @imjlk!
+- [4097078d](https://github.com/imjlk/wp-typia/commit/4097078de995111c3db86f8f0d695d0993de0b8c) Register starter children on compound block types in WordPress 7.2 and Gutenberg 23.8. Standalone plugins, workspace blocks and nested containers still seed empty blocks on older editors without replacing existing children. — Thanks @imjlk!
+- [d3e6618a](https://github.com/imjlk/wp-typia/commit/d3e6618aac286f19e25cf3c81e29aed7eb6316b6) Report missing expected fields in existing migration fixtures. `migrate doctor` identifies the source input and target assertion to check together. `upgrade-rules` preserves custom expectations and skips patches already covered by a separately named case. — Thanks @imjlk!
+- [4097078d](https://github.com/imjlk/wp-typia/commit/4097078de995111c3db86f8f0d695d0993de0b8c) Keep edited text and nested items when saving PHP-rendered persistence blocks. For existing plugins, follow the [upgrade steps](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#preserve-the-text-and-children-of-php-rendered-blocks) before saving old posts. Recover previously omitted values from an earlier copy. — Thanks @imjlk!
+- [ff3a4951](https://github.com/imjlk/wp-typia/commit/ff3a49516a6dc4b47d5e6e78807a6c681aa0f0ed) Add optional WordPress Scripts test profiles for Jest and Vitest. Re-export `wpScriptsJest` or `wpScriptsVitest` from a project-local `lint.wp-unit.mts` to lint matching test files with ttsc. `init` and `doctor` recognize the optional file without loading project code. See the [test setup guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/#add-test-checks-for-jest-or-vitest). — Thanks @imjlk!
+- [a90b87c5](https://github.com/imjlk/wp-typia/commit/a90b87c58e9cdb162d4e9a69dcdcdc2a19f6a864) Reduce the installed size of project-tools by keeping built-in template bodies out of internal TypeScript declarations. Generated plugin files stay the same. — Thanks @imjlk!
+- Updated dependencies: block-runtime (npm)@0.11.5
+
 ## 0.32.0 — 2026-12-13
 
 ### Minor changes

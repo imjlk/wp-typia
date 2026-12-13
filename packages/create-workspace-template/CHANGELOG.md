@@ -1,5 +1,12 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.5 — 2026-12-13
+
+### Patch changes
+
+- [04c7a04a](https://github.com/imjlk/wp-typia/commit/04c7a04a4a0b23a7a572e64a9a50ac83aef77b10) Use the WordPress 29 contributor and project-level file overrides in block templates, workspaces and Create Block projects. Preview `wp-typia init` to upgrade untouched lint configs, restore missing re-exports and update unchanged generated method signatures in the migration UI, registry, fuzz runner and Interactivity store. See the [WordPress lint guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/) before retiring existing ESLint checks. — Thanks @imjlk!
+- [4097078d](https://github.com/imjlk/wp-typia/commit/4097078de995111c3db86f8f0d695d0993de0b8c) Preserve script module dependencies emitted by WordPress Scripts. The browser can resolve `@wordpress/interactivity` on older editors when a persistence block loads. Rebuild standalone projects after updating the runtime. For workspaces, follow the webpack configuration steps in UPGRADE.md. — Thanks @imjlk!
+
 ## 0.21.4 — 2026-12-13
 
 ### Patch changes

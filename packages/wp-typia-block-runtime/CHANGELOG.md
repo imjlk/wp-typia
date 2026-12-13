@@ -1,5 +1,11 @@
 # @wp-typia/block-runtime
 
+## 0.11.5 — 2026-12-13
+
+### Patch changes
+
+- [4097078d](https://github.com/imjlk/wp-typia/commit/4097078de995111c3db86f8f0d695d0993de0b8c) Preserve script module dependencies emitted by WordPress Scripts. The browser can resolve `@wordpress/interactivity` on older editors when a persistence block loads. Rebuild standalone projects after updating the runtime. For workspaces, follow the webpack configuration steps in UPGRADE.md. — Thanks @imjlk!
+
 ## 0.11.4 — 2026-12-12
 
 ### Patch changes
