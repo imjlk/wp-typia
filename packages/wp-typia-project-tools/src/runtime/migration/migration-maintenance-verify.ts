@@ -7,6 +7,10 @@ import {
 } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
 import {
+  inspectFixtureAssertions,
+  readRuleAssertionSources,
+} from './migration-fixture-assertions.js';
+import {
   createEdgeFixtureDocument,
 } from './migration-fixtures.js';
 import {
@@ -48,7 +52,6 @@ import { collectLegacyOnlyAttributeNames } from './migration-render-generated.js
 import { inspectBlockSupports } from './migration-supports.js';
 import {
   legacyManifestImports,
-  missingAssertionCases,
   usesUntypedManifest,
 } from './migration-upgrade.js';
 import { getLocalTtsxBinary, readJson } from './migration-utils.js';
@@ -58,7 +61,10 @@ import {
   tryResolveWorkspaceProject,
 } from '../workspace/workspace-project.js';
 import type { VerifyOptions } from './migration-command-surface.js';
-import type { MigrationProjectState } from './migration-types.js';
+import type {
+  MigrationFixtureDocument,
+  MigrationProjectState,
+} from './migration-types.js';
 
 /**
  * Run deterministic migration verification against generated fixtures.
@@ -516,9 +522,7 @@ export function doctorProjectMigrations(
       );
 
       try {
-        const fixtureDocument = readJson<{ cases?: Array<{ name?: string }> }>(
-          fixturePath,
-        );
+        const fixtureDocument = readJson<MigrationFixtureDocument>(fixturePath);
         recordCheck(
           Array.isArray(fixtureDocument.cases) && fixtureDocument.cases.length > 0
             ? 'pass'
@@ -550,13 +554,24 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
-        const additions = missingAssertionCases(
+        const metadata = readRuleMetadata(rulePath);
+        const { additions, review } = inspectFixtureAssertions(
           fixtureDocument.cases ?? [],
           expectedFixture.cases,
+          diff,
+          readRuleAssertionSources(projectDir, block, version, metadata),
         );
-        if (additions.length > 0) {
+        for (const gap of review) {
           renderLine(
-            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: Preview ${additions.length} additional expected-value case(s) with \`${preview}\`.`,
+            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: ${gap}.`,
+          );
+        }
+        if (additions.length > 0) {
+          const targets = additions.flatMap(({ expected }) =>
+            Object.keys(expected ?? {}),
+          );
+          renderLine(
+            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: Preview ${additions.length} additional expected-value case(s) for ${targets.join(', ')} with \`${preview}\`.`,
           );
         }
         recordCheck(
@@ -580,7 +595,7 @@ export function doctorProjectMigrations(
         // Removed attributes are dropped on migration unless the rule maps
         // them: a deliberate removal is fine, an accidental one loses data.
         const mappedLegacyPaths = new Set(
-          readRuleMetadata(rulePath).renameMap.map((entry) => entry.legacyPath),
+          metadata.renameMap.map((entry) => entry.legacyPath),
         );
         const droppedPaths = diff.summary.autoItems
           .filter(

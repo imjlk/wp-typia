@@ -5,6 +5,10 @@ import { createTwoFilesPatch } from 'diff';
 import { createMigrationDiff } from './migration-diff.js';
 import { createEdgeFixtureDocument } from './migration-fixtures.js';
 import {
+  inspectFixtureAssertions,
+  readRuleAssertionSources,
+} from './migration-fixture-assertions.js';
+import {
   hasSnapshotForVersion,
   resolveLegacyVersions,
 } from './migration-planning.js';
@@ -12,6 +16,7 @@ import {
   getFixtureFilePath,
   getRuleFilePath,
   loadMigrationProject,
+  readRuleMetadata,
 } from './migration-project.js';
 import type {
   MigrationFixtureCase,
@@ -104,23 +109,6 @@ function upgradeRule(source: string) {
     source.slice(start, binding.getStart(module)) + 'rawCurrentManifest' +
     source.slice(binding.end, end) + (statement.attributes ? '' : " with { type: 'json' }") +
     source.slice(end, insertion) + manifest + source.slice(insertion);
-}
-
-/** Keep every saved input. An older rename case can contain the default value. */
-export function missingAssertionCases(
-  existing: ReadonlyArray<{ name?: string; expected?: unknown }>,
-  generated: MigrationFixtureCase[],
-): MigrationFixtureCase[] {
-  const cases = new Map(existing.map((entry) => [entry.name, entry]));
-  const additions = [];
-  for (const example of generated) {
-    const original = cases.get(example.name);
-    const name = `${example.name}:expected`;
-    if (original && original.expected === undefined && example.expected && !cases.has(name)) {
-      additions.push({ ...example, name });
-    }
-  }
-  return additions;
 }
 
 // Splice after the last case. Re-serializing the user's JSON can round large
@@ -224,7 +212,22 @@ export function previewMigrationUpgrades(
         target,
         diff,
       );
-      const additions = missingAssertionCases(document.cases, generated.cases);
+      const { additions, review: gaps } = inspectFixtureAssertions(
+        document.cases,
+        generated.cases,
+        diff,
+        readRuleAssertionSources(
+          projectDir,
+          block,
+          version,
+          readRuleMetadata(rule),
+        ),
+      );
+      for (const gap of gaps) {
+        review.push(
+          `Review ${path.relative(projectDir, fixture)} manually. ${gap}.`,
+        );
+      }
       if (additions.length > 0) {
         const after = appendCases(before, additions);
         if (after) {
