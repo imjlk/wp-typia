@@ -63,7 +63,10 @@ leading whitespace by hand because `ttsc fix` leaves it in place.
    Keep method implementations unchanged. Compare the
    [remaining ESLint rules](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
    with your CI checks before removing any of them.
-4. To roll back, restore the original configs, helper files, package
+4. Check the `migration:*` scripts in `package.json` separately. The lint
+   upgrade leaves existing CLI pins alone. To try the new commands without
+   changing those scripts, use `npx wp-typia@0.32.0 migrate --help`.
+5. To roll back, restore the original configs, helper files, package
    manifest and lockfile together, then reinstall from the lockfile.
 
 ### Preserve the text and children of PHP-rendered blocks

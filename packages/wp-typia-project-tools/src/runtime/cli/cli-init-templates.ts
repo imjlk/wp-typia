@@ -87,7 +87,7 @@ export function findManagedLintConfigOutputConflict(
     ),
   );
   return path.resolve(outputPath) !== path.resolve(existingLintConfigPath) &&
-    fs.existsSync(outputPath)
+    fs.lstatSync(outputPath, { throwIfNoEntry: false })
     ? outputPath
     : null;
 }
@@ -96,7 +96,8 @@ export function findManagedLintConfigOutputConflict(
 export function findTtscLintConfigPath(projectDir: string): string | null {
   for (const filename of TTSC_LINT_CONFIG_FILENAMES) {
     const configPath = path.join(projectDir, filename);
-    if (fs.existsSync(configPath)) {
+    // A dangling link still reserves a project-owned destination.
+    if (fs.lstatSync(configPath, { throwIfNoEntry: false })) {
       return configPath;
     }
   }
@@ -227,7 +228,8 @@ export function hasPreviousManagedWordPressTtscLintConfig(
     return false;
   }
   try {
-    if (!fs.lstatSync(configPath).isFile()) {
+    const entry = fs.lstatSync(configPath);
+    if (!entry.isFile() || entry.nlink !== 1) {
       return false;
     }
     const source = normalizeLineEndings(fs.readFileSync(configPath, 'utf8'));

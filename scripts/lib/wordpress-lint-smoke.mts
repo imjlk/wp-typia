@@ -7,12 +7,19 @@ import { stripVTControlCharacters } from 'node:util';
 import { getNpmCommand } from '../publish-package-utils.mjs';
 
 /** Require the contributor, its project domain and both scoped overrides. */
-export function assertWordPressDiagnostics(output: string): void {
+export function assertWordPressDiagnostics(
+  output: string,
+  probeDir = '',
+): void {
   const lines = stripVTControlCharacters(output).split(/\r?\n/u);
-  const reports = (file: string, rule: string) =>
-    lines.filter(
-      (line) => line.includes(file + ':') && line.includes('[' + rule + ']'),
-    );
+  const reports = (file: string, rule: string) => {
+    const relative = path.posix.join(probeDir, file);
+    return lines.filter((line) => {
+      if (!line.includes('[' + rule + ']')) return false;
+      const location = /^(.*?):\d+:\d+\b/u.exec(line)?.[1].replace(/\\/gu, '/');
+      return location === relative || location?.endsWith('/' + relative);
+    });
+  };
   const expected = [
     ['block-check.ts', 'wordpress/i18n-text-domain'],
     ['block-check.ts', 'wordpress/i18n-plural-placeholder'],
@@ -73,7 +80,7 @@ export function smokeWordPressLint(
     assert.ifError(result.error);
     const output = result.stdout + result.stderr;
     assert.ok(result.status !== null && result.status !== 0, output);
-    assertWordPressDiagnostics(output);
+    assertWordPressDiagnostics(output, 'src/' + path.basename(dir));
     console.log(
       `Verified WordPress lint, domain ${textDomain}, TypeScript and JSX test overrides.`,
     );

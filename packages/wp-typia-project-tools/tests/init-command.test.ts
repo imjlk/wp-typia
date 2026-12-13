@@ -2501,6 +2501,53 @@ describe('wp-typia init', () => {
     expect(fs.lstatSync(types).isSymbolicLink()).toBe(true);
   });
 
+  test('leaves dangling lint configuration links intact on setup and conversion', async () => {
+    for (const converting of [false, true]) {
+      const domain = converting ? 'wp-lint-move' : 'wp-lint-create';
+      const projectDir = path.join(tempRoot, domain);
+      scaffoldRetrofitProject(projectDir);
+      const target = path.join(tempRoot, domain + '-target.mts');
+      const destination = path.join(projectDir, 'lint.config.mts');
+      const manifest = path.join(projectDir, 'package.json');
+      const initial = fs.readFileSync(manifest, 'utf8');
+      const original = path.join(projectDir, 'lint.config.ts');
+      const old = unscopedConfig(domain);
+      if (converting) fs.writeFileSync(original, old);
+      fs.symlinkSync(target, destination, 'file');
+
+      const preview = getInitPlan(projectDir);
+      expect(preview.notes.join(' ')).toContain(
+        'lint.config.mts is project-owned',
+      );
+      expect(preview.plannedFiles.map((file) => file.path)).not.toContain(
+        'lint.config.mts',
+      );
+      await expect(applyInitPlan(projectDir)).rejects.toThrow(/preserves/u);
+      expect(fs.readlinkSync(destination)).toBe(target);
+      expect(fs.existsSync(target)).toBe(false);
+      expect(fs.readFileSync(manifest, 'utf8')).toBe(initial);
+      if (converting) expect(fs.readFileSync(original, 'utf8')).toBe(old);
+    }
+  });
+
+  test('does not rewrite a hard-linked copy of the previous lint preset', async () => {
+    const domain = 'wp-lint-shared';
+    const projectDir = path.join(tempRoot, domain);
+    scaffoldRetrofitProject(projectDir);
+    const shared = path.join(tempRoot, 'shared-domain.mts');
+    const destination = path.join(projectDir, 'lint.config.mts');
+    const source = unscopedConfig(domain);
+    fs.writeFileSync(shared, source);
+    fs.linkSync(shared, destination);
+    expect(
+      getInitPlan(projectDir).plannedFiles.map((file) => file.path),
+    ).not.toContain('lint.config.mts');
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(shared, 'utf8')).toBe(source);
+    expect(fs.statSync(shared).ino).toBe(fs.statSync(destination).ino);
+    expect(fs.existsSync(path.join(projectDir, 'lint.wp-tests.mts'))).toBe(false);
+  });
+
   test('rejects a missing or executable override without loading project code', async () => {
     const projectDir = path.join(tempRoot, 'wp-lint-scope-validation');
     scaffoldRetrofitProject(projectDir);

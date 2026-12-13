@@ -25,6 +25,16 @@ test('a compiler failure alone cannot pass the WordPress lint smoke', () => {
   expect(() =>
     assertWordPressDiagnostics(output.replace(/:/gu, '\u001b[0m:')),
   ).not.toThrow();
+  for (const prefix of ['src/probe/', 'C:\\project\\src\\probe\\']) {
+    const scoped = diagnostics.map((item) => prefix + item).join('\n');
+    expect(() => assertWordPressDiagnostics(scoped, 'src/probe')).not.toThrow();
+    expect(() => assertWordPressDiagnostics(scoped, 'src/other')).toThrow();
+  }
+  expect(() =>
+    assertWordPressDiagnostics(
+      output.replace(/block-check\.ts/gu, 'my-block-check.ts'),
+    ),
+  ).toThrow();
   for (const missing of diagnostics) {
     expect(() =>
       assertWordPressDiagnostics(output.replace(missing, '')),
@@ -64,8 +74,8 @@ test('lint probes are removed on a failed or successful diagnostic comparison', 
           "const block = fs.readFileSync('src/' + dir + '/block-check.ts', 'utf8');",
           "if (!block.includes('my-domain')) throw new Error('Missing domain');",
           'console.error(' +
-            JSON.stringify(valid ? diagnostics.join('\n') : 'failed early') +
-            ');',
+            JSON.stringify(valid ? diagnostics : ['failed early']) +
+            ".map((line) => 'src/' + dir + '/' + line).join('\\n'));",
           'process.exitCode = 2;',
         ].join('\n'),
       );

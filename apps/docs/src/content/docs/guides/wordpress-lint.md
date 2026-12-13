@@ -55,6 +55,19 @@ source files.
 - Check `allowJs` and `include` in `tsconfig.json` when a JavaScript file
   seems to be skipped. A config cannot lint a file outside the program.
 
+## If the wrong domain passes
+
+Check the project's `package.json` first. In a standalone block, declare
+`@ttsc/lint` alongside `ttsc` and `@wp-typia/ttsc-lint-plugin-wp` in
+`devDependencies`. With ttsc 0.40.1, installing the packages with
+`--no-save` can leave the type check green while lint stays inactive.
+
+Run `npx wp-typia@0.32.0 doctor` to check the managed dependency versions
+and configuration files. Then try the wrong domain from the first example
+in a file included by `tsconfig.json`, using a domain different from your
+plugin's. Confirm the rule name in the output, undo the edit and check again.
+A TypeScript error alone doesn't verify that the WordPress rules ran.
+
 ## Review the remaining ESLint rules
 
 The [WordPress ESLint plugin](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-eslint-plugin/)
