@@ -673,8 +673,11 @@ function verifyProjectScopes(
       },
     );
     const configPath = path.join(root, 'tsconfig.json');
-    const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
-      files: string[];
+    // The packed consumer lives outside the fixture's workspace extends chain.
+    const { compilerOptions } = JSON.parse(
+      fs.readFileSync(configPath, 'utf8'),
+    ) as {
+      compilerOptions: Record<string, unknown>;
     };
     const scripts = [
       'src/edit.js',
@@ -706,8 +709,8 @@ function verifyProjectScopes(
         'export interface Methods { reload(): string; }\n',
       );
     }
-    config.files = [...scripts, ...types, ...declarations];
-    fs.writeFileSync(configPath, JSON.stringify(config));
+    const files = [...scripts, ...types, ...declarations];
+    fs.writeFileSync(configPath, JSON.stringify({ compilerOptions, files }));
     const result = spawnSync(
       ttscBinary,
       ['--pretty', 'false', '--noEmit', '--project', 'tsconfig.json'],
