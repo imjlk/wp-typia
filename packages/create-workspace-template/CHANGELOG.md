@@ -1,5 +1,12 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.4 — 2026-12-13
+
+### Patch changes
+
+- [298cce17](https://github.com/imjlk/wp-typia/commit/298cce17a2fbfdaa7e5fb8d6e86443fff8d50d91) Exclude historical block metadata from new compound and workspace plugin builds. Keep the snapshots in source control and the current block registrations and migration registry in the plugin. Workspace collections now support single-word namespaces and titles with apostrophes. The plugin-qa smoke script now passes the generated ttsc checks. Workspace release ZIPs include the PHP entrypoints and schemas needed to activate the plugin. — Thanks @imjlk!
+- [0f08421d](https://github.com/imjlk/wp-typia/commit/0f08421d22eb2e8d83dd18cbe916d2b0313d3894) Align the compiler, lint hook and Webpack plugin on ttsc 0.40.1 while keeping typia 15.6.0. Preview the upgrade with `wp-typia init` before running `init --apply`. The CLI recognizes unmodified 0.40.0 install hooks and preserves custom scripts. — Thanks @imjlk!
+
 ## 0.21.3 — 2026-12-12
 
 ### Patch changes

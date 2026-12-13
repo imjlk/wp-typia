@@ -1,5 +1,22 @@
 # @wp-typia/project-tools
 
+## 0.32.0 — 2026-12-13
+
+### Minor changes
+
+- [e37fdb1a](https://github.com/imjlk/wp-typia/commit/e37fdb1adfdc5054236651c8f32808955ded7bf4) Generate `isEligible` for blocks whose markup still validates when a saved number, string or boolean identifies a single older version. Review the transform and run `migrate scaffold --all`. Missing and ambiguous values cannot select an older version by type alone. — Thanks @imjlk!
+- [331a624b](https://github.com/imjlk/wp-typia/commit/331a624b8e601755599cab97495af115c0a11831) Stop `migrate release` before creating a duplicate migration version when all saved block definitions are unchanged. The command exits with an error. Keep the current label for plugin-only releases or use `migrate snapshot` to capture an intentional duplicate. Changed releases now point to prior rules for review. See UPGRADE.md. — Thanks @imjlk!
+
+### Patch changes
+
+- [2f202c8b](https://github.com/imjlk/wp-typia/commit/2f202c8bf97fce53dd80977969bc9a54cfd7013b) Initialize persistence and compound counters once per block. A repeated startup request could leave the first click without a usable token. Wait for the initial count before enabling writes so a slow read cannot overwrite a newer click. — Thanks @imjlk!
+- [9f8765a5](https://github.com/imjlk/wp-typia/commit/9f8765a5bb5774423919764b96022a0a5b47387f) Generate migration fixtures with the saved field type and check the expected value of simple conversions. Preview missing assertions for existing rules with `migrate upgrade-rules --all`. Review the expected output when writing a custom transform. — Thanks @imjlk!
+- [c0e2ecc9](https://github.com/imjlk/wp-typia/commit/c0e2ecc93e9bc1543cf829c861ebc7b335f8ade8) Use the registry passed by npm scripts when resolving workspace and external templates. An explicit `NPM_CONFIG_REGISTRY` still takes priority over `npm_config_registry`. — Thanks @imjlk!
+- [298cce17](https://github.com/imjlk/wp-typia/commit/298cce17a2fbfdaa7e5fb8d6e86443fff8d50d91) Exclude historical block metadata from new compound and workspace plugin builds. Keep the snapshots in source control and the current block registrations and migration registry in the plugin. Workspace collections now support single-word namespaces and titles with apostrophes. The plugin-qa smoke script now passes the generated ttsc checks. Workspace release ZIPs include the PHP entrypoints and schemas needed to activate the plugin. — Thanks @imjlk!
+- [50bc4e9f](https://github.com/imjlk/wp-typia/commit/50bc4e9f5a08055061d325d25b1e93b9f7dc10c1) Check existing snapshots when retrying `migrate init`. An interrupted build now stops at missing or unreadable history so you can restore the original files before rebuilding. — Thanks @imjlk!
+- [0f08421d](https://github.com/imjlk/wp-typia/commit/0f08421d22eb2e8d83dd18cbe916d2b0313d3894) Align the compiler, lint hook and Webpack plugin on ttsc 0.40.1 while keeping typia 15.6.0. Preview the upgrade with `wp-typia init` before running `init --apply`. The CLI recognizes unmodified 0.40.0 install hooks and preserves custom scripts. — Thanks @imjlk!
+- [32981397](https://github.com/imjlk/wp-typia/commit/3298139763962ef5e763aee3b782ec91e80d917b) Allow signed-in visitors to use authenticated persistence blocks on the front end. New scaffolds use WordPress REST settings for same-origin bootstrap requests and keep session data out of the block attributes. — Thanks @imjlk!
+
 ## 0.31.1 — 2026-12-12
 
 ### Patch changes
