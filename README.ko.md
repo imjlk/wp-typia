@@ -99,7 +99,7 @@ npx wp-typia@latest migrate upgrade-rules --all --format text
 
 ## 기존 WordPress 린트는 어디까지 대체하나요?
 
-`npm run check:code`는 생성물 동기화와 타입 검사를 실행하고 플러그인의 텍스트 도메인 오류, 복수형 번역의 누락된 자리표시자, 편집기에서의 전역 DOM 접근 등을 잡습니다. WordPress ESLint 플러그인 29.0의 자체 규칙 36개를 모두 구현했고 일반 블록 파일에는 권장 규칙 20개를 적용합니다. JSDoc과 일부 React·접근성 규칙은 별도로 확인해야 합니다. [파일별 적용 범위와 기존 프로젝트 업데이트](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+`npm run check:code`는 생성물 동기화와 타입 검사를 실행하고 플러그인의 텍스트 도메인 오류, 복수형 번역의 누락된 자리표시자, 편집기에서의 전역 DOM 접근 등을 잡습니다. WordPress ESLint 플러그인 29.0의 자체 규칙 36개를 모두 구현했고 일반 블록 파일에는 권장 규칙 20개를 적용합니다. Jest나 Vitest를 쓰면 테스트 전용 규칙을 선택해 `test.only`가 남아 있는지도 검사할 수 있습니다. JSDoc과 일부 React·접근성 규칙은 별도로 확인해야 합니다. [파일별 적용 범위와 기존 프로젝트 업데이트](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
 
 - [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
 - [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)

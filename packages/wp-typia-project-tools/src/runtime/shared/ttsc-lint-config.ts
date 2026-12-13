@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import ts from '@typescript/typescript6';
 
-const WP_TYPESCRIPT_LINT_EXTENDS = './lint.wp-typescript.mts';
+export type WordPressLintEntry = './lint.wp-typescript.mts' | './lint.wp-unit.mts';
 export const WP_LINT_CONTRIBUTOR = '@wp-typia/ttsc-lint-plugin-wp';
 
 /**
@@ -1252,7 +1252,7 @@ function findEffectiveProperty(
 export function isWordPressLintScopeExport(
   source: string,
   file: string,
-  name: string,
+  ...names: string[]
 ): boolean {
   const module = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
   const [statement] = module.statements;
@@ -1273,7 +1273,7 @@ export function isWordPressLintScopeExport(
   const [binding] = statement.exportClause.elements;
   return (
     !binding.isTypeOnly &&
-    binding.propertyName?.text === name &&
+    names.includes(binding.propertyName?.text ?? '') &&
     binding.name.text === 'default' &&
     !(module as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] })
       .parseDiagnostics?.length
@@ -1283,7 +1283,7 @@ export function isWordPressLintScopeExport(
 function hasEffectiveWordPressConfigExtends(
   objectLiteral: ts.ObjectLiteralExpression,
   bindings: WordPressLintConfigBindings,
-  projectScopesAvailable: boolean,
+  verifiedEntries: readonly string[],
 ): boolean {
   let enabled = false;
   for (const property of objectLiteral.properties) {
@@ -1304,9 +1304,8 @@ function hasEffectiveWordPressConfigExtends(
           'wpScriptsRecommended',
           'extends',
         ]) ||
-          (projectScopesAvailable &&
-            ts.isStringLiteral(property.initializer) &&
-            property.initializer.text === WP_TYPESCRIPT_LINT_EXTENDS)),
+          (ts.isStringLiteral(property.initializer) &&
+            verifiedEntries.includes(property.initializer.text))),
     );
   }
   return enabled;
@@ -2114,7 +2113,7 @@ function sourceTerminatesModuleEvaluation(sourceFile: ts.SourceFile): boolean {
  * @param packageModuleType Nearest package type used for ambiguous .js and
  * .ts files. Omit it only when validating a format-independent source fixture.
  * @param managedSourcePaths Actual source files that must remain lint-visible.
- * @param projectScopesAvailable Whether both project-local preset re-exports were verified.
+ * @param verifiedEntries Local entry points whose full re-export chains were verified.
  * @returns Whether the exported config satisfies the managed contract.
  */
 export function hasWordPressTtscLintConfigSource(
@@ -2123,7 +2122,7 @@ export function hasWordPressTtscLintConfigSource(
   configFilename = 'lint.config.ts',
   packageModuleType?: 'commonjs' | 'module',
   managedSourcePaths: readonly string[] = MANAGED_WORDPRESS_SOURCE_PATHS,
-  projectScopesAvailable = false,
+  verifiedEntries: readonly WordPressLintEntry[] = [],
 ): boolean {
   let moduleFormat: TtscLintConfigModuleFormat = 'flexible';
   if (configFilename.endsWith('.cjs')) {
@@ -2198,7 +2197,7 @@ export function hasWordPressTtscLintConfigSource(
   const config = resolveObjectLiteral(exportExpression, sourceFile);
   if (
     !config ||
-    !hasEffectiveWordPressConfigExtends(config, bindings, projectScopesAvailable)
+    !hasEffectiveWordPressConfigExtends(config, bindings, verifiedEntries)
   ) {
     return false;
   }

@@ -2588,6 +2588,61 @@ describe('wp-typia init', () => {
     expect(fs.existsSync(path.join(projectDir, 'lint.wp-tests.mts'))).toBe(false);
   });
 
+  test('recognizes an optional WordPress test runner without executing project files', async () => {
+    const domain = 'wp-runner';
+    const projectDir = path.join(tempRoot, domain);
+    await scaffoldOfficialWorkspace(projectDir, { textDomain: domain });
+    const entry = path.join(projectDir, 'lint.config.mts');
+    const unit = path.join(projectDir, 'lint.wp-unit.mts');
+    const standard = fs.readFileSync(entry, 'utf8');
+    const configured = standard.replace(
+      './lint.wp-typescript.mts',
+      './lint.wp-unit.mts',
+    );
+    const binding = (preset: string) =>
+      'export { ' +
+      preset +
+      " as default } from '@wp-typia/ttsc-lint-plugin-wp';\n";
+    const valid = () => hasWordPressTtscLintConfig(entry, domain);
+    expect(fs.existsSync(unit)).toBe(false);
+    fs.writeFileSync(entry, configured);
+    expect(valid()).toBe(false);
+    for (const preset of ['wpScriptsJest', 'wpScriptsVitest']) {
+      const reexport = binding(preset);
+      fs.writeFileSync(unit, reexport);
+      expect(valid()).toBe(true);
+      expect(getInitPlan(projectDir).status).toBe('already-initialized');
+      await applyInitPlan(projectDir);
+      expect(fs.readFileSync(entry, 'utf8')).toBe(configured);
+      expect(fs.readFileSync(unit, 'utf8')).toBe(reexport);
+    }
+    const base = path.join(projectDir, 'lint.wp-tests.mts');
+    const prior = fs.readFileSync(base, 'utf8');
+    fs.unlinkSync(base);
+    expect(valid()).toBe(false);
+    fs.writeFileSync(base, prior);
+    for (const source of [
+      binding('wpScriptsTests'),
+      binding('wpScriptsJest').replace("from '@wp-typia", "from '@example"),
+      binding('wpScriptsVitest').replace('export {', 'export type {'),
+      "throw new Error('untrusted');\n" + binding('wpScriptsJest'),
+    ]) {
+      fs.writeFileSync(unit, source);
+      expect(valid()).toBe(false);
+      await expect(applyInitPlan(projectDir)).rejects.toThrow(/preserves/u);
+      expect(fs.readFileSync(unit, 'utf8')).toBe(source);
+    }
+    fs.writeFileSync(entry, standard);
+    expect(valid()).toBe(true);
+    expect(getInitPlan(projectDir).status).toBe('already-initialized');
+    fs.unlinkSync(unit);
+    const shared = path.join(projectDir, 'shared-unit.mts');
+    fs.writeFileSync(shared, binding('wpScriptsJest'));
+    fs.symlinkSync(shared, unit, 'file');
+    fs.writeFileSync(entry, configured);
+    expect(valid()).toBe(false);
+  });
+
   test('rejects a missing or executable override without loading project code', async () => {
     const projectDir = path.join(tempRoot, 'wp-lint-scope-validation');
     scaffoldRetrofitProject(projectDir);

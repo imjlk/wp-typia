@@ -3008,19 +3008,18 @@ function getStandaloneTtscLintConfigIssue(
     } catch (error) {
       return `unable to read ${relativePath}: ${error instanceof Error ? error.message : String(error)}`;
     }
-    const scopeIssue = lintScopeIssue(
-      inspectWordPressLintScopes(project.projectDir),
-    );
+    const scopes = inspectWordPressLintScopes(project.projectDir);
+    const scopeIssue = lintScopeIssue(scopes, source);
     return hasWordPressTtscLintConfigSource(
       source,
       expectedTextDomain,
       relativePath,
       project.packageJson.type === 'module' ? 'module' : 'commonjs',
       findManagedWordPressSourcePaths(project.projectDir),
-      scopeIssue === null,
+      scopes.verifiedEntries,
     )
       ? null
-      : scopeIssue && source.includes('lint.wp-typescript.mts')
+      : scopeIssue && /lint\.wp-(?:typescript|unit)\.mts/u.test(source)
         ? `${relativePath} cannot load the WordPress overrides (${scopeIssue})`
         : `${relativePath} must enable the WordPress ttsc lint preset and bind wordpress/i18n-text-domain to "${expectedTextDomain}"`;
   }

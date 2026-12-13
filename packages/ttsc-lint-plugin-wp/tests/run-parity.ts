@@ -741,8 +741,157 @@ function verifyProjectScopes(
       types.sort(),
       output,
     );
+    verifyUnitScopes(root, ttscBinary, compilerOptions, env);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** Run the two optional unit-test profiles through the installed package. */
+function verifyUnitScopes(
+  root: string,
+  binary: string,
+  compilerOptions: Record<string, unknown>,
+  env: NodeJS.ProcessEnv,
+): void {
+  // Distinct basenames prevent TS from preferring a .ts sibling over a .js input.
+  const shared = [
+    'src/simple.test.js',
+    'src/component.test.jsx',
+    'src/test/util.js',
+    'src/__tests__/nested/button.jsx',
+    'src/test/nested/thing.js',
+  ];
+  const modern = [
+    'src/button.spec.jsx',
+    'src/logic.test.ts',
+    'src/panel.spec.tsx',
+    'src/store.spec.mjs',
+    'src/render.test.cjs',
+    'src/__tests__/core.cts',
+    'src/test/feature.mts',
+  ];
+  const classic = ['src/test.js', 'src/path/test.jsx'];
+  const probes = [
+    ...shared,
+    ...modern,
+    ...classic,
+    'src/editor.js',
+    'src/testing/panel.ts',
+    'src/untested.jsx',
+  ];
+  for (const file of probes) {
+    const local = path.join(root, file);
+    fs.mkdirSync(path.dirname(local), { recursive: true });
+    fs.writeFileSync(
+      local,
+      "test.only('renders', () => { expect(1).toBe(1); });\n",
+    );
+  }
+  fs.writeFileSync(
+    path.join(root, 'src/globals.d.ts'),
+    [
+      'declare const test: { only: (name: string, f: () => void) => void };',
+      'declare function expect(value: number): { toBe: (other: number) => void };',
+    ].join('\n'),
+  );
+  fs.writeFileSync(
+    path.join(root, 'src/rules.test.js'),
+    [
+      "describe('group', () => {",
+      "  it.skip('skipped', () => {});",
+      "  it('duplicate', () => { if (test) expect(1).toBe(1); });",
+      "  it('duplicate', () => { expect(1); });",
+      "  it('async', done => { expect(2).toBe(1); done(); });",
+      '});',
+      'expect(1).toBe(1);',
+      "describe('no callback');",
+      "it('', () => {});",
+      "xit('prefix', () => {});",
+      'export const count = 1;',
+    ].join('\n'),
+  );
+  const files = [
+    ...probes,
+    'src/globals.d.ts',
+    'src/rules.test.js',
+    'src/button.test.js',
+    'src/edit.js',
+    'src/editor.tsx',
+  ];
+  fs.writeFileSync(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions, files }),
+  );
+  const configPath = path.join(root, 'lint.config.mjs');
+  fs.writeFileSync(
+    configPath,
+    fs
+      .readFileSync(configPath, 'utf8')
+      .replace('./lint.wp-typescript.mts', './lint.wp-unit.mts'),
+  );
+  for (const [preset, runner, target, count] of [
+    ['wpScriptsJest', 'jest', classic, 11],
+    ['wpScriptsVitest', 'vitest', modern, 8],
+  ] as const) {
+    fs.writeFileSync(
+      path.join(root, 'lint.wp-unit.mts'),
+      `export { ${preset} as default } from '@wp-typia/ttsc-lint-plugin-wp';\n`,
+    );
+    const result = spawnSync(
+      binary,
+      ['--pretty', 'false', '--noEmit', '--project', 'tsconfig.json'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env,
+        timeout: TTSC_PROCESS_TIMEOUT_MS,
+      },
+    );
+    assert.ifError(result.error);
+    const output = stripVTControlCharacters(result.stdout + result.stderr);
+    assert.equal(result.status, 2, output);
+    assert.doesNotMatch(output, /Cannot find|TS2307|TS2593/u);
+    const lines = output.split(/\r?\n/u);
+    const matches = (rule: string) =>
+      lines
+        .filter((line) => line.includes('[' + rule + ']'))
+        .map((line) => line.split(':')[0].replace(/\\/gu, '/'))
+        .sort();
+    assert.deepEqual(
+      matches(runner + '/no-focused-tests'),
+      [...shared, ...target].sort(),
+      output,
+    );
+    assert.deepEqual(
+      matches('wordpress/no-global-active-element'),
+      ['src/edit.js'],
+      output,
+    );
+    assert.deepEqual(
+      matches('typescript/method-signature-style'),
+      ['src/editor.tsx'],
+      output,
+    );
+    const reported = new Set(
+      Array.from(
+        output.matchAll(/\[((?:vitest|jest)\/[\w-]+)\]/gu),
+        (match) => match[1],
+      ),
+    );
+    assert.equal(reported.size, count, output);
+    assert.ok(
+      [...reported].every((name) => name.startsWith(runner + '/')),
+      output,
+    );
+    assert.ok(
+      lines.some(
+        (line) =>
+          line.includes('warning') &&
+          line.includes('[' + runner + '/no-disabled-tests]'),
+      ),
+      output,
+    );
   }
 }
 

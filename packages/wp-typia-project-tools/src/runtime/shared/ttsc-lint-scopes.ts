@@ -4,18 +4,25 @@ import path from 'node:path';
 import {
   isWordPressLintScopeExport,
   WP_LINT_CONTRIBUTOR,
+  type WordPressLintEntry,
 } from './ttsc-lint-config.js';
 
 const scopeExports = {
   'lint.wp-typescript.mts': 'wpScriptsTypeScript',
   'lint.wp-tests.mts': 'wpScriptsTests',
 } as const;
+const unitFile = 'lint.wp-unit.mts';
+const scopeFiles = [...Object.keys(scopeExports), unitFile];
 
 export interface WordPressLintScopes {
   /** Project-owned or unreadable entries must never be replaced by init. */
   conflict: string | null;
   /** Absent entries mapped to the re-exports that init may add. */
   missing: Record<string, string>;
+  /** Only admit an entry point after every file in its chain is verified. */
+  verifiedEntries: readonly WordPressLintEntry[];
+  /** The optional runner is never added or rewritten by init. */
+  unitIssue: string | null;
 }
 
 function classifyScopes(
@@ -23,7 +30,25 @@ function classifyScopes(
 ): WordPressLintScopes {
   const missing: Record<string, string> = {};
   let conflict: string | null = null;
+  let unitIssue: string | null = 'missing ' + unitFile;
   for (const [file, source] of entries) {
+    if (file === unitFile) {
+      if (
+        typeof source === 'string' &&
+        isWordPressLintScopeExport(
+          source,
+          file,
+          'wpScriptsJest',
+          'wpScriptsVitest',
+        )
+      ) {
+        unitIssue = null;
+      } else if (source !== undefined) {
+        unitIssue =
+          'check the wpScriptsJest or wpScriptsVitest re-export in ' + unitFile;
+      }
+      continue;
+    }
     const name = scopeExports[file as keyof typeof scopeExports];
     if (source === undefined) {
       missing[file] =
@@ -35,7 +60,12 @@ function classifyScopes(
       conflict ??= file;
     }
   }
-  return { conflict, missing };
+  const verifiedEntries: WordPressLintEntry[] = [];
+  if (!conflict && !Object.keys(missing).length) {
+    verifiedEntries.push('./lint.wp-typescript.mts');
+    if (!unitIssue) verifiedEntries.push('./lint.wp-unit.mts');
+  }
+  return { conflict, missing, verifiedEntries, unitIssue };
 }
 
 function classifyError(error: unknown): null | undefined {
@@ -46,7 +76,7 @@ export function inspectWordPressLintScopes(
   projectDir: string,
 ): WordPressLintScopes {
   return classifyScopes(
-    Object.keys(scopeExports).map((file) => {
+    scopeFiles.map((file) => {
       const location = path.join(projectDir, file);
       try {
         const source = fs.lstatSync(location).isFile()
@@ -65,7 +95,7 @@ export async function inspectWordPressLintScopesAsync(
 ): Promise<WordPressLintScopes> {
   return classifyScopes(
     await Promise.all(
-      Object.keys(scopeExports).map(async (file) => {
+      scopeFiles.map(async (file) => {
         const location = path.join(projectDir, file);
         try {
           const source = (await fs.promises.lstat(location)).isFile()
@@ -80,9 +110,13 @@ export async function inspectWordPressLintScopesAsync(
   );
 }
 
-export function lintScopeIssue(scopes: WordPressLintScopes): string | null {
+export function lintScopeIssue(
+  scopes: WordPressLintScopes,
+  source?: string | null,
+): string | null {
   if (scopes.conflict)
     return `check the WordPress preset re-export in ${scopes.conflict}`;
   const missing = Object.keys(scopes.missing);
-  return missing.length ? `missing ${missing.join(', ')}` : null;
+  if (missing.length) return `missing ${missing.join(', ')}`;
+  return source?.includes(unitFile) ? scopes.unitIssue : null;
 }

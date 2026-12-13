@@ -17,6 +17,7 @@ import {
   hasTtscLintCompatPostinstallCommand,
   hasWordPressTtscLintConfigSource,
   TTSC_LINT_CONFIG_FILENAMES,
+  type WordPressLintEntry,
 } from '../shared/ttsc-lint-config.js';
 import {
   inspectWordPressLintScopesAsync,
@@ -52,6 +53,8 @@ export interface WorkspacePackageDoctorSnapshot {
   ttscLintConfigSource: string | null;
   /** Missing or conflicting project-level WordPress file overrides. */
   ttscLintScopeIssue: string | null;
+  /** Verified project entry points, including a test runner when present. */
+  ttscLintEntries: readonly WordPressLintEntry[];
 	/** Actual block source paths used to validate lint exclusions. */
   ttscLintManagedSourcePaths: string[];
   /** Effective tsconfig coverage problem for JavaScript, when present. */
@@ -186,7 +189,8 @@ export async function prepareWorkspacePackageDoctorSnapshot(
     ttscLintConfigRelativePath: ttscLintConfig.relativePath,
     ttscLintConfigReadError: ttscLintConfig.readError,
     ttscLintConfigSource: ttscLintConfig.source,
-    ttscLintScopeIssue: lintScopeIssue(lintScopes),
+    ttscLintScopeIssue: lintScopeIssue(lintScopes, ttscLintConfig.source),
+    ttscLintEntries: lintScopes.verifiedEntries,
     ttscLintManagedSourcePaths,
     ttscLintCompatCurrent,
     ttscLintMissingInstalledPackages,
@@ -274,11 +278,11 @@ export function getWorkspaceTtscLintCheck(
       snapshot.ttscLintConfigRelativePath ?? undefined,
       packageJson.type === 'module' ? 'module' : 'commonjs',
       snapshot.ttscLintManagedSourcePaths,
-      snapshot.ttscLintScopeIssue === null,
+      snapshot.ttscLintEntries,
     )
   ) {
     issues.push(
-      snapshot.ttscLintScopeIssue && snapshot.ttscLintConfigSource.includes('lint.wp-typescript.mts')
+      snapshot.ttscLintScopeIssue && /lint\.wp-(?:typescript|unit)\.mts/u.test(snapshot.ttscLintConfigSource)
         ? `${snapshot.ttscLintConfigRelativePath} cannot load the WordPress overrides (${snapshot.ttscLintScopeIssue})`
         : `${snapshot.ttscLintConfigRelativePath} does not enable the WordPress contributor and text-domain rule`,
     );
