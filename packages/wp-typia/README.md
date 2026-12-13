@@ -1,7 +1,13 @@
 # `wp-typia`
 
-Build WordPress blocks from TypeScript. When attributes change, `wp-typia`
-generates Gutenberg deprecations, migration rules and test cases for saved posts.
+Will a hidden notice stay hidden after you rename `isVisible` to `show`?
+The editor can accept the HTML while a stored attribute falls back to a
+new default. [Check an old draft in WordPress Playground](https://imjlk.github.io/wp-typia/guides/check-saved-posts/).
+
+Define attributes in TypeScript. `wp-typia` generates WordPress metadata
+and validators, then Gutenberg deprecations, migration rules and test cases
+when the attributes change. Review the mapping and the expected values
+before releasing the new block.
 
 ## Start with a block
 

@@ -2,23 +2,25 @@
 title: 'Migration Guide'
 ---
 
-`wp-typia` no longer treats migrations as a built-in scaffold template. Instead, the repository ships a migration-capable repo-local reference app at [`examples/my-typia-block`](https://github.com/imjlk/wp-typia/tree/main/examples/my-typia-block), and built-in scaffolds can now opt into the same capability with `--with-migration-ui`.
+A hidden notice saved in v1 should still be hidden when an editor opens it
+in v3, edits a different paragraph and saves. [Check a real draft](./check-saved-posts.md)
+to see how the value can change even when WordPress accepts the HTML.
 
-That opt-in scaffold mode:
+- **Before changing a released block**, keep its original attributes,
+  `supports`, `save` and sample posts. [Capture the first snapshot](#first-release)
+  while the code still matches that release.
+- **When you change the block**, sync the current metadata and generate
+  a direct migration from each older version. Review the proposed mappings
+  and the fixture values. Follow the [Migration Tutorial](../tutorials/migration-tutorial.md)
+  for a complete release.
+- **Before deploying**, test the rules and open old posts in the new editor.
+  Preview PHP output for dynamic blocks before and after saving.
 
-- seeds an initialized migration workspace at `v1`
-- wires an editor-embedded migration dashboard into the generated block
-- keeps the CLI migration commands as the public workflow
-- stays optional, so default scaffolds remain lightweight
-
-For a walkthrough of one release, from changing `src/types.ts` to opening old
-content in the editor, start with the
-[Migration Tutorial](../tutorials/migration-tutorial.md). This guide is the
-reference for each step.
-
-From the repository root, treat the example app as the reference target and use `examples:*` commands for build/dev/test flows.
-
-The `migration:*` and `sync-types` commands shown below are run inside `examples/my-typia-block` (or inside your own generated project root after scaffolding), not from the repository root `package.json`.
+For a new project, add `--with-migration-ui` to a supported scaffold to
+capture `v1` and include the editor dashboard. Run the `migration:*` and
+`sync-types` commands below from the plugin root. To try the reference app,
+use [`examples/my-typia-block`](https://github.com/imjlk/wp-typia/tree/main/examples/my-typia-block).
+The repository root has separate `examples:*` commands for its build and tests.
 
 ## What stays the source of truth
 

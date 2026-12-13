@@ -121,6 +121,7 @@ export default defineConfig({
           label: 'Start Here',
           items: [
             { label: 'Overview', link: '/' },
+            { label: 'Check saved posts', link: '/guides/check-saved-posts/' },
             {
               label: 'Migrate a block',
               link: '/tutorials/migration-tutorial/',

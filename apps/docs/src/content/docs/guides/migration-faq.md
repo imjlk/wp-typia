@@ -3,6 +3,13 @@ title: Migration FAQ
 description: Check old markup, comment-only blocks, type changes, nested blocks and older migration rules.
 ---
 
+## Can a valid block still lose a value?
+
+Yes. A PHP-rendered notice can store visibility only in its block comment.
+If that key changes and the editor skips the migration, saving an unrelated
+paragraph can leave the notice at its new default. [Compare three saves of
+the same draft](./check-saved-posts.md#what-happens-if-wordpress-skips-the-rule).
+
 ## Why did the editor keep the old post content?
 
 The editor can run a deprecation in memory when a post opens. Edit the body,

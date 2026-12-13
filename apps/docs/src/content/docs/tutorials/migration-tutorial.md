@@ -2,11 +2,14 @@
 title: 'Migration Tutorial: Ship a Second Version of a Block'
 ---
 
-This tutorial changes the attributes of a block that is already in use and
-keeps the content that was saved with the old attributes. It renames two
-attributes, adds one, and lets `wp-typia` generate the deprecations, the
-migration rule and the tests. The [Migration Guide](../guides/migrations.md)
-is the reference for every command used here.
+An editor hid a notice in v1. New notices start out visible in v2.
+After the editor corrects a typo elsewhere in the post and saves it, the
+old notice must stay hidden. [Try the save and reopen test](../guides/check-saved-posts.md)
+in your browser or follow along in a local plugin.
+
+You will rename two attributes and add a third. `wp-typia` generates the
+deprecation, rule and fixtures. You decide which saved values must survive.
+The [Migration Guide](../guides/migrations.md) covers each command.
 
 The tutorial uses `npm`. With another package manager, swap the generated
 project commands accordingly.
@@ -38,16 +41,25 @@ src/migrations/config.ts                     currentMigrationVersion: 'v1'
 src/migrations/versions/v1/my-block/         block.json, typia.manifest.json, save.tsx
 ```
 
-That snapshot is what saved v1 content looks like. Ship the plugin, and posts
-start to store blocks such as:
+To try both editor paths, run `npm run build` and activate the v1 plugin on a
+test site. Create a draft. In **Code editor**, paste these two blocks. If you
+chose a different name or namespace, adjust the block comments and CSS
+classes to match your build.
 
+<!-- prettier-ignore -->
 ```html
-<!-- wp:my-block/my-block {"content":"Hello","isVisible":false,"schemaVersion":3} -->
-<div class="wp-block-my-block-my-block is-hidden" hidden aria-hidden="true">
-  …
-</div>
+<!-- wp:my-block/my-block {"content":"Hidden notice","isVisible":false} -->
+<div class="wp-block-my-block-my-block wp-block-my-block-block is-hidden" hidden aria-hidden="true"><div class="wp-block-my-block-block__content" data-align="left"><p>Hidden notice</p></div></div>
+<!-- /wp:my-block/my-block -->
+
+<!-- wp:my-block/my-block {"content":"Visible notice","schemaVersion":3} -->
+<div class="wp-block-my-block-my-block wp-block-my-block-block"><div class="wp-block-my-block-block__content" data-align="left"><p>Visible notice</p></div></div>
 <!-- /wp:my-block/my-block -->
 ```
+
+Switch back to **Visual editor** and save the draft. The first block has
+hidden markup. In the second block, the only sign of the old schema is
+`schemaVersion` in its comment. Close the editor until Step 6.
 
 :::note[When to snapshot]
 A snapshot records the source as it is when you run the command. Take one each
@@ -73,9 +85,10 @@ Edit `src/types.ts`. Rename the two attributes and add `subtitle`:
 +  subtitle?: string & tags.MaxLength<200> & tags.Default<''>;
 ```
 
-Then update the code that reads the old names: `attributes.isVisible` in
-`src/save.tsx` and `src/edit.tsx`, and the `schemaVersion` entry in the
-inspector's hidden fields in `src/edit.tsx`.
+In `src/edit.tsx`, change every use of `isVisible` to `show`, including the
+inspector label and `paths` list. Change `schemaVersion` to `schemaRevision`
+in the inspector's hidden fields. In `src/save.tsx`, change
+`attributes.isVisible` to `attributes.show`. Leave the v1 snapshot intact.
 
 ## Step 3: Release version 2
 
@@ -180,10 +193,28 @@ Then regenerate `src/migrations/generated/` from the edited rule:
 npm run migration:scaffold -- --all
 ```
 
-`migration:scaffold` keeps the rule and fixture files that exist; it only
-writes the missing ones and regenerates the generated files.
+`migration:scaffold` keeps existing rules and fixtures. It fills in missing
+files and refreshes the generated code.
 
 ## Step 5: Check the migration
+
+The generated cases check the new subtitle and the automatic rename to
+`show`. You chose the other rename yourself. A rule that silently resets
+the revision to its default of `1` could still pass both cases.
+
+Append this object to the `cases` array in
+`src/migrations/fixtures/my-block/v1-to-v2.json`. It uses the visible
+notice from Step 1 and checks that its saved revision survives.
+
+```json
+{
+  "name": "visible notice saved in v1",
+  "input": { "content": "Visible notice", "schemaVersion": 3 },
+  "expected": { "schemaRevision": 3 }
+}
+```
+
+Run the checks with all three cases in place.
 
 ```bash
 npm run migration:doctor
@@ -194,7 +225,7 @@ npm run migration:fuzz -- --iterations 25 --seed 1
 ```text
 PASS Risk summary my-block/my-block @ v1: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
 PASS Migration doctor summary: 23/23 checks passed
-Verified v1 -> v2 (2 case(s))
+Verified v1 -> v2 (3 case(s))
 Migration verification passed for my-block/my-block
 Migration fuzzing passed for my-block/my-block
 ```
@@ -221,11 +252,9 @@ The fixture lists what each case must produce:
 }
 ```
 
-The rename case saves a value that differs from the default, so it shows that
-the value moved rather than that the default filled it in. Add cases with real
-v1 content you want to keep working, with the values they must migrate to.
-
-Then build and check the project as usual:
+The rename case uses `false` because the default is `true`. A rule that
+lost the saved value would fail this check. Add cases for other v1 content
+your site depends on, then check and build the project.
 
 ```bash
 npm run check
@@ -240,13 +269,18 @@ block through the generated deprecation:
 - The hidden block from Step 1 saved `is-hidden` markup. v2 renders that markup
   only for `show: false`, so the editor tries the v1 deprecation, which
   migrates `isVisible: false` to `show: false`.
-- A block whose markup did not change, such as one that only stored
-  `schemaVersion: 3`, is still valid in v2. The generated `isEligible` sees the
-  v1-only attribute and migrates it to `schemaRevision: 3`.
+- The second block still has valid markup in v2. The generated `isEligible`
+  sees the v1-only attribute and migrates `schemaVersion: 3` to
+  `schemaRevision: 3`.
 
-The migrated attributes are saved the next time the post is saved. To upgrade
-every post at once, open the migration dashboard in the block's inspector,
-scan the site, preview the changes and run the batch migration.
+Add a paragraph below both blocks. Save the draft and reopen it. Check
+**Code editor** for `"show":false` on the hidden block and
+`"schemaRevision":3` on the second example. Check the front end too.
+Opening a post alone leaves its database content unchanged.
+
+For a site with many posts, use the migration dashboard in the block's
+inspector to scan and preview the affected posts before running a batch
+migration.
 
 ## What wp-typia handles for you
 

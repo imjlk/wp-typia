@@ -4,8 +4,42 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { requiredMigrationPlugins } from '../helpers/migration-plugins';
+import { buildBlockCssClassName } from '../../packages/wp-typia-project-tools/src/runtime/templates/scaffold-identifiers';
 
 const repoRoot = path.resolve(import.meta.dir, '../..');
+
+test('the tutorial includes both editor paths and the default scaffold classes', () => {
+  const guide = fs.readFileSync(
+    path.join(
+      repoRoot,
+      'apps/docs/src/content/docs/tutorials/migration-tutorial.md',
+    ),
+    'utf8',
+  );
+  const snippet = guide.match(/```html\n([\s\S]*?)\n```/u)?.[1] ?? '';
+  const notices = snippet.split('\n\n');
+  const css = buildBlockCssClassName('my-block', 'my-block');
+  expect(notices).toHaveLength(2);
+  expect(notices[0]).toContain('"isVisible":false');
+  expect(notices[0]).toContain(`wp-block-my-block-my-block ${css} is-hidden"`);
+  expect(notices[1]).toContain('"schemaVersion":3');
+  expect(notices[1]).toContain(`wp-block-my-block-my-block ${css}"`);
+  const saved = JSON.parse(
+    notices[1].match(/my-block (\{.*\}) -->/u)?.[1] ?? '{}',
+  );
+  const examples = [...guide.matchAll(/```json\n([\s\S]*?)\n```/gu)].map(
+    ([, json]) => JSON.parse(json),
+  );
+  expect(examples).toContainEqual({
+    name: 'visible notice saved in v1',
+    input: saved,
+    expected: { schemaRevision: saved.schemaVersion },
+  });
+  for (const notice of notices) {
+    expect(notice).toContain('<!-- wp:my-block/my-block ');
+    expect(notice).toContain(`class="${css}__content"`);
+  }
+});
 
 test('the editor gate activates this build’s migration plugins on a cached wp-env home', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-mounts-'));
