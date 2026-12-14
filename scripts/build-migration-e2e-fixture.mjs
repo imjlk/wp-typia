@@ -288,7 +288,7 @@ function buildFixture({
   }
   releaseV3?.(projectDir, runCli, path.dirname(rulePath));
   runCli(['migrate', 'doctor', '--all']);
-  runCli(['migrate', 'verify', '--all']);
+  runCli(['migrate', 'verify', '--all', '--deprecations']);
 
   runGeneratedProjectBuild(projectDir, packageManager);
   console.log(`Built the migration e2e fixture in ${projectDir}`);

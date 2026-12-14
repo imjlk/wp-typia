@@ -479,6 +479,34 @@ High-confidence renames are written into `renameMap` automatically. Ambiguous ca
 - `cta.href`
 - `linkTarget.url.href`
 
+### Exercise deprecation callbacks
+
+A passing rule can still be connected to the wrong deprecation. In a
+trusted plugin, run
+
+```bash
+wp-typia migrate verify --all --deprecations
+wp-typia migrate verify --from-migration-version v1 --deprecations
+```
+
+The usual verification runs first. The extra check executes the generated
+`isEligible` and `migrate` callbacks with the local ttsx compiler. It checks
+metadata, preserves a block lock and compares migrated values with the
+direct rule. It also checks that a migrated block no longer matches a legacy
+version. Only the selected migration callbacks run. As with regular
+verification, keep rule modules safe to import.
+
+To simulate saved comment attributes, the check omits defaults, local
+values and fields sourced from HTML. When those attributes identify one
+older schema, the matching callback must select it. Check the reported
+count of identifiable cases. Add an explicit non-default input when a
+fixture only exercises defaults.
+
+The check uses a temporary TypeScript file beside `deprecated.ts` and
+substitutes inert functions for the browser-only save imports. It removes
+the temporary file after the check. Open real saved posts in WordPress to
+check markup validation, inner block rendering and editor behavior.
+
 If unresolved `TODO MIGRATION:` markers or unresolved entries remain, `migration:verify` fails on purpose.
 
 If `verify` or `fuzz` report missing generated inputs, rerun

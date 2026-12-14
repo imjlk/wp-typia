@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
+import { verifyDeprecations } from './migration-verify-deprecations.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { initialSnapshotAdvice } from './migration-snapshot-guard.js';
 import {
@@ -78,6 +79,7 @@ export function verifyProjectMigrations(
   projectDir: string,
   {
     all = false,
+    deprecations = false,
     fromMigrationVersion,
     renderLine = console.log,
   }: VerifyOptions = {},
@@ -136,6 +138,9 @@ export function verifyProjectMigrations(
       shell: process.platform === 'win32',
       stdio: 'inherit',
     });
+    if (deprecations) {
+      verifyDeprecations(state, block, entries, ttsxBinary, renderLine);
+    }
     renderLine(
       legacySingleBlock
         ? `Verified migrations for ${selectedVersionsForBlock.join(', ')}`

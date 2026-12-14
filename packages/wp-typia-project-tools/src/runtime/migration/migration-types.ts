@@ -231,6 +231,7 @@ export interface ParsedMigrationArgs {
   flags: {
     all: boolean;
     currentMigrationVersion?: string;
+    deprecations?: boolean;
     force: boolean;
     fromMigrationVersion?: string;
     iterations?: string;

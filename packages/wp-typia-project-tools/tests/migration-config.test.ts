@@ -17,6 +17,14 @@ import {
 } from '../src/runtime/migration-project.js';
 
 describe('wp-typia migrate config parsing', () => {
+  test('only verify accepts the deprecations flag', () => {
+    const args = parseMigrationArgs(['verify', '--deprecations', '--all']);
+    expect(args.flags.deprecations).toBe(true);
+    expect(() => parseMigrationArgs(['doctor', '--deprecations'])).toThrow(
+      'only supported by migrate verify',
+    );
+  });
+
   const tempRoot = createMigrationTempRoot('wp-typia-migration-config-');
 
   afterAll(() => {
