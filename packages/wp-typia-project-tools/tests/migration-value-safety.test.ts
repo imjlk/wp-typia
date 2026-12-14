@@ -392,7 +392,7 @@ describe('migration value safety', () => {
     expect(rule).not.toContain('TODO MIGRATION');
   });
 
-  function scalar(kind: 'string' | 'number'): ManifestAttribute {
+  function scalar(kind: 'string' | 'number' | 'boolean'): ManifestAttribute {
     return {
       ts: { kind, required: true },
       wp: { type: kind },
@@ -464,6 +464,54 @@ describe('migration value safety', () => {
     expect(summary.transformSuggestions).toEqual([]);
     expect(summary.manualItems).toContainEqual(expect.objectContaining({ path: 'label' }));
     expect(summary.autoItems).toContainEqual(expect.objectContaining({ kind: 'drop', path: 'title' }));
+  });
+
+  test('a resolved v1 rename can move again on the direct v1 to v3 edge', () => {
+    const projectDir = path.join(tempRoot, 'rename-twice');
+    createVersionedMigrationProject(projectDir);
+    const state = loadMigrationProject(projectDir);
+    state.config.supportedMigrationVersions = ['v1', 'v2', 'v3'];
+    const flag = scalar('boolean');
+    const root = path.join(projectDir, 'src/migrations');
+    writeJson(path.join(root, 'versions/v1/typia.manifest.json'), {
+      attributes: { isVisible: flag },
+    });
+    writeJson(path.join(root, 'versions/v2/typia.manifest.json'), {
+      attributes: { show: flag },
+    });
+    state.blocks[0]!.currentManifest.attributes = { visible: flag };
+    const rule = path.join(root, 'rules/v1-to-v2.ts');
+    fs.mkdirSync(path.dirname(rule), { recursive: true });
+    const diff = (version: string) => createMigrationDiff(state, version, 'v3').summary;
+    expect(diff('v1').renameCandidates).toEqual([]);
+    fs.writeFileSync(rule, [
+      "export const fromVersion = 'v1' as const;",
+      "export const toVersion = 'v2' as const;",
+      "export const renameMap: RenameMap = { show: 'isVisible' };",
+      'export const transforms: TransformMap = {};',
+      'export const unresolved = [] as const;',
+    ].join('\n'));
+    for (const [version, legacyPath] of [['v1', 'isVisible'], ['v2', 'show']] as const) {
+      const direct = diff(version);
+      expect(direct.renameCandidates).toEqual([
+        expect.objectContaining({ autoApply: true, legacyPath, currentPath: 'visible' }),
+      ]);
+      expect(direct.autoItems.some((item) => item.kind === 'drop')).toBe(false);
+    }
+    const resolved = fs.readFileSync(rule, 'utf8');
+    for (const change of [
+      resolved.replace('[]', "['pending']"),
+      resolved.replace("'v2'", "'v3'"),
+      resolved.replace('= {};', '= { show: () => true };'),
+      resolved.replace("show: 'isVisible'", '...overrides'),
+    ]) {
+      fs.writeFileSync(rule, change);
+      expect(diff('v1').renameCandidates).toEqual([]);
+    }
+    // An explicit prior drop stays a drop even if the target already existed.
+    fs.writeFileSync(rule, resolved.replace("show: 'isVisible'", ''));
+    state.blocks[0]!.currentManifest.attributes = { show: flag };
+    expect(diff('v1').renameCandidates).toEqual([]);
   });
 
   test('new or tighter limits exclude values that were valid before', () => {

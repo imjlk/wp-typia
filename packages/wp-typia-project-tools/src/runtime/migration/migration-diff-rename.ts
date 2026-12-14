@@ -1,9 +1,30 @@
+import fs from 'node:fs';
+import { readRuleDecisions } from './migration-reuse-source.js';
 import { isNumber } from './migration-utils.js';
 import type {
   FlattenedAttributeDescriptor,
   ManifestAttribute,
   RenameCandidate,
 } from './migration-types.js';
+
+/** Only trust complete literal declarations for the expected edge. */
+export function readResolvedRenames(
+  file: string,
+  from: string,
+  to: string,
+): Array<[string, string]> | undefined {
+  if (!fs.existsSync(file)) return;
+  try {
+    const earlier = readRuleDecisions(file, from, to);
+    if (earlier.unresolved) return;
+    return [...earlier.renameMap.values()]
+      .filter((entry) => !earlier.transforms.has(entry.key))
+      .map((entry) => [entry.value, entry.key]);
+  } catch {
+    // A custom historical rule cannot establish that a removed value survived.
+    return;
+  }
+}
 
 interface CreateRenameCandidatesOptions {
   addedKeys: string[];

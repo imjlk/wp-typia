@@ -12,6 +12,8 @@ import {
 import {
   createRenameCandidates,
   hasStricterConstraints,
+  passesNameSimilarityRule,
+  readResolvedRenames,
 } from './migration-diff-rename.js';
 import {
   createTransformSuggestions,
@@ -20,6 +22,7 @@ import {
 import {
   createMissingBlockSnapshotMessage,
   getAvailableSnapshotVersionsForBlock,
+  getRuleFilePath,
   getSnapshotManifestPath,
 } from './migration-project.js';
 import { compareMigrationVersionLabels, readJson } from './migration-utils.js';
@@ -200,10 +203,29 @@ export function createMigrationDiff(
   const priorAttributes = previous && readJson<ManifestDocument>(
     getSnapshotManifestPath(state.projectDir, block, previous),
   ).attributes;
-  const canPair = (legacy: string, current: string) =>
-    !priorAttributes ||
-    getAttributeByCurrentPath(priorAttributes, legacy) !== null ||
-    getAttributeByCurrentPath(priorAttributes, current) !== null;
+  // The old name may have disappeared because the value was renamed,
+  // e.g. isVisible -> show -> visible. Only a resolved, direct map into
+  // the intermediate snapshot is evidence that the value survived.
+  const priorRenames = previous
+    ? readResolvedRenames(
+        getRuleFilePath(state.paths, block, fromVersion, previous),
+        fromVersion,
+        previous,
+      )
+    : undefined;
+  const canPair = (legacy: string, current: string) => {
+    if (!priorAttributes || getAttributeByCurrentPath(priorAttributes, legacy)) {
+      return true;
+    }
+    if (!priorRenames) {
+      return getAttributeByCurrentPath(priorAttributes, current) !== null;
+    }
+    return priorRenames.some(([source, target]) =>
+      legacy === source &&
+      getAttributeByCurrentPath(priorAttributes, target) !== null &&
+      (current === target || passesNameSimilarityRule(target, current)),
+    );
+  };
   const renameCandidates = createRenameCandidates({
     canPair,
 		addedKeys,
