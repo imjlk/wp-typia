@@ -163,11 +163,11 @@ for (const { label, index, input, saved, unique } of probes) {
     deepStrictEqual(selected, [index], label + ' isEligible');
   }
 
-  const lock = input.lock ?? { move: true };
-  const expected = rules[index]!(structuredClone({ lock, ...input }));
-  const migrated = entry.migrate(structuredClone({ lock, ...input }), []);
+  const sample = { lock: { move: true }, ...input };
+  const expected = rules[index]!(structuredClone(sample));
+  const migrated = entry.migrate(structuredClone(sample), []);
   const attrs = Array.isArray(migrated) ? migrated[0] : migrated;
-  deepStrictEqual(attrs.lock, lock, label + ' lost the block lock');
+  deepStrictEqual(attrs.lock, sample.lock, label + ' lost the block lock');
   for (const [name, value] of Object.entries(expected)) {
     deepStrictEqual(attrs[name], value, label + ' migrate ' + name);
   }

@@ -152,6 +152,14 @@ test('verify can exercise actual deprecations without importing a browser save',
   const file = path.join(dir, 'deprecated.ts');
   const source = fs.readFileSync(file, 'utf8');
   const files = fs.readdirSync(dir);
+  const fixtures = path.join(root, 'fixtures/v1-to-v3.json');
+  const document = JSON.parse(fs.readFileSync(fixtures, 'utf8'));
+  document.cases.push({
+    name: 'explicit null lock',
+    input: { headline: 'No lock', lock: null },
+    expected: { content: 'No lock' },
+  });
+  fs.writeFileSync(fixtures, JSON.stringify(document));
   fs.writeFileSync(
     path.join(root, 'versions/v1/save.tsx'),
     "throw new Error('a legacy save module was executed');\nexport default function Save() { return null; }\n",
