@@ -52,16 +52,16 @@ export function formatMigrationHelpText(): string {
   return `Usage:
   wp-typia migrate init --current-migration-version <label>
   wp-typia migrate snapshot --migration-version <label> [--force]
-  wp-typia migrate plan --from-migration-version <label> [--to-migration-version current]
+  wp-typia migrate plan --from-migration-version <label> [--to-migration-version current] [--format text|json]
   wp-typia migrate wizard
   wp-typia migrate diff --from-migration-version <label> [--to-migration-version current] [--format text|json]
   wp-typia migrate scaffold (--from-migration-version <label>|--all) [--to-migration-version current]
   wp-typia migrate release --migration-version <label>
-  wp-typia migrate upgrade-rules (--from-migration-version <label>|--all)
+  wp-typia migrate upgrade-rules (--from-migration-version <label>|--all) [--format text|json]
   wp-typia migrate preview-reuse (--from-migration-version <label>|--all) --apply [--format text|json]
   wp-typia migrate preview-reuse (--from-migration-version <label>|--all) [--to-migration-version <label>] [--format text|json]
   wp-typia migrate verify [--from-migration-version <label>|--all] [--deprecations]
-  wp-typia migrate doctor [--from-migration-version <label>|--all]
+  wp-typia migrate doctor [--from-migration-version <label>|--all] [--format text|json]
   wp-typia migrate fixtures [--from-migration-version <label>|--all] [--to-migration-version current] [--force]
   wp-typia migrate fuzz [--from-migration-version <label>|--all] [--iterations <n>] [--seed <n>]
 

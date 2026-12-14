@@ -99,6 +99,42 @@ test('preview repairs 0.29.4 imports and adds expectations without replacing cus
   expect(migrate(cwd, 'verify', '--all')).toContain('Verified v1 -> v3 (3 case(s))');
 }, { timeout: 120_000 });
 
+test(
+  'JSON upgrade preview separates patches from review notes',
+  () => {
+    const cwd = path.join(temp, 'json-upgrade');
+    createTypeCoercionProject(cwd);
+    migrate(cwd, 'scaffold', '--all');
+    const relative = 'src/migrations/fixtures/v1-to-v3.json';
+    const file = path.join(cwd, relative);
+    const old = {
+      input: { clickCount: '9' },
+      name: 'transform:clickCount->clickCount',
+    };
+    writeJson(file, { cases: [old], fromVersion: 'v1', toVersion: 'v3' });
+    const before = snapshot(cwd);
+    function preview() {
+      const args = ['migrate', 'upgrade-rules', '--all', '--format', 'json'];
+      return JSON.parse(runCli('node', [entryPath, ...args], { cwd }));
+    }
+    const { ok, data } = preview();
+    expect(ok).toBe(true);
+    expect(data.subcommand).toBe('upgrade-rules');
+    expect(data.mode).toBe('preview');
+    expect(snapshot(cwd)).toEqual(before);
+    expect(data.report.patches).toHaveLength(1);
+    const [change] = data.report.patches;
+    expect(change.file).toBe(relative);
+    expect(change.patch).not.toContain('Preview only');
+    execFileSync('git', ['apply', '-'], { cwd, input: change.patch });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).cases[0]).toEqual(old);
+    expect(preview().data.report.patches).toEqual([]);
+    fs.unlinkSync(file);
+    expect(preview().data.report.review.join('\n')).toContain('incomplete');
+  },
+  { timeout: 120_000 },
+);
+
 test('upgrade previews a typed transform assertion without changing a legacy input', () => {
   const cwd = path.join(temp, 'transform-preview');
   createTypeCoercionProject(cwd);

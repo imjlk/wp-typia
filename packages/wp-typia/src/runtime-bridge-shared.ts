@@ -10,9 +10,10 @@ const loadCliDiagnosticsRuntime = () =>
 export async function wrapCliCommandError(
   command: CliCommandId,
   error: unknown,
+  data?: Record<string, unknown>,
 ) {
   const { createCliCommandError } = await loadCliDiagnosticsRuntime();
-  return createCliCommandError({ command, error });
+  return createCliCommandError({ command, data, error });
 }
 
 export function shouldWrapCliCommandError(options: {

@@ -539,6 +539,9 @@ wp-typia migrate init --current-migration-version v1
 wp-typia migrate snapshot --migration-version v1
 wp-typia migrate wizard
 wp-typia migrate plan --from-migration-version v1
+wp-typia migrate plan --from-migration-version v1 --format json
+wp-typia migrate doctor --all --format json
+wp-typia migrate upgrade-rules --all --format json
 wp-typia migrate diff --from-migration-version v1
 wp-typia migrate diff --from-migration-version v1 --format json
 wp-typia migrate preview-reuse --all --to-migration-version v3
@@ -563,8 +566,22 @@ Common flags:
 | `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
 | `--seed <value>`                      | Deterministic fuzz seed.                                               |
 
-The JSON form of `migrate diff` reads existing metadata without running
-project scripts. Run sync first. `data.report.blocks` contains one entry
+Run sync first. The JSON reports below read existing files without running
+project scripts or writing changes. Read a successful report from
+`data.report` on stdout.
+
+- `plan` lists `includedBlocks`, `skippedBlocks`, the selected versions,
+  per-block `summaries` with risk counts, and `nextSteps`.
+- `doctor` groups `checks`, `warnings` and `notes`. A warning about dropped
+  values can accompany a successful check. If checks fail, the command exits
+  with a nonzero status. Read `error.data.report.failures` on stderr along
+  with the warnings and notes. Argument errors can occur before any checks.
+- `upgrade-rules` returns `patches` with a relative `file` and a unified
+  `patch` for each proposed change. Read `review` for items requiring
+  manual work, even when the patch list is empty. Inspect each diff before
+  applying it.
+
+For `migrate diff`, `data.report.blocks` contains one entry
 per block with a source snapshot, even for single-block projects. Inspect
 `automaticChanges`, `manualChanges`, `renames`, `valuesAtRisk` and
 [`questions` for the block author](../guides/migrations.md#ask-about-the-saved-values).

@@ -134,6 +134,9 @@ describe('Gunshi public CLI surfaces', () => {
       const guide = fs.readFileSync(file(studio), 'utf8');
       expect(fs.readFileSync(file(claude), 'utf8')).toBe(guide);
       expect(guide).toContain("buttonLabel: 'buttonText'");
+      expect(guide).toContain('data.report.warnings');
+      expect(guide).toContain('migrate upgrade-rules --all');
+      expect(guide).toContain('migration:verify -- --deprecations');
       expect(guide).toContain('migration-version v1 --force');
       expect(guide).toContain('tags.MaxLength<120>');
       expect(guide.indexOf('## Change a block')).toBeLessThan(guide.indexOf('## Command lookup'));
