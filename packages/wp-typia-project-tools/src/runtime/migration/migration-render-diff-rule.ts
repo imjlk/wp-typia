@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { MIGRATION_TODO_PREFIX } from './migration-constants.js';
+import { migrationReview } from './migration-review.js';
 import {
   createMigrationRiskSummary,
   formatMigrationRiskSummary,
@@ -97,6 +98,12 @@ export function formatDiffReport(
         `  - ${item.currentPath}${item.legacyPath ? ` <- ${item.legacyPath}` : ''} (${item.reason})`,
       );
     }
+  }
+
+  const { questions } = migrationReview(diff);
+  if (questions.length > 0) {
+    lines.push('', 'Questions for the block author:');
+    for (const question of questions) lines.push('  - ' + question.message);
   }
 
   if (includeRiskSummary) {

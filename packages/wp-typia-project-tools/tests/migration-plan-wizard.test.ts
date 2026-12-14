@@ -5,15 +5,21 @@ import {
   PromptSelectionCall,
   addLegacyVersion,
   cleanupMigrationTempRoot,
+  createManifestAttribute,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
+  createRemovalProject,
+  createRenameCandidateProject,
   createStubPrompt,
+  createTypeCoercionProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  writeJson,
 } from './helpers/migration-test-harness.js';
 import {
   planProjectMigrations,
+  reviewProjectMigrations,
   wizardProjectMigrations,
 } from '../src/runtime/migrations.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
@@ -300,4 +306,96 @@ test('wizard cancellation exits cleanly without writing migration artifacts', as
 		fs.existsSync(path.join(projectDir, 'src', 'migrations', 'fixtures', 'v1-to-v3.json')),
 	).toBe(false);
 });
+
+  function jsonDiff(cwd: string) {
+    const result = runCli(
+      'node',
+      [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'json'],
+      { cwd },
+    );
+    expect(result).not.toContain(cwd);
+    expect(result).not.toContain('bodyLines');
+    const { data, ok } = JSON.parse(result);
+    expect(ok).toBe(true);
+    expect(data).toMatchObject({ command: 'migrate', subcommand: 'diff', mode: 'preview' });
+    return data.report.blocks;
+  }
+
+  test('diff asks about a proposed rename once, without asking about a type-only hint', () => {
+    const cwd = path.join(tempRoot, 'json-rename');
+    createVersionedMigrationProject(cwd);
+    const before = path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json');
+    const after = path.join(cwd, 'typia.manifest.json');
+    const string = createManifestAttribute('string', { required: false });
+    writeJson(before, { attributes: { buttonText: string }, manifestVersion: 2 });
+    writeJson(after, { attributes: { buttonLabel: string, icon: string }, manifestVersion: 2 });
+    const [block] = jsonDiff(cwd);
+    expect(block.renames).toEqual([
+      { automatic: false, score: 0.8, source: 'buttonText', target: 'buttonLabel' },
+    ]);
+    const message = 'Should saved values of "buttonText" move to "buttonLabel"?';
+    expect(block.questions).toEqual([
+      { kind: 'rename', source: 'buttonText', target: 'buttonLabel', message },
+    ]);
+    expect(block.valuesAtRisk).toEqual(['buttonText']);
+    const output = runCli(
+      'node',
+      [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'],
+      { cwd },
+    );
+    expect(output).toContain(message);
+    expect(output).not.toContain('move to "icon"');
+    const forAgent = runCli(
+      'node',
+      [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'],
+      { cwd, env: { ...process.env, CODEX_CI: '1' } },
+    );
+    expect(JSON.parse(forAgent).data.report.blocks).toEqual([block]);
+    expect(fs.existsSync(path.join(cwd, 'src/migrations/rules/v1-to-v3.ts'))).toBe(false);
+  });
+
+  test('diff reports automatic renames, dropped values and conversions by block', () => {
+    const automatic = path.join(tempRoot, 'json-automatic');
+    createRenameCandidateProject(automatic);
+    const [rename] = jsonDiff(automatic);
+    expect(rename.renames).toContainEqual(expect.objectContaining({
+      automatic: true, source: 'headline', target: 'content',
+    }));
+    expect(rename.questions).toEqual([]);
+    const removed = path.join(tempRoot, 'json-remove');
+    createRemovalProject(removed);
+    const [drop] = jsonDiff(removed);
+    expect(drop.valuesAtRisk).toContain('title');
+    expect(drop.questions).toContainEqual(expect.objectContaining({
+      kind: 'remove', source: 'title',
+    }));
+    const changed = path.join(tempRoot, 'json-change');
+    createTypeCoercionProject(changed);
+    const [conversion] = jsonDiff(changed);
+    expect(conversion.questions).toEqual([expect.objectContaining({
+      kind: 'convert', source: 'clickCount', target: 'clickCount',
+    })]);
+    const multiple = path.join(tempRoot, 'json-multi');
+    createMultiBlockMigrationProject(multiple, { includeLegacyChild: true });
+    const blocks = jsonDiff(multiple);
+    expect(blocks.map((item: { blockName: string }) => item.blockName)).toEqual([
+      'create-block/multi-parent', 'create-block/multi-parent-item',
+    ]);
+    for (const block of blocks) {
+      expect(block.fromVersion).toBe('v1');
+      expect(block.toVersion).toBe('v3');
+    }
+  });
+
+  test('the JSON diff reader never executes sync to fill missing artifacts', () => {
+    const cwd = path.join(tempRoot, 'json-no-sync');
+    createVersionedMigrationProject(cwd);
+    fs.unlinkSync(path.join(cwd, 'typia.manifest.json'));
+    const file = path.join(cwd, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+    pkg.scripts['sync-types'] = 'touch ran-sync';
+    writeJson(file, pkg);
+    expect(() => reviewProjectMigrations(cwd, { fromMigrationVersion: 'v1' })).toThrow(/read-only/);
+    expect(fs.existsSync(path.join(cwd, 'ran-sync'))).toBe(false);
+  });
 });

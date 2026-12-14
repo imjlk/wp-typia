@@ -18,6 +18,7 @@ import { createMigrationDiff } from './migration-diff.js';
 import { recordEmptyWorkspace } from './migration-empty-workspace.js';
 import { ensureEdgeFixtureFile } from './migration-fixtures.js';
 import { previewMigrationUpgrades } from './migration-upgrade.js';
+import { migrationReview } from './migration-review.js';
 import { previewMigrationReuse } from './migration-reuse.js';
 import {
   assertSnapshotHistory,
@@ -656,28 +657,17 @@ function captureSnapshot(
   return loadMigrationProject(projectDir);
 }
 
-/**
- * Computes and renders migration diffs for a selected legacy-to-target edge.
- *
- * @param projectDir Absolute or relative project directory containing the migration workspace.
- * @param options Selected source and target migration versions plus optional line rendering overrides.
- * @returns A single diff for single-block workspaces, or an array of per-block diffs for multi-block workspaces.
- * @throws Error When `fromMigrationVersion` is missing or no eligible snapshots exist for the selected edge.
- */
-export function diffProjectMigrations(
-	projectDir: string,
-	{
-		fromMigrationVersion,
-		toMigrationVersion = 'current',
-		renderLine = console.log as RenderLine,
-	}: DiffLikeOptions = {},
+function collectProjectDiffs(
+  projectDir: string,
+  { fromMigrationVersion, toMigrationVersion = 'current' }: DiffLikeOptions,
+  allowSyncTypes: boolean,
 ) {
   if (!fromMigrationVersion) {
     throw new Error(
       '`migrate diff` requires --from-migration-version <label>.',
     );
   }
-  const state = loadMigrationProject(projectDir);
+  const state = loadMigrationProject(projectDir, { allowSyncTypes });
   const targetMigrationVersion = resolveTargetMigrationVersion(
     state.config.currentMigrationVersion,
     toMigrationVersion,
@@ -700,6 +690,41 @@ export function diffProjectMigrations(
     );
   }
 
+  return diffs;
+}
+
+/** Build a read-only schema report without exposing project files or running sync. */
+export function reviewProjectMigrations(projectDir: string, options: DiffLikeOptions) {
+  const diffs = collectProjectDiffs(projectDir, options, false);
+  return {
+    blocks: diffs.map(({ block, diff }) => ({
+      blockName: block.blockName,
+      ...migrationReview(diff),
+    })),
+  };
+}
+
+/**
+ * Computes and renders migration diffs for a selected legacy-to-target edge.
+ *
+ * @param projectDir Absolute or relative project directory containing the migration workspace.
+ * @param options Selected source and target migration versions plus optional line rendering overrides.
+ * @returns A single diff for single-block workspaces, or an array of per-block diffs for multi-block workspaces.
+ * @throws Error When `fromMigrationVersion` is missing or no eligible snapshots exist for the selected edge.
+ */
+export function diffProjectMigrations(
+	projectDir: string,
+	{
+		fromMigrationVersion,
+		toMigrationVersion = 'current',
+		renderLine = console.log as RenderLine,
+	}: DiffLikeOptions = {},
+) {
+  const diffs = collectProjectDiffs(
+    projectDir,
+    { fromMigrationVersion, toMigrationVersion },
+    true,
+  );
   for (const { block, diff } of diffs) {
     renderLine(`Block: ${block.blockName}`);
     renderLine(formatDiffReport(diff));

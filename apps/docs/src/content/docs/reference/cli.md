@@ -533,6 +533,7 @@ wp-typia migrate snapshot --migration-version v1
 wp-typia migrate wizard
 wp-typia migrate plan --from-migration-version v1
 wp-typia migrate diff --from-migration-version v1
+wp-typia migrate diff --from-migration-version v1 --format json
 wp-typia migrate preview-reuse --all --to-migration-version v3
 wp-typia migrate preview-reuse --from-migration-version v1 --format json
 wp-typia migrate preview-reuse --from-migration-version v1 --apply
@@ -554,6 +555,13 @@ Common flags:
 | `--force`                             | Force overwrite behavior where supported.                              |
 | `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
 | `--seed <value>`                      | Deterministic fuzz seed.                                               |
+
+The JSON form of `migrate diff` reads existing metadata without running
+project scripts. Run sync first. `data.report.blocks` contains one entry
+per block with a source snapshot, even for single-block projects. Inspect
+`automaticChanges`, `manualChanges`, `renames`, `valuesAtRisk` and
+[`questions` for the block author](../guides/migrations.md#ask-about-the-saved-values).
+The same questions appear in the text report.
 
 `migrate` is the canonical command. The older `migrations` alias is no longer
 supported.

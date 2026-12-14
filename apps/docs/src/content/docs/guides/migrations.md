@@ -431,6 +431,39 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+### Ask about the saved values
+
+Before editing a rule, ask the block author what should happen to old
+content. To collect the questions for a script or an agent, sync the
+project and request JSON.
+
+```bash
+npm run sync
+npx wp-typia@latest migrate diff --from-migration-version v1 --format json
+```
+
+Each entry in `data.report.blocks` identifies one block and the two
+versions. A proposed rename can produce this item in `questions`.
+
+```json
+{
+  "kind": "rename",
+  "source": "buttonText",
+  "target": "buttonLabel",
+  "message": "Should saved values of \"buttonText\" move to \"buttonLabel\"?"
+}
+```
+
+Use the answer to decide whether to add `buttonLabel: 'buttonText'` to
+`renameMap`. Verify a saved label such as `Read more` reaches the new
+field. For a conversion, ask for one old value and its intended result.
+For a removal, confirm that losing the value is intentional.
+
+The report compares schemas before running any rule. `valuesAtRisk` lists
+old paths that can lose data if left unmapped. Check the actual rule and
+run `migrate doctor` before concluding that a value will be lost.
+Automatic renames appear in `renames` without a confirmation question.
+
 A matching type alone is an `INFO` hint. For example, removing `className`
 and adding `subtitle` leaves the new default in place. The removal still
 appears in the value loss report. An automatic rename reserves both paths,
