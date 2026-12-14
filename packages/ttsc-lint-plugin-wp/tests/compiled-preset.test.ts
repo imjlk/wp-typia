@@ -136,6 +136,8 @@ describe('compiled WordPress presets', () => {
     ]);
     expect(rules['react/rules-of-hooks']).toBe('error');
     expect(rules['no-shadow']).toBeUndefined();
+    expect(rules['jsx-a11y/anchor-is-valid']).toBeUndefined();
+    expect(rules['wordpress/anchor-is-valid']).toBe('error');
     expect(rules['jsx-a11y/click-events-have-key-events']).toBeUndefined();
     expect(rules['jsx-a11y/no-static-element-interactions']).toBeUndefined();
     expect(rules['jsx-a11y/role-supports-aria-props']).toBeUndefined();

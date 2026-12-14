@@ -82,6 +82,7 @@ IMPLEMENTED_RULES.set(
 );
 
 for (const name of [
+  'anchor-is-valid',
   'click-events-have-key-events',
   'no-static-element-interactions',
   'role-supports-aria-props',

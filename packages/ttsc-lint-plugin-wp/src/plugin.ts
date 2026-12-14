@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import packageJson from '../package.json' with { type: 'json' };
 
 export const ruleNames = [
+  'anchor-is-valid',
   'click-events-have-key-events',
   'components-no-missing-40px-size-prop',
   'components-no-unsafe-button-disabled',

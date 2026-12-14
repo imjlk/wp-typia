@@ -223,12 +223,7 @@ export async function verifyEcosystem(
     assert.equal(result.status, 2, output);
     assert.doesNotMatch(
       output,
-      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
-    );
-    // An absent link destination also needs the host's invalid-anchor check.
-    assert.match(
-      output,
-      /^src\/runtime\.tsx:\d+:.*\[jsx-a11y\/anchor-is-valid\]/mu,
+      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:anchor-is-valid|click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
     );
     const actual: string[] = [];
     const targets = new Set(ports.values());
@@ -254,7 +249,7 @@ export async function verifyEcosystem(
       matched,
       'WordPress preset diagnostics across',
       ports.size,
-      'ecosystem rule(s). Verified runtime.tsx separately.',
+      'ecosystem rule(s). Verified runtime.tsx and anchor-values.jsx separately.',
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -275,9 +270,27 @@ function key(
 // from the behavior of rendered JSX or values passed to React.
 function compareDiagnostics(reference: string[], native: string[]) {
   const file = 'runtime.tsx';
-  const runtime = (entry: string) => entry.startsWith(file + ' ');
+  const runtime = (entry: string) =>
+    entry.startsWith(file + ' ') || entry.startsWith('anchor-values.jsx ');
   const hook = (line: number, message: string) =>
     key(file, line, 'wordpress/exhaustive-deps', 1, 'React Hook ' + message);
+  const anchor = key(
+    file,
+    23,
+    'wordpress/anchor-is-valid',
+    2,
+    'Anchor used as a button',
+  );
+  const invalidLink = (line: number, missing = false) =>
+    key(
+      'anchor-values.jsx',
+      line,
+      'wordpress/anchor-is-valid',
+      2,
+      missing
+        ? 'The href attribute is required for an anchor to be keyboard accessible'
+        : 'The href attribute requires a valid value to be accessible',
+    );
   const missing = (line: number, name: string, caller = 'useSelect') =>
     hook(line, caller + " has a missing dependency: '" + name + "'");
   const missingEffect = (line: number, name: string) =>
@@ -289,6 +302,9 @@ function compareDiagnostics(reference: string[], native: string[]) {
   assert.deepEqual(
     reference.filter(runtime).sort(),
     [
+      anchor,
+      invalidLink(5),
+      invalidLink(6),
       ...assertion(5, 'postId'),
       ...assertion(6, 'row'),
       ...assertion(7, 'postId'),
@@ -315,6 +331,13 @@ function compareDiagnostics(reference: string[], native: string[]) {
   assert.deepEqual(
     native.filter(runtime).sort(),
     [
+      anchor,
+      // A later spread may supply a URL. React omits boolean href values.
+      invalidLink(4, true),
+      invalidLink(5),
+      invalidLink(8, true),
+      invalidLink(9, true),
+      invalidLink(10, true),
       missing(8, 'row.postId'),
       missingEffect(39, 'publish'),
       missingEffect(40, 'publish'),

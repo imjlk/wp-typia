@@ -19,6 +19,7 @@ import type {
 
 declare module '@ttsc/lint' {
   interface ITtscLintContributorRules {
+    'wordpress/anchor-is-valid'?: TtscLintRuleSetting;
     'wordpress/click-events-have-key-events'?: TtscLintRuleSetting;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/i18n-ellipsis'?: TtscLintRuleSetting;
