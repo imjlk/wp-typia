@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { stripVTControlCharacters } from 'node:util';
 import {
   CLI_DIAGNOSTIC_CODES,
   createCliCommandError,
@@ -891,7 +892,8 @@ function collectSyncFailureOutputLines(
   stdout: string | undefined,
   stderr: string | undefined,
 ): string[] {
-  const lines = `${stderr ?? ''}\n${stdout ?? ''}`
+  const output = `${stderr ?? ''}\n${stdout ?? ''}`;
+  const lines = output
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
@@ -903,6 +905,15 @@ function collectSyncFailureOutputLines(
     .map((line) => line.replace(/^❌\s+/u, ''))
     .map((line) => sanitizeSyncOutputLine(line, projectRoots));
 
+  // Older sync launchers can fail during the initial project type check,
+  // before they have an opportunity to print a repair hint.
+  const componentError =
+    /(?:^|[\\/])(?:edit|save)\.tsx?(?::\d+:\d+|\(\d+,\d+\))\s*[-:]\s*error TS(?:2322|2339|2345|2353|2551|2561|2741):/imu;
+  if (componentError.test(stripVTControlCharacters(output))) {
+    lines.unshift(
+      'If block attributes changed in types.ts, update edit.tsx and save.tsx to match, then run sync again.',
+    );
+  }
   return Array.from(new Set(lines)).slice(
     0,
     CAPTURED_SYNC_DIAGNOSTIC_ITEM_LIMIT,

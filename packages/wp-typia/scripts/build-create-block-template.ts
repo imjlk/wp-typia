@@ -73,6 +73,7 @@ export async function buildCreateBlockTemplate(outdir: string) {
     'scripts/apply-ttsc-lint-compat.mjs',
     'scripts/sync-types-to-block-json.ts',
     'scripts/sync-project.ts',
+    'scripts/tsconfig.sync.json',
     'tsconfig.json',
     'webpack.config.js',
   ]) {

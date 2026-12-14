@@ -81,6 +81,7 @@ function buildProtectedTemplateOutputPaths({
     'scripts/block-config.ts',
     'scripts/sync-php-entrypoints.ts',
     'scripts/sync-project.ts',
+    'scripts/tsconfig.sync.json',
     'scripts/sync-rest-contracts.ts',
     'scripts/sync-types-to-block-json.ts',
     'tsconfig.json',

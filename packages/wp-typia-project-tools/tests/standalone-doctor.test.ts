@@ -1223,6 +1223,23 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     );
   });
 
+  test('distinguishes the scoped sync launcher from legacy sync scripts', async () => {
+    const dir = path.join(tempRoot, 'sync-launcher');
+    await scaffoldBasic(dir);
+    const file = path.join(dir, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const check = async () => getCheck(
+      await getDoctorChecks(dir),
+      STANDALONE_DOCTOR_CODES.PACKAGE,
+    );
+    expect((await check())?.status).toBe('pass');
+    fs.unlinkSync(path.join(dir, 'scripts/tsconfig.sync.json'));
+    expect((await check())?.detail).toContain('requires scripts/tsconfig.sync.json');
+    manifest.scripts.sync = 'ttsx scripts/sync-project.ts';
+    fs.writeFileSync(file, JSON.stringify(manifest));
+    expect((await check())?.status).toBe('pass');
+  }, 20_000);
+
   test('rejects package scripts that mask generated sync failures', async () => {
     const targetDir = path.join(tempRoot, 'masked-package-sync');
     await scaffoldBasic(targetDir);
@@ -1242,7 +1259,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
 
     expect(packageCheck?.status).toBe('fail');
     expect(packageCheck?.detail).toContain(
-      'sync script must propagate failures from `ttsx scripts/sync-project.ts`',
+      'sync script must propagate failures from `ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts`',
     );
     expect(packageCheck?.detail).toContain(
       'sync-types script must propagate failures from `ttsx scripts/sync-types-to-block-json.ts`',
@@ -1289,7 +1306,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
 
     expect(packageCheck?.status).toBe('fail');
     expect(packageCheck?.detail).toContain(
-      'sync script must propagate failures from `ttsx scripts/sync-project.ts`',
+      'sync script must propagate failures from `ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts`',
     );
   });
 
@@ -3191,10 +3208,20 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     );
   });
 
+  const syncFailure = [
+    '    throw new Error(',
+    '      result.status === 2',
+    '        ? `Sync script failed: ${scriptPath}\\nIf block attributes changed in types.ts, update edit.tsx and save.tsx to match, then run sync again.`',
+    '        : `Sync script failed: ${scriptPath}`,',
+    '    );',
+  ].join('\n');
+
   test('rejects a sync-project runner that stops propagating child failures', async () => {
     const mutations = [
       ['error', 'if (result.error)', 'if (false)'],
       ['status', 'if (result.status !== 0)', 'if (false)'],
+      ['status-condition', 'result.status === 2', 'process.exit(0) === 2'],
+      ['status-message', '? `Sync script failed:', '? process.exit(0) || `Sync script failed:'],
       [
         'error-success-exit',
         'if (result.error) {',
@@ -3215,7 +3242,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
       ],
       [
         'status-side-effectful-throw',
-        'throw new Error(`Sync script failed: ${scriptPath}`);',
+        syncFailure,
         [
           'throw (',
           "      fs.writeFileSync('src/unchecked.txt', 'x'),",
@@ -3359,7 +3386,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     const original = fs.readFileSync(syncProjectPath, 'utf8');
     const canonicalTail = [
       '  if (result.status !== 0) {',
-      '    throw new Error(`Sync script failed: ${scriptPath}`);',
+      syncFailure,
       '  }',
       '}',
       '',
@@ -3367,7 +3394,7 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     ].join('\n');
     const damagedTail = [
       '  if (result.status !== 0) {',
-      '    throw new Error(`Sync script failed: ${scriptPath}`);',
+      syncFailure,
       '  }',
       "  fs.writeFileSync('src/unchecked.txt', 'x');",
       '}',

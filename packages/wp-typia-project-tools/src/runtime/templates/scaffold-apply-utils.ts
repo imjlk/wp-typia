@@ -279,6 +279,7 @@ export async function removeQueryLoopPlaceholderFiles(
     [
       'block-config.ts',
       'sync-project.ts',
+      'tsconfig.sync.json',
       'sync-types-to-block-json.ts',
     ].map((fileName) =>
       fsp.rm(path.join(projectDir, 'scripts', fileName), {

@@ -1343,12 +1343,23 @@ function hasCanonicalRunnerStatusGuard(
   const errorConstruction = getSafeErrorConstruction(finalStatement.expression);
   if (errorConstruction === null) return false;
   const message = errorConstruction.arguments![0];
+  const isStaticMessage = (value: ts.Expression) =>
+    ts.isStringLiteralLike(value) ||
+    (ts.isTemplateExpression(value) &&
+      value.templateSpans.length === 1 &&
+      ts.isIdentifier(value.templateSpans[0].expression) &&
+      value.templateSpans[0].expression.text === scriptPathBinding);
+  if (!ts.isConditionalExpression(message)) return isStaticMessage(message);
+  // The launcher gives extra guidance when ttsx reports type errors.
+  const condition = message.condition;
   return (
-    ts.isStringLiteralLike(message) ||
-    (ts.isTemplateExpression(message) &&
-      message.templateSpans.length === 1 &&
-      ts.isIdentifier(message.templateSpans[0].expression) &&
-      message.templateSpans[0].expression.text === scriptPathBinding)
+    ts.isBinaryExpression(condition) &&
+    condition.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
+    isResultPropertyAccess(condition.left, resultBinding, 'status') &&
+    ts.isNumericLiteral(condition.right) &&
+    condition.right.text === '2' &&
+    isStaticMessage(message.whenTrue) &&
+    isStaticMessage(message.whenFalse)
   );
 }
 
@@ -3151,10 +3162,17 @@ function getPackageMetadataCheck(
   }
   const syncCheckCommand = formatRunScript(packageManager, 'sync', '--check');
   const syncCommand = formatRunScript(packageManager, 'sync');
+  const launcher = 'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts';
+  const sync = project.packageJson.scripts?.sync;
+  const usesLauncher = typeof sync === 'string' &&
+    shellScriptInvokesCommand(sync, launcher, false);
+  if (usesLauncher && !fs.existsSync(path.join(project.projectDir, 'scripts/tsconfig.sync.json'))) {
+    issues.push('The sync script requires scripts/tsconfig.sync.json');
+  }
   const scriptRequirements = [
     {
       allowTrailingArguments: false,
-      commands: ['ttsx scripts/sync-project.ts'],
+      commands: [usesLauncher ? launcher : 'ttsx scripts/sync-project.ts'],
       name: 'sync',
     },
     {

@@ -155,7 +155,9 @@ test(
     expect(packageJson.dependencies['@wordpress/data']).toBe('~10.57.0');
     expect(packageJson.devDependencies['chokidar-cli']).toBe('^3.0.0');
     expect(packageJson.devDependencies.concurrently).toBe('^9.0.1');
-    expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+    expect(packageJson.scripts.sync).toBe(
+      'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+    );
     expect(packageJson.scripts.build).toBe(
       'npm run sync -- --check && wp-scripts build --experimental-modules',
     );

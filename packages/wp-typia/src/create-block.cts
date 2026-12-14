@@ -41,7 +41,7 @@ const template = {
     },
     customScripts: {
       postinstall: 'node scripts/apply-ttsc-lint-compat.mjs',
-      sync: 'ttsx scripts/sync-project.ts',
+      sync: 'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
       'sync-types': 'ttsx scripts/sync-types-to-block-json.ts',
       'check:code': 'npm run sync -- --check && ttsc check --noEmit',
       format: 'ttsc format --singleThreaded',
