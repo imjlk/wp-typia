@@ -96,7 +96,7 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		h.ctx.Report(target, h.name+" requires an effect callback. Did you forget to pass a callback to the hook?")
 		return
 	}
-	callback := hookUnwrap(args[index])
+	callback := wpUnwrapValue(args[index])
 	var deps *shimast.Node
 	if len(args) <= index+1 || identifierText(args[index+1]) == "undefined" {
 		// useSelect(store) and useSelect(callback) are both legal overloads.
@@ -107,7 +107,7 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 			return
 		}
 	} else {
-		deps = hookUnwrap(args[index+1])
+		deps = wpUnwrapValue(args[index+1])
 		if deps == nil {
 			return
 		}
@@ -257,8 +257,8 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		h.report(deps, duplicates, "a duplicate", "omit")
 	default:
 		if deps.Kind == shimast.KindArrayLiteralExpression {
-			for _, dependency := range deps.Elements() {
-				if dependency.Kind == shimast.KindIdentifier {
+			for _, item := range deps.Elements() {
+				if dependency := wpUnwrapValue(item); dependency != nil && dependency.Kind == shimast.KindIdentifier {
 					h.checkConstruction(dependency, deps)
 				}
 			}
@@ -283,24 +283,6 @@ func (h *hookAnalysis) report(node *shimast.Node, names map[string]bool, label, 
 		problem = adjective + " dependencies: " + strings.Join(values[:last], ", ") + join + values[last] + ". Either " + verb + " them"
 	}
 	h.ctx.Report(node, h.name+" has "+problem+" or remove the dependency array.")
-}
-
-func hookUnwrap(node *shimast.Node) *shimast.Node {
-	for node != nil {
-		switch node.Kind {
-		case shimast.KindParenthesizedExpression:
-			node = node.AsParenthesizedExpression().Expression
-		case shimast.KindAsExpression:
-			node = node.AsAsExpression().Expression
-		case shimast.KindTypeAssertionExpression:
-			node = node.AsTypeAssertion().Expression
-		case shimast.KindNonNullExpression:
-			node = node.AsNonNullExpression().Expression
-		default:
-			return node
-		}
-	}
-	return nil
 }
 
 func hookInside(node, scope *shimast.Node) bool {
@@ -369,7 +351,7 @@ func hookVariableCallback(decl *shimast.Node) bool {
 
 func hookFunction(decl *shimast.Node) *shimast.Node {
 	if decl.Kind == shimast.KindVariableDeclaration {
-		return wpAsFunctionLike(hookUnwrap(decl.AsVariableDeclaration().Initializer))
+		return wpAsFunctionLike(wpUnwrapValue(decl.AsVariableDeclaration().Initializer))
 	}
 	return wpAsFunctionLike(decl)
 }
@@ -395,10 +377,17 @@ func hookTupleBinding(decl *shimast.Node) string {
 		return ""
 	}
 	elements := pattern.Elements()
-	if len(elements) == 2 && elements[1] == decl {
-		if call := wpAsCallExpression(hookUnwrap(pattern.Parent.AsVariableDeclaration().Initializer)); call != nil {
-			return hookInitializer(call.Expression)
-		}
+	if len(elements) < 2 || elements[1] != decl {
+		return ""
+	}
+	call := wpAsCallExpression(wpUnwrapValue(pattern.Parent.AsVariableDeclaration().Initializer))
+	if call == nil {
+		return ""
+	}
+	// Reading the optional pending flag does not change dispatch identity.
+	hook := hookInitializer(call.Expression)
+	if len(elements) == 2 || (len(elements) == 3 && hook == "useActionState") {
+		return hook
 	}
 	return ""
 }
@@ -426,11 +415,12 @@ func hookWrite(node *shimast.Node) bool {
 			if parent.Name() != node {
 				return false
 			}
-		case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression,
-			shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression,
+		case shimast.KindArrayLiteralExpression, shimast.KindObjectLiteralExpression,
 			shimast.KindSpreadElement, shimast.KindSpreadAssignment:
 		default:
-			return false
+			if !wpIsValueWrapper(parent) {
+				return false
+			}
 		}
 		node = parent
 	}
@@ -439,7 +429,7 @@ func hookWrite(node *shimast.Node) bool {
 
 func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
 	switch hookTupleBinding(decl) {
-	case "useState":
+	case "useState", "useActionState":
 		if shimast.IsConst(decl.Parent.Parent) {
 			return true
 		}
@@ -451,11 +441,11 @@ func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
 			}
 		})
 		return !reassigned
-	case "useReducer", "useActionState", "useTransition":
+	case "useReducer", "useTransition":
 		return true
 	}
 	if decl.Kind == shimast.KindVariableDeclaration {
-		value := hookUnwrap(decl.AsVariableDeclaration().Initializer)
+		value := wpUnwrapValue(decl.AsVariableDeclaration().Initializer)
 		if value == nil {
 			return false
 		}
@@ -493,28 +483,33 @@ func hookInitializer(expr *shimast.Node) string {
 	return calleeName(expr)
 }
 
+func hookOuterValue(node *shimast.Node) *shimast.Node {
+	for wpIsValueWrapper(node.Parent) {
+		node = node.Parent
+	}
+	return node
+}
+
 func hookCapturePath(node *shimast.Node) (string, string) {
 	path := identifierText(node)
 	display := path
-	for parent := node.Parent; parent != nil; parent = parent.Parent {
-		if parent.Kind == shimast.KindParenthesizedExpression {
-			continue
-		}
-		if parent.Kind != shimast.KindPropertyAccessExpression {
-			break
-		}
+	parent := hookOuterValue(node).Parent
+	for parent != nil && parent.Kind == shimast.KindPropertyAccessExpression {
 		access := parent.AsPropertyAccessExpression()
 		key := identifierText(access.Name())
 		if key == "" || key == "current" || hookJSXMember(parent) {
 			break
 		}
-		if next := parent.Parent; next != nil {
-			if call := wpAsCallExpression(next); call != nil && call.Expression == parent {
+		// A method call or assignment depends on the receiver, even
+		// when the method or assignment target has a type assertion.
+		outer := hookOuterValue(parent)
+		if next := outer.Parent; next != nil {
+			if call := wpAsCallExpression(next); call != nil && call.Expression == outer {
 				break
 			}
 			if next.Kind == shimast.KindBinaryExpression {
 				binary := next.AsBinaryExpression()
-				if binary.Left == parent && wpIsAssignmentOperator(binary.OperatorToken.Kind) {
+				if binary.Left == outer && wpIsAssignmentOperator(binary.OperatorToken.Kind) {
 					break
 				}
 			}
@@ -524,19 +519,20 @@ func hookCapturePath(node *shimast.Node) (string, string) {
 			display += "?"
 		}
 		display += "." + key
+		parent = outer.Parent
 	}
 	return path, display
 }
 
-// Keep assertion expressions visible here. The pinned React rule treats
-// [postId!] and [postId as number] as complex dependencies.
+// Type assertions disappear before React compares dependency values.
+// Keep calls, arithmetic and other computations visible to the checker.
 func hookDependencyPath(node *shimast.Node) (string, *shimast.Node) {
-	node = translationUnwrap(node)
+	node = wpUnwrapValue(node)
 	suffix := ""
 	for node != nil && node.Kind == shimast.KindPropertyAccessExpression {
 		access := node.AsPropertyAccessExpression()
 		suffix = "." + identifierText(access.Name()) + suffix
-		node = translationUnwrap(access.Expression)
+		node = wpUnwrapValue(access.Expression)
 	}
 	if identifierText(node) == "" {
 		return "", nil
@@ -561,7 +557,7 @@ func (h *hookAnalysis) checkConstruction(dependency, deps *shimast.Node) {
 	}
 	value := decl
 	if decl.Kind == shimast.KindVariableDeclaration {
-		value = hookUnwrap(decl.AsVariableDeclaration().Initializer)
+		value = wpUnwrapValue(decl.AsVariableDeclaration().Initializer)
 		if value == nil {
 			return
 		}

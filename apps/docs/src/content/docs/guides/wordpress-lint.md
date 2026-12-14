@@ -151,8 +151,16 @@ record. The imported store is stable. Keep the store-only overload
 `useSelect(coreStore)` as is. The check also covers `useSuspenseSelect` and
 standard React dependency hooks.
 
+When comparing results with WordPress ESLint 29, expect a few differences.
+The contributor treats `[postId!]` as `[postId]` and follows property reads
+such as `row!.postId`. In `[state, dispatch, pending]` from
+[`useActionState`](https://react.dev/reference/react/useActionState), the
+dispatcher is stable. Include `state` and `pending` if the hook reads them.
+
 - **Keyboard access.** A clickable `div` needs keyboard handling even with
-  `role="button"`. Use a native `button` for an action. Interaction checks
+  `role="button"`. A link with `href={undefined}` and a video or audio
+  player without native controls also need keyboard handling for clicks.
+  Use a native `button` for an action. Interaction checks
   skip custom components such as `Link` because their rendered element is
   unknown. Test the rendered control with a keyboard.
 - **ARIA.** `aria-valuemin` is valid on `role="progressbar"`.

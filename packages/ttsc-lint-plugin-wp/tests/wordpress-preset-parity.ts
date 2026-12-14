@@ -219,18 +219,17 @@ export async function verifyEcosystem(
     );
     assert.ifError(result.error);
     assert.equal(result.signal, null);
-    assert.ok(
-      result.status !== null && result.status > 0,
-      'the WordPress preset must fail the build on these lint errors',
-    );
     const output = stripVTControlCharacters(result.stdout + result.stderr);
+    assert.equal(result.status, 2, output);
     assert.doesNotMatch(
       output,
       /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
     );
-    // WordPress checks the presence of href in its interaction rules,
-    // leaving an undefined destination to the separate anchor rule.
-    assert.match(output, /\[jsx-a11y\/anchor-is-valid\]/u);
+    // An absent link destination also needs the host's invalid-anchor check.
+    assert.match(
+      output,
+      /^src\/runtime\.tsx:\d+:.*\[jsx-a11y\/anchor-is-valid\]/mu,
+    );
     const actual: string[] = [];
     const targets = new Set(ports.values());
     for (const match of output.matchAll(
@@ -249,13 +248,13 @@ export async function verifyEcosystem(
         );
       }
     }
-    assert.deepEqual(actual.sort(), expected.sort());
+    const matched = compareDiagnostics(expected, actual);
     console.log(
       'Matched',
-      actual.length,
+      matched,
       'WordPress preset diagnostics across',
       ports.size,
-      'ecosystem rule(s).',
+      'ecosystem rule(s). Verified runtime.tsx separately.',
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -270,4 +269,67 @@ function key(
   message: string,
 ) {
   return [file, line, target, severity, message.split('. ')[0]].join(' ');
+}
+
+// Keep both outputs exact for cases where the pinned ESLint rules differ
+// from the behavior of rendered JSX or values passed to React.
+function compareDiagnostics(reference: string[], native: string[]) {
+  const file = 'runtime.tsx';
+  const runtime = (entry: string) => entry.startsWith(file + ' ');
+  const hook = (line: number, message: string) =>
+    key(file, line, 'wordpress/exhaustive-deps', 1, 'React Hook ' + message);
+  const missing = (line: number, name: string) =>
+    hook(line, "useSelect has a missing dependency: '" + name + "'");
+  const assertion = (line: number, name: string) => [
+    missing(line, name),
+    hook(line, 'useSelect has a complex expression in the dependency array'),
+  ];
+  assert.deepEqual(
+    reference.filter(runtime).sort(),
+    [
+      ...assertion(5, 'postId'),
+      ...assertion(6, 'row'),
+      ...assertion(7, 'postId'),
+      missing(8, 'row'),
+      ...assertion(9, 'postId'),
+      hook(16, "useEffect has a missing dependency: 'submit'"),
+      key(
+        file,
+        23,
+        'wordpress/role-supports-aria-props',
+        2,
+        'The attribute aria-checked is not supported by the role link',
+      ),
+    ].sort(),
+  );
+  const links = [23, 24];
+  const media = [25, 26, 27, 28];
+  assert.deepEqual(
+    native.filter(runtime).sort(),
+    [
+      missing(8, 'row.postId'),
+      ...links.map((line) =>
+        key(
+          file,
+          line,
+          'wordpress/no-static-element-interactions',
+          2,
+          'Avoid non-native interactive elements',
+        ),
+      ),
+      ...[...links, ...media].map((line) =>
+        key(
+          file,
+          line,
+          'wordpress/click-events-have-key-events',
+          2,
+          'Visible, non-interactive elements with click handlers must have at least one keyboard listener.',
+        ),
+      ),
+    ].sort(),
+  );
+  const shared = (entry: string) => !runtime(entry);
+  const matched = native.filter(shared);
+  assert.deepEqual(matched.sort(), reference.filter(shared).sort());
+  return matched.length;
 }

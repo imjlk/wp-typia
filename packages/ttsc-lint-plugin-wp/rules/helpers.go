@@ -57,6 +57,28 @@ func stringLiteralText(node *shimast.Node) (string, bool) {
 	return "", false
 }
 
+// These nodes group or type an expression without changing its value.
+// The dependency checker follows them in both directions. JSX props
+// keep the same runtime value even when the author adds a type assertion.
+func wpIsValueWrapper(node *shimast.Node) bool {
+	if node == nil {
+		return false
+	}
+	switch node.Kind {
+	case shimast.KindParenthesizedExpression, shimast.KindNonNullExpression,
+		shimast.KindAsExpression, shimast.KindTypeAssertionExpression, shimast.KindSatisfiesExpression:
+		return true
+	}
+	return false
+}
+
+func wpUnwrapValue(node *shimast.Node) *shimast.Node {
+	for wpIsValueWrapper(node) {
+		node = node.Expression()
+	}
+	return node
+}
+
 // espree strips these wrappers from both call targets and literal operands.
 func translationUnwrap(node *shimast.Node) *shimast.Node {
 	for node != nil && node.Kind == shimast.KindParenthesizedExpression {

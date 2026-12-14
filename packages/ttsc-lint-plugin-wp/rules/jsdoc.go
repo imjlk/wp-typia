@@ -219,13 +219,13 @@ func docOwner(node *shimast.Node) *shimast.Node {
 		}
 		return docOwner(declarations.Nodes[0])
 	case shimast.KindVariableDeclaration:
-		return hookUnwrap(node.AsVariableDeclaration().Initializer)
+		return wpUnwrapValue(node.AsVariableDeclaration().Initializer)
 	case shimast.KindPropertyAssignment:
-		return hookUnwrap(node.AsPropertyAssignment().Initializer)
+		return wpUnwrapValue(node.AsPropertyAssignment().Initializer)
 	case shimast.KindPropertyDeclaration:
-		return hookUnwrap(node.AsPropertyDeclaration().Initializer)
+		return wpUnwrapValue(node.AsPropertyDeclaration().Initializer)
 	case shimast.KindExportAssignment:
-		return hookUnwrap(node.AsExportAssignment().Expression)
+		return wpUnwrapValue(node.AsExportAssignment().Expression)
 	}
 	return node
 }

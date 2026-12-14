@@ -227,6 +227,19 @@ apply to the element it renders. An explicit role still determines which
 ARIA props are allowed. For example, `role="progressbar"` allows
 `aria-valuemin`, while `role="button"` rejects `aria-checked`.
 
+A few cases intentionally differ from WordPress ESLint 29.
+
+- `[postId!]` and `[postId as number]` both depend on `postId`.
+  The checker also follows `row!.postId`. An expression such as
+  `postId * 2` still needs a separate variable.
+- In `const [state, dispatch, pending] = useActionState(...)`,
+  [React keeps dispatch stable](https://react.dev/reference/react/useActionState).
+  Include `state` and `pending` when the callback reads them.
+- An `a` or `area` with `href={undefined}` lacks a link destination. Its
+  click handler needs keyboard support. The same applies to audio and
+  video without controls or with `controls={false}`. Test dynamic controls
+  in each state.
+
 The 22 `wordpress/jsdoc-*` checks cover access tags, alignment, parameter
 and property names, returns, yields, throws and documented types. Each can
 be disabled or promoted independently. They implement the WordPress 29

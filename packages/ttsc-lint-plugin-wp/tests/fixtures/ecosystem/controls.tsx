@@ -1,15 +1,17 @@
 import { Link, Button } from '@wordpress/ui';
 
-export function Controls({ activate, role }: { activate: () => void; role: string }) {
+export function Controls({ activate, role, enabled }: { activate: () => void; role: string; enabled: boolean }) {
   return (
     <>
       <Link onClick={activate}>Open</Link>
       <Button onClick={activate}>Next</Button>
       <button type="button" onClick={activate}>Save</button>
       <a href="/posts" onClick={activate}>Posts</a>
-      <a href={undefined} onClick={activate}>Optional</a>
-      <video controls={false} onClick={activate} />
-      <audio onClick={activate} />
+      <area href="/posts" onClick={activate} alt="Posts" />
+      <video controls onClick={activate} />
+      <audio controls={true} onClick={activate} />
+      <audio controls={enabled} onClick={activate} />
+      <video onClick={activate} onKeyDown={activate} />
       <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} />
       <div role="slider" tabIndex={0} aria-valuenow={4} />
       <div role="button" tabIndex={0} onClick={activate} onKeyDown={activate} />

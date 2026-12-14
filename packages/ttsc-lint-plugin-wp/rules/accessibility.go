@@ -40,6 +40,7 @@ type accessibleAttribute struct {
 	literal string
 	dynamic bool
 	absent  bool
+	isFalse bool // JSX {false} differs from the non-empty string "false".
 }
 
 type accessibleProps map[string]accessibleAttribute
@@ -61,13 +62,14 @@ func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 		prop := accessibleAttribute{name: name}
 		expr := attr.Initializer
 		if expr != nil && expr.Kind == shimast.KindJsxExpression {
-			expr = translationUnwrap(expr.AsJsxExpression().Expression)
+			expr = wpUnwrapValue(expr.AsJsxExpression().Expression)
 		}
 		switch {
 		case expr == nil || expr.Kind == shimast.KindTrueKeyword:
 			prop.literal = "true"
 		case expr.Kind == shimast.KindFalseKeyword:
 			prop.literal = "false"
+			prop.isFalse = true
 		case expr.Kind == shimast.KindNullKeyword || identifierText(expr) == "undefined":
 			prop.absent = true
 		default:
@@ -78,6 +80,11 @@ func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 		props[key] = prop
 	}
 	return props
+}
+
+func (props accessibleProps) hasHref() bool {
+	href, ok := props["href"]
+	return ok && !href.absent
 }
 
 func (r accessibilityRule) Check(ctx *rule.Context, node *shimast.Node) {
@@ -99,9 +106,14 @@ func (r accessibilityRule) Check(ctx *rule.Context, node *shimast.Node) {
 		(name == "input" && strings.EqualFold(props["type"].literal, "hidden")) {
 		return
 	}
-	// jsx-a11y uses href presence here. The separate anchor-is-valid
-	// rule checks an explicitly undefined destination.
-	if kind == interactiveTag || ((name == "a" || name == "area") && props["href"].name != "") {
+	// The generated tag table assumes native media controls. Without
+	// them, keep the media semantics but require keyboard handling.
+	if name == "audio" || name == "video" {
+		if controls, ok := props["controls"]; !ok || controls.absent || controls.isFalse {
+			kind = structuralTag
+		}
+	}
+	if kind == interactiveTag || ((name == "a" || name == "area") && props.hasHref()) {
 		return
 	}
 	if r == clickEvents {
@@ -171,7 +183,7 @@ func (props accessibleProps) implicitRole(tag string) string {
 	kind := strings.ToLower(props["type"].literal)
 	switch tag {
 	case "a", "area", "link":
-		if props["href"].name != "" {
+		if props.hasHref() {
 			return "link"
 		}
 	case "menu":

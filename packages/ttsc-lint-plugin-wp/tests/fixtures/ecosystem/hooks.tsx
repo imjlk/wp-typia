@@ -116,17 +116,32 @@ export function useEffects(postId: number, onPublish: (id: number) => void) {
 }
 
 export function useTypedPost(postId: number | undefined, row: Attributes | null) {
-  useSelect(() => postId, [postId!]);
-  useSelect(() => row!.postId, [row!.postId]);
+  useSelect(() => row!.postId, [row]);
+  useSelect(() => postId, [(postId! * 2)!]);
+  useSelect(() => postId!, []);
   useSelect(() => postId, [postId]);
 }
 
 function increment(count: number) { return count + 1; }
 
-export function useSubmit() {
+export function useSubmit(other: () => void) {
   const [, dispatch] = useActionState(increment, 0);
-  const [, submit, pending] = useActionState(increment, 0);
   useEffect(() => { dispatch(); }, []);
-  useEffect(() => { submit(); }, []);
-  return pending;
+  const [state, submit, pending] = useActionState(increment, 0);
+  useEffect(() => { void state; }, []);
+  useEffect(() => { void pending; }, []);
+  useEffect(() => { submit(); }, [submit]);
+  const [, ...rest] = useActionState(increment, 0);
+  useEffect(() => { rest[0](); }, []);
+  let [, save, busy] = useActionState(increment, 0);
+  (save as typeof other) = other;
+  useEffect(() => { save(); }, []);
+  const [, set = other] = useState(0);
+  useEffect(() => { set(1); }, []);
+  return busy;
+}
+
+export function useWrappedRead(row: { read?: () => number }) {
+  useSelect(() => row!.read!(), [row.read]);
+  useSelect(() => row!.read!(), [row]);
 }
