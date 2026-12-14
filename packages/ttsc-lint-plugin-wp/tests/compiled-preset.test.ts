@@ -38,9 +38,9 @@ describe('compiled WordPress presets', () => {
   test('keeps the documented native rule counts for representative files', async () => {
     const entries = await loadConfigChain(projectConfig);
     for (const [file, count, wordpress] of [
-      ['src/edit.tsx', 121, 20],
-      ['src/view.js', 126, 20],
-      ['src/view.test.jsx', 124, 18],
+      ['src/edit.tsx', 123, 20],
+      ['src/view.js', 127, 20],
+      ['src/view.test.jsx', 125, 18],
     ] as const) {
       const effective: Record<string, unknown> = {};
       for (const { files, rules } of entries) {
@@ -55,6 +55,10 @@ describe('compiled WordPress presets', () => {
         (name) => effective[name] !== 'off',
       );
       expect(active).toHaveLength(count);
+      expect(active.includes('wordpress/import-no-duplicates')).toBe(
+        file.endsWith('.tsx'),
+      );
+      expect(active.includes('no-duplicate-imports')).toBe(!file.endsWith('.tsx'));
       expect(
         compatibilityManifest.wordpressRules.filter(
           ({ target }) => target && active.includes(target),

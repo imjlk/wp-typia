@@ -45,5 +45,6 @@ export const wpScriptsTypeScript: ITtscLintConfig = {
     'prefer-spread': 'error',
     'no-duplicate-imports': 'off',
     'typescript/method-signature-style': 'error',
+    'wordpress/import-no-duplicates': 'error',
   },
 };

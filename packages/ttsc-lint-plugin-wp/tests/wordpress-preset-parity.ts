@@ -20,7 +20,7 @@ const timeout = 300_000;
 
 // The ESLint parser still uses the JS TypeScript API. Keep that dependency
 // isolated from the packed TypeScript 7 / ttsc consumer and the Bun workspace.
-function prepareReference(consumerRoot: string) {
+function prepareReference(consumerRoot: string, fixtureRoot: string) {
   const root = path.join(
     path.dirname(consumerRoot),
     'wp-typia-eslint-recommended',
@@ -85,7 +85,7 @@ function prepareReference(consumerRoot: string) {
   };
   assert.ok(Array.isArray(wp.configs.recommended));
   return new Reference({
-    cwd: root,
+    cwd: fixtureRoot,
     overrideConfigFile: true,
     overrideConfig: [
       { files: ['**/*.{js,jsx,ts,tsx}'] },
@@ -99,7 +99,8 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
   if (
     kind === 'contributor' &&
     target &&
-    /^(?:react-hooks|jsx-a11y|jsdoc)\//u.test(source)
+    (source === 'array-callback-return' || source === 'import/no-duplicates' ||
+      /^(?:react-hooks|jsx-a11y|jsdoc)\//u.test(source))
   ) {
     ports.set(source, target);
   }
@@ -108,9 +109,9 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
 async function verifyCoverage(reference: ESLint) {
   const preset = compatibilityManifest.compiledPresets.recommended;
   for (const [file, enabled, native, remaining] of [
-    ['src/edit.tsx', 132, 121, 10],
-    ['src/view.js', 144, 126, 17],
-    ['src/view.test.jsx', 142, 124, 17],
+    ['src/edit.tsx', 132, 123, 8],
+    ['src/view.js', 144, 127, 16],
+    ['src/view.test.jsx', 142, 125, 16],
   ] as const) {
     const { rules } = (await reference.calculateConfigForFile(file)) as {
       rules: Record<string, [number, ...unknown[]]>;
@@ -139,6 +140,10 @@ async function verifyCoverage(reference: ESLint) {
       file,
     );
     for (const [source, target] of ports) {
+      if (source === 'import/no-duplicates' && !file.endsWith('.tsx')) {
+        assert.equal(rules[source], undefined);
+        continue;
+      }
       const level = rules[source][0] === 1 ? 'warn' : 'error';
       const setting = preset.entries.find((entry) => target in entry.rules)
         ?.rules[target];
@@ -158,10 +163,10 @@ export async function verifyEcosystem(
   ttscBinary: string,
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
-  const reference = prepareReference(consumerRoot);
-  await verifyCoverage(reference);
   const root = fs.mkdtempSync(path.join(consumerRoot, 'ecosystem-'));
   try {
+    const reference = prepareReference(consumerRoot, root);
+    await verifyCoverage(reference);
     fs.cpSync(path.join(fixtures, 'compiled-preset'), root, {
       recursive: true,
     });
@@ -197,8 +202,17 @@ export async function verifyEcosystem(
         const target = ports.get(message.ruleId);
         if (!target) continue;
         seen.add(message.ruleId);
+        let detail = message.message;
+        if (message.ruleId === 'import/no-duplicates') {
+          // ESLint prints the resolved file path. The contributor reports the
+          // module specifier as written, even when a different alias matched.
+          const line = source.split(/\r?\n/u)[message.line - 1] ?? '';
+          const specifier = line.match(/'([^']+)';$/u)?.[1];
+          assert.ok(specifier);
+          detail = detail.replace(/^'[^']+' /u, "'" + specifier + "' ");
+        }
         expected.push(
-          key(file, message.line, target, message.severity, message.message),
+          key(file, message.line, target, message.severity, detail),
         );
       }
     }
@@ -224,6 +238,10 @@ export async function verifyEcosystem(
     assert.doesNotMatch(
       output,
       /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:anchor-is-valid|click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
+    );
+    assert.doesNotMatch(
+      output,
+      /^src\/duplicate-imports\.ts:\d+:.*\[no-duplicate-imports\]/mu,
     );
     const actual: string[] = [];
     const targets = new Set(ports.values());
