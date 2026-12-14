@@ -470,9 +470,11 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - deprecated / generated registry drift
 - fixture coverage for default, rename, transform, and supported union-branch cases
 
-`migration:doctor` also prints a `NOTE Value loss` line for every removed
+`migration:doctor` also prints a `WARN Value loss` line for every removed
 attribute that no `renameMap` entry reads, and a `NOTE` when a version changes
 the type or the value of an attribute but keeps every attribute name.
+A value-loss warning is non-blocking. Before releasing, confirm each removal
+is intentional or map the stored value and assert the result.
 Use saved posts to check whether the editor can distinguish that version. See
 [Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
@@ -589,7 +591,15 @@ still fail the separate coverage check.
 The CLI checks generated defaults, automatic renames and conversions with
 a known expected value. It also checks scalar renames and transforms you
 enabled in the rule, even if the original suggestion had no example.
-For a manual mapping such as `schemaRevision: 'schemaVersion'`, put the
+For a reviewed, one-to-one scalar rename, `upgrade-rules` can propose a
+separate `:expected` case. It uses the old field as input and expects the
+same value on the new field, choosing a value distinct from the default.
+The preview leaves existing cases intact. Newly generated fixtures include
+the case when the rule is already resolved.
+
+The rename check skips ambiguous sources, nested paths, changed constraints
+and fields with a custom transform. It never runs the rule to decide the
+correct output. For a mapping such as `schemaRevision: 'schemaVersion'`, put the
 saved number in `input.schemaVersion` and assert `expected.schemaRevision`
 in the same case. You decide what value is correct. For an added default,
 leave that field out of the input.

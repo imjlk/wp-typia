@@ -14,6 +14,7 @@ import {
 } from './migration-fixture-assertions.js';
 import {
   createEdgeFixtureDocument,
+  readFixtureDecisions,
 } from './migration-fixtures.js';
 import {
   collectGeneratedMigrationEntries,
@@ -576,12 +577,18 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
-        const metadata = readRuleMetadata(rulePath);
+        const { reviewed, metadata } = readFixtureDecisions(
+          projectDir,
+          block,
+          expectedFixture,
+          diff,
+        );
         const { additions, review } = inspectFixtureAssertions(
           fixtureDocument.cases ?? [],
           expectedFixture.cases,
           diff,
           readRuleAssertionSources(projectDir, block, version, metadata),
+          reviewed,
         );
         for (const gap of review) {
           renderLine(
@@ -627,7 +634,7 @@ export function doctorProjectMigrations(
           .map((item) => item.path);
         if (droppedPaths.length > 0) {
           renderLine(
-            `NOTE Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,
+            `WARN Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,
           );
         }
 

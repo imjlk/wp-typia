@@ -30,7 +30,7 @@ export function readRuleAssertionSources(
   projectDir: string,
   block: ResolvedMigrationBlockTarget,
   version: string,
-  metadata: RuleMetadata,
+  metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'>,
 ) {
   const sources = new Map<string, RuleInput>();
   if (!metadata.renameMap.length && !metadata.transforms.length) return sources;
@@ -79,6 +79,7 @@ export function inspectFixtureAssertions(
   generated: MigrationFixtureCase[],
   diff: MigrationDiff,
   ruleInputs: ReadonlyMap<string, RuleInput> = new Map(),
+  reviewed: ReadonlyMap<string, MigrationFixtureCase> = new Map(),
 ) {
   const cases = new Map(existing.map((entry) => [entry.name, entry]));
   const renames = new Map(
@@ -89,11 +90,16 @@ export function inspectFixtureAssertions(
   const additions: MigrationFixtureCase[] = [];
   const review: string[] = [];
   const pending = new Map(ruleInputs);
+  const base = generated.find((item) => item.name === 'default');
   function findGap(name: string, target: string, source: string, kind: string) {
     const isDefault = name === 'default';
     const covered = existing.some(({ input, expected }) =>
       isPlainObject(input) &&
       checksPath(expected, target) &&
+      // Reusing the default input cannot detect a rename that falls back
+      // to the same value. Exercise a distinct saved value if one is known.
+      (!reviewed.has(target) || !base ||
+        getValueAtPath(input, source) !== getValueAtPath(base.input, source)) &&
       (isDefault
         ? getValueAtPath(input, target) === undefined
         : typeof getValueAtPath(input, source) === kind),
@@ -137,7 +143,14 @@ export function inspectFixtureAssertions(
   }
   for (const [target, { source, kind, action }] of pending) {
     const gap = findGap(`${action}:${source}->${target}`, target, source, kind);
-    if (gap) review.push(gap);
+    if (!gap) continue;
+    const example = reviewed.get(target);
+    if (action === 'rename' && example && !cases.has(example.name) &&
+      typeof example.input[source] === kind) {
+      additions.push(example);
+    } else {
+      review.push(gap);
+    }
   }
   return { additions, review };
 }

@@ -128,6 +128,11 @@ preview preserves that case. Pair a numeric input such as
 `"schemaVersion": 2` with the expected string `"schemaVersion": "2"` in
 one case. A separate case with a descriptive name also works.
 
+When you confirmed a simple rename, the patch can add a separate test
+that carries a non-default value across the rename. Check the proposed
+input and expected value. For a custom transform, use a saved example
+and decide the expected result independently.
+
 Follow the [migration guide](./migrations.md#upgrade-older-rules-and-fixtures) to apply the reviewed changes,
 refresh generated files and run verification. `migrate scaffold` preserves
 existing rules and fixtures. `migrate fixtures --force` overwrites the

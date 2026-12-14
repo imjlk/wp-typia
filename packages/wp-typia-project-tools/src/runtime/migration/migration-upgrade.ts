@@ -3,7 +3,10 @@ import path from 'node:path';
 import ts from '@typescript/typescript6';
 import { createTwoFilesPatch } from 'diff';
 import { createMigrationDiff } from './migration-diff.js';
-import { createEdgeFixtureDocument } from './migration-fixtures.js';
+import {
+  createEdgeFixtureDocument,
+  readFixtureDecisions,
+} from './migration-fixtures.js';
 import {
   inspectFixtureAssertions,
   readRuleAssertionSources,
@@ -16,7 +19,6 @@ import {
   getFixtureFilePath,
   getRuleFilePath,
   loadMigrationProject,
-  readRuleMetadata,
 } from './migration-project.js';
 import type {
   MigrationFixtureCase,
@@ -212,16 +214,18 @@ export function previewMigrationUpgrades(
         target,
         diff,
       );
+      const { reviewed, metadata } = readFixtureDecisions(
+        projectDir,
+        block,
+        generated,
+        diff,
+      );
       const { additions, review: gaps } = inspectFixtureAssertions(
         document.cases,
         generated.cases,
         diff,
-        readRuleAssertionSources(
-          projectDir,
-          block,
-          version,
-          readRuleMetadata(rule),
-        ),
+        readRuleAssertionSources(projectDir, block, version, metadata),
+        reviewed,
       );
       for (const gap of gaps) {
         review.push(

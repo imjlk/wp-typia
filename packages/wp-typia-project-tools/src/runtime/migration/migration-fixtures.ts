@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { readRuleDecisions } from './migration-reuse-source.js';
 import { stringFormatExample } from '../shared/string-format-examples.js';
 import {
   getProjectPaths,
+  getRuleFilePath,
+  readRuleMetadata,
   getFixtureFilePath,
   getSnapshotManifestPath,
 } from './migration-project.js';
@@ -30,12 +34,14 @@ import type {
   MigrationFixtureCase,
   MigrationFixtureDocument,
   RenameCandidate,
+  ResolvedMigrationBlockTarget,
+  RuleMetadata,
   TransformSuggestion,
 } from './migration-types.js';
 
 export function ensureEdgeFixtureFile(
 	projectDir: string,
-	block: MigrationBlockConfig,
+	block: ResolvedMigrationBlockTarget,
 	fromVersion: string,
 	toVersion: string,
 	diff: MigrationDiff,
@@ -60,12 +66,102 @@ export function ensureEdgeFixtureFile(
     diff,
   );
 
+  const { reviewed } = readFixtureDecisions(
+    projectDir,
+    block,
+    fixtureDocument,
+    diff,
+  );
+  // An accepted rename supplies the field instead of its new default.
+  const baseline = fixtureDocument.cases[0];
+  if (baseline?.expected) {
+    for (const key of reviewed.keys()) delete baseline.expected[key];
+    if (!Object.keys(baseline.expected).length) delete baseline.expected;
+  }
+  fixtureDocument.cases.push(...reviewed.values());
+
   fs.writeFileSync(
     fixturePath,
     `${JSON.stringify(fixtureDocument, null, '\t')}\n`,
     'utf8',
   );
   return { fixturePath, written: true };
+}
+
+/**
+ * A reviewed one-to-one rename preserves its input. Generate an independent
+ * expectation from the two contracts, without evaluating the user's rule.
+ * Other conversions and ambiguous paths still need a hand-written case.
+ */
+export function readFixtureDecisions(
+  projectDir: string,
+  block: ResolvedMigrationBlockTarget,
+  generated: MigrationFixtureDocument,
+  diff: MigrationDiff,
+) {
+  const reviewed = new Map<string, MigrationFixtureCase>();
+  const metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'> = {
+    renameMap: [],
+    transforms: [],
+  };
+  const { fromVersion, toVersion } = generated;
+  const file = getRuleFilePath(
+    getProjectPaths(projectDir),
+    block,
+    fromVersion,
+    toVersion,
+  );
+  const base = generated.cases.find((item) => item.name === 'default');
+  if (!fs.existsSync(file)) return { reviewed, metadata };
+  let rule;
+  try {
+    rule = readRuleDecisions(file, fromVersion, toVersion);
+  } catch {
+    // Dynamic maps, helpers and legacy declarations require manual review.
+    return { reviewed, metadata: readRuleMetadata(file) };
+  }
+  const entries = [...rule.renameMap.values()];
+  metadata.renameMap = entries.map(({ key, value }) => ({
+    currentPath: key,
+    legacyPath: value,
+  }));
+  metadata.transforms = [...rule.transforms.keys()];
+  if (!base || rule.unresolved || !entries.length) return { reviewed, metadata };
+  const legacy = readJson<ManifestDocument>(
+    getSnapshotManifestPath(projectDir, block, fromVersion),
+  ).attributes ?? {};
+  const current = block.currentManifest.attributes ?? {};
+  const auto = new Set(diff.summary.renameCandidates
+    .filter((item) => item.autoApply).map((item) => item.currentPath));
+  const directKey = (name: string) =>
+    /^[a-zA-Z_$][a-zA-Z0-9_$]*$/u.test(name) &&
+    !['__proto__', 'prototype', 'constructor'].includes(name);
+  for (const { key: target, value: source, needsReview } of entries) {
+    if (needsReview || auto.has(target) || !directKey(target) || !directKey(source) ||
+      rule.transforms.has(target) || source in current || target in legacy ||
+      entries.some((item) => item.key !== target && item.value === source)) continue;
+    const from = legacy[source];
+    const to = current[target];
+    if (!from || !to || from.ts.kind !== to.ts.kind ||
+      !['number', 'string', 'boolean'].includes(from.ts.kind) ||
+      !isDeepStrictEqual(from.wp.enum, to.wp.enum) ||
+      !isDeepStrictEqual(from.typia.constraints, to.typia.constraints)) continue;
+    // Do not guess at samples when the numeric generator cannot prove
+    // an exclusive bound. Keep those contracts in the manual review list.
+    const bounds = from.typia.constraints ?? {};
+    if (typeof bounds.exclusiveMinimum === 'number' ||
+      typeof bounds.exclusiveMaximum === 'number') continue;
+    const sample = createDistinctFixtureValue(from, base.input[source]);
+    if (typeof sample !== from.ts.kind || sample === undefined ||
+      (typeof sample === 'number' && !Number.isFinite(sample)) ||
+      sample === to.typia.defaultValue || sample === to.wp.defaultValue) continue;
+    reviewed.set(target, {
+      name: `rename:${source}->${target}:expected`,
+      input: { ...base.input, [source]: sample },
+      expected: { [target]: sample },
+    });
+  }
+  return { reviewed, metadata };
 }
 
 export function createEdgeFixtureDocument(

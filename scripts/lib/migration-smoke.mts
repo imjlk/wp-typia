@@ -304,7 +304,7 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
     release('v2'),
     /Migration release v2 needs review/,
   );
-  assert.match(review, /NOTE Value loss .*className/u);
+  assert.match(review, /WARN Value loss .*className/u);
 
   const root = path.join(cwd, 'src/migrations');
   const rule = path.join(root, 'rules', slug, 'v1-to-v2.ts');
