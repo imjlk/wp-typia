@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { afterAll, describe, expect, test } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -14,6 +15,7 @@ import {
   writeJson,
 } from './helpers/migration-test-harness.js';
 import {
+  doctorProjectMigrations,
   initProjectMigrations,
   releaseProjectVersion,
   scaffoldProjectMigrations,
@@ -61,6 +63,80 @@ describe('wp-typia migrate release', () => {
 
   afterAll(() => {
     cleanupMigrationTempRoot(tempRoot);
+  });
+
+  test(
+    'doctor explains how to keep a published v1 and replace only a starter snapshot',
+    () => {
+      const dir = path.join(tempRoot, 'initial-advice');
+      const { lines, renderLine } = captureLines();
+      createCurrentProjectFiles(dir);
+      const pkg = path.join(dir, 'package.json');
+      writeJson(pkg, {
+        ...readJson(pkg),
+        packageManager: 'npm@11.0.0',
+        scripts: {
+          'migration:snapshot': 'wp-typia migrate snapshot',
+          'migration:release': 'wp-typia migrate release',
+        },
+      });
+      initProjectMigrations(dir, 'v1', { renderLine });
+      const doctor = () => doctorProjectMigrations(dir, { all: true, renderLine });
+      doctor();
+      const file = path.join(dir, 'src/migrations/versions/v1/typia.manifest.json');
+      const before = fs.readFileSync(file, 'utf8');
+      setCurrentAttribute(dir, 'headline', 'string', 'Sale');
+      lines.length = 0;
+      expect(doctor).toThrow('Migration doctor failed');
+      const report = lines.join('\n');
+      expect(report).toContain('FAIL Initial snapshot');
+      expect(report).toContain('If anyone has saved v1 content, keep v1');
+      expect(report).toContain('npm run migration:release -- --migration-version v2');
+      expect(report).toContain('Only if v1 has never shipped');
+      expect(report).toContain('npm run migration:snapshot -- --migration-version v1 --force');
+      expect(report).not.toContain('migrate scaffold');
+
+      const cli = spawnSync(
+        'node',
+        [entryPath, 'migrate', 'doctor', '--all', '--format', 'json'],
+        { cwd: dir, encoding: 'utf8' },
+      );
+      expect(cli.status).toBe(1);
+      const error = JSON.parse(cli.stderr).error;
+      expect(error.message).toContain('Only if v1 has never shipped');
+      expect(error.message).toContain('npm run migration:release -- --migration-version v2');
+      expect(fs.readFileSync(file, 'utf8')).toBe(before);
+
+      snapshotProjectVersion(dir, 'v1', { force: true, renderLine });
+      expect(readJson(file).attributes.headline).toBeDefined();
+      lines.length = 0;
+      doctor();
+      expect(lines.join('\n')).not.toContain('Initial snapshot');
+
+      fs.appendFileSync(path.join(dir, 'src/save.tsx'), '\n// custom saved markup\n');
+      expect(doctor).toThrow('Migration doctor failed');
+      expect(lines.join('\n')).toContain('Only if v1 has never shipped');
+    },
+    { timeout: RELEASE_TIMEOUT_MS },
+  );
+
+  test('doctor never suggests forcing damaged or historical snapshots', () => {
+    const dir = path.join(tempRoot, 'damaged-initial');
+    createCurrentProjectFiles(dir);
+    const { lines, renderLine } = captureLines();
+    initProjectMigrations(dir, 'v1', { renderLine });
+    fs.writeFileSync(path.join(dir, 'src/migrations/versions/v1/typia.manifest.json'), '{}');
+    expect(() => doctorProjectMigrations(dir, { all: true, renderLine })).toThrow();
+    expect(lines.join('\n')).toContain('Restore');
+    expect(lines.join('\n')).not.toContain('--force');
+
+    const released = path.join(tempRoot, 'released-v1');
+    createVersionedMigrationProject(released);
+    setCurrentAttribute(released, 'headline', 'string', 'Sale');
+    lines.length = 0;
+    expect(() => doctorProjectMigrations(released, { all: true, renderLine })).toThrow();
+    expect(lines.join('\n')).not.toContain('Initial snapshot');
+    expect(lines.join('\n')).not.toContain('--force');
   });
 
   test(

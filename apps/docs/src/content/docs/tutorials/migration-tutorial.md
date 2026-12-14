@@ -63,10 +63,13 @@ hidden markup. In the second block, the only sign of the old schema is
 
 :::note[When to snapshot]
 A snapshot records the source as it is when you run the command. Take one each
-time you release: `v1` when v1 ships, `v2` when v2 ships. If you change v1
-before it ships, refresh its snapshot with
-`npm run migration:snapshot -- --migration-version v1` first, so `v1` matches
-what users actually saved.
+time you release. The draft in Step 1 already depends on `v1`. Keep its
+snapshot and use `v2` for the next change.
+
+In a fresh project with **no saved blocks and no published version**, the
+starter snapshot can differ from your first design. Sync the project, then
+run `npm run migration:snapshot -- --migration-version v1 --force` and
+`npm run migration:doctor`. This replaces v1 for every block in the project.
 :::
 
 ## Step 2: Change the attributes

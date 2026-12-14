@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 
 import { createReadlinePrompt } from '../cli/cli-prompt.js';
 import {
@@ -24,7 +23,9 @@ import {
   assertSnapshotHistory,
   assertSnapshotSources,
   existingMigrationProject,
+  matchesCurrentSnapshot,
   preserveSnapshot,
+  renderSnapshotSave,
 } from './migration-snapshot-guard.js';
 import {
 	regenerateGeneratedArtifacts,
@@ -71,7 +72,6 @@ import {
   readJson,
   resolveTargetMigrationVersion,
   runProjectScriptIfPresent,
-  sanitizeSaveSnapshotSource,
   sanitizeSnapshotBlockJson,
 } from './migration-utils.js';
 import {
@@ -979,42 +979,6 @@ export function releaseProjectVersion(
   );
 
   return { edges, verified };
-}
-
-function renderSnapshotSave(
-  projectDir: string,
-  block: MigrationBlockConfig,
-  version: string,
-): string {
-  const file = path.join(projectDir, block.saveFile);
-  return sanitizeSaveSnapshotSource(fs.readFileSync(file, 'utf8'), {
-    snapshotCopies: {
-      [path.join(projectDir, block.blockJsonFile)]:
-        getSnapshotBlockJsonPath(projectDir, block, version),
-      [path.join(projectDir, block.manifestFile)]:
-        getSnapshotManifestPath(projectDir, block, version),
-    },
-    snapshotDir: getSnapshotRoot(projectDir, block, version),
-    sourceDir: path.dirname(file),
-  });
-}
-
-// Compare the inputs a deprecation will use. A rebuilt script, title change
-// or reordered JSON object does not change the stored block.
-function matchesCurrentSnapshot(state: ReturnType<typeof loadMigrationProject>) {
-  const { projectDir, blocks, config } = state;
-  const version = config.currentMigrationVersion;
-  return blocks.length > 0 && blocks.every((block) => {
-    const previous = readJson<JsonObject>(getSnapshotBlockJsonPath(projectDir, block, version));
-    const manifest = readJson<JsonObject>(getSnapshotManifestPath(projectDir, block, version));
-    const save = fs.readFileSync(getSnapshotSavePath(projectDir, block, version), 'utf8');
-    return ['name', 'apiVersion', 'attributes', 'supports'].every((key) =>
-      isDeepStrictEqual(previous[key], block.currentBlockJson[key]),
-    ) &&
-      isDeepStrictEqual(manifest.attributes, block.currentManifest.attributes) &&
-      save.replace(/\r\n/g, '\n').trimEnd() ===
-        renderSnapshotSave(projectDir, block, version).replace(/\r\n/g, '\n').trimEnd();
-  });
 }
 
 function readManifestAttributes(filePath: string): string | undefined {

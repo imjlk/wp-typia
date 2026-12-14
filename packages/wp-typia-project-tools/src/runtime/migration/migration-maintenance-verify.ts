@@ -6,6 +6,7 @@ import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
 import { createMigrationDiff } from './migration-diff.js';
+import { initialSnapshotAdvice } from './migration-snapshot-guard.js';
 import {
   inspectFixtureAssertions,
   readRuleAssertionSources,
@@ -353,6 +354,24 @@ export function doctorProjectMigrations(
     }
   }
 
+  let refresh = 'Run `wp-typia migrate scaffold --all` to regenerate artifacts';
+  try {
+    const advice = initialSnapshotAdvice(state);
+    if (advice) {
+      recordCheck('fail', 'Initial snapshot', advice);
+      refresh = 'Follow the initial snapshot guidance above, then run migration doctor again.';
+    } else if (targetVersions.length === 0) {
+      refresh = 'Restore the generated files from the matching release or regenerate them from the original source.';
+    }
+  } catch (error) {
+    recordCheck(
+      'fail',
+      'Initial snapshot',
+      error instanceof Error ? error.message : String(error),
+    );
+    refresh = 'Repair the snapshot inputs first, then run migration doctor again.';
+  }
+
   try {
     const generatedEntries = collectGeneratedMigrationEntries(state);
     const expectedGeneratedFiles = new Map<string, string>();
@@ -401,9 +420,7 @@ export function doctorProjectMigrations(
       recordCheck(
         inSync ? 'pass' : 'fail',
         `Generated ${path.relative(projectDir, filePath)}`,
-        inSync
-          ? 'In sync'
-          : 'Run `wp-typia migrate scaffold --from-migration-version <label>` or regenerate artifacts',
+        inSync ? 'In sync' : refresh,
       );
     }
   } catch (error) {
@@ -649,7 +666,15 @@ export function doctorProjectMigrations(
   );
 
   if (failedChecks.length > 0) {
-    throw new Error('Migration doctor failed.');
+    // A JSON consumer may only see the thrown diagnostic on stderr.
+    const initial = failedChecks.find(
+      (check) => check.label === 'Initial snapshot',
+    );
+    throw new Error(
+      initial
+        ? 'Migration doctor failed. ' + initial.detail
+        : 'Migration doctor failed.',
+    );
   }
 
   return {
