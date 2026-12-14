@@ -10,6 +10,12 @@ import type {
 } from '../src/compatibility.js';
 
 import {
+  jsdocChecks,
+  renderJsdocTypes,
+  validateJsdocOptions,
+} from './upstream-jsdoc.js';
+import { renderAccessibilityData } from './upstream-accessibility.js';
+import {
   UPSTREAM_INTEGRITY,
   UPSTREAM_PACKAGE,
   UPSTREAM_VERSION,
@@ -70,6 +76,23 @@ IMPLEMENTED_RULES.set(
   'wordpress/no-render-return-value',
 );
 
+IMPLEMENTED_RULES.set(
+  'react-hooks/exhaustive-deps',
+  'wordpress/exhaustive-deps',
+);
+
+for (const name of [
+  'click-events-have-key-events',
+  'no-static-element-interactions',
+  'role-supports-aria-props',
+]) {
+  IMPLEMENTED_RULES.set('jsx-a11y/' + name, 'wordpress/' + name);
+}
+
+for (const name of jsdocChecks) {
+  IMPLEMENTED_RULES.set('jsdoc/' + name, 'wordpress/jsdoc-' + name);
+}
+
 // Stylistic rules whose concern the `ttsc format` runner normalizes. Every
 // entry is re-verified by the parity harness's formatter coverage probe, so a
 // formatter regression downgrades the claim instead of silently rotting.
@@ -88,7 +111,6 @@ const FORMATTER_RULES = new Set([
 // WordPress presets use the react-hooks namespace while @ttsc/lint exposes
 // the equivalent native rules under react.
 const RULE_ALIASES = new Map<string, string>([
-  ['react-hooks/exhaustive-deps', 'react/exhaustive-deps'],
   ['react-hooks/rules-of-hooks', 'react/rules-of-hooks'],
 ]);
 // These @ttsc/lint implementations accept only a severity. Upstream option
@@ -104,17 +126,11 @@ const SEVERITY_ONLY_TRANSLATIONS = new Set([
   'jsx-a11y/no-noninteractive-element-to-interactive-role',
   'jsx-a11y/no-noninteractive-tabindex',
   'no-cond-assign',
-  'react/exhaustive-deps',
 ]);
 const COMPILED_BEHAVIOR_DOWNGRADES = new Map<
   string,
   'engine-failure' | 'semantic-mismatch'
->([
-  ['no-shadow', 'engine-failure'],
-  ['jsx-a11y/click-events-have-key-events', 'semantic-mismatch'],
-  ['jsx-a11y/no-static-element-interactions', 'semantic-mismatch'],
-  ['jsx-a11y/role-supports-aria-props', 'semantic-mismatch'],
-]);
+>([['no-shadow', 'engine-failure']]);
 
 interface FlatConfigEntry {
   files?: readonly string[];
@@ -248,6 +264,14 @@ fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/wordpress_data.go'),
   ruleData,
 );
+fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/accessibility_data.go'),
+  renderAccessibilityData(packageRoot),
+);
+fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/jsdoc_data.go'),
+  renderJsdocTypes(packageRoot),
+);
 // Keep one mapping per line so changes stay reviewable without shipping
 // multi-line indentation for hundreds of generated compatibility entries.
 const sections = Object.entries(manifest).map(([key, value]) => {
@@ -308,6 +332,13 @@ function compilePreset(
       }
       const normalizedSetting = normalizeSeverity(setting);
       if (
+        ruleCompatibility.target.startsWith('wordpress/jsdoc-') &&
+        Array.isArray(normalizedSetting) &&
+        normalizedSetting.length > 1
+      ) {
+        validateJsdocOptions(source, normalizedSetting.slice(1));
+        translatedRules.set(ruleCompatibility.target, normalizedSetting[0]);
+      } else if (
         Array.isArray(normalizedSetting) &&
         normalizedSetting.length > 1 &&
         SEVERITY_ONLY_TRANSLATIONS.has(ruleCompatibility.target)

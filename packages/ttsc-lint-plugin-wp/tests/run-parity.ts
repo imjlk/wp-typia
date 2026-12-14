@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { ESLint } from 'eslint';
 
 import { compatibilityManifest } from '../src/compatibility.js';
+import { verifyEcosystem } from './wordpress-preset-parity.js';
 
 import {
   installPinnedGlobals,
@@ -238,6 +239,7 @@ verifyBehaviorDowngradesRemainRequired(fixtureRoot, ttscBinary, ttscEnv);
 verifyRunnerAndCompilerCoverage(fixtureRoot, ttscBinary, ttscEnv);
 await verifyRuleOptions(consumerRoot, ttscBinary, ttscEnv);
 verifyProjectScopes(consumerRoot, ttscBinary, ttscEnv);
+await verifyEcosystem(consumerRoot, ttscBinary, ttscEnv);
 console.log(
   `Matched ${actual.length} diagnostics and autofixes against @wordpress/eslint-plugin ${UPSTREAM_VERSION} from a packed, unpatched ttsc ${TTSC_CONSUMER_VERSION} registry install.`,
 );
@@ -1093,6 +1095,7 @@ export default {
       { checkLocalImports: 'yes' },
     ],
     'wordpress/dependency-group': ['error', 'sometimes'],
+    'wordpress/exhaustive-deps': ['error', { additionalHooks: '[' }],
     'wordpress/i18n-text-domain': [
       'error',
       { allowedTextDomain: 42 },
@@ -1144,6 +1147,10 @@ export default {
     );
     assert.match(
       output,
+      /\[wordpress\/exhaustive-deps\] Invalid wordpress\/exhaustive-deps additionalHooks pattern/u,
+    );
+    assert.match(
+      output,
       /\[wordpress\/i18n-text-domain\] Invalid wordpress\/i18n-text-domain options/u,
     );
     assert.match(
@@ -1183,31 +1190,19 @@ function verifyBehaviorDowngradesRemainRequired(
   try {
     fs.writeFileSync(
       fixturePath,
-      `import { Link } from '@wordpress/ui';
-
-const error = 'outer';
+      `const error = 'outer';
 try {
   throw new Error('inner');
 } catch (error) {
   console.log(error);
 }
 console.log(error);
-
-export const View = () => (
-  <>
-    <Link onClick={() => undefined}>Open</Link>
-    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} />
-  </>
-);
 `,
     );
     fs.writeFileSync(
       configPath,
       `export default {
   rules: {
-    'jsx-a11y/click-events-have-key-events': 'error',
-    'jsx-a11y/no-static-element-interactions': 'error',
-    'jsx-a11y/role-supports-aria-props': 'error',
     'no-shadow': 'error',
   },
 };
@@ -1235,18 +1230,11 @@ export const View = () => (
       0,
       'documented behavior downgrades must remain observable until removed',
     );
-    for (const expectedFailure of [
-      'Rule "no-shadow" panicked',
-      '[jsx-a11y/click-events-have-key-events]',
-      '[jsx-a11y/no-static-element-interactions]',
-      '[jsx-a11y/role-supports-aria-props]',
-    ]) {
-      assert.match(
-        output,
-        new RegExp(escapeRegExp(expectedFailure), 'u'),
-        `Remove or update the corresponding behavior downgrade when ${expectedFailure} no longer reproduces.\n${output}`,
-      );
-    }
+    assert.match(
+      output,
+      /Rule "no-shadow" panicked/u,
+      'Review the no-shadow exclusion if the underlying engine has changed.',
+    );
   } finally {
     fs.writeFileSync(fixturePath, validFixture);
     fs.writeFileSync(configPath, validConfig);
@@ -1378,10 +1366,6 @@ function verifyRunnerAndCompilerCoverage(
     fs.writeFileSync(configPath, validConfig);
     fs.writeFileSync(tsconfigPath, validTsconfig);
   }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
 // The react plugin version is not hard-coded: the oracle accepts whatever

@@ -6,7 +6,9 @@ import type {
 
 import type {
   DependencyGroupOptions,
+  ExhaustiveDepsOptions,
   I18nTextDomainOptions,
+  NoStaticElementInteractionsOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,
@@ -17,6 +19,7 @@ import type {
 
 declare module '@ttsc/lint' {
   interface ITtscLintContributorRules {
+    'wordpress/click-events-have-key-events'?: TtscLintRuleSetting;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/i18n-ellipsis'?: TtscLintRuleSetting;
     'wordpress/i18n-hyphenated-range'?: TtscLintRuleSetting;
@@ -26,6 +29,28 @@ declare module '@ttsc/lint' {
     'wordpress/i18n-no-variables'?: TtscLintRuleSetting;
     'wordpress/i18n-plural-placeholder'?: TtscLintRuleSetting;
     'wordpress/i18n-translator-comments'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-access'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-alignment'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-line-alignment'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-param-names'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-property-names'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-check-types'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-escape-inline-tags'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-implements-on-classes'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-multiline-blocks'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-no-multi-asterisks'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-no-undefined-types'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-next-type'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-param'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-property'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-property-type'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-returns-check'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-throws-type'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-yields-check'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-yields-type'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-tag-lines'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-ts-no-empty-object-type'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-valid-types'?: TtscLintRuleSetting;
     'wordpress/jsx-no-comment-textnodes'?: TtscLintRuleSetting;
     'wordpress/no-base-control-with-label-without-id'?: TtscLintRuleSetting;
     'wordpress/no-dom-globals-in-constructor'?: TtscLintRuleSetting;
@@ -44,6 +69,7 @@ declare module '@ttsc/lint' {
     'wordpress/no-unmerged-classname'?: TtscLintRuleSetting;
     'wordpress/no-wp-process-env'?: TtscLintRuleSetting;
     'wordpress/react-no-unsafe-timeout'?: TtscLintRuleSetting;
+    'wordpress/role-supports-aria-props'?: TtscLintRuleSetting;
     'wordpress/valid-sprintf'?: TtscLintRuleSetting;
     'wordpress/wp-global-usage'?: TtscLintRuleSetting;
   }
@@ -53,7 +79,9 @@ declare module '@ttsc/lint' {
     'wordpress/components-no-unsafe-button-disabled': WpComponentsRuleOptions;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/dependency-group': DependencyGroupOptions;
+    'wordpress/exhaustive-deps': ExhaustiveDepsOptions;
     'wordpress/i18n-text-domain': I18nTextDomainOptions;
+    'wordpress/no-static-element-interactions': NoStaticElementInteractionsOptions;
     'wordpress/no-unsafe-render-order': NoUnsafeRenderOrderOptions;
     'wordpress/no-unsafe-wp-apis': NoUnsafeWpApisOptions;
     'wordpress/no-unused-vars-before-return': NoUnusedVarsBeforeReturnOptions;
@@ -83,7 +111,9 @@ export { wpScriptsTests, wpScriptsTypeScript } from './wp-scripts-scopes.js';
 export { default, plugin, ruleNames } from './plugin.js';
 export type {
   DependencyGroupOptions,
+  ExhaustiveDepsOptions,
   I18nTextDomainOptions,
+  NoStaticElementInteractionsOptions,
   NoUnsafeRenderOrderOptions,
   NoUnsafeWpApisOptions,
   NoUnusedVarsBeforeReturnOptions,

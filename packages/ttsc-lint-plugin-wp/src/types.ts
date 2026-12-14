@@ -36,3 +36,13 @@ export interface NoUnusedVarsBeforeReturnOptions {
    */
   excludePattern?: string;
 }
+
+export interface ExhaustiveDepsOptions {
+  /** RE2 expression matching additional hook identifiers with a callback and dependencies. */
+  additionalHooks?: string;
+}
+
+export interface NoStaticElementInteractionsOptions {
+  allowExpressionValues?: boolean;
+  handlers?: readonly string[];
+}

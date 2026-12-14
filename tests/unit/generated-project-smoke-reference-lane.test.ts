@@ -727,6 +727,54 @@ test('generated project smoke assertions accept local project-tools smoke rewrit
 	expect(() => assertGeneratedPackageBoundary(projectDir)).not.toThrow();
 });
 
+test('Query Loop smoke requires the built variation, asset metadata and PHP marker', async () => {
+  const { assertGeneratedProjectScaffold } = (await import(
+    new URL('../../scripts/lib/generated-project-smoke-assertions.mjs', import.meta.url).href
+  )) as {
+    assertGeneratedProjectScaffold: (options: {
+      packageJson: GeneratedPackageFixture;
+      projectDir: string;
+      projectName: string;
+      template: string;
+    }) => void;
+  };
+  const projectDir = fs.mkdtempSync(join(os.tmpdir(), 'wp-typia-query-smoke-'));
+  tempDirs.push(projectDir);
+  const projectName = 'query-smoke';
+  const packageJson = addGeneratedLintBoundary(projectDir, {
+    name: projectName,
+    devDependencies: { '@wordpress/scripts': '^35.0.0' },
+  });
+  writeFixtureFile(projectDir, 'package.json', JSON.stringify(packageJson));
+  writeFixtureFile(
+    projectDir,
+    'node_modules/@wordpress/scripts/package.json',
+    JSON.stringify({ version: '35.0.0' }),
+  );
+  writeFixtureFile(
+    projectDir,
+    projectName + '.php',
+    "<?php\n// Tested up to: 7.0\n// Domain Path: /languages\nload_plugin_textdomain('query-smoke');\n",
+  );
+  const check = () => assertGeneratedProjectScaffold({
+    packageJson, projectDir, projectName, template: 'query-loop',
+  });
+  const files = {
+    'build/index.js': "wp.blocks.registerBlockVariation('core/query', {});",
+    'build/index.asset.php': "<?php return ['dependencies' => ['wp-blocks']];",
+    'inc/query-runtime.php': "<?php return 'wpTypiaVariation';",
+  };
+  for (const [file, contents] of Object.entries(files)) {
+    writeFixtureFile(projectDir, file, contents);
+  }
+  expect(check).not.toThrow();
+  for (const [file, contents] of Object.entries(files)) {
+    fs.writeFileSync(join(projectDir, file), '');
+    expect(check).toThrow(/core\/query|wp-blocks|variation marker/u);
+    fs.writeFileSync(join(projectDir, file), contents);
+  }
+});
+
 test('generated project smoke assertions accept non-Bun aggregate runners', async () => {
 	const projectDir = fs.mkdtempSync(
 		join(os.tmpdir(), 'wp-typia-generated-smoke-npm-boundary-'),

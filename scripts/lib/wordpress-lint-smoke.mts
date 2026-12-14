@@ -26,6 +26,10 @@ export function assertWordPressDiagnostics(
     ['block-check.ts', 'wordpress/no-global-active-element'],
     ['block-check.ts', 'typescript/method-signature-style'],
     ['editor.test.jsx', 'no-var'],
+    ['selector.tsx', 'wordpress/exhaustive-deps'],
+    ['selector.tsx', 'wordpress/jsdoc-require-param'],
+    ['selector.tsx', 'wordpress/click-events-have-key-events'],
+    ['selector.tsx', 'wordpress/no-static-element-interactions'],
   ];
   for (const [file, rule] of expected) {
     assert.equal(
@@ -37,6 +41,15 @@ export function assertWordPressDiagnostics(
   assert.match(
     reports('block-check.ts', 'wordpress/i18n-text-domain')[0],
     /Invalid text domain 'wp-typia-wrong-domain'/u,
+  );
+  assert.match(
+    reports('selector.tsx', 'wordpress/exhaustive-deps')[0],
+    /useSelect.*'postId'/u,
+  );
+  assert.equal(reports('selector.tsx', 'react/exhaustive-deps').length, 0);
+  assert.equal(
+    reports('selector.tsx', 'wordpress/role-supports-aria-props').length,
+    0,
   );
   assert.equal(
     reports('editor.test.jsx', 'wordpress/no-global-active-element').length,
@@ -71,6 +84,20 @@ export function smokeWordPressLint(
       'export var current = document.activeElement;\n',
       { flag: 'wx' },
     );
+    fs.writeFileSync(
+      path.join(dir, 'selector.tsx'),
+      [
+        'declare function useSelect(get: () => number, deps: number[]): number;',
+        '/** Read the post ID. */',
+        'export function usePost(postId: number) {',
+        '  return useSelect(() => postId, []);',
+        '}',
+        'export const clickable = <div onClick={() => undefined} />;',
+        'export const meter = <div role="progressbar" aria-valuemin={0} />;',
+        '',
+      ].join('\n'),
+      { flag: 'wx' },
+    );
     const result = spawnSync(getNpmCommand(), ['run', 'check:code'], {
       cwd,
       env,
@@ -82,7 +109,7 @@ export function smokeWordPressLint(
     assert.ok(result.status !== null && result.status !== 0, output);
     assertWordPressDiagnostics(output, 'src/' + path.basename(dir));
     console.log(
-      `Verified WordPress lint, domain ${textDomain}, TypeScript and JSX test overrides.`,
+      `Verified WordPress lint for ${textDomain}, including selectors, JSDoc, accessible controls and file overrides.`,
     );
   } finally {
     fs.rmSync(dir, { force: true, recursive: true });

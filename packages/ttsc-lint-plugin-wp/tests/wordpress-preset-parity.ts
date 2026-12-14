@@ -1,0 +1,348 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+
+import type { ESLint } from 'eslint';
+
+import { renderJsdocTypes } from '../scripts/upstream-jsdoc.js';
+import { renderAccessibilityData } from '../scripts/upstream-accessibility.js';
+import {
+  UPSTREAM_THEME_VERSION,
+  UPSTREAM_VERSION,
+} from '../scripts/upstream-wordpress.js';
+import { compatibilityManifest } from '../src/compatibility.js';
+
+const fixtures = path.join(import.meta.dirname, 'fixtures');
+const timeout = 300_000;
+
+// The ESLint parser still uses the JS TypeScript API. Keep that dependency
+// isolated from the packed TypeScript 7 / ttsc consumer and the Bun workspace.
+function prepareReference(consumerRoot: string) {
+  const root = path.join(
+    path.dirname(consumerRoot),
+    'wp-typia-eslint-recommended',
+  );
+  const spec = JSON.stringify({
+    private: true,
+    dependencies: {
+      '@wordpress/eslint-plugin': UPSTREAM_VERSION,
+      '@wordpress/theme': UPSTREAM_THEME_VERSION,
+      eslint: '10.16.0',
+      prettier: '3.10.1',
+      typescript: 'npm:@typescript/typescript6@6.0.2',
+      'typescript-eslint': '8.75.0',
+    },
+    overrides: {
+      'eslint-plugin-react-hooks': '7.1.1',
+      'eslint-plugin-jsx-a11y': '6.10.2',
+      'eslint-plugin-jsdoc': '64.5.4',
+      'aria-query': '5.3.2',
+      'axobject-query': '4.1.0',
+    },
+  });
+  const marker = path.join(root, '.install-key');
+  const manifest = path.join(root, 'package.json');
+  if (!fs.existsSync(marker) || fs.readFileSync(marker, 'utf8') !== spec) {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(manifest, spec);
+    execFileSync(
+      'npm',
+      ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+      {
+        cwd: root,
+        timeout,
+        stdio: 'pipe',
+      },
+    );
+    fs.writeFileSync(marker, spec);
+  }
+  const resolve = createRequire(manifest);
+  assert.equal(
+    fs.readFileSync(
+      path.join(import.meta.dirname, '../rules/accessibility_data.go'),
+      'utf8',
+    ),
+    renderAccessibilityData(
+      path.join(root, 'node_modules/@wordpress/eslint-plugin'),
+    ),
+    'Regenerate the ARIA tables from the pinned accessibility data.',
+  );
+  assert.equal(
+    fs.readFileSync(
+      path.join(import.meta.dirname, '../rules/jsdoc_data.go'),
+      'utf8',
+    ),
+    renderJsdocTypes(path.join(root, 'node_modules/@wordpress/eslint-plugin')),
+    'Regenerate the WordPress JSDoc type list.',
+  );
+  const { ESLint: Reference } = resolve('eslint') as typeof import('eslint');
+  const wp = resolve('@wordpress/eslint-plugin') as {
+    configs: { recommended: ESLint.Options['overrideConfig'] };
+  };
+  assert.ok(Array.isArray(wp.configs.recommended));
+  return new Reference({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: [
+      { files: ['**/*.{js,jsx,ts,tsx}'] },
+      ...wp.configs.recommended,
+    ],
+  });
+}
+
+const ports = new Map<string, string>();
+for (const { source, target, kind } of compatibilityManifest.compatibility) {
+  if (
+    kind === 'contributor' &&
+    target &&
+    /^(?:react-hooks|jsx-a11y|jsdoc)\//u.test(source)
+  ) {
+    ports.set(source, target);
+  }
+}
+
+async function verifyCoverage(reference: ESLint) {
+  const preset = compatibilityManifest.compiledPresets.recommended;
+  for (const [file, enabled, native, remaining] of [
+    ['src/edit.tsx', 132, 121, 10],
+    ['src/view.js', 144, 126, 17],
+    ['src/view.test.jsx', 142, 124, 17],
+  ] as const) {
+    const { rules } = (await reference.calculateConfigForFile(file)) as {
+      rules: Record<string, [number, ...unknown[]]>;
+    };
+    const active = Object.keys(rules).filter((id) => rules[id][0] !== 0);
+    assert.equal(active.length, enabled, file);
+    assert.equal(
+      active.filter((id) => preset.supportedRules.includes(id)).length,
+      native,
+      file,
+    );
+    assert.equal(
+      active.filter((id) => preset.unsupportedRules.includes(id)).length,
+      remaining,
+      file,
+    );
+    assert.equal(
+      active.filter((id) => preset.runnerRules.includes(id)).length,
+      1,
+      file,
+    );
+    assert.equal(
+      preset.optionDowngrades.filter(({ source }) => active.includes(source))
+        .length,
+      8,
+      file,
+    );
+    for (const [source, target] of ports) {
+      const level = rules[source][0] === 1 ? 'warn' : 'error';
+      const setting = preset.entries.find((entry) => target in entry.rules)
+        ?.rules[target];
+      assert.equal(
+        Array.isArray(setting) ? setting[0] : setting,
+        level,
+        source,
+      );
+    }
+  }
+}
+
+// Compare only the replacement rules. Other rules still run so duplicate host
+// diagnostics and panics in a real project config are visible.
+export async function verifyEcosystem(
+  consumerRoot: string,
+  ttscBinary: string,
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
+  const reference = prepareReference(consumerRoot);
+  await verifyCoverage(reference);
+  const root = fs.mkdtempSync(path.join(consumerRoot, 'ecosystem-'));
+  try {
+    fs.cpSync(path.join(fixtures, 'compiled-preset'), root, {
+      recursive: true,
+    });
+    fs.cpSync(path.join(fixtures, 'ecosystem'), path.join(root, 'src'), {
+      recursive: true,
+    });
+    // Verify Windows line endings without relying on checkout settings.
+    const windows = path.join(root, 'src/edge.ts');
+    fs.writeFileSync(
+      windows,
+      fs.readFileSync(windows, 'utf8').replace(/\r?\n/gu, '\r\n'),
+    );
+    const config = path.join(root, 'tsconfig.json');
+    const { compilerOptions } = JSON.parse(fs.readFileSync(config, 'utf8')) as {
+      compilerOptions: Record<string, unknown>;
+    };
+    fs.writeFileSync(
+      config,
+      JSON.stringify({ compilerOptions, include: ['src/**/*'] }),
+    );
+    const seen = new Set<string>();
+    const expected: string[] = [];
+    for (const file of fs.readdirSync(path.join(root, 'src'))) {
+      if (file.endsWith('.d.ts')) continue;
+      const source = fs.readFileSync(path.join(root, 'src', file), 'utf8');
+      const [result] = await reference.lintText(source, {
+        filePath: 'src/' + file,
+      });
+      assert.ok(result);
+      assert.equal(result.fatalErrorCount, 0, JSON.stringify(result.messages));
+      for (const message of result.messages) {
+        if (!message.ruleId) continue;
+        const target = ports.get(message.ruleId);
+        if (!target) continue;
+        seen.add(message.ruleId);
+        expected.push(
+          key(file, message.line, target, message.severity, message.message),
+        );
+      }
+    }
+    assert.deepEqual(
+      [...seen].sort(),
+      [...ports.keys()].sort(),
+      'Exercise every replacement against WordPress.',
+    );
+    const result = spawnSync(
+      ttscBinary,
+      ['--noEmit', '--pretty', 'false', '--project', 'tsconfig.json'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env,
+        timeout,
+      },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.signal, null);
+    const output = stripVTControlCharacters(result.stdout + result.stderr);
+    assert.equal(result.status, 2, output);
+    assert.doesNotMatch(
+      output,
+      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
+    );
+    // An absent link destination also needs the host's invalid-anchor check.
+    assert.match(
+      output,
+      /^src\/runtime\.tsx:\d+:.*\[jsx-a11y\/anchor-is-valid\]/mu,
+    );
+    const actual: string[] = [];
+    const targets = new Set(ports.values());
+    for (const match of output.matchAll(
+      /^src\/([^:]+):(\d+):\d+ - (error|warning) TS\d+: \[([^\]]+)\] (.*)$/gmu,
+    )) {
+      const [, file, line, level, target, message] = match;
+      if (file && target && targets.has(target)) {
+        actual.push(
+          key(
+            file,
+            Number(line),
+            target,
+            level === 'error' ? 2 : 1,
+            message ?? '',
+          ),
+        );
+      }
+    }
+    const matched = compareDiagnostics(expected, actual);
+    console.log(
+      'Matched',
+      matched,
+      'WordPress preset diagnostics across',
+      ports.size,
+      'ecosystem rule(s). Verified runtime.tsx separately.',
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function key(
+  file: string,
+  line: number,
+  target: string,
+  severity: number,
+  message: string,
+) {
+  return [file, line, target, severity, message.split('. ')[0]].join(' ');
+}
+
+// Keep both outputs exact for cases where the pinned ESLint rules differ
+// from the behavior of rendered JSX or values passed to React.
+function compareDiagnostics(reference: string[], native: string[]) {
+  const file = 'runtime.tsx';
+  const runtime = (entry: string) => entry.startsWith(file + ' ');
+  const hook = (line: number, message: string) =>
+    key(file, line, 'wordpress/exhaustive-deps', 1, 'React Hook ' + message);
+  const missing = (line: number, name: string, caller = 'useSelect') =>
+    hook(line, caller + " has a missing dependency: '" + name + "'");
+  const missingEffect = (line: number, name: string) =>
+    missing(line, name, 'useEffect');
+  const assertion = (line: number, name: string) => [
+    missing(line, name),
+    hook(line, 'useSelect has a complex expression in the dependency array'),
+  ];
+  assert.deepEqual(
+    reference.filter(runtime).sort(),
+    [
+      ...assertion(5, 'postId'),
+      ...assertion(6, 'row'),
+      ...assertion(7, 'postId'),
+      missing(8, 'row'),
+      ...assertion(9, 'postId'),
+      missingEffect(16, 'submit'),
+      key(
+        file,
+        23,
+        'wordpress/role-supports-aria-props',
+        2,
+        'The attribute aria-checked is not supported by the role link',
+      ),
+      ...[34, 35, 36, 45].map((line) =>
+        hook(
+          line,
+          'useEffect received a function whose dependencies are unknown',
+        ),
+      ),
+    ].sort(),
+  );
+  const links = [23, 24];
+  const media = [25, 26, 27, 28];
+  assert.deepEqual(
+    native.filter(runtime).sort(),
+    [
+      missing(8, 'row.postId'),
+      missingEffect(39, 'publish'),
+      missingEffect(40, 'publish'),
+      missingEffect(48, 'ref'),
+      missingEffect(51, 'start'),
+      missingEffect(54, 'dispatch'),
+      ...links.map((line) =>
+        key(
+          file,
+          line,
+          'wordpress/no-static-element-interactions',
+          2,
+          'Avoid non-native interactive elements',
+        ),
+      ),
+      ...[...links, ...media].map((line) =>
+        key(
+          file,
+          line,
+          'wordpress/click-events-have-key-events',
+          2,
+          'Visible, non-interactive elements with click handlers must have at least one keyboard listener.',
+        ),
+      ),
+    ].sort(),
+  );
+  const shared = (entry: string) => !runtime(entry);
+  const matched = native.filter(shared);
+  assert.deepEqual(matched.sort(), reference.filter(shared).sort());
+  return matched.length;
+}

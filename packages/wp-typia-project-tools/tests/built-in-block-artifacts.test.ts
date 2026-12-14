@@ -410,14 +410,14 @@ const EXPECTED_ARTIFACT_ATTRIBUTE_SUMMARIES: Record<
         content: {
           blockJson: {
             default: '',
-            selector: '.wp-block-demo-space-demo-interactivity__content',
+            selector: '.wp-block-demo-space-demo-interactivity__text',
             source: 'html',
             type: 'string',
           },
           manifest: {
             defaultValue: '',
             required: true,
-            selector: '.wp-block-demo-space-demo-interactivity__content',
+            selector: '.wp-block-demo-space-demo-interactivity__text',
             source: 'html',
             type: 'string',
           },
@@ -616,12 +616,12 @@ const EXPECTED_CODE_ARTIFACT_HASH_SUMMARIES: Record<
     'src/hooks.ts': 'e95dea31e16a6ec7',
     'src/index.tsx': '339921f3d9acdafe',
     'src/interactivity-store.ts': '86e01b38e5c16c88',
-    'src/interactivity.ts': 'b0f98adccd1d7301',
+    'src/interactivity.ts': '8002e7365d8cf10a',
     'src/manifest-defaults-document.ts': '3cdd2d03d54e2405',
     'src/manifest-document.ts': '72d84597a2dbbf1d',
     'src/save.tsx': '4f6165acc8ffa94d',
     'src/style.scss': '97679095fdd18d62',
-    'src/validators.ts': 'f02f2f0d77bdbfe8',
+    'src/validators.ts': 'de6332a822675684',
   },
   persistence: {
     'src/block-metadata.ts': '50956333a97a824a',

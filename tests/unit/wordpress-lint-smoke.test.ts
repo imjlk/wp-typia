@@ -14,6 +14,10 @@ const diagnostics = [
   'block-check.ts:4:23 [wordpress/no-global-active-element]',
   'block-check.ts:5:28 [typescript/method-signature-style]',
   'editor.test.jsx:1:8 [no-var]',
+  "selector.tsx:4:34 [wordpress/exhaustive-deps] React Hook useSelect has a missing dependency: 'postId'.",
+  'selector.tsx:2:1 [wordpress/jsdoc-require-param]',
+  'selector.tsx:6:26 [wordpress/click-events-have-key-events]',
+  'selector.tsx:6:26 [wordpress/no-static-element-interactions]',
 ];
 
 test('a compiler failure alone cannot pass the WordPress lint smoke', () => {
@@ -34,6 +38,15 @@ test('a compiler failure alone cannot pass the WordPress lint smoke', () => {
     assertWordPressDiagnostics(
       output.replace(/block-check\.ts/gu, 'my-block-check.ts'),
     ),
+  ).toThrow();
+  for (const extra of [
+    'selector.tsx:7:22 [wordpress/role-supports-aria-props]',
+    'selector.tsx:4:34 [react/exhaustive-deps]',
+  ]) {
+    expect(() => assertWordPressDiagnostics(output + '\n' + extra)).toThrow();
+  }
+  expect(() =>
+    assertWordPressDiagnostics(output.replace('postId', 'store')),
   ).toThrow();
   for (const missing of diagnostics) {
     expect(() =>

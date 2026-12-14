@@ -82,7 +82,7 @@ export interface RetrofitInitPlan {
      * `src/<slug>/block.json`. Init then adds the missing `types.ts` and
      * `tsconfig.json` files.
      */
-    scaffoldedBy?: 'create-block';
+    scaffoldedBy?: 'create-block' | 'query-loop';
   };
   generatedArtifacts: string[];
   nextSteps: string[];

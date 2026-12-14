@@ -212,7 +212,9 @@ components. The [retrofit guide](https://imjlk.github.io/wp-typia/guides/retrofi
 lists supported attributes and other layouts.
 
 Run `npm run check:code` to catch mistakes such as a translation that uses
-the block slug instead of the plugin's text domain. The
+the block slug instead of the plugin's text domain. With the 0.8.x lint
+plugin, the same command warns when `useSelect` captures a post ID missing
+from the dependency array and flags stale JSDoc parameter names. The
 [WordPress lint guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
 shows which checks run in `ttsc`, how to opt into Jest or Vitest rules
 and which ESLint checks to keep.

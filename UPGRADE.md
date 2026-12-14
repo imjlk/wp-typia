@@ -36,6 +36,47 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Reopen Interactivity blocks created with CLI 0.32.0
+
+If the editor marks a saved counter as invalid, check the `content` selector.
+The original `__content` wrapper includes buttons and status text. The
+corrected template reads just the `__text` paragraph saved by `RichText.Content`.
+For an existing project, [check the saved class and update the selector](apps/docs/src/content/docs/guides/interactivity.md#reopen-a-saved-counter-without-a-validation-error)
+in `src/types.ts`, then sync and rebuild. Test the rebuilt plugin on the
+original post before attempting recovery. `init --apply` leaves this change
+to you because the selector depends on your saved markup.
+
+### Adopt WordPress lint contributor 0.8.x
+
+CLI 0.32.0 and project-tools 0.33.0 selected `^0.7.0`. The next minor
+versions select `^0.8.0`. Existing lockfiles stay on the installed version
+until you update the dependency. The wider `configs.wpScriptsRecommended`
+preset now checks `useSelect` and `useSuspenseSelect`, JSX interaction and
+ARIA properties, and 22 more JSDoc rules. New errors can fail
+`npm run check:code` and commands that check a project before syncing it.
+
+1. Commit or back up the project, including your lint config and lockfile.
+   After the release, run `npx wp-typia@latest init` and inspect the plan.
+   If you manage the config yourself, update the contributor dependency
+   and move overrides for `react/exhaustive-deps` to
+   `wordpress/exhaustive-deps`. Preserve the
+   [WordPress hook pattern](packages/ttsc-lint-plugin-wp/README.md#selectors-accessible-controls-and-jsdoc)
+   when adding custom hooks. Remove the old rule override to avoid duplicate warnings.
+2. For managed projects, run `npx wp-typia@latest init --apply`, then
+   `npm install`. The CLI recognizes unchanged 0.32.0 helpers in
+   `src/migrations/helpers.ts`, `src/query-extension.ts` and the Interactivity
+   template's `src/validators.ts`. For customized functions, document
+   `attribute` in `isOmittableAttribute`, `_context` in
+   `registerQueryLoopEditorExtensions` or `obj` in the attribute type guard.
+   The generated Query Loop plan lists `scaffoldedBy: 'query-loop'` and leaves
+   the variation's scripts intact. In the original `useTrackElement` hook,
+   the upgrade removes `getElement` and `getBlockContext` from the two
+   dependency arrays, leaving `[]` and `[hasElement]`. Edited hooks are skipped.
+3. Run `npm run check:code` and `npm run build`. Check selector dependencies,
+   keyboard behavior and documented parameter names before accepting fixes.
+   If you need to defer the update, restore the saved files and reinstall
+   with your previous lockfile.
+
 ### Activate WordPress file overrides in existing projects
 
 CLI 0.32.0 and project-tools 0.33.0 generate configs for

@@ -82,16 +82,16 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
     ).toHaveLength(36);
     expect(
       compatibilityManifest.compiledPresets.recommended.supportedRules,
-    ).toHaveLength(114);
+    ).toHaveLength(139);
     expect(
       compatibilityManifest.compiledPresets.recommended.unsupportedRules,
-    ).toHaveLength(83);
+    ).toHaveLength(58);
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
-    ).toHaveLength(11);
+    ).toHaveLength(10);
     expect(
       compatibilityManifest.compiledPresets.recommended.behaviorDowngrades,
-    ).toHaveLength(4);
+    ).toHaveLength(1);
     expect(
       compatibilityManifest.compiledPresets.recommended.sourceEntryCount,
     ).toBe(17);
@@ -105,9 +105,9 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
         ({ source }) => source === 'react-hooks/exhaustive-deps',
       ),
     ).toEqual({
-      kind: 'mapped',
+      kind: 'contributor',
       source: 'react-hooks/exhaustive-deps',
-      target: 'react/exhaustive-deps',
+      target: 'wordpress/exhaustive-deps',
     });
     expect(
       compatibilityManifest.compatibility.find(
@@ -124,6 +124,7 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
 const typedConfig = {
   plugins: { wordpress: plugin },
   rules: {
+    'wordpress/exhaustive-deps': ['warn', { additionalHooks: '^useSelect$' }],
     'wordpress/i18n-ellipsis': 'error',
     'wordpress/i18n-plural-placeholder': 'error',
     'wordpress/use-recommended-components': [

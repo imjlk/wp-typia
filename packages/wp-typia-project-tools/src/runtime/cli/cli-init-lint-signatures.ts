@@ -53,15 +53,50 @@ function declarationsFor(file: string): ReadonlyMap<string, string> | null {
   return null;
 }
 
+// Include the original comment and complete function in the fingerprint.
+// Both are editable in a generated project. Even a body-only change opts out.
+function generatedHelper(file: string) {
+  if (/^src\/(?:blocks\/[^/]+\/)?validators\.ts$/u.test(file)) {
+    return {
+      name: 'isBlockAttributes',
+      digest: '6b0dc2948adfe504e77c8536b336f5c8ae906b406b9a97d9db0990719a9811ef',
+      line: '@param obj Value to check against the block attributes.',
+    };
+  }
+  if (/^src\/(?:blocks\/[^/]+\/)?interactivity\.ts$/u.test(file)) {
+    return {
+      name: 'useTrackElement',
+      digest: '54096ce693301f037748922bfabd06bd4e7d14b73474969ba85ee2c575e259c8',
+      line: null,
+    };
+  }
+  if (file === 'src/migrations/helpers.ts') {
+    return {
+      name: 'isOmittableAttribute',
+      digest: '85f29726411910ca213906130092d698d7bca2157393501727854d96370d0961',
+      line: '@param attribute Attribute definition with TypeScript and WordPress defaults.',
+    };
+  }
+  if (/^src\/(?:blocks\/[^/]+\/)?query-extension\.ts$/u.test(file)) {
+    return {
+      name: 'registerQueryLoopEditorExtensions',
+      digest: 'c7364071c583a2c38d42e31ca12b6ba28471a2316dcc458ec4bb72902fe2043c',
+      line: '@param _context Editor context containing the registered variation name.',
+    };
+  }
+  return null;
+}
+
 /** Upgrade only complete, known declarations in current generated helpers.
  * Read lazily so snapshots, custom sources and migration rules stay untouched.
  */
-export function upgradeGeneratedLintSignatures(
+export function upgradeGeneratedLintSource(
   file: string,
   read: () => string | null,
 ): string | null {
   const known = declarationsFor(file);
-  if (!known) return null;
+  const helper = generatedHelper(file);
+  if (!known && !helper) return null;
   const source = read();
   if (!source) return null;
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -73,7 +108,45 @@ export function upgradeGeneratedLintSignatures(
   }
   let next = source;
   for (const item of [...ast.statements].reverse()) {
-    if (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item)) {
+    if (helper) {
+      // The type guard is an exported arrow function. Normalize only the
+      // block-specific type name before comparing the entire declaration.
+      let attributes: string | undefined;
+      if (helper.name === 'isBlockAttributes') {
+        if (!ts.isVariableStatement(item)) continue;
+        const name = item.declarationList.declarations[0]?.name.getText(ast);
+        attributes = name?.match(/^is([A-Za-z_$][\w$]*Attributes)$/u)?.[1];
+        if (!attributes) continue;
+      } else if (!ts.isFunctionDeclaration(item) || item.name?.text !== helper.name) {
+        continue;
+      }
+      const start = item.getStart(ast, true);
+      const original = source.slice(start, item.end);
+      let normalized = original.replace(/\r\n/gu, '\n');
+      if (attributes) {
+        // The comment, arrow name and type predicate must all name the same
+        // type. A hand-edited "BlockAttributes" must not match the placeholder.
+        const parts = normalized.split(attributes);
+        if (parts.length !== 4) continue;
+        normalized = parts.join('BlockAttributes');
+      }
+      if (createHash('sha256').update(normalized).digest('hex') !== helper.digest) {
+        continue;
+      }
+      if (helper.line === null) {
+        // Both module-level functions keep their identity across renders.
+        const updated = original
+          .replace('[getElement]', '[]')
+          .replace('[getBlockContext, hasElement]', '[hasElement]');
+        next = next.slice(0, start) + updated + next.slice(item.end);
+      } else {
+        const newline = original.includes('\r\n') ? '\r\n' : '\n';
+        const end = start + original.indexOf(' */');
+        next = next.slice(0, end) + ' *' + newline + ' * ' + helper.line + newline + next.slice(end);
+      }
+      continue;
+    }
+    if (!known || (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item))) {
       continue;
     }
     const expected = known.get(item.name.text);

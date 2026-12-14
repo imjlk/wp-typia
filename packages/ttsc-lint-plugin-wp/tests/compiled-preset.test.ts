@@ -38,9 +38,9 @@ describe('compiled WordPress presets', () => {
   test('keeps the documented native rule counts for representative files', async () => {
     const entries = await loadConfigChain(projectConfig);
     for (const [file, count, wordpress] of [
-      ['src/edit.tsx', 96, 20],
-      ['src/view.js', 101, 20],
-      ['src/view.test.jsx', 99, 18],
+      ['src/edit.tsx', 121, 20],
+      ['src/view.js', 126, 20],
+      ['src/view.test.jsx', 124, 18],
     ] as const) {
       const effective: Record<string, unknown> = {};
       for (const { files, rules } of entries) {
@@ -129,30 +129,35 @@ describe('compiled WordPress presets', () => {
     ]);
     expect(rules['wordpress/no-wp-process-env']).toBe('error');
     expect(rules['wordpress/valid-sprintf']).toBe('error');
-    expect(rules['react/exhaustive-deps']).toBe('warn');
+    expect(rules['react/exhaustive-deps']).toBeUndefined();
+    expect(rules['wordpress/exhaustive-deps']).toEqual([
+      'warn',
+      { additionalHooks: '^(useSelect|useSuspenseSelect)$' },
+    ]);
     expect(rules['react/rules-of-hooks']).toBe('error');
     expect(rules['no-shadow']).toBeUndefined();
     expect(rules['jsx-a11y/click-events-have-key-events']).toBeUndefined();
     expect(rules['jsx-a11y/no-static-element-interactions']).toBeUndefined();
     expect(rules['jsx-a11y/role-supports-aria-props']).toBeUndefined();
+    expect(rules['wordpress/click-events-have-key-events']).toBe('error');
+    expect(rules['wordpress/role-supports-aria-props']).toBe('error');
+    expect(rules['wordpress/no-static-element-interactions']).toEqual([
+      'error',
+      {
+        allowExpressionValues: true,
+        handlers: [
+          'onClick',
+          'onMouseDown',
+          'onMouseUp',
+          'onKeyPress',
+          'onKeyDown',
+          'onKeyUp',
+        ],
+      },
+    ]);
     expect(
       compatibilityManifest.compiledPresets.recommended.behaviorDowngrades,
     ).toEqual([
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/click-events-have-key-events',
-        target: 'jsx-a11y/click-events-have-key-events',
-      },
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/no-static-element-interactions',
-        target: 'jsx-a11y/no-static-element-interactions',
-      },
-      {
-        reason: 'semantic-mismatch',
-        source: 'jsx-a11y/role-supports-aria-props',
-        target: 'jsx-a11y/role-supports-aria-props',
-      },
       {
         reason: 'engine-failure',
         source: 'no-shadow',
@@ -162,8 +167,8 @@ describe('compiled WordPress presets', () => {
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
     ).toContainEqual({
-      source: 'react-hooks/exhaustive-deps',
-      target: 'react/exhaustive-deps',
+      source: 'no-cond-assign',
+      target: 'no-cond-assign',
     });
     expect(entries[0]?.rules?.['wordpress/no-global-active-element']).toBe(
       'error',
