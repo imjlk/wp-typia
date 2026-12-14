@@ -474,6 +474,8 @@ export interface RunAddBlockCommandOptions {
   externalLayerSource?: string;
   innerBlocksPreset?: string;
   persistencePolicy?: string;
+  /** Keep migration snapshot progress off the caller's output streams. */
+  quiet?: boolean;
   selectExternalLayerId?: (
 		options: Array<{
 			description?: string;

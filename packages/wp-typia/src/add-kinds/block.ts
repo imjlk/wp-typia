@@ -99,6 +99,7 @@ export const blockAddKindEntry = defineAddKindRegistryEntry<AddBlockResult>({
           externalLayerSource,
           innerBlocksPreset,
           persistencePolicy,
+          quiet: context.flags.format === 'json',
           selectExternalLayerId: selectPrompt
             ? (options) =>
                 selectPrompt.select(

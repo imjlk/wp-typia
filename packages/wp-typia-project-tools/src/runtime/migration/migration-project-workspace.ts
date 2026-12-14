@@ -202,7 +202,8 @@ export function loadMigrationProject(
 	{
 		allowMissingConfig = false,
 		allowSyncTypes = true,
-	}: { allowMissingConfig?: boolean; allowSyncTypes?: boolean } = {},
+		quiet = false,
+	}: { allowMissingConfig?: boolean; allowSyncTypes?: boolean; quiet?: boolean } = {},
 ): MigrationProjectState {
   assertNoLegacySemverMigrationWorkspace(projectDir);
   ensureAdvancedMigrationProject(projectDir);
@@ -231,7 +232,7 @@ export function loadMigrationProject(
 					"Run your project's `sync-types` script in the project root first, then rerun the planning command.",
 			);
     }
-    runProjectScriptIfPresent(projectDir, 'sync-types');
+    runProjectScriptIfPresent(projectDir, 'sync-types', { quiet });
     const remainingManifestFiles = configuredBlocks
 			.filter((block) => !fs.existsSync(path.join(projectDir, block.manifestFile)))
 			.map((block) => block.manifestFile);

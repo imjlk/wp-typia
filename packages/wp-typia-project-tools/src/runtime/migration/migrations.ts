@@ -503,9 +503,10 @@ function syncSnapshotSource(
   projectDir: string,
   migrationVersion: string,
   retryCommand: string,
+  quiet = false,
 ) {
   try {
-    runProjectScriptIfPresent(projectDir, 'sync-types');
+    runProjectScriptIfPresent(projectDir, 'sync-types', { quiet });
   } catch (error) {
     const syncTypesCommand = formatRunScript(
       detectPackageManagerId(projectDir),
@@ -523,6 +524,7 @@ function syncSnapshotSource(
 
 type SnapshotOptions = CommandRenderOptions & {
   force?: boolean;
+  quiet?: boolean;
   seedBlockKeys?: ReadonlySet<string>;
   skipConfigUpdate?: boolean;
   skipSyncTypes?: boolean;
@@ -551,7 +553,8 @@ function captureSnapshot(
   command: 'release' | 'snapshot',
   {
     force = false,
-    renderLine = console.log as RenderLine,
+    quiet = false,
+    renderLine = quiet ? () => {} : console.log as RenderLine,
     seedBlockKeys,
     skipConfigUpdate = false,
     skipSyncTypes = false,
@@ -573,11 +576,13 @@ function captureSnapshot(
       projectDir,
       migrationVersion,
       `${command} --migration-version`,
+      quiet,
     );
   }
 
   const state = loadMigrationProject(projectDir, {
     allowMissingConfig: skipConfigUpdate,
+    quiet,
   });
   if (!skipConfigUpdate) {
     if (compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) > 0) {
