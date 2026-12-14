@@ -245,6 +245,7 @@ export function previewMigrationUpgrades(
     }
   }
 
+  const patches: Array<{ file: string; patch: string }> = [];
   for (const { file, before, after } of changes) {
     const name = path.relative(projectDir, file).split(path.sep).join('/');
     const patch = createTwoFilesPatch(
@@ -258,8 +259,12 @@ export function previewMigrationUpgrades(
         maxEditLength: 2048,
       },
     );
-    if (patch) renderLine(patch.replace(/\n$/u, ''));
-    else review.push(`Review ${name} manually. The proposed diff is too large.`);
+    if (patch) {
+      patches.push({ file: name, patch });
+      renderLine(patch.replace(/\n$/u, ''));
+    } else {
+      review.push(`Review ${name} manually. The proposed diff is too large.`);
+    }
   }
   for (const message of review) renderLine(message);
   if (!changes.length && !review.length) renderLine('No legacy changes found.');
@@ -269,4 +274,5 @@ export function previewMigrationUpgrades(
       'Review the patch. After applying it, run migrate scaffold --all, migrate doctor --all and migrate verify --all.',
     );
   }
+  return { patches, review };
 }

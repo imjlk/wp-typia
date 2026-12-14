@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -8,6 +9,7 @@ import {
   createAmbiguousRenameProject,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
+  createRemovalProject,
   createTypeCoercionProject,
   createVersionedMigrationProject,
   entryPath,
@@ -24,6 +26,39 @@ describe('wp-typia migrate doctor', () => {
 
   afterAll(() => {
     cleanupMigrationTempRoot(tempRoot);
+  });
+
+  test('JSON doctor keeps checks and dropped-value warnings in one document', () => {
+    const cwd = path.join(tempRoot, 'json-doctor');
+    createRemovalProject(cwd);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine: () => {} });
+    const output = runCli('node', [
+      entryPath, 'migrate', 'doctor', '--all', '--format', 'json',
+    ], { cwd });
+    const { ok, data } = JSON.parse(output);
+    expect(ok).toBe(true);
+    expect(data).toMatchObject({
+      command: 'migrate', subcommand: 'doctor', mode: 'check',
+      report: { checkedVersions: ['v1'] },
+    });
+    expect(data.report.checks[0].status).toBe('pass');
+    expect(data.report.warnings.join('\n')).toContain('Value loss v1: title');
+  });
+
+  test('JSON doctor returns failing checks on stderr without progress on stdout', () => {
+    const cwd = path.join(tempRoot, 'json-doctor-failure');
+    createVersionedMigrationProject(cwd);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine: () => {} });
+    fs.unlinkSync(path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json'));
+    const failed = spawnSync('node', [entryPath, 'migrate', 'doctor', '--all'], {
+      cwd, encoding: 'utf8', env: { ...process.env, CODEX_CI: '1' },
+    });
+    expect(failed.status).not.toBe(0);
+    expect(failed.stdout).toBe('');
+    const result = JSON.parse(failed.stderr);
+    expect(result).toMatchObject({ ok: false, error: { command: 'migrate' } });
+    expect(result.error.data.subcommand).toBe('doctor');
+    expect(result.error.data.report.failures.join('\n')).toContain('v1-to-v3.json');
   });
 
   function supportsNotes(projectDir: string) {
@@ -146,7 +181,7 @@ test('doctor tolerates block targets that appear only in later versions', () => 
 		cwd: projectDir,
 	});
 
-	const output = runCli('node', [entryPath, 'migrate', 'doctor', '--all'], {
+	const output = runCli('node', [entryPath, 'migrate', 'doctor', '--all', '--format', 'text'], {
 		cwd: projectDir,
 	});
 	expect(output).toContain('PASS Snapshot create-block/multi-parent-item @ v1: Not present for this version');
@@ -180,7 +215,7 @@ test('doctor passes on a healthy migration workspace', () => {
 		cwd: projectDir,
 	});
 
-	const output = runCli('node', [entryPath, 'migrate', 'doctor', '--all'], {
+	const output = runCli('node', [entryPath, 'migrate', 'doctor', '--all', '--format', 'text'], {
 		cwd: projectDir,
 	});
 	expect(output).toContain('PASS Migration config:');

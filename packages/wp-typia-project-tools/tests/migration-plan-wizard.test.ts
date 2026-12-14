@@ -307,6 +307,26 @@ test('wizard cancellation exits cleanly without writing migration artifacts', as
 	).toBe(false);
 });
 
+  test('JSON plan returns the selected edge and next steps without writing artifacts', () => {
+    const cwd = path.join(tempRoot, 'json-plan');
+    createRemovalProject(cwd);
+    const before = fs.readdirSync(cwd, { recursive: true }).sort();
+    const output = runCli('node', [
+      entryPath, 'migrate', 'plan', '--from-migration-version', 'v1', '--format', 'json',
+    ], { cwd });
+    const { ok, data } = JSON.parse(output);
+    expect(ok).toBe(true);
+    expect(data).toMatchObject({
+      command: 'migrate', subcommand: 'plan', mode: 'preview',
+      report: { fromMigrationVersion: 'v1', targetMigrationVersion: 'v3' },
+    });
+    expect(data.report.includedBlocks).toHaveLength(1);
+    expect(data.report.summaries[0].riskSummary.removal.count).toBe(1);
+    expect(data.report.nextSteps.length).toBeGreaterThan(0);
+    expect(output).not.toContain(cwd);
+    expect(fs.readdirSync(cwd, { recursive: true }).sort()).toEqual(before);
+  });
+
   function jsonDiff(cwd: string) {
     const result = runCli(
       'node',
