@@ -153,8 +153,26 @@ wp-typia migrate plan --from-migration-version v1
 A snapshot records the block as it is when you run `migration:snapshot` or
 `migration:release`. Capture the version you are about to replace before
 you edit the source. After you change the attributes or saved markup, use a
-new migration label. If you change a version before it ships, snapshot it
-again under the same label.
+new migration label.
+
+### The first snapshot still has the starter fields
+
+The scaffold takes a v1 snapshot before you customize the block. After
+syncing, `migration:doctor` compares the first snapshot with the current
+block, including its saved markup. Differences produce a warning and leave
+the files untouched. A damaged snapshot or stale generated registry still
+fails the check.
+
+- **Someone has saved a v1 block, including in a draft, or v1 has shipped.**
+  Keep the original v1 and run `npm run migration:release -- --migration-version v2`.
+- **No version has shipped and no saved content uses v1.** Check every block
+  in the project first. Run `npm run migration:snapshot -- --migration-version v1 --force`
+  to replace the starter snapshot, then `npm run migration:doctor`.
+
+If the snapshot is missing or damaged, recover it from version control before
+continuing.
+
+### Check what changed
 
 Starting with CLI 0.31.0, `migration:release` stops with a nonzero exit
 status if all blocks match the current snapshot. It runs `sync-types`
