@@ -677,6 +677,31 @@ test('template declarations describe strings without repeating the generated sou
   }
 });
 
+test.each([
+  '_shared/base',
+  '_shared/compound/core',
+  '_shared/compound/persistence',
+  '_shared/persistence/core',
+  '../../create-workspace-template',
+])('sync launcher config in %s passes the generated format check', async (root) => {
+  const source = fs.readFileSync(
+    path.join(templatesRoot, root, 'scripts', 'tsconfig.sync.json.mustache'),
+    'utf8',
+  );
+  expect(JSON.parse(source)).toMatchObject({
+    extends: '../tsconfig.json',
+    files: ['sync-project.ts'],
+    include: [],
+  });
+  expect(
+    await checkPrettier(source, {
+      filepath: 'scripts/tsconfig.sync.json',
+      tabWidth: 4,
+      useTabs: true,
+    }),
+  ).toBe(true);
+});
+
 test('compound styles stay formatter-stable for long generated slugs', async () => {
   const answers = {
     ...buildAnswers('compound'),
