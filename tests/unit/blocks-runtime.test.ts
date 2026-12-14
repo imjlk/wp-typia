@@ -171,8 +171,11 @@ function createFakeCompiler(
         },
       },
     },
-    runLifecycle() {
+    beginCompilation() {
       thisCompilationCallback?.(compilation);
+    },
+    runLifecycle() {
+      this.beginCompilation();
       compilation.runProcessAssets();
       afterEmitCallback?.(compilation);
     },
@@ -364,6 +367,50 @@ describe('block runtime helpers', () => {
     expect(await moduleConfig.entry()).toEqual({
       interactive: './interactive.js',
     });
+  });
+
+  test('parallel compilers prepare the shared build directory before loading modules', async () => {
+    const projectRoot = createSupportedWebpackProjectRoot();
+    const output = path.join(projectRoot, 'build');
+    const configs = await createTypiaWebpackConfig({
+      defaultConfig: [{}, { output: { module: true } }],
+      fs: createWebpackFsAdapter(),
+      getArtifactEntries: () => [],
+      importTypiaWebpackPlugin: async () => ({ default: () => ({}) }),
+      path,
+      projectRoot,
+    });
+    const begin = (config: unknown, dir: string) => {
+      const compiler = {
+        ...createFakeCompiler(createFakeCompilation({}, dir)),
+        outputFileSystem: fs,
+      };
+      const { plugins } = config as {
+        plugins: { apply(target: typeof compiler): void }[];
+      };
+      const plugin = plugins.find(
+        (item) => item.constructor.name === 'TypiaArtifactAssetPlugin',
+      );
+      expect(plugin).toBeDefined();
+      plugin!.apply(compiler);
+      compiler.beginCompilation();
+    };
+
+    if (!Array.isArray(configs)) throw new Error('Expected two compilers');
+    expect(configs).toHaveLength(2);
+    expect(fs.existsSync(output)).toBe(false);
+    begin(configs[1], output);
+    expect(fs.statSync(output).isDirectory()).toBe(true);
+    const sentinel = path.join(output, 'view.js');
+    fs.writeFileSync(sentinel, 'keep');
+    const names = fs.readdirSync(projectRoot).sort();
+    begin(configs[0], output);
+    expect(fs.readdirSync(projectRoot).sort()).toEqual(names);
+    expect(fs.readFileSync(sentinel, 'utf8')).toBe('keep');
+
+    const custom = path.join(projectRoot, 'other');
+    begin(configs[0], custom);
+    expect(fs.existsSync(custom)).toBe(false);
   });
 
   test('createTypiaWebpackConfig copies missing artifacts and normalizes script-module assets', async () => {

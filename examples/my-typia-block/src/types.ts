@@ -54,7 +54,7 @@ export interface MyTypiaBlockAttributes {
 		tags.Default< 'medium' >;
 
 	/**
-	 * Pipeline-compatible semantic color values from @wp-typia/block-types.
+	 * Semantic color values from `@wp-typia/block-types`.
 	 */
   textColor?: BlockColorSupportAttributes[ 'textColor' ] &
 		CssNamedColor &

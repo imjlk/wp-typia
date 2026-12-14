@@ -81,6 +81,13 @@ class MetadataAssetPlugin {
 		compiler.hooks.thisCompilation.tap(
 			'PersistenceExamplesMetadataAssetPlugin',
 			(compilation) => {
+				// Keep the project directory stable while both compilers load the lint config.
+				const output = compilation.outputOptions.path;
+				if (output === path.resolve(process.cwd(), 'build')) {
+					compiler.outputFileSystem?.mkdirSync?.(output, {
+						recursive: true,
+					});
+				}
 				compilation.hooks.processAssets.tap(
 					{
 						name: 'PersistenceExamplesMetadataAssetPlugin',

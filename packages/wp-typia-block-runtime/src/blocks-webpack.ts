@@ -383,6 +383,9 @@ export async function createTypiaWebpackConfig(
 
   class TypiaArtifactAssetPlugin {
     apply(compiler: {
+      outputFileSystem?: {
+        mkdirSync?(path: string, options: { recursive: true }): unknown;
+      };
       hooks: {
         afterEmit: {
           tap(
@@ -405,6 +408,12 @@ export async function createTypiaWebpackConfig(
       compiler.hooks.thisCompilation.tap(
         'TypiaArtifactAssetPlugin',
         (compilation) => {
+          // One compiler can emit while the other is still loading the lint
+          // config. Keep the project directory listing stable across both.
+          const output = compilation.outputOptions.path;
+          if (output === path.resolve(projectRoot, 'build')) {
+            compiler.outputFileSystem?.mkdirSync?.(output, { recursive: true });
+          }
           compilation.hooks.processAssets.tap(
             {
               name: 'TypiaArtifactAssetPlugin',
