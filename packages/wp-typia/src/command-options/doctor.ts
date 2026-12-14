@@ -9,6 +9,12 @@ export const DOCTOR_OPTION_METADATA = {
       'Use `json` for machine-readable doctor check output or `text` for human-readable output.',
     type: 'string',
   },
+  'probe-lint': {
+    argumentKind: 'flag',
+    description:
+      'Run local ttsc on a temporary TSX example to verify WordPress lint diagnostics. Use only in a trusted project.',
+    type: 'boolean',
+  },
   'workspace-only': {
     argumentKind: 'flag',
     description:

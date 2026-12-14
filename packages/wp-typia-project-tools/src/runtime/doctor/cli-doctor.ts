@@ -4,6 +4,8 @@ import {
   formatDoctorCheckLine,
   formatDoctorSummaryLine,
 } from '../cli/cli-diagnostics.js';
+import { getTtsxImportWarning } from '../shared/ttsc-lint-config.js';
+import { probeWordPressLint } from './cli-doctor-lint-probe.js';
 import { getEnvironmentDoctorChecks } from './cli-doctor-environment.js';
 import { getWorkspaceDoctorChecks } from './cli-doctor-workspace.js';
 
@@ -51,11 +53,10 @@ export interface DoctorRunSummary {
   warnings: number;
 }
 
-interface RunDoctorOptions {
+interface RunDoctorOptions extends GetDoctorChecksOptions {
   exitPolicy?: DoctorExitPolicy;
   renderLine?: (check: DoctorCheck) => void;
   renderSummaryLine?: (summaryLine: string) => void;
-  wordpressVersionCheck?: boolean;
 }
 
 interface DoctorSummaryOptions {
@@ -64,6 +65,8 @@ interface DoctorSummaryOptions {
 
 /** Options used when collecting doctor checks before rendering. */
 export interface GetDoctorChecksOptions {
+  /** Write a temporary TSX fixture and execute the installed local ttsc. */
+  probeLint?: boolean;
 	/** Include opt-in WordPress feature floor and plugin header checks. */
   wordpressVersionCheck?: boolean;
 }
@@ -135,6 +138,7 @@ function toFailureSummary(
  *
  * @param cwd Working directory to validate for writability.
  * @param options Optional feature gates for additional doctor rows.
+ * @param options.probeLint Run the opt-in check of active WordPress rules.
  * @param options.wordpressVersionCheck Include WordPress feature floor and plugin header checks.
  * @returns Ordered doctor check rows ready for CLI rendering.
  */
@@ -142,7 +146,7 @@ export async function getDoctorChecks(
 	cwd: string,
 	options: GetDoctorChecksOptions = {},
 ): Promise<DoctorCheck[]> {
-  return [
+  const checks = [
 		...annotateDoctorChecks(await getEnvironmentDoctorChecks(cwd), 'environment'),
 		...annotateDoctorChecks(
 			await getWorkspaceDoctorChecks(cwd, {
@@ -151,6 +155,18 @@ export async function getDoctorChecks(
 			'workspace',
 		),
 	];
+  const warning = getTtsxImportWarning(cwd);
+  if (warning) {
+    checks.push({
+      code: 'ttsx-import-extensions',
+      label: 'ttsx compatibility',
+      status: 'warn',
+      scope: 'workspace',
+      detail: warning,
+    });
+  }
+  if (options.probeLint) checks.push(probeWordPressLint(cwd));
+  return checks;
 }
 
 /**
@@ -225,6 +241,7 @@ export function createDoctorRunSummary(
  * @param options.exitPolicy Policy deciding which failed checks contribute to the process exit code.
  * @param options.renderLine Optional renderer for each check row. Defaults to the stdout line printer.
  * @param options.renderSummaryLine Optional renderer for the summary row. Defaults to the stdout line printer unless a custom `renderLine` suppresses implicit summary output.
+ * @param options.probeLint Run the opt-in check of active WordPress rules.
  * @param options.wordpressVersionCheck Include WordPress feature floor and plugin header checks.
  * @returns The completed list of doctor checks.
  * @throws {Error} When one or more failed checks contribute to the exit code under the active policy.
@@ -239,6 +256,7 @@ export async function runDoctor(
 		options.renderSummaryLine ??
 		(options.renderLine ? () => undefined : renderDefaultDoctorSummaryLine);
   const checks = await getDoctorChecks(cwd, {
+    probeLint: options.probeLint,
     wordpressVersionCheck: options.wordpressVersionCheck,
   });
 

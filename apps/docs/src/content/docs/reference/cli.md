@@ -434,6 +434,7 @@ Run read-only diagnostics.
 wp-typia doctor
 wp-typia doctor --format json
 wp-typia doctor --wp-version-check
+wp-typia doctor --probe-lint --workspace-only
 wp-typia doctor --help
 ```
 
@@ -446,6 +447,12 @@ After `init --apply` adopts an `@wordpress/create-block` project, doctor
 checks `scripts/block-config.ts`, the installed dependencies and the generated
 files for each `src/<slug>/` block. It leaves the plugin's own registration
 and build conventions to the project's checks.
+
+Use [`--probe-lint` in a trusted project](../guides/wordpress-lint.md#test-the-installed-rules)
+to verify the installed compiler actually reports WordPress lint problems.
+It creates a temporary TSX example under `src`, runs the local compiler
+and its plugins, and removes the example. This workspace check affects both
+exit policies. The default doctor command leaves the compiler idle.
 
 Use `--wp-version-check` when you want doctor to compare generated feature
 floors, including block supports, `blockHooks`, abilities, and AI feature
