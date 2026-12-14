@@ -30,6 +30,8 @@ export function assertWordPressDiagnostics(
     ['selector.tsx', 'wordpress/jsdoc-require-param'],
     ['selector.tsx', 'wordpress/click-events-have-key-events'],
     ['selector.tsx', 'wordpress/no-static-element-interactions'],
+    ['links.tsx', 'wordpress/anchor-is-valid'],
+    ['list.ts', 'wordpress/array-callback-return'],
   ];
   for (const [file, rule] of expected) {
     assert.equal(
@@ -45,6 +47,22 @@ export function assertWordPressDiagnostics(
   assert.match(
     reports('selector.tsx', 'wordpress/exhaustive-deps')[0],
     /useSelect.*'postId'/u,
+  );
+  // The contributor reports both imports. A duplicate on only one line
+  // is also a regression, even if the overall count is correct.
+  const imports = reports('list.ts', 'wordpress/import-no-duplicates');
+  assert.equal(imports.length, 2, output);
+  assert.match(imports.join('\n'), /list\.ts:1:\d+/u);
+  assert.match(imports.join('\n'), /list\.ts:2:\d+/u);
+  // Only the literal placeholder should fail, even with both dynamic links present.
+  assert.match(
+    reports('links.tsx', 'wordpress/anchor-is-valid')[0],
+    /links\.tsx:4:\d+/u,
+  );
+  assert.equal(
+    reports('links.tsx', 'jsx-a11y/anchor-is-valid').length,
+    0,
+    output,
   );
   assert.equal(reports('selector.tsx', 'react/exhaustive-deps').length, 0);
   assert.equal(
@@ -98,6 +116,27 @@ export function smokeWordPressLint(
       ].join('\n'),
       { flag: 'wx' },
     );
+    fs.writeFileSync(
+      path.join(dir, 'links.tsx'),
+      [
+        'declare const attributes: { buttonUrl: string };',
+        'export const direct = <a href={attributes.buttonUrl}>Open</a>;',
+        'export const other = <a href={attributes.buttonUrl ? attributes.buttonUrl : "/help"}>Help</a>;',
+        'export const placeholder = <a href="#">Open</a>;',
+        '',
+      ].join('\n'),
+      { flag: 'wx' },
+    );
+    fs.writeFileSync(
+      path.join(dir, 'list.ts'),
+      [
+        "import { wrong } from './block-check';",
+        "import { label } from './block-check';",
+        'export const labels = [wrong, label].map((text) => { if (text) return text; });',
+        '',
+      ].join('\n'),
+      { flag: 'wx' },
+    );
     const result = spawnSync(getNpmCommand(), ['run', 'check:code'], {
       cwd,
       env,
@@ -109,7 +148,7 @@ export function smokeWordPressLint(
     assert.ok(result.status !== null && result.status !== 0, output);
     assertWordPressDiagnostics(output, 'src/' + path.basename(dir));
     console.log(
-      `Verified WordPress lint for ${textDomain}, including selectors, JSDoc, accessible controls and file overrides.`,
+      `Verified WordPress lint for ${textDomain}, including selectors, JSDoc, accessible controls, links, callbacks, imports and file overrides.`,
     );
   } finally {
     fs.rmSync(dir, { force: true, recursive: true });

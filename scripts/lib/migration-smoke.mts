@@ -332,7 +332,7 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
     fs.writeFileSync(rule, reviewed);
   }
 
-  runScript('migration:verify');
+  runScript('migration:verify', '--', '--deprecations');
   runScript('migration:fuzz', '--', '--iterations', '25', '--seed', '1');
   const config = path.join(root, 'config.ts');
   const previous = fs.readFileSync(config, 'utf8');
