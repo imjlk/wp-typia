@@ -10,6 +10,7 @@ import (
 type accessibilityRule string
 
 const (
+	validAnchor        accessibilityRule = "wordpress/anchor-is-valid"
 	clickEvents        accessibilityRule = "wordpress/click-events-have-key-events"
 	staticInteractions accessibilityRule = "wordpress/no-static-element-interactions"
 	supportedARIA      accessibilityRule = "wordpress/role-supports-aria-props"
@@ -22,6 +23,7 @@ const (
 )
 
 func init() {
+	rule.Register(validAnchor)
 	rule.Register(clickEvents)
 	rule.Register(staticInteractions)
 	rule.Register(supportedARIA)
@@ -49,7 +51,7 @@ type accessibleProps map[string]accessibleAttribute
 // The static interaction and ARIA rules instead ignore nullish values.
 func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 	props := accessibleProps{}
-	for _, child := range attrs.AsJsxAttributes().Properties.Nodes {
+	for _, child := range wpJsxAttributeList(attrs) {
 		if child.Kind != shimast.KindJsxAttribute {
 			continue
 		}
@@ -87,9 +89,44 @@ func (props accessibleProps) hasHref() bool {
 	return ok && !href.absent
 }
 
+// A computed href is a destination whose value we cannot check here.
+// Only report missing destinations and demonstrably invalid literals.
+func (props accessibleProps) checkAnchor(ctx *rule.Context, node, attrs *shimast.Node) {
+	href := props["href"]
+	if href.dynamic {
+		return
+	}
+	missing := !props.hasHref()
+	if missing {
+		for _, attr := range wpJsxAttributeList(attrs) {
+			if attr.Kind == shimast.KindJsxSpreadAttribute {
+				return
+			}
+		}
+	} else {
+		value := strings.ToLower(strings.TrimSpace(href.literal))
+		if value != "" && value != "#" && !strings.HasPrefix(value, "javascript:") {
+			return
+		}
+	}
+	if props["onclick"].name != "" {
+		ctx.Report(node, "Anchor used as a button. Use a button for actions or supply a navigation target.")
+	} else if missing {
+		ctx.Report(node, "The href attribute is required for an anchor to be keyboard accessible. Supply a navigation target.")
+	} else {
+		ctx.Report(node, "The href attribute requires a valid value to be accessible. Supply a navigation target.")
+	}
+}
+
 func (r accessibilityRule) Check(ctx *rule.Context, node *shimast.Node) {
 	tag, attrs := jsxOpeningParts(node)
 	name := identifierText(tag)
+	if r == validAnchor {
+		if name == "a" {
+			readAccessibleProps(attrs).checkAnchor(ctx, node, attrs)
+		}
+		return
+	}
 	kind := accessibleTags[name]
 	// Custom components can declare an explicit ARIA role, but we cannot
 	// infer their rendered HTML element or keyboard behavior.

@@ -220,7 +220,13 @@ callbacks passed through arbitrary wrappers can require manual review.
 Check any `eslint-disable` comments separately during adoption. Suppressions
 using the ESLint rule name do not configure the contributor.
 
-Three native checks handle JSX interaction and ARIA props. A clickable
+The preset maps `jsx-a11y/anchor-is-valid` to `wordpress/anchor-is-valid`.
+Links can read their URLs from block attributes, including conditional
+expressions. Missing destinations and literals such as `""`, `"#"` and
+`"javascript:void(0)"` still fail. Validate dynamic URLs at runtime.
+Remove any explicit host rule override to avoid running the old check twice.
+
+Three other native checks handle JSX interaction and ARIA props. A clickable
 `div` needs keyboard support. A native `button` handles it already. A
 component such as `Link` can render different HTML, so interaction checks
 apply to the element it renders. An explicit role still determines which

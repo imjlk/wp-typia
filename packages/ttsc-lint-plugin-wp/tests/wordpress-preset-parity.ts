@@ -223,12 +223,7 @@ export async function verifyEcosystem(
     assert.equal(result.status, 2, output);
     assert.doesNotMatch(
       output,
-      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
-    );
-    // An absent link destination also needs the host's invalid-anchor check.
-    assert.match(
-      output,
-      /^src\/runtime\.tsx:\d+:.*\[jsx-a11y\/anchor-is-valid\]/mu,
+      /panicked|\[react\/exhaustive-deps\]|\[jsx-a11y\/(?:anchor-is-valid|click-events-have-key-events|no-static-element-interactions|role-supports-aria-props)\]| - error TS\d+: (?!\[)/u,
     );
     const actual: string[] = [];
     const targets = new Set(ports.values());
@@ -278,6 +273,13 @@ function compareDiagnostics(reference: string[], native: string[]) {
   const runtime = (entry: string) => entry.startsWith(file + ' ');
   const hook = (line: number, message: string) =>
     key(file, line, 'wordpress/exhaustive-deps', 1, 'React Hook ' + message);
+  const anchor = key(
+    file,
+    23,
+    'wordpress/anchor-is-valid',
+    2,
+    'Anchor used as a button',
+  );
   const missing = (line: number, name: string, caller = 'useSelect') =>
     hook(line, caller + " has a missing dependency: '" + name + "'");
   const missingEffect = (line: number, name: string) =>
@@ -289,6 +291,7 @@ function compareDiagnostics(reference: string[], native: string[]) {
   assert.deepEqual(
     reference.filter(runtime).sort(),
     [
+      anchor,
       ...assertion(5, 'postId'),
       ...assertion(6, 'row'),
       ...assertion(7, 'postId'),
@@ -315,6 +318,7 @@ function compareDiagnostics(reference: string[], native: string[]) {
   assert.deepEqual(
     native.filter(runtime).sort(),
     [
+      anchor,
       missing(8, 'row.postId'),
       missingEffect(39, 'publish'),
       missingEffect(40, 'publish'),
