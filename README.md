@@ -270,9 +270,7 @@ sources you trust. See [external template inputs](https://imjlk.github.io/wp-typ
 
 ## Repository Development
 
-Read the [upgrade guide](UPGRADE.md) before updating a project. Contributors
-can find [architecture and maintainer guides](CONTRIBUTING.md#project-meta-docs)
-and the [security policy](SECURITY.md) in this repository.
+[Upgrade Guide](UPGRADE.md) · [Security Policy](SECURITY.md) · [License](LICENSE)
 
 The repository uses Bun. With mise, review `mise.toml` and run `mise trust`,
 `mise install` and `mise exec -- bun install --frozen-lockfile`. With the
@@ -293,9 +291,21 @@ uses `ttsc format` and Prettier 3.10.1 for the files each tool owns.
 
 Run `bun run formatting-policy:validate` and
 `bun run maintenance-automation:validate` when changing tooling or workflows.
-The [Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)
-covers dependency updates and release automation.
 PHP 8.1 is the maintainer lint baseline. CI checks generated PHP syntax on 8.0.
+
+<details>
+<summary>Architecture and maintainer guides</summary>
+
+- [Block Generator Architecture](https://imjlk.github.io/wp-typia/architecture/block-generator-architecture/)
+- [Block Generator Tool Contract](https://imjlk.github.io/wp-typia/architecture/block-generator-tool-contract/)
+- [External Template-Layer Composition RFC](https://imjlk.github.io/wp-typia/architecture/external-template-layer-composition/)
+- [Core Data Adapter Boundary](https://imjlk.github.io/wp-typia/maintainers/core-data-adapter-boundary/)
+- [Error and Export Contract Guide](https://imjlk.github.io/wp-typia/reference/error-export-contracts/)
+- [Formatting Toolchain Policy](https://imjlk.github.io/wp-typia/maintainers/formatting-toolchain-policy/)
+- [Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)
+- [More contributor resources](CONTRIBUTING.md#project-meta-docs)
+
+</details>
 
 ## License
 
