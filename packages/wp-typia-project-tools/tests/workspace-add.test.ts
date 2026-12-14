@@ -3983,13 +3983,12 @@ test('add block updates migration config in a migration-enabled workspace templa
 
   linkWorkspaceNodeModules(targetDir);
 
-  runCli(
+  const text = runCli(
     'node',
-    [entryPath, 'add', 'block', 'release-note', '--template', 'basic'],
-    {
-      cwd: targetDir,
-    },
+    [entryPath, 'add', 'block', 'release-note', '--template', 'basic', '--format', 'text'],
+    { cwd: targetDir },
   );
+  expect(text).toContain('Snapshot stored for migration version v1');
 
   const migrationConfigSource = fs.readFileSync(
     path.join(targetDir, 'src', 'migrations', 'config.ts'),
@@ -4016,11 +4015,16 @@ test('add block updates migration config in a migration-enabled workspace templa
   );
   fs.appendFileSync(priorSave, '\n// Saved when the first block shipped.\n');
   const original = fs.readFileSync(priorSave, 'utf8');
-  runCli(
+  const added = runCapturedCli(
     'node',
-    [entryPath, 'add', 'block', 'second-note', '--template', 'basic'],
+    [entryPath, 'add', 'block', 'second-note', '--template', 'basic', '--format', 'json'],
     { cwd: targetDir },
   );
+  expect(added.status).toBe(0);
+  expect(JSON.parse(added.stdout)).toMatchObject({
+    ok: true,
+    data: { command: 'add', kind: 'block', name: 'second-note' },
+  });
   expect(fs.readFileSync(priorSave, 'utf8')).toBe(original);
   expect(fs.existsSync(path.join(
     targetDir, 'src/migrations/versions/v1/second-note/save.tsx',
@@ -4046,6 +4050,36 @@ test('add block updates migration config in a migration-enabled workspace templa
     )?.status,
   ).toBe('pass');
   expect(doctorOutput).toContain('PASS Migration doctor summary');
+}, 60_000);
+
+test('add block keeps a failing snapshot sync inside the JSON error and rolls back', async () => {
+  const cwd = path.join(tempRoot, 'demo-json-failed-sync');
+  await scaffoldOfficialWorkspace(cwd, { withMigrationUi: true });
+  linkWorkspaceNodeModules(cwd);
+  const file = path.join(cwd, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  pkg.scripts['sync-types'] = 'node failed-sync.cjs';
+  fs.writeFileSync(file, JSON.stringify(pkg));
+  fs.writeFileSync(
+    path.join(cwd, 'failed-sync.cjs'),
+    "console.log('sync progress'); console.error('bad legacy schema'); process.exitCode = 42;",
+  );
+  const config = path.join(cwd, 'src/migrations/config.ts');
+  const before = fs.readFileSync(config, 'utf8');
+  const failed = runCapturedCli('node', [
+    entryPath, 'add', 'block', 'failed-card', '--template', 'basic',
+  ], { cwd, env: { CODEX_CI: '1' } });
+
+  expect(failed.status).not.toBe(0);
+  expect(failed.stdout).toBe('');
+  const result = JSON.parse(failed.stderr);
+  expect(result).toMatchObject({ ok: false, error: { command: 'add' } });
+  expect(JSON.stringify(result.error)).toContain('bad legacy schema');
+  expect(fs.readFileSync(config, 'utf8')).toBe(before);
+  expect(fs.existsSync(path.join(cwd, 'src/blocks/failed-card'))).toBe(false);
+  expect(fs.existsSync(path.join(
+    cwd, 'src/migrations/versions/v1/failed-card',
+  ))).toBe(false);
 }, 60_000);
 
 test('an empty v1 workspace can add its first block at v2 and advance to v3', async () => {

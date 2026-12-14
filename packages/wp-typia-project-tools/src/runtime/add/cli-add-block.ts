@@ -385,6 +385,7 @@ async function assertBlockTargetsDoNotExist(
 async function updateWorkspaceMigrationConfigIfPresent(
 	projectDir: string,
 	newBlocks: MigrationBlockConfig[],
+	quiet: boolean,
 ): Promise<void> {
   const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
   const configSource = await readOptionalFile(configPath);
@@ -407,6 +408,7 @@ async function updateWorkspaceMigrationConfigIfPresent(
   });
 
   snapshotProjectVersion(projectDir, config.currentMigrationVersion, {
+    quiet,
     seedBlockKeys: new Set(newBlocks.map((block) => block.key)),
     skipConfigUpdate: true,
   });
@@ -602,6 +604,7 @@ export async function runAddBlockCommand({
 	externalLayerSource,
 	innerBlocksPreset,
 	persistencePolicy,
+	quiet = false,
 	selectExternalLayerId,
 	templateId = 'basic',
 }: RunAddBlockCommandOptions): Promise<{
@@ -816,6 +819,7 @@ export async function runAddBlockCommand({
       await updateWorkspaceMigrationConfigIfPresent(
         workspace.projectDir,
         buildMigrationBlocks(resolvedTemplateId, result.variables),
+        quiet,
       );
 
       return {

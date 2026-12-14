@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 
 import {
   formatRunScript,
@@ -209,6 +209,7 @@ export function sanitizeSnapshotBlockJson(blockJson: JsonObject): JsonObject {
 export function runProjectScriptIfPresent(
   projectDir: string,
   scriptName: string,
+  { quiet = false }: { quiet?: boolean } = {},
 ): void {
   const packageJson = readJson<{
     packageManager?: string;
@@ -219,10 +220,28 @@ export function runProjectScriptIfPresent(
   }
 
   const packageManagerId = detectPackageManagerId(projectDir);
-  execSync(formatRunScript(packageManagerId, scriptName), {
+  const command = formatRunScript(packageManagerId, scriptName);
+  if (!quiet) {
+    execSync(command, { cwd: projectDir, stdio: 'inherit' });
+    return;
+  }
+
+  // In JSON mode stdout is the success document and stderr is the error
+  // document. Keep validation enabled and include failures inside the latter.
+  const result = spawnSync(packageManagerId, ['run', scriptName], {
     cwd: projectDir,
-    stdio: 'inherit',
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    shell: process.platform === 'win32',
+    stdio: ['inherit', 'pipe', 'pipe'],
   });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const details = [result.stderr, result.stdout]
+      .map((output) => output.trim().slice(-4096))
+      .filter(Boolean);
+    throw new Error([`Command failed: ${command}`, ...details].join('\n'));
+  }
 }
 
 export function detectPackageManagerId(
