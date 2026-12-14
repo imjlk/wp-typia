@@ -5,13 +5,16 @@ import { execFileSync } from 'node:child_process';
 import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
+import { verifyDeprecations } from './migration-verify-deprecations.js';
 import { createMigrationDiff } from './migration-diff.js';
+import { initialSnapshotAdvice } from './migration-snapshot-guard.js';
 import {
   inspectFixtureAssertions,
   readRuleAssertionSources,
 } from './migration-fixture-assertions.js';
 import {
   createEdgeFixtureDocument,
+  readFixtureDecisions,
 } from './migration-fixtures.js';
 import {
   collectGeneratedMigrationEntries,
@@ -77,6 +80,7 @@ export function verifyProjectMigrations(
   projectDir: string,
   {
     all = false,
+    deprecations = false,
     fromMigrationVersion,
     renderLine = console.log,
   }: VerifyOptions = {},
@@ -135,6 +139,9 @@ export function verifyProjectMigrations(
       shell: process.platform === 'win32',
       stdio: 'inherit',
     });
+    if (deprecations) {
+      verifyDeprecations(state, block, entries, ttsxBinary, renderLine);
+    }
     renderLine(
       legacySingleBlock
         ? `Verified migrations for ${selectedVersionsForBlock.join(', ')}`
@@ -353,6 +360,24 @@ export function doctorProjectMigrations(
     }
   }
 
+  let initialAdvice: string | undefined;
+  let refresh = 'Run `wp-typia migrate scaffold --all` to regenerate artifacts';
+  try {
+    initialAdvice = initialSnapshotAdvice(state);
+    if (initialAdvice) {
+      // Editing save.tsx or supports can be intentional while the generated
+      // registry is still valid. Keep the normal artifact checks authoritative.
+      renderLine(`WARN Initial snapshot: ${initialAdvice}`);
+      refresh = 'Follow the initial snapshot guidance above, then run migration doctor again.';
+    } else if (targetVersions.length === 0) {
+      refresh = 'Restore the generated files from the matching release or regenerate them from the original source.';
+    }
+  } catch (error) {
+    initialAdvice = error instanceof Error ? error.message : String(error);
+    recordCheck('fail', 'Initial snapshot', initialAdvice);
+    refresh = 'Repair the snapshot inputs first, then run migration doctor again.';
+  }
+
   try {
     const generatedEntries = collectGeneratedMigrationEntries(state);
     const expectedGeneratedFiles = new Map<string, string>();
@@ -401,9 +426,7 @@ export function doctorProjectMigrations(
       recordCheck(
         inSync ? 'pass' : 'fail',
         `Generated ${path.relative(projectDir, filePath)}`,
-        inSync
-          ? 'In sync'
-          : 'Run `wp-typia migrate scaffold --from-migration-version <label>` or regenerate artifacts',
+        inSync ? 'In sync' : refresh,
       );
     }
   } catch (error) {
@@ -554,12 +577,18 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
-        const metadata = readRuleMetadata(rulePath);
+        const { reviewed, metadata } = readFixtureDecisions(
+          projectDir,
+          block,
+          expectedFixture,
+          diff,
+        );
         const { additions, review } = inspectFixtureAssertions(
           fixtureDocument.cases ?? [],
           expectedFixture.cases,
           diff,
           readRuleAssertionSources(projectDir, block, version, metadata),
+          reviewed,
         );
         for (const gap of review) {
           renderLine(
@@ -605,7 +634,7 @@ export function doctorProjectMigrations(
           .map((item) => item.path);
         if (droppedPaths.length > 0) {
           renderLine(
-            `NOTE Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,
+            `WARN Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,
           );
         }
 
@@ -649,7 +678,12 @@ export function doctorProjectMigrations(
   );
 
   if (failedChecks.length > 0) {
-    throw new Error('Migration doctor failed.');
+    // A JSON consumer may only see the thrown diagnostic on stderr.
+    throw new Error(
+      initialAdvice
+        ? 'Migration doctor failed. ' + initialAdvice
+        : 'Migration doctor failed.',
+    );
   }
 
   return {

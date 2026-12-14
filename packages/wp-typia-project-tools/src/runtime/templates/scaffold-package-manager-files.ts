@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import {
   formatInstallCommand,
+  formatPackageExecCommand,
+  formatRunScript,
   getPackageManager,
   transformPackageManagerText,
 } from '../shared/package-managers.js';
@@ -14,6 +16,7 @@ import {
   readOptionalUtf8File,
 } from '../shared/fs-async.js';
 import { safeJsonParse } from '../shared/json-utils.js';
+import { pluginArchive } from '../shared/plugin-package.js';
 import { SHARED_TEMPLATE_ROOT } from './template-registry.js';
 
 const LOCKFILES: Record<PackageManagerId, string[]> = {
@@ -167,6 +170,24 @@ export async function normalizePackageJson(
         );
       }
     }
+  }
+
+  const scripts = packageJson.scripts;
+  if (firstPartyTemplate && scripts?.build && typeof packageJson.name === 'string') {
+    const archive = pluginArchive(packageJson.name);
+    const build = formatRunScript(packageManagerId, 'build');
+    const preview = formatPackageExecCommand(
+      packageManagerId,
+      '@wp-playground/cli@3.1.68',
+      'server --auto-mount --login',
+    );
+    // Workspaces stage REST schemas for packaging before the normal build.
+    const stage = scripts['sync-rest:package']
+      ? formatRunScript(packageManagerId, 'sync-rest:package') + ' && '
+      : '';
+    scripts.preview ??= `${build} && ${preview}`;
+    scripts['plugin-zip'] ??= `${stage}${build} && ${archive.command}`;
+    packageJson.files ??= archive.files;
   }
 
   await fsp.writeFile(

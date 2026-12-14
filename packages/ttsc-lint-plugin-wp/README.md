@@ -220,7 +220,19 @@ callbacks passed through arbitrary wrappers can require manual review.
 Check any `eslint-disable` comments separately during adoption. Suppressions
 using the ESLint rule name do not configure the contributor.
 
-Three native checks handle JSX interaction and ARIA props. A clickable
+The preset maps `jsx-a11y/anchor-is-valid` to `wordpress/anchor-is-valid`.
+Links can read their URLs from block attributes, including conditional
+expressions. Missing destinations and literals such as `""`, `"#"` and
+`"javascript:void(0)"` still fail. Validate dynamic URLs at runtime.
+An explicit `href` after a spread takes precedence. Boolean values and
+shorthand `href` leave the link without a destination. A later spread can
+still supply one. These checks follow the rendered element and differ from
+the pinned WordPress ESLint preset for those cases.
+
+Remove overrides that turn on the host `jsx-a11y/anchor-is-valid` rule.
+Keep an explicit `off` override if another config enables that host rule.
+
+Three other native checks handle JSX interaction and ARIA props. A clickable
 `div` needs keyboard support. A native `button` handles it already. A
 component such as `Link` can render different HTML, so interaction checks
 apply to the element it renders. An explicit role still determines which
@@ -262,7 +274,7 @@ the supported ecosystem rules and file overrides.
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
 | WordPress-owned rules                          | 36 of 36 have native contributors                                              |
 | WordPress-owned rules enabled by `recommended` | 20 of 20, including all 10 i18n rules                                          |
-| Wider `recommended` configuration              | 139 rule IDs mapped to native checks, 10 handled by formatting, 58 unsupported |
+| Wider `recommended` configuration              | 141 rule IDs mapped to native checks, 10 handled by formatting, 56 unsupported |
 | Differences within the mapped set              | 10 upstream option payloads reduced to severity                                |
 
 Counts span all 17 upstream entries. File overrides can disable an earlier
@@ -276,13 +288,27 @@ The native column includes rules running with reduced options.
 
 | File                | Enabled upstream | Native | Formatting | Unsupported |
 | ------------------- | ---------------: | -----: | ---------: | ----------: |
-| `src/edit.tsx`      |              132 |    121 |          1 |          10 |
-| `src/view.js`       |              144 |    126 |          1 |          17 |
-| `src/view.test.jsx` |              142 |    124 |          1 |          17 |
+| `src/edit.tsx`      |              132 |    123 |          1 |           8 |
+| `src/view.js`       |              144 |    127 |          1 |          16 |
+| `src/view.test.jsx` |              142 |    125 |          1 |          16 |
+
+The recommended preset maps `array-callback-return` to
+`wordpress/array-callback-return`. This is partial coverage, recorded in
+`partialRules`. The rule checks inline callbacks for missing values on
+normal exits and bare returns. It skips `forEach`, generators and async
+callbacks outside `Array.fromAsync`. It uses TypeScript control flow, so
+unusual loops and callbacks returned by a factory can differ from ESLint.
+
+TypeScript files use `wordpress/import-no-duplicates`. It separates
+type-only and namespace imports from ordinary imports, groups side effects
+with value imports and uses the TypeScript checker for relative paths.
+The diagnostic quotes the original specifier. Keep ESLint for custom
+resolvers, aliases across packages and automatic fixes. JavaScript
+continues to use `no-duplicate-imports`.
 
 When moving an existing project, keep custom ESLint checks and review
 `unsupportedRules` and `optionDowngrades`. Examples include
-`@typescript-eslint/no-unused-vars`, `import/no-duplicates` and, for
+`@typescript-eslint/no-unused-vars`, `import/no-extraneous-dependencies` and, for
 JavaScript files, `jsdoc/require-param-type` and `jsdoc/require-returns-type`. Keep Stylelint and
 the project's formatting checks. The npm export `./compatibility.json`
 lists all 13 presets, including disabled rules.

@@ -10,6 +10,7 @@ import (
 type accessibilityRule string
 
 const (
+	validAnchor        accessibilityRule = "wordpress/anchor-is-valid"
 	clickEvents        accessibilityRule = "wordpress/click-events-have-key-events"
 	staticInteractions accessibilityRule = "wordpress/no-static-element-interactions"
 	supportedARIA      accessibilityRule = "wordpress/role-supports-aria-props"
@@ -22,6 +23,7 @@ const (
 )
 
 func init() {
+	rule.Register(validAnchor)
 	rule.Register(clickEvents)
 	rule.Register(staticInteractions)
 	rule.Register(supportedARIA)
@@ -49,14 +51,14 @@ type accessibleProps map[string]accessibleAttribute
 // The static interaction and ARIA rules instead ignore nullish values.
 func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 	props := accessibleProps{}
-	for _, child := range attrs.AsJsxAttributes().Properties.Nodes {
+	for _, child := range wpJsxAttributeList(attrs) {
 		if child.Kind != shimast.KindJsxAttribute {
 			continue
 		}
 		attr := child.AsJsxAttribute()
 		name := identifierText(attr.Name())
 		key := strings.ToLower(name)
-		if _, ok := props[key]; ok {
+		if _, ok := props[key]; ok && key != "href" {
 			continue
 		}
 		prop := accessibleAttribute{name: name}
@@ -67,9 +69,11 @@ func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 		switch {
 		case expr == nil || expr.Kind == shimast.KindTrueKeyword:
 			prop.literal = "true"
+			prop.absent = key == "href" // React omits booleans on href.
 		case expr.Kind == shimast.KindFalseKeyword:
 			prop.literal = "false"
 			prop.isFalse = true
+			prop.absent = key == "href"
 		case expr.Kind == shimast.KindNullKeyword || identifierText(expr) == "undefined":
 			prop.absent = true
 		default:
@@ -87,9 +91,49 @@ func (props accessibleProps) hasHref() bool {
 	return ok && !href.absent
 }
 
+// A computed href is a destination whose value we cannot check here.
+// Only report missing destinations and demonstrably invalid literals.
+func (props accessibleProps) checkAnchor(ctx *rule.Context, node, attrs *shimast.Node) {
+	href := props["href"]
+	if href.dynamic {
+		return
+	}
+	// A spread may supply a destination only if no later href replaces it.
+	list := wpJsxAttributeList(attrs)
+	for i := len(list) - 1; i >= 0; i-- {
+		attr := list[i]
+		if attr.Kind == shimast.KindJsxSpreadAttribute {
+			return
+		}
+		if attr.Kind == shimast.KindJsxAttribute && strings.EqualFold(identifierText(attr.AsJsxAttribute().Name()), "href") {
+			break
+		}
+	}
+	missing := !props.hasHref()
+	if !missing {
+		value := strings.ToLower(strings.TrimSpace(href.literal))
+		if value != "" && value != "#" && !strings.HasPrefix(value, "javascript:") {
+			return
+		}
+	}
+	if props["onclick"].name != "" {
+		ctx.Report(node, "Anchor used as a button. Use a button for actions or supply a navigation target.")
+	} else if missing {
+		ctx.Report(node, "The href attribute is required for an anchor to be keyboard accessible. Supply a navigation target.")
+	} else {
+		ctx.Report(node, "The href attribute requires a valid value to be accessible. Supply a navigation target.")
+	}
+}
+
 func (r accessibilityRule) Check(ctx *rule.Context, node *shimast.Node) {
 	tag, attrs := jsxOpeningParts(node)
 	name := identifierText(tag)
+	if r == validAnchor {
+		if name == "a" {
+			readAccessibleProps(attrs).checkAnchor(ctx, node, attrs)
+		}
+		return
+	}
 	kind := accessibleTags[name]
 	// Custom components can declare an explicit ARIA role, but we cannot
 	// infer their rendered HTML element or keyboard behavior.

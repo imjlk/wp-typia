@@ -4,7 +4,6 @@ export default {
     'jsx-a11y/alt-text': 'error',
     'jsx-a11y/anchor-ambiguous-text': 'off',
     'jsx-a11y/anchor-has-content': 'error',
-    'jsx-a11y/anchor-is-valid': 'error',
     'jsx-a11y/aria-activedescendant-has-tabindex': 'error',
     'jsx-a11y/aria-props': 'error',
     'jsx-a11y/aria-proptypes': 'error',
@@ -32,6 +31,7 @@ export default {
     'jsx-a11y/role-has-required-aria-props': 'off',
     'jsx-a11y/scope': 'error',
     'jsx-a11y/tabindex-no-positive': 'error',
+    'wordpress/anchor-is-valid': 'error',
     'wordpress/click-events-have-key-events': 'error',
     'wordpress/no-static-element-interactions': [
       'error',
@@ -144,6 +144,7 @@ export default {
     'no-with': 'error',
     'valid-typeof': 'error',
     'vars-on-top': 'off',
+    'wordpress/array-callback-return': 'error',
     'no-dupe-class-members': 'error',
     'no-duplicate-imports': 'error',
     'no-useless-computed-key': 'error',

@@ -291,3 +291,150 @@ test('rejects mutating and ambiguous flags and does not invent a previous releas
     expect(() => preview(cwd, ...flags)).toThrow();
   }
 });
+
+const emptyDirect = `export const fromVersion = 'v1' as const;
+export const toVersion = 'v3' as const;
+export const transforms: TransformMap = {};
+export const renameMap: RenameMap = {
+  // braces }; in comments do not close the object
+  subtitle: 'oldTitle'
+};
+export const unresolved = ['subtitle: manual'] as const;
+// TODO MIGRATION: inspect subtitle
+`;
+
+test('apply copies reviewed entries once and preserves edited rules and fixtures', () => {
+  const { cwd, previous, target } = project('apply');
+  const fixture = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+  writeJson(fixture, { cases: [{ expected: { content: 'do not replace' } }] });
+  const original = fs.readFileSync(fixture, 'utf8');
+  fs.writeFileSync(target, emptyDirect.replace(/\n/gu, '\r\n'));
+  const result = JSON.parse(
+    runCli(
+      'node',
+      [
+        entryPath,
+        'migrate',
+        'preview-reuse',
+        '--from-migration-version',
+        'v1',
+        '--apply',
+        '--format',
+        'json',
+      ],
+      { cwd },
+    ),
+  );
+  expect(result.data.mode).toBe('apply');
+  const [rule] = result.data.report.previews;
+  expect(rule.decisions.map(({ status }: { status: string }) => status)).toEqual(
+    ['applied', 'applied'],
+  );
+  const updated = fs.readFileSync(target, 'utf8');
+  expect(updated).toContain(`'content': "summary",`);
+  expect(updated).toContain('return Boolean(old);');
+  expect(updated).toContain("subtitle: 'oldTitle'");
+  expect(updated).toContain('// braces }; in comments');
+  expect(updated).toContain("['subtitle: manual']");
+  expect(updated).toContain('// TODO MIGRATION: inspect subtitle');
+  expect(updated).not.toMatch(/[^\r]\n/u);
+  expect(fs.readFileSync(previous, 'utf8')).toBe(oldRule);
+  expect(fs.readFileSync(fixture, 'utf8')).toBe(original);
+  expect(fs.existsSync(path.join(cwd, 'must-not-run.txt'))).toBe(false);
+  const before = snapshot(cwd);
+  const repeated = preview(cwd, '--all', '--apply').previews[0];
+  expect(repeated.decisions.map((d) => d.status)).toEqual([
+    'existing',
+    'existing',
+  ]);
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('apply clears only corresponding generated blockers in an untouched scaffold', () => {
+  const { cwd, previous, target } = project('fresh');
+  runCli(
+    'node',
+    [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+    { cwd },
+  );
+  const fresh = fs.readFileSync(target, 'utf8');
+  expect(fresh).toContain('isVisible: type-change');
+  const { decisions } = preview(cwd, '--all', '--apply').previews[0];
+  expect(decisions.find((d) => d.kind === 'transforms')?.status).toBe('applied');
+  const updated = fs.readFileSync(target, 'utf8');
+  expect(updated).not.toContain('isVisible: type-change');
+  expect(updated).not.toContain("review transforms['isVisible']");
+  expect(updated).toContain('return Boolean(old);');
+  expect(updated).toContain('export function migrate(');
+  expect(fs.readFileSync(previous, 'utf8')).toBe(oldRule);
+  expect(fs.existsSync(path.join(cwd, 'must-not-run.txt'))).toBe(false);
+});
+
+test('apply refuses future labels and skips absent, invalid and linked targets', () => {
+  const { cwd, target, previous } = project('apply-bounds');
+  const before = snapshot(cwd);
+  expect(() => preview(cwd, '--all', '--to-migration-version', 'v4', '--apply')).toThrow(/current version/);
+  expect(() => preview(cwd, '--all', '--apply', '--force')).toThrow();
+  expect(() => parseMigrationArgs(['verify', '--all', '--apply'])).toThrow(/only supported/);
+  expect(preview(cwd, '--all', '--apply').previews[0].notes.join(' ')).toContain('scaffold');
+  expect(snapshot(cwd)).toEqual(before);
+  for (const invalid of [
+    'export const transforms = custom;',
+    emptyDirect.replace('subtitle:', '...unknown, subtitle:'),
+    emptyDirect.replace("'v3'", "'v4'"),
+    emptyDirect + 'export const renameMap = {};',
+  ]) {
+    fs.writeFileSync(target, invalid);
+    expect(preview(cwd, '--all', '--apply').previews[0].decisions).toEqual([]);
+    expect(fs.readFileSync(target, 'utf8')).toBe(invalid);
+  }
+  if (process.platform !== 'win32') {
+    fs.unlinkSync(target);
+    fs.symlinkSync(previous, target);
+    expect(preview(cwd, '--all', '--apply').previews[0].notes.join(' ')).toContain('unlinked');
+    expect(fs.lstatSync(target).isSymbolicLink()).toBe(true);
+    expect(fs.readFileSync(previous, 'utf8')).toBe(oldRule);
+  }
+});
+
+test('never copies half a conflicting rename and transform or a shadowed conversion', () => {
+  const { cwd, previous, target } = project('paired');
+  const pair = oldRule.replace('isVisible:', 'content:');
+  for (const [source, direct] of [
+    [pair.replace('Boolean(old)', 'normalize(old)'), emptyDirect],
+    [pair.replace('Boolean(old)', 'old.toString()'), emptyDirect],
+    [pair.replace('Boolean(old)', 'old.constructor("return 1")()'), emptyDirect],
+    [pair.replace('Boolean(old)', 'old = true'), emptyDirect],
+    [pair + 'const Boolean = custom;', emptyDirect],
+    [pair, 'import { Boolean } from "local";\n' + emptyDirect],
+    [pair, emptyDirect.replace("subtitle: 'oldTitle'", "subtitle: 'summary'")],
+    [pair, emptyDirect.replace('TransformMap = {}', 'TransformMap = { content: custom }')],
+  ]) {
+    fs.writeFileSync(previous, source);
+    fs.writeFileSync(target, direct);
+    const report = preview(cwd, '--all', '--apply').previews[0];
+    expect(report.decisions.map((d) => d.status)).toEqual(['review', 'review']);
+    expect(fs.readFileSync(target, 'utf8')).toBe(direct);
+    expect(fs.readFileSync(previous, 'utf8')).toBe(source);
+  }
+});
+
+test('requires a conversion for a type or constraint change on a renamed value', () => {
+  const { cwd, target } = project('changed-rename');
+  fs.writeFileSync(target, emptyDirect);
+  const manifest = path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json');
+  for (const attribute of [
+    createManifestAttribute('number'),
+    createManifestAttribute('string'),
+  ]) {
+    if (attribute.ts.kind === 'string') attribute.wp.enum = ['Choice'];
+    writeJson(manifest, {
+      attributes: { summary: attribute },
+      manifestVersion: 2,
+    });
+    const [rename] = preview(cwd, '--all', '--apply').previews[0].decisions;
+    expect(rename.status).toBe('review');
+    expect(rename.reason).toContain('value contract');
+    expect(fs.readFileSync(target, 'utf8')).toBe(emptyDirect);
+  }
+});

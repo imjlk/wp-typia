@@ -19,6 +19,8 @@ import type {
 
 declare module '@ttsc/lint' {
   interface ITtscLintContributorRules {
+    'wordpress/anchor-is-valid'?: TtscLintRuleSetting;
+    'wordpress/array-callback-return'?: TtscLintRuleSetting;
     'wordpress/click-events-have-key-events'?: TtscLintRuleSetting;
     'wordpress/data-no-store-string-literals'?: TtscLintRuleSetting;
     'wordpress/i18n-ellipsis'?: TtscLintRuleSetting;
@@ -29,6 +31,7 @@ declare module '@ttsc/lint' {
     'wordpress/i18n-no-variables'?: TtscLintRuleSetting;
     'wordpress/i18n-plural-placeholder'?: TtscLintRuleSetting;
     'wordpress/i18n-translator-comments'?: TtscLintRuleSetting;
+    'wordpress/import-no-duplicates'?: TtscLintRuleSetting;
     'wordpress/jsdoc-check-access'?: TtscLintRuleSetting;
     'wordpress/jsdoc-check-alignment'?: TtscLintRuleSetting;
     'wordpress/jsdoc-check-line-alignment'?: TtscLintRuleSetting;

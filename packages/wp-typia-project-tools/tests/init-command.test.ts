@@ -148,6 +148,24 @@ describe('wp-typia init', () => {
 		);
 	});
 
+  test('init resolves inherited ttsx settings without rewriting the project config', () => {
+    const projectDir = path.join(tempRoot, 'retrofit-inherited-extensions');
+    scaffoldRetrofitProject(projectDir, {
+      interfaceName: 'RetrofitInheritedAttributes',
+    });
+    const config = path.join(projectDir, 'tsconfig.json');
+    const original = '{"extends":"./base.json","include":["src/**/*"]}';
+    fs.writeFileSync(config, original);
+    fs.writeFileSync(path.join(projectDir, 'base.json'), JSON.stringify({
+      compilerOptions: { allowJs: true, noEmit: true, allowImportingTsExtensions: true },
+    }));
+    const installed = path.join(projectDir, 'node_modules/ttsc');
+    fs.mkdirSync(installed, { recursive: true });
+    fs.writeFileSync(path.join(installed, 'package.json'), '{"version":"0.40.1"}');
+    expect(getInitPlan(projectDir).notes.join('\n')).toContain('samchon/ttsc#2121');
+    expect(fs.readFileSync(config, 'utf8')).toBe(original);
+  });
+
 	test('detects single-block retrofit candidates and plans the minimum sync surface', () => {
 		const projectDir = path.join(tempRoot, 'retrofit-single-block');
 		scaffoldRetrofitProject(projectDir, {

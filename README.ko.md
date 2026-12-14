@@ -52,6 +52,14 @@ npm run build
 
 속성을 읽는 에디터 컴포넌트와 PHP 코드는 직접 수정하세요. CI에서는 `npm run sync -- --check`로 생성물이 최신인지 확인합니다. 예전 글의 값이 유지되는지는 별도로 마이그레이션 테스트와 에디터에서 확인합니다.
 
+## 내 블록 미리보기와 설치
+
+생성한 프로젝트의 `package.json`에 `preview`와 `plugin-zip`이 있으면 Docker 없이 확인할 수 있습니다.
+
+1. `npm run preview`로 Playground를 실행하고 화면에 표시된 주소에서 새 글에 블록을 추가합니다. 확인 후 Ctrl+C로 종료합니다.
+2. `npm run plugin-zip`으로 다시 빌드해 프로젝트 폴더에 ZIP 파일을 만듭니다.
+3. 테스트 사이트의 **플러그인 → 새 플러그인 추가 → 플러그인 업로드**에서 ZIP 파일을 선택한 뒤 설치하고 활성화합니다.
+
 ## Create Block으로 새 블록 만들기
 
 `wp-typia` 0.31.0부터는 WordPress 공식 생성기에서 같은 npm 패키지를 외부 템플릿으로 쓸 수 있습니다.

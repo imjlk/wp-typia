@@ -13,7 +13,10 @@ import {
 } from '../shared/package-managers.js';
 import { getPackageVersions } from '../shared/package-versions.js';
 import { toPascalCase } from '../shared/string-case.js';
-import { getTtscJavaScriptCoverageIssue } from '../shared/ttsc-lint-config.js';
+import {
+  getTtscJavaScriptCoverageIssue,
+  getTtsxImportWarning,
+} from '../shared/ttsc-lint-config.js';
 import {
   buildDependencyChanges,
   buildOfficialWorkspaceLintDependencyChanges,
@@ -679,6 +682,10 @@ export function getInitPlan(
     )
       ? null
       : getTtscJavaScriptCoverageIssue(workspace.projectDir);
+    const ttsxWarning = getTtsxImportWarning(
+      workspace.projectDir,
+      getPackageVersions().ttscPackageVersion,
+    );
     const status: InitPlanStatus =
       dependencyChanges.length === 0 &&
       scriptChanges.length === 0 &&
@@ -730,6 +737,7 @@ export function getInitPlan(
             ]
           : []),
         ...(javascriptCoverageIssue ? [javascriptCoverageIssue] : []),
+        ...(ttsxWarning ? [ttsxWarning] : []),
         '`ttsc check --noEmit` is the combined TypeScript and JavaScript lint gate. Project-owned style and format checks remain separate.',
       ],
       packageChanges: {
@@ -856,6 +864,10 @@ export function getInitPlan(
     !rawPlannedFiles.some((file) => file.path === 'tsconfig.json')
       ? getTtscJavaScriptCoverageIssue(resolvedProjectDir)
       : null;
+  const ttsxWarning = getTtsxImportWarning(
+    resolvedProjectDir,
+    getPackageVersions().ttscPackageVersion,
+  );
   const status: InitPlanStatus =
 		hasExistingSurface &&
 		dependencyChanges.length === 0 &&
@@ -926,6 +938,7 @@ export function getInitPlan(
 					? [buildProjectOwnedTtscLintCompatNote()]
 					: []),
 				...(javascriptCoverageIssue ? [javascriptCoverageIssue] : []),
+        ...(ttsxWarning ? [ttsxWarning] : []),
 				...(hasExistingSurface && layout.kind === 'unsupported' ? [] : layout.notes),
 			]),
 		),

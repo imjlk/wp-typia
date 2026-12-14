@@ -124,6 +124,14 @@ bun run build
 bun run check
 ```
 
+## Preview and install
+
+With the generated `preview` and `plugin-zip` scripts, follow these steps.
+
+1. Run `bun run preview` to build and open a temporary local WordPress Playground without Docker. Open the printed URL and add a post. Press Ctrl+C to stop.
+2. Run `bun run plugin-zip` to stage the REST schemas, rebuild and create `{{slug}}.zip`.
+3. On a test site, go to Plugins → Add New Plugin → Upload Plugin. Choose the ZIP, install it and activate it.
+
 If you scaffolded the workspace with `--with-migration-ui`, the migration
 workspace is seeded at `v1` and `wp-typia add block` updates the migration
 config plus current-version snapshots for newly added blocks.

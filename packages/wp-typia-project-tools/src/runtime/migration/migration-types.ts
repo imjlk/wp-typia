@@ -150,6 +150,8 @@ export interface DiffOutcome {
 
 export interface RenameCandidate {
   autoApply: boolean;
+  /** A shared parent alone is a hint, never a decision to resolve. */
+  informational?: boolean;
   currentPath: string;
   legacyPath: string;
   reason: string;
@@ -228,7 +230,9 @@ export interface ParsedMigrationArgs {
   command?: string;
   flags: {
     all: boolean;
+    apply?: boolean;
     currentMigrationVersion?: string;
+    deprecations?: boolean;
     force: boolean;
     fromMigrationVersion?: string;
     iterations?: string;

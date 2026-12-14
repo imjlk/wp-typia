@@ -63,10 +63,13 @@ hidden markup. In the second block, the only sign of the old schema is
 
 :::note[When to snapshot]
 A snapshot records the source as it is when you run the command. Take one each
-time you release: `v1` when v1 ships, `v2` when v2 ships. If you change v1
-before it ships, refresh its snapshot with
-`npm run migration:snapshot -- --migration-version v1` first, so `v1` matches
-what users actually saved.
+time you release. The draft in Step 1 already depends on `v1`. Keep its
+snapshot and use `v2` for the next change.
+
+In a fresh project with **no saved blocks and no published version**, the
+starter snapshot can differ from your first design. Sync the project, then
+run `npm run migration:snapshot -- --migration-version v1 --force` and
+`npm run migration:doctor`. This replaces v1 for every block in the project.
 :::
 
 ## Step 2: Change the attributes
@@ -134,13 +137,13 @@ Auto-applied renames:
   - show <- isVisible (high-confidence compatible field, score 0.90)
 
 Suggested renames:
-  - schemaRevision <- schemaVersion (name-similar compatible field, score 0.75)
+  - schemaRevision <- schemaVersion (name-similar compatible field, score 0.80)
 
 Risk summary: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
 Scaffolded src/migrations/rules/my-block/v1-to-v2.ts
 FAIL Rule TODOs my-block/my-block @ v1: Migration rule still contains TODO MIGRATION: markers: src/migrations/rules/my-block/v1-to-v2.ts
 FAIL Rule unresolved my-block/my-block @ v1: schemaRevision: rename candidate from schemaVersion
-NOTE Value loss my-block/my-block @ v1: schemaVersion is not in the current schema, so saved values are dropped on migration. Map it in renameMap or a transform to keep it.
+WARN Value loss my-block/my-block @ v1: schemaVersion is not in the current schema, so saved values are dropped on migration. Map it in renameMap or a transform to keep it.
 Release v2 needs review before it ships.
 ```
 
@@ -201,6 +204,10 @@ files and refreshes the generated code.
 The generated cases check the new subtitle and the automatic rename to
 `show`. You chose the other rename yourself. A rule that silently resets
 the revision to its default of `1` could still pass both cases.
+
+Run `npx wp-typia@latest migrate upgrade-rules --all --format text` to
+preview an extra case for a reviewed rename. You can also use a real saved
+value, as we do here. Keep one case that tests the renamed field.
 
 Append this object to the `cases` array in
 `src/migrations/fixtures/my-block/v1-to-v2.json`. It uses the visible

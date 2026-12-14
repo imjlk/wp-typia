@@ -250,18 +250,14 @@ export function reviewPublishedRule(source: string): string {
   assert.match(source, /show: 'isVisible'/u);
   const unresolved = /export const unresolved = \[([\s\S]*?)\] as const;/u;
   const items = unresolved.exec(source)?.[1];
-  assert.ok(
-    items && items.includes('schemaVersion: type-change (number -> string)'),
+  assert.match(
+    items ?? '',
+    /^\s*'schemaVersion: type-change \(number -> string\); transform suggested',?\s*$/u,
   );
-  for (const line of items.split('\n').map((s) => s.trim()).filter(Boolean)) {
-    assert.match(
-      line,
-      /^'(schemaVersion: type-change \(number -> string\); transform suggested|subtitle: rename candidate from (content|className))',?$/u,
-    );
-  }
+  assert.doesNotMatch(source, /subtitle: '(?:content|className)'/u);
 
-  // Decline the subtitle guesses. Convert the old number without restoring
-  // the removed field or changing the automatic renames.
+  // Only the number conversion needs a decision. A shared type should not
+  // produce another rename when a string is removed and a new one is added.
   const reviewed = source
     .replace(unresolved, 'export const unresolved = [] as const;')
     .replace(/^ *\/\/ TODO MIGRATION:.*(?:\r?\n|$)/gmu, '')
@@ -308,7 +304,7 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
     release('v2'),
     /Migration release v2 needs review/,
   );
-  assert.match(review, /NOTE Value loss .*className/u);
+  assert.match(review, /WARN Value loss .*className/u);
 
   const root = path.join(cwd, 'src/migrations');
   const rule = path.join(root, 'rules', slug, 'v1-to-v2.ts');

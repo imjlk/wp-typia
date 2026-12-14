@@ -1,6 +1,6 @@
 /**
  * Conditional classnames utility
- * @param {...any} args
+ * @param args Class names and maps of conditional classes.
  */
 export function classNames(
 	...args: ( string | Record< string, boolean > | undefined | null | false )[]

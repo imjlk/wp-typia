@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { afterAll, describe, expect, test } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -140,6 +141,52 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 	});
 	expect(verifyOutput).toContain('Verified v1 -> v3');
 	typecheckMigrationProject(projectDir);
+}, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
+
+test('verify can exercise actual deprecations without importing a browser save', () => {
+  const cwd = path.join(tempRoot, 'verify-deprecations');
+  createRenameCandidateProject(cwd);
+  runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd });
+  const root = path.join(cwd, 'src/migrations');
+  const dir = path.join(root, 'generated');
+  const file = path.join(dir, 'deprecated.ts');
+  const source = fs.readFileSync(file, 'utf8');
+  const files = fs.readdirSync(dir);
+  const fixtures = path.join(root, 'fixtures/v1-to-v3.json');
+  const document = JSON.parse(fs.readFileSync(fixtures, 'utf8'));
+  document.cases.push({
+    name: 'explicit null lock',
+    input: { headline: 'No lock', lock: null },
+    expected: { content: 'No lock' },
+  });
+  fs.writeFileSync(fixtures, JSON.stringify(document));
+  fs.writeFileSync(
+    path.join(root, 'versions/v1/save.tsx'),
+    "throw new Error('a legacy save module was executed');\nexport default function Save() { return null; }\n",
+  );
+  const flags = [entryPath, 'migrate', 'verify', '--all', '--deprecations'];
+  const output = runCli('node', flags, { cwd });
+  expect(output).toContain('Verified deprecations');
+  expect(output).toMatch(/[1-9] uniquely identifiable saved case/);
+  expect(fs.readFileSync(file, 'utf8')).toBe(source);
+  expect(fs.readdirSync(dir)).toEqual(files);
+
+  for (const [broken, error] of [
+    [source + '\nif (process.pid) process.exit(0);\n', 'without completing the deprecation checks'],
+    [source.replace('=== 0;', '=== 42;'), 'isEligible'],
+    [source.replace('...keepSupportAttributes(attributes),', '...keepSupportAttributes({}),'), 'lost the block lock'],
+    [source.replace('...rule0.migrate(attributes),', "...rule0.migrate(attributes), content: 'overridden',"), 'migrate content'],
+  ] as const) {
+    expect(broken).not.toBe(source);
+    fs.writeFileSync(file, broken);
+    const attempt = spawnSync('node', flags, { cwd, encoding: 'utf8' });
+    expect(attempt.status).toBe(1);
+    expect(attempt.stderr + attempt.stdout).toContain(error);
+    expect(fs.readFileSync(file, 'utf8')).toBe(broken);
+    expect(fs.readdirSync(dir)).toEqual(files);
+  }
+  // The regular rule-only check has no dependency on the editor file.
+  runCli('node', [entryPath, 'migrate', 'verify', '--all'], { cwd });
 }, { timeout: GENERATED_MIGRATION_PROJECT_TIMEOUT_MS });
 
 test('only one legacy version is eligible for a saved block', () => {

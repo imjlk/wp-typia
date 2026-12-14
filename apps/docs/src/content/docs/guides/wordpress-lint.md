@@ -90,6 +90,38 @@ The native profiles omit `jest/expect-expect` and `vitest/valid-title` to
 preserve these exceptions. Restore `extends: './lint.wp-typescript.mts'` to
 return to the base checks.
 
+## Test the installed rules
+
+From a **trusted plugin root** with dependencies installed, run
+
+```sh
+npx wp-typia doctor --probe-lint --workspace-only
+```
+
+The probe writes a temporary TSX file inside `src`, loads the project's
+installed ttsc and plugins, then removes the file on success or failure.
+Normal doctor runs skip this step. The example uses a wrong translation
+domain, omits `postId` from a `useSelect` dependency list and attaches
+a click handler without keyboard support. Doctor checks all three rule IDs
+on that file so an unrelated failing build cannot make the check pass.
+
+Add `--format json` to read the workspace check code. An active preset
+reports `wordpress-lint-probe-active`. For `wordpress-lint-probe-missing`,
+check that the project includes `src/**/*.tsx`, the WordPress preset is
+enabled and the domain is configured. For `wordpress-lint-probe-typescript`,
+resolve the compiler errors first. Run `npm run check:code` separately
+to check the rest of the project.
+
+### When ttsx exits 2 without a message
+
+A [ttsc 0.40.1 issue](https://github.com/samchon/ttsc/issues/2121)
+can affect `sync` with lint plugins even if `ttsc check --noEmit` succeeds.
+Both `init` and `doctor` warn about the affected settings, including
+inherited values. Review `allowImportingTsExtensions` in the base config.
+If imports already use `.js` paths, a local override of `false` may be
+enough. Check the effect on all emitted paths before enabling
+`rewriteRelativeImportExtensions`. The warning leaves your config untouched.
+
 ## If the wrong domain passes
 
 Check the project's `package.json` first. In a standalone block, declare
@@ -163,6 +195,18 @@ dispatcher is stable. Include `state` and `pending` if the hook reads them.
   Use a native `button` for an action. Interaction checks
   skip custom components such as `Link` because their rendered element is
   unknown. Test the rendered control with a keyboard.
+- **Array callbacks.** A `map` callback that returns a title only for
+  visible cards also adds an `undefined` item for every hidden card.
+  Filter first, then return a title for every remaining card. Use `forEach`
+  for side effects. `wordpress/array-callback-return` checks direct
+  callbacks and reports bare returns or paths that fall through. It uses
+  TypeScript control flow. Keep ESLint for callbacks returned by a factory
+  or when you rely on custom rule options.
+- **Duplicate imports.** In TypeScript, `wordpress/import-no-duplicates`
+  groups repeated imports from the same module, including relative paths
+  that TypeScript resolves to one file. A separate `import type` can coexist
+  with a value import. Keep ESLint for custom resolvers and automatic fixes.
+  JavaScript continues to use `no-duplicate-imports`.
 - **ARIA.** `aria-valuemin` is valid on `role="progressbar"`.
   `aria-checked` on a button triggers `wordpress/role-supports-aria-props`.
 - **JSDoc.** If a documented function changes `title` to `headline`, update
@@ -181,28 +225,29 @@ All 36 WordPress-owned rules have native implementations. The recommended
 preset enables 20 of them for ordinary block files.
 
 These counts use the pinned recommended configuration with TypeScript
-and Prettier present. The native column includes rules whose options differ.
+and Prettier present. The native column includes rules whose options differ
+and partial replacements listed in `partialRules`.
 Local overrides and dependency versions can change these numbers.
 
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
-| `src/edit.tsx`      |               132 |           121 |          1 |        10 |
-| `src/view.js`       |               144 |           126 |          1 |        17 |
-| `src/view.test.jsx` |               142 |           124 |          1 |        17 |
+| `src/edit.tsx`      |               132 |           123 |          1 |         8 |
+| `src/view.js`       |               144 |           127 |          1 |        16 |
+| `src/view.test.jsx` |               142 |           125 |          1 |        16 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
 Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
-rules. The contributor covers 113 of those rule IDs. Formatting accounts
-for one and 10 remain. On `src/view.test.jsx`, the matching optional runner
+rules. The contributor covers 115 of those rule IDs. Formatting accounts
+for one and eight remain. On `src/view.test.jsx`, the matching optional runner
 covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
 These counts measure active rule IDs. Eight native rules in each example
 use the upstream severity with different options. For `src/edit.tsx`,
-keep these ten checks in ESLint if your project relies on them.
+keep these eight checks in ESLint if your project relies on them.
 
 - `@typescript-eslint/no-shadow` and `@typescript-eslint/no-unused-vars`
-- `import/no-duplicates`, `import/no-extraneous-dependencies` and `array-callback-return`
+- `import/no-extraneous-dependencies`
 - `react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`,
   `react/no-unknown-property` and `react/require-render-return`
 

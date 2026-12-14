@@ -441,6 +441,7 @@ Run read-only diagnostics.
 wp-typia doctor
 wp-typia doctor --format json
 wp-typia doctor --wp-version-check
+wp-typia doctor --probe-lint --workspace-only
 wp-typia doctor --help
 ```
 
@@ -453,6 +454,12 @@ After `init --apply` adopts an `@wordpress/create-block` project, doctor
 checks `scripts/block-config.ts`, the installed dependencies and the generated
 files for each `src/<slug>/` block. It leaves the plugin's own registration
 and build conventions to the project's checks.
+
+Use [`--probe-lint` in a trusted project](../guides/wordpress-lint.md#test-the-installed-rules)
+to verify the installed compiler actually reports WordPress lint problems.
+It creates a temporary TSX example under `src`, runs the local compiler
+and its plugins, and removes the example. This workspace check affects both
+exit policies. The default doctor command leaves the compiler idle.
 
 Use `--wp-version-check` when you want doctor to compare generated feature
 floors, including block supports, `blockHooks`, abilities, and AI feature
@@ -519,6 +526,10 @@ wp-typia migrate verify --all
 wp-typia migrate fuzz --all --iterations 25 --seed 1
 ```
 
+Add `--deprecations` to `migrate verify` to exercise the generated
+[`isEligible` and `migrate` callbacks](../guides/migrations.md#exercise-deprecation-callbacks)
+against the same fixtures. Test saved markup separately in WordPress.
+
 Use the individual commands below as needed. Keep the last released schema
 intact when capturing the initial snapshot. Review any fixture edits before
 using `--force`, which can replace your custom cases.
@@ -531,6 +542,7 @@ wp-typia migrate plan --from-migration-version v1
 wp-typia migrate diff --from-migration-version v1
 wp-typia migrate preview-reuse --all --to-migration-version v3
 wp-typia migrate preview-reuse --from-migration-version v1 --format json
+wp-typia migrate preview-reuse --from-migration-version v1 --apply
 wp-typia migrate scaffold --from-migration-version v1
 wp-typia migrate scaffold --all
 wp-typia migrate fixtures --all
@@ -545,6 +557,7 @@ Common flags:
 | `--from-migration-version <label>`    | Source migration version label.                                        |
 | `--to-migration-version <label>`      | Target migration version label.                                        |
 | `--all`                               | Run across every configured migration version and block target.        |
+| `--deprecations`                      | Exercise generated callbacks in Node during `verify`.                  |
 | `--force`                             | Force overwrite behavior where supported.                              |
 | `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
 | `--seed <value>`                      | Deterministic fuzz seed.                                               |
@@ -556,7 +569,11 @@ supported.
 source version with the synced block. Choose `--all` or one
 `--from-migration-version`. The target defaults to the current label.
 Pass a newer `--to-migration-version` before taking the next snapshot.
-The preview reads rule declarations and writes no files. See
+The default preview reads rule declarations and writes no files.
+After scaffolding, add `--apply` to copy eligible entries into existing
+current rules. Review the diff and fixture expectations before verifying.
+JSON reports use `data.mode` of `preview` or `apply`, with `applied` on
+copied decisions. See
 [Preview earlier decisions](../guides/migrations.md#preview-earlier-decisions)
 for a v1 to v3 conversion and the JSON report.
 

@@ -10,9 +10,19 @@ export const MIGRATE_OPTION_METADATA = {
       'Run across every configured migration version and block target.',
     type: 'boolean',
   },
+  apply: {
+    argumentKind: 'flag',
+    description: 'With preview-reuse, copy reviewed decisions into the existing current rules.',
+    type: 'boolean',
+  },
   'current-migration-version': {
     description: 'Current migration version label for `migrate init`.',
     type: 'string',
+  },
+  deprecations: {
+    argumentKind: 'flag',
+    description: 'With verify, exercise generated isEligible and migrate functions without loading WordPress save components.',
+    type: 'boolean',
   },
   force: {
     argumentKind: 'flag',

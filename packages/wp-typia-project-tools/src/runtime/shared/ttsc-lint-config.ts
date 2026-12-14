@@ -1697,6 +1697,54 @@ export async function findManagedWordPressSourcePathsAsync(
   ]);
 }
 
+/** Diagnose samchon/ttsc#2121 without changing inherited compiler settings. */
+export function getTtsxImportWarning(
+  projectDir: string,
+  plannedVersion?: string,
+): string | null {
+  const file = path.join(projectDir, 'tsconfig.json');
+  const manifest = path.join(
+    projectDir,
+    'node_modules',
+    'ttsc',
+    'package.json',
+  );
+  if (!fs.existsSync(file)) return null;
+  if (!plannedVersion && !TTSC_LINT_CONFIG_FILENAMES.some(
+    (name) => fs.existsSync(path.join(projectDir, name)),
+  )) return null;
+
+  try {
+    const installed = fs.existsSync(manifest)
+      ? (JSON.parse(fs.readFileSync(manifest, 'utf8')) as { version?: string }).version
+      : undefined;
+    const version = installed ?? plannedVersion?.replace(/^[~^]/u, '');
+    if (version !== '0.40.1') return null;
+    const config = ts.readConfigFile(file, ts.sys.readFile);
+    if (config.error) return null;
+    // Resolve extends, including package configs, without enumerating inputs.
+    const { options } = ts.parseJsonConfigFileContent(
+      config.config,
+      { ...ts.sys, readDirectory: () => [] },
+      projectDir,
+      undefined,
+      file,
+    );
+    if (
+      options.allowImportingTsExtensions === true &&
+      options.rewriteRelativeImportExtensions !== true &&
+      options.noEmit === true
+    ) {
+      return 'With ttsc 0.40.1 and lint plugins, ttsx can exit 2 without a diagnostic even when ttsc check succeeds. ' +
+        'Check inherited allowImportingTsExtensions in tsconfig.json. If the project uses .js import paths, consider disabling it locally. ' +
+        'Review emitted paths before enabling rewriteRelativeImportExtensions. See samchon/ttsc#2121.';
+    }
+  } catch {
+    // The regular project checks report unreadable manifests and configs.
+  }
+  return null;
+}
+
 /**
  * Return a diagnostic when the default ttsc project cannot check JavaScript
  * WordPress sources alongside TypeScript.

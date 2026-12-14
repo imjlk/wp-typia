@@ -153,8 +153,26 @@ wp-typia migrate plan --from-migration-version v1
 A snapshot records the block as it is when you run `migration:snapshot` or
 `migration:release`. Capture the version you are about to replace before
 you edit the source. After you change the attributes or saved markup, use a
-new migration label. If you change a version before it ships, snapshot it
-again under the same label.
+new migration label.
+
+### The first snapshot still has the starter fields
+
+The scaffold takes a v1 snapshot before you customize the block. After
+syncing, `migration:doctor` compares the first snapshot with the current
+block, including its saved markup. Differences produce a warning and leave
+the files untouched. A damaged snapshot or stale generated registry still
+fails the check.
+
+- **Someone has saved a v1 block, including in a draft, or v1 has shipped.**
+  Keep the original v1 and run `npm run migration:release -- --migration-version v2`.
+- **No version has shipped and no saved content uses v1.** Check every block
+  in the project first. Run `npm run migration:snapshot -- --migration-version v1 --force`
+  to replace the starter snapshot, then `npm run migration:doctor`.
+
+If the snapshot is missing or damaged, recover it from version control before
+continuing.
+
+### Check what changed
 
 Starting with CLI 0.31.0, `migration:release` stops with a nonzero exit
 status if all blocks match the current snapshot. It runs `sync-types`
@@ -308,6 +326,28 @@ CANDIDATE transforms["schemaVersion"] (line 28): Same source and unchanged targe
 | `EXISTING`  | The current rule already contains this decision. Keep one copy.                                                            |
 | `REVIEW`    | Inspect the indicated field in the earlier file. The contract changed, a decision conflicts, or a transform needs context. |
 
+To reuse decisions you have reviewed, first scaffold the current version.
+Preview each source separately when you want to accept just one direct
+rule. The following command copies **all eligible entries for v1** across
+the selected blocks.
+
+```bash
+npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --apply --format text
+git diff -- src/migrations/rules
+```
+
+`APPLIED` means the entry was inserted into the current rule. `--all --apply` selects every eligible source. Running it again leaves existing
+entries alone. An explicit future version is preview-only. The command
+never creates a missing rule, executes project code or changes a fixture.
+Look for review notes on missing or unsupported rules.
+
+Only literal renames and self-contained scalar conversions can be copied.
+For example, `String(value ?? '')` can move with the rule. A transform
+that calls a project helper stays for manual review, along with any rename
+that supplies its input. The command clears corresponding rename and
+type-change markers only on an untouched scaffold. An edited file retains
+its comments, TODOs and unresolved entries.
+
 Check every remaining TODO, including suggestions you declined in the past.
 Preserve other mappings and any custom helpers. Review `migrateInnerBlocks()`
 separately. Clear only the `unresolved` entries you have addressed. Add a
@@ -317,7 +357,8 @@ fixture that checks the result, such as `7` becoming `"7"`. Then run
 
 The comparison uses the latest configured destination before the selected
 target. It reads literal mappings and inline transforms from TypeScript
-without importing the rules, running sync or writing any files. It compares
+without importing the rules or running sync. The default preview does
+not write files. It compares
 the containing attribute, including nested fields, defaults, constraints and
 WordPress storage. It cannot prove that custom code still expresses the
 right behavior. A missing rule or an unsupported declaration requires
@@ -390,11 +431,17 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+A matching type alone is an `INFO` hint. For example, removing `className`
+and adding `subtitle` leaves the new default in place. The removal still
+appears in the value loss report. An automatic rename reserves both paths,
+so `content` cannot also supply `subtitle` after it moves to `headline`.
+A new enum that excludes old strings cannot accept a direct rename.
+
 Manual work is still required for:
 
-- renames the diff is not sure of: they are suggested, not applied. Two
-  attributes of the same type that sit side by side are only suggested when
-  their names are not alike, such as `schemaVersion` and `schemaRevision`
+- plausible renames that share a word, such as `buttonText` and
+  `buttonLabel` or `schemaVersion` and `schemaRevision`. Check whether the
+  new field should keep the saved value before editing `renameMap`
 - removals: a removed attribute is dropped, and `migrate diff` lists it under
   "Values dropped on migration". Map it in `renameMap` or a transform to keep
   its value
@@ -423,9 +470,11 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - deprecated / generated registry drift
 - fixture coverage for default, rename, transform, and supported union-branch cases
 
-`migration:doctor` also prints a `NOTE Value loss` line for every removed
+`migration:doctor` also prints a `WARN Value loss` line for every removed
 attribute that no `renameMap` entry reads, and a `NOTE` when a version changes
 the type or the value of an attribute but keeps every attribute name.
+A value-loss warning is non-blocking. Before releasing, confirm each removal
+is intentional or map the stored value and assert the result.
 Use saved posts to check whether the editor can distinguish that version. See
 [Deprecated Gutenberg entries](#deprecated-gutenberg-entries).
 
@@ -454,6 +503,34 @@ High-confidence renames are written into `renameMap` automatically. Ambiguous ca
 - `settings.label`
 - `cta.href`
 - `linkTarget.url.href`
+
+### Exercise deprecation callbacks
+
+A passing rule can still be connected to the wrong deprecation. In a
+trusted plugin, run
+
+```bash
+wp-typia migrate verify --all --deprecations
+wp-typia migrate verify --from-migration-version v1 --deprecations
+```
+
+The usual verification runs first. The extra check executes the generated
+`isEligible` and `migrate` callbacks with the local ttsx compiler. It checks
+metadata, preserves a block lock and compares migrated values with the
+direct rule. It also checks that a migrated block no longer matches a legacy
+version. Only the selected migration callbacks run. As with regular
+verification, keep rule modules safe to import.
+
+To simulate saved comment attributes, the check omits defaults, local
+values and fields sourced from HTML. When those attributes identify one
+older schema, the matching callback must select it. Check the reported
+count of identifiable cases. Add an explicit non-default input when a
+fixture only exercises defaults.
+
+The check uses a temporary TypeScript file beside `deprecated.ts` and
+substitutes inert functions for the browser-only save imports. It removes
+the temporary file after the check. Open real saved posts in WordPress to
+check markup validation, inner block rendering and editor behavior.
 
 If unresolved `TODO MIGRATION:` markers or unresolved entries remain, `migration:verify` fails on purpose.
 
@@ -514,7 +591,15 @@ still fail the separate coverage check.
 The CLI checks generated defaults, automatic renames and conversions with
 a known expected value. It also checks scalar renames and transforms you
 enabled in the rule, even if the original suggestion had no example.
-For a manual mapping such as `schemaRevision: 'schemaVersion'`, put the
+For a reviewed, one-to-one scalar rename, `upgrade-rules` can propose a
+separate `:expected` case. It uses the old field as input and expects the
+same value on the new field, choosing a value distinct from the default.
+The preview leaves existing cases intact. Newly generated fixtures include
+the case when the rule is already resolved.
+
+The rename check skips ambiguous sources, nested paths, changed constraints
+and fields with a custom transform. It never runs the rule to decide the
+correct output. For a mapping such as `schemaRevision: 'schemaVersion'`, put the
 saved number in `input.schemaVersion` and assert `expected.schemaRevision`
 in the same case. You decide what value is correct. For an added default,
 leave that field out of the input.

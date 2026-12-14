@@ -132,10 +132,11 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   doctor: {
     bodyLines: [
       'Runs read-only environment readiness checks. Official wp-typia workspace roots also get inventory, source-tree drift, iframe/API v3 compatibility, and shared convention checks. Use --workspace-only for CI gates that should fail only on workspace-scoped checks while keeping environment failures advisory. Use --wp-version-check to compare generated feature floors with plugin bootstrap headers.',
+      'Use --probe-lint in a trusted project to write a temporary TSX example and run the local ttsc with its plugins. The example is removed after the check.',
       'In adopted @wordpress/create-block projects, doctor checks the block list, dependencies and generated metadata.',
     ],
     heading:
-      'Usage: wp-typia doctor [--format json] [--workspace-only] [--wp-version-check]',
+      'Usage: wp-typia doctor [--format json] [--workspace-only] [--wp-version-check] [--probe-lint]',
     optionMetadata: DOCTOR_OPTION_METADATA,
   },
   mcp: {
@@ -157,7 +158,9 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   migrate: {
     bodyLines: [
       'Run `wp-typia migrate` for subcommands and examples of version labels.',
+      'Run `wp-typia migrate verify --all --deprecations` to check generated eligibility and migration callbacks in Node. Check saved markup in WordPress.',
       'Use `wp-typia migrate preview-reuse --all` to compare earlier rules without running them or writing files.',
+      'After scaffolding, add --apply to copy reviewed entries into current direct rules.',
       'For @wordpress/create-block projects, `wp-typia init` previews typed sync. `migrate init` does not discover `src/<slug>/` blocks.',
     ],
     heading: `Usage: ${WP_TYPIA_CANONICAL_MIGRATE_USAGE}`,
