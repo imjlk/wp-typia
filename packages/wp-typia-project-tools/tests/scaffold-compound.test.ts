@@ -243,7 +243,9 @@ describe('@wp-typia/project-tools scaffold compound', () => {
         'utf8',
       );
 
-      expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+      expect(packageJson.scripts.sync).toBe(
+        'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+      );
       expect(packageJson.scripts.build).toBe(
         'npm run sync -- --check && wp-scripts build --experimental-modules',
       );
@@ -860,7 +862,9 @@ describe('@wp-typia/project-tools scaffold compound', () => {
       expect(packageJson.scripts['watch:sync-rest']).toBe(
         'chokidar "src/blocks/**/api-types.ts" "scripts/block-config.ts" --debounce 200 -c "npm run sync-rest"',
       );
-      expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+      expect(packageJson.scripts.sync).toBe(
+        'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+      );
       expect(packageJson.scripts.build).toBe(
         'npm run sync -- --check && wp-scripts build --experimental-modules',
       );

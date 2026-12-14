@@ -6,7 +6,9 @@ import {
   buildGeneratedProject,
   cleanupScaffoldTempRoot,
   createScaffoldTempRoot,
+  linkWorkspaceNodeModules,
   normalizedBlockRuntimePackageVersion,
+  runCapturedCli,
   runGeneratedScript,
   typecheckGeneratedProject,
   wpTypiaPackageManifest,
@@ -190,7 +192,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
       ).toBeUndefined();
       expect(packageJson.devDependencies['chokidar-cli']).toBe('^3.0.0');
       expect(packageJson.devDependencies.concurrently).toBe('^9.0.1');
-      expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+      expect(packageJson.scripts.sync).toBe(
+        'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+      );
       expect(packageJson.scripts.build).toBe(
         'npm run sync -- --check && wp-scripts build --experimental-modules',
       );
@@ -413,6 +417,44 @@ describe('@wp-typia/project-tools scaffold core', () => {
     },
     { timeout: 120_000 },
   );
+
+  test('sync reports stale editor attributes before writing metadata', async () => {
+    const targetDir = path.join(tempRoot, 'sync-stale-ui');
+    await scaffoldProject({
+      projectDir: targetDir,
+      templateId: 'basic',
+      packageManager: 'npm',
+      noInstall: true,
+      answers: {
+        author: 'Test Runner',
+        description: 'Stale UI fixture',
+        namespace: 'demo-space',
+        slug: 'sync-stale-ui',
+        title: 'Sync Stale UI',
+      },
+    });
+    linkWorkspaceNodeModules(targetDir);
+    const types = path.join(targetDir, 'src/types.ts');
+    const metadata = path.join(targetDir, 'src/block.json');
+    const before = fs.readFileSync(metadata, 'utf8');
+    const original = fs.readFileSync(types, 'utf8');
+    const edited = original.replace(/\bcontent:/u, 'headline:');
+    expect(edited).not.toBe(original);
+    fs.writeFileSync(types, edited);
+    const attempt = runCapturedCli('npm', ['run', 'sync'], { cwd: targetDir });
+    const output = String(attempt.stdout) + String(attempt.stderr);
+    expect(attempt.status).toBe(1);
+    expect(output).toContain('TS2339');
+    expect(output).toContain('update edit.tsx and save.tsx');
+    expect(output).not.toContain('were synchronized');
+    expect(fs.readFileSync(metadata, 'utf8')).toBe(before);
+    fs.writeFileSync(types, original);
+    const recovered = runCapturedCli('npm', ['run', 'sync', '--', '--check'], {
+      cwd: targetDir,
+    });
+    expect(recovered.status).toBe(0);
+    expect(recovered.stdout).toContain('already synchronized');
+  }, { timeout: 120_000 });
 
   test(
     'scaffoldProject can target the legacy WordPress 6.9 plugin header',
@@ -865,7 +907,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
 
       expect(packageJson.name).toBe('demo-interactivity');
       expect(packageJson.devDependencies.prettier).toBe('3.10.1');
-      expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+      expect(packageJson.scripts.sync).toBe(
+        'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+      );
       expect(packageJson.scripts.dev).toBe(
         'npm run sync && concurrently -k -n sync-types,editor -c yellow,blue "npm run watch:sync-types" "npm run start:editor"',
       );

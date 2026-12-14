@@ -98,6 +98,7 @@ describe('@wp-typia/project-tools scaffold query-loop', () => {
 			for (const staleScript of [
 				'block-config.ts',
 				'sync-project.ts',
+				'tsconfig.sync.json',
 				'sync-types-to-block-json.ts',
 			]) {
 				expect(

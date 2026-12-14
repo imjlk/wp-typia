@@ -31,6 +31,7 @@ describe('wp-typia as an external create-block template', () => {
       'plugin/.gitignore',
       'plugin/{{slugKebabCase}}.php',
       'plugin/scripts/sync-project.ts',
+      'plugin/scripts/tsconfig.sync.json',
       'plugin/scripts/sync-types-to-block-json.ts',
       'plugin/webpack.config.js',
     ]) {
@@ -47,6 +48,9 @@ describe('wp-typia as an external create-block template', () => {
     expect(dev).toContain(`ttsc@${manifest.devDependencies.ttsc}`);
     expect(deps.join(' ')).toContain('@wordpress/block-editor@');
     expect([...deps, ...dev].join(' ')).not.toMatch(/workspace:|file:|\{\{/u);
+    expect(defaults.customScripts.sync).toBe(
+      'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+    );
     expect(defaults.customScripts.build).toContain('npm run migration:init');
     expect(defaults.customScripts['migration:release']).toBe(
       'wp-typia migrate release',

@@ -2064,7 +2064,9 @@ test('official workspace template scaffolds through the local npm template resol
   expect(blockConfigSource).toContain('// wp-typia add post-meta entries');
   expect(blockConfigSource).toContain('REST_SCHEMA_PACKAGE');
   expect(blockConfigSource).toContain("outputDir: 'inc/rest-schemas'");
-  expect(packageJson.scripts.sync).toBe('ttsx scripts/sync-project.ts');
+  expect(packageJson.scripts.sync).toBe(
+    'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
+  );
   expect(packageJson.scripts['sync-rest:package']).toBe(
     'ttsx scripts/sync-rest-contracts.ts --package',
   );

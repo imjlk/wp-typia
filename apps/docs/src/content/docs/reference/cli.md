@@ -426,6 +426,13 @@ wp-typia sync ai
 `sync ai` runs the supported WordPress AI artifact target when the project
 provides a compatible script.
 
+When a field changes in `types.ts`, update its uses in `edit.tsx` and
+`save.tsx` before running sync. Check TypeScript errors such as TS2339
+for old names, including the keys passed to `setAttributes`. Rerun
+`wp-typia sync`, then `wp-typia sync --check`. New projects check the
+launcher separately so it can report errors from the full project check.
+Existing projects can use `wp-typia sync --format json` for the same hint.
+
 ## `doctor`
 
 Run read-only diagnostics.

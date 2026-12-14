@@ -11,7 +11,7 @@
 	"main": "build/index.js",
 	"scripts": {
 		"postinstall": "node scripts/apply-ttsc-lint-compat.mjs",
-		"sync": "ttsx scripts/sync-project.ts",
+		"sync": "ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts",
 		"sync-types": "ttsx scripts/sync-types-to-block-json.ts",
 		"build": "bun run sync --check && wp-scripts build --experimental-modules",
 		"start": "bun run sync && wp-scripts start --experimental-modules",

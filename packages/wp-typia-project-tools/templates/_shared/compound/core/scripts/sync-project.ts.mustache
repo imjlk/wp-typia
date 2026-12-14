@@ -75,7 +75,11 @@ function runSyncScript(scriptPath: string, options: SyncCliOptions) {
   }
 
   if (result.status !== 0) {
-    throw new Error(`Sync script failed: ${scriptPath}`);
+    throw new Error(
+      result.status === 2
+        ? `Sync script failed: ${scriptPath}\nIf block attributes changed in types.ts, update edit.tsx and save.tsx to match, then run sync again.`
+        : `Sync script failed: ${scriptPath}`,
+    );
   }
 }
 

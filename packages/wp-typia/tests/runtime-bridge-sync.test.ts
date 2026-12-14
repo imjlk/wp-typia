@@ -596,6 +596,31 @@ test('capture-only sync closes stdin when prompts would be hidden', async () => 
   ).toEqual({ input: '' });
 });
 
+test('captured sync preserves actionable component errors from older scaffolds', async () => {
+  for (const [name, diagnostic, expected] of [
+    ['edit', '\u001b[96msrc/edit.tsx\u001b[0m:83:31 - error TS2339: Missing attribute', 1],
+    ['save', 'src\\blocks\\card\\save.tsx(8,5): error TS2353: Unknown field', 1],
+    ['other', 'src/index.tsx(1,4): error TS2339: Unknown property', 0],
+    ['syntax', 'src/save.tsx(1,4): error TS1005: Missing comma', 0],
+  ] as const) {
+    const projectDir = writeSyncFixture({
+      name: 'sync-component-' + name,
+      scripts: { sync: 'node report.cjs' },
+      withInstallMarker: true,
+    });
+    fs.writeFileSync(
+      path.join(projectDir, 'report.cjs'),
+      `console.error(${JSON.stringify(diagnostic)});process.exit(2);`,
+    );
+    const error = await executeSyncCommand({ captureOutput: true, cwd: projectDir })
+      .catch((thrown) => thrown);
+    expect(error).toBeInstanceOf(Error);
+    const lines = (error as { detailLines: string[] }).detailLines;
+    expect(lines.join('\n')).toContain('error TS');
+    expect(lines.filter((line) => line.includes('edit.tsx and save.tsx'))).toHaveLength(expected);
+  }
+});
+
 test('sync check exposes generated artifact drift with project-relative paths', async () => {
   const projectDir = writeSyncFixture({
     name: 'demo-sync-artifact-drift',
