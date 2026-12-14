@@ -978,6 +978,7 @@ export function releaseProjectVersion(
   }
   for (const line of [
     ...doctorLines.filter((line) => line.startsWith('FAIL ')),
+    ...doctorLines.filter((line) => line.startsWith('WARN ')),
     ...doctorLines.filter((line) => line.startsWith('NOTE ')),
   ]) {
     renderLine(line);

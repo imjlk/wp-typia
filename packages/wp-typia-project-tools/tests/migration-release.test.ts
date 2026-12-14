@@ -9,6 +9,7 @@ import {
   createManifestAttribute,
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
+  createRemovalProject,
   createVersionedMigrationProject,
   entryPath,
   runCli,
@@ -228,6 +229,31 @@ describe('wp-typia migrate release', () => {
     },
     { timeout: RELEASE_TIMEOUT_MS },
   );
+
+  for (const needsReview of [false, true]) {
+    test(
+      `release forwards dropped-value warnings when review is ${needsReview ? 'required' : 'unnecessary'}`,
+      () => {
+        const dir = path.join(tempRoot, `release-warning-${needsReview}`);
+        createRemovalProject(dir);
+        setCurrentAttribute(dir, needsReview ? 'content' : 'edition', 'number', 4);
+        const { lines, renderLine } = captureLines();
+        const release = () => releaseProjectVersion(dir, 'v4', { renderLine });
+        if (needsReview) {
+          expect(release).toThrow('Migration release v4 needs review.');
+        } else {
+          release();
+          expect(lines.join('\n')).toContain('Released migration version v4');
+        }
+        const warnings = lines.filter((line) =>
+          line.startsWith('WARN Value loss '),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('v1: title is not in the current schema');
+      },
+      { timeout: RELEASE_TIMEOUT_MS },
+    );
+  }
 
   test('an unchanged release keeps the reviewed migration history intact', () => {
     const cwd = path.join(tempRoot, 'same-version-input');
