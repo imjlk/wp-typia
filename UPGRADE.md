@@ -36,6 +36,22 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Choose the migration output format in CLI 0.33.0
+
+CLI 0.32.0 printed terminal text for `migrate plan`, `migrate doctor` and
+`migrate upgrade-rules` even when an agent requested JSON. With CLI 0.33.0
+and `@wp-typia/project-tools` 0.34.0, these commands return a single
+[JSON report](apps/docs/src/content/docs/reference/cli.md#machine-readable-diagnostics)
+when you pass `--format json` or the CLI detects an agent.
+
+- Check `wp-typia migrate doctor --all --format json` in a migration project.
+  Read `data.report.warnings` even on success. On failure, inspect the error
+  on stderr before editing rules.
+- Pin `--format text` in scripts that parse terminal lines or save an
+  `upgrade-rules` diff for `git apply`. If an existing pipeline saved JSON,
+  regenerate the patch with `--format text` and review it before applying.
+  These report commands leave your rules, fixtures and snapshots intact.
+
 ### Reopen Interactivity blocks created with CLI 0.32.0
 
 If the editor marks a saved counter as invalid, check the `content` selector.
