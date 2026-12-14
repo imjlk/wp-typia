@@ -161,6 +161,17 @@ export function buildReadme(
           compoundPersistenceEnabled,
         })}`;
 
+  const preview = isBuiltInTemplateId(normalizeTemplateLookupId(templateId))
+    ? [
+        '## Preview and install',
+        '',
+        `1. Run \`${formatRunScript(packageManager, 'preview')}\` to build and start a temporary WordPress Playground without Docker. Open the local URL and create a post. Press Ctrl+C to stop.`,
+        `2. Run \`${formatRunScript(packageManager, 'plugin-zip')}\` to rebuild and create \`${variables.slug}.zip\` in this directory.`,
+        '3. On a test site, go to Plugins → Add New Plugin → Upload Plugin. Choose the ZIP, install it and activate it.',
+        '',
+      ].join('\n')
+    : '';
+
   const readme = `# ${variables.title}
 
 ${variables.description}
@@ -193,6 +204,7 @@ ${formatPackageExecCommand(
   )}
 \`\`\`
 
+${preview}
 ${advancedSyncSection}
 
 ## Before First Commit
@@ -223,6 +235,7 @@ node_modules/
 # Build
 build/
 dist/
+/*.zip
 **/.ttsc/records/
 
 # Editor

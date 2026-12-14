@@ -276,6 +276,9 @@ test('plugin-qa ZIP includes workspace PHP modules and schemas without snapshot 
     },
   });
   linkWorkspaceNodeModules(targetDir);
+  const pkg = JSON.parse(fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'));
+  expect(pkg.scripts['plugin-zip']).toBe(pkg.scripts['release:zip']);
+  expect(pkg.scripts.preview).toContain('server --auto-mount');
   const required = [
     'build/blocks/notice/block.json',
     'build/blocks-manifest.php',
