@@ -1,9 +1,19 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { runDoctor } from '../src/runtime/cli-doctor.js';
+import { probeWordPressLint } from '../src/runtime/doctor/cli-doctor-lint-probe.js';
+import { getTtsxImportWarning } from '../src/runtime/shared/ttsc-lint-config.js';
+import { getDoctorChecks, runDoctor } from '../src/runtime/cli-doctor.js';
 import { resolveWorkspaceBootstrapPath } from '../src/runtime/cli-doctor-workspace-shared.js';
 
 const sourceRoot = resolve(import.meta.dir, '..', 'src', 'runtime', 'doctor');
@@ -276,3 +286,88 @@ test('cli-doctor default output writes through the stdout line printer', async (
 	expect(stdoutChunks.every((chunk) => chunk.endsWith('\n'))).toBe(true);
 	expect(stdoutChunks.join('')).toContain('wp-typia doctor summary:');
 });
+
+test('the lint probe runs only on request and requires the right file and diagnostic IDs', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'wp typia lint '));
+  try {
+    const src = join(root, 'src');
+    mkdirSync(src);
+    writeFileSync(join(src, 'keep.ts'), 'export const keep = true;');
+    writeFileSync(join(root, 'package.json'), '{"private":true}');
+    writeFileSync(join(root, 'lint.config.mjs'), 'export default {};');
+    writeFileSync(
+      join(root, 'base.json'),
+      '{"compilerOptions":{"allowImportingTsExtensions":true,"noEmit":true}}',
+    );
+    const config = join(root, 'tsconfig.json');
+    writeFileSync(config, '{"extends":"./base.json"}');
+    expect(probeWordPressLint(root).code).toBe('wordpress-lint-probe-compiler');
+
+    const pkg = join(root, 'node_modules', 'ttsc');
+    mkdirSync(pkg, { recursive: true });
+    const manifest = join(pkg, 'package.json');
+    writeFileSync(manifest, '{"bin":{"ttsc":"run.cjs"},"version":"0.40.1"}');
+    const script = join(pkg, 'run.cjs');
+    writeFileSync(script, `
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const assert = require('node:assert/strict');
+      fs.writeFileSync('ran.txt', 'yes');
+      assert.deepEqual(process.argv.slice(2), ['check', '--noEmit', '--pretty', 'false']);
+      const dir = fs.readdirSync('src').find((name) => name.startsWith('wp-typia-probe-'));
+      const file = path.join('src', dir, 'check.tsx');
+      const text = fs.readFileSync(file, 'utf8');
+      assert.ok(text.includes('wp-typia-wrong-domain') && text.includes('useSelect('));
+      assert.ok(text.includes('<div onClick'));
+      const mode = fs.readFileSync('mode', 'utf8');
+      if (mode === 'ignored') process.exit(0);
+      if (mode === 'crash') process.exit(2);
+      if (mode === 'types') console.error('src/keep.ts:1:1 - error TS2322: mismatch');
+      console.log(file + ":3:1 - error TS101: [wordpress/i18n-text-domain] Invalid text domain 'wp-typia-wrong-domain'");
+      console.log(file + ":6:1 - warning TS102: [wordpress/exhaustive-deps] useSelect has a missing dependency: 'postId'");
+      console.error((mode === 'other' ? 'src/keep.ts' : path.resolve(file)) +
+        ':8:1 - error TS103: [wordpress/click-events-have-key-events] Add keyboard support.');
+      process.exitCode = 2;
+    `);
+    const initial = await getDoctorChecks(root);
+    expect(initial.some((check) => check.code === 'ttsx-import-extensions')).toBe(true);
+    expect(initial.some((check) => check.label === 'WordPress lint probe')).toBe(false);
+    expect(existsSync(join(root, 'ran.txt'))).toBe(false);
+
+    for (const [mode, code] of [
+      ['ignored', 'missing'],
+      ['other', 'missing'],
+      ['crash', 'execution'],
+      ['types', 'typescript'],
+      ['active', 'active'],
+    ] as const) {
+      writeFileSync(join(root, 'mode'), mode);
+      const check = probeWordPressLint(root);
+      expect(check.code).toBe('wordpress-lint-probe-' + code);
+      expect(check.status).toBe(mode === 'active' ? 'pass' : 'fail');
+      expect(readdirSync(src)).toEqual(['keep.ts']);
+    }
+    const checks = await getDoctorChecks(root, { probeLint: true });
+    expect(checks[checks.length - 1]).toMatchObject({
+      code: 'wordpress-lint-probe-active',
+      scope: 'workspace',
+      status: 'pass',
+    });
+    expect(readFileSync(config, 'utf8')).toBe('{"extends":"./base.json"}');
+    writeFileSync(manifest, '{"version":"0.40.2"}');
+    expect(getTtsxImportWarning(root)).toBeNull();
+    writeFileSync(manifest, '{"version":"0.40.1"}');
+    writeFileSync(config, JSON.stringify({
+      extends: './base.json',
+      compilerOptions: { rewriteRelativeImportExtensions: true },
+    }));
+    expect(getTtsxImportWarning(root)).toBeNull();
+    writeFileSync(config, JSON.stringify({
+      extends: './base.json',
+      compilerOptions: { allowImportingTsExtensions: false },
+    }));
+    expect(getTtsxImportWarning(root)).toBeNull();
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}, { timeout: 30_000 });

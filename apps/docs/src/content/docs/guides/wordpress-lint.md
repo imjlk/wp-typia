@@ -90,6 +90,38 @@ The native profiles omit `jest/expect-expect` and `vitest/valid-title` to
 preserve these exceptions. Restore `extends: './lint.wp-typescript.mts'` to
 return to the base checks.
 
+## Test the installed rules
+
+From a **trusted plugin root** with dependencies installed, run
+
+```sh
+npx wp-typia doctor --probe-lint --workspace-only
+```
+
+The probe writes a temporary TSX file inside `src`, loads the project's
+installed ttsc and plugins, then removes the file on success or failure.
+Normal doctor runs skip this step. The example uses a wrong translation
+domain, omits `postId` from a `useSelect` dependency list and attaches
+a click handler without keyboard support. Doctor checks all three rule IDs
+on that file so an unrelated failing build cannot make the check pass.
+
+Add `--format json` to read the workspace check code. An active preset
+reports `wordpress-lint-probe-active`. For `wordpress-lint-probe-missing`,
+check that the project includes `src/**/*.tsx`, the WordPress preset is
+enabled and the domain is configured. For `wordpress-lint-probe-typescript`,
+resolve the compiler errors first. Run `npm run check:code` separately
+to check the rest of the project.
+
+### When ttsx exits 2 without a message
+
+A [ttsc 0.40.1 issue](https://github.com/samchon/ttsc/issues/2121)
+can affect `sync` with lint plugins even if `ttsc check --noEmit` succeeds.
+Both `init` and `doctor` warn about the affected settings, including
+inherited values. Review `allowImportingTsExtensions` in the base config.
+If imports already use `.js` paths, a local override of `false` may be
+enough. Check the effect on all emitted paths before enabling
+`rewriteRelativeImportExtensions`. The warning leaves your config untouched.
+
 ## If the wrong domain passes
 
 Check the project's `package.json` first. In a standalone block, declare

@@ -48,9 +48,7 @@ function inspect(
       diagnostics.push(match[2]!);
     }
   }
-  const typeError = lines.find((line) =>
-    /\berror TS\d+: (?!\[)/u.test(line),
-  );
+  const typeError = lines.find((line) => /\berror TS\d+: (?!\[)/u.test(line));
   if (typeError) {
     return result(
       'fail',
@@ -108,23 +106,40 @@ function execute(root: string): DoctorCheck {
     : undefined;
   const launcher = bin && path.resolve(pkg, bin);
   if (!launcher || !launcher.startsWith(pkg + path.sep) || !fs.existsSync(launcher)) {
-    return result('fail', 'compiler', 'Install the project dependencies including ttsc and @ttsc/lint first.');
+    return result(
+      'fail',
+      'compiler',
+      'Install the project dependencies including ttsc and @ttsc/lint first.',
+    );
   }
 
   const dir = fs.mkdtempSync(path.join(src, 'wp-typia-probe-'));
   const file = path.join(dir, 'check.tsx');
   try {
     fs.writeFileSync(file, probe, { flag: 'wx' });
-    const child = spawnSync('node', [launcher, 'check', '--noEmit', '--pretty', 'false'], {
-      cwd: root,
-      encoding: 'utf8',
-      timeout: 180_000,
-      maxBuffer: 4 * 1024 * 1024,
-    });
+    const child = spawnSync(
+      'node',
+      [launcher, 'check', '--noEmit', '--pretty', 'false'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 180_000,
+        maxBuffer: 4 * 1024 * 1024,
+      },
+    );
     if (child.error || child.status === null) {
-      return result('fail', 'execution', child.error?.message ?? 'ttsc was interrupted.');
+      return result(
+        'fail',
+        'execution',
+        child.error?.message ?? 'ttsc was interrupted.',
+      );
     }
-    return inspect(root, file, child.status, child.stdout + '\n' + child.stderr);
+    return inspect(
+      root,
+      file,
+      child.status,
+      child.stdout + '\n' + child.stderr,
+    );
   } finally {
     fs.rmSync(file, { force: true });
     fs.rmdirSync(dir);
@@ -136,6 +151,10 @@ export function probeWordPressLint(cwd: string): DoctorCheck {
   try {
     return execute(fs.realpathSync(cwd));
   } catch (error) {
-    return result('fail', 'execution', error instanceof Error ? error.message : String(error));
+    return result(
+      'fail',
+      'execution',
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }

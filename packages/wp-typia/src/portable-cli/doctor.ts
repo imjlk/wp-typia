@@ -21,7 +21,10 @@ async function renderPortableCliDoctorJson(
     getDoctorChecks,
     getDoctorExitFailureDetailLines,
   } = await import('@wp-typia/project-tools/cli-doctor');
-  const checks = await getDoctorChecks(cwd, { wordpressVersionCheck, probeLint });
+  const checks = await getDoctorChecks(cwd, {
+    wordpressVersionCheck,
+    probeLint,
+  });
   const summary = createDoctorRunSummary(checks, { exitPolicy });
   printLine(
     JSON.stringify(
@@ -62,5 +65,9 @@ export async function dispatchPortableCliDoctor({
     );
     return;
   }
-  await executeDoctorCommand(cwd, { exitPolicy, wordpressVersionCheck, probeLint });
+  await executeDoctorCommand(cwd, {
+    exitPolicy,
+    wordpressVersionCheck,
+    probeLint,
+  });
 }

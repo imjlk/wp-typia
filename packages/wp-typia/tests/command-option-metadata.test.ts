@@ -488,7 +488,14 @@ describe('command option metadata helpers', () => {
 
   test('parses doctor structured output flags from shared metadata', () => {
     const parsed = parseCommandArgvWithMetadata(
-      ['doctor', '--format', 'json', '--workspace-only', '--wp-version-check'],
+      [
+        'doctor',
+        '--format',
+        'json',
+        '--workspace-only',
+        '--wp-version-check',
+        '--probe-lint',
+      ],
       {
         extraBooleanOptionNames: ['help', 'version'],
         parser: buildCommandOptionParser(
@@ -502,6 +509,7 @@ describe('command option metadata helpers', () => {
       format: 'json',
       'workspace-only': true,
       'wp-version-check': true,
+      'probe-lint': true,
     });
     expect(parsed.positionals).toEqual(['doctor']);
   });
