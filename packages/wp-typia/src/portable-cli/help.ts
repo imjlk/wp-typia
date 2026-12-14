@@ -157,6 +157,7 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   migrate: {
     bodyLines: [
       'Run `wp-typia migrate` for subcommands and examples of version labels.',
+      'Run `wp-typia migrate verify --all --deprecations` to check generated eligibility and migration callbacks in Node. Check saved markup in WordPress.',
       'Use `wp-typia migrate preview-reuse --all` to compare earlier rules without running them or writing files.',
       'For @wordpress/create-block projects, `wp-typia init` previews typed sync. `migrate init` does not discover `src/<slug>/` blocks.',
     ],

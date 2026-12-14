@@ -190,7 +190,7 @@ function renderStringListConstant(name: string, values: string[]): string {
  * List the attribute names that the current or a legacy version defines,
  * leaving out the attributes that block supports add.
  */
-function collectSchemaAttributeNames(
+export function collectSchemaAttributeNames(
   currentBlockJson: Record<string, unknown>,
   legacyBlockJsons: Array<Record<string, unknown>>,
 ): string[] {
@@ -229,7 +229,7 @@ export function collectLegacyOnlyAttributeNames(
 
 // isEligible sees raw delimiter attributes. Only compare top-level scalars
 // stored there, with matching WordPress metadata and TypeScript manifests.
-function storedType(
+export function storedType(
   block: Record<string, unknown>,
   manifest: ManifestDocument,
   name: string,

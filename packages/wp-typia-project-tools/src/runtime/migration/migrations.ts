@@ -204,6 +204,7 @@ export function runMigrationCommand(
     case 'verify':
       return verifyProjectMigrations(cwd, {
         all: command.flags.all,
+        deprecations: command.flags.deprecations,
         fromMigrationVersion: command.flags.fromMigrationVersion,
         renderLine,
       });

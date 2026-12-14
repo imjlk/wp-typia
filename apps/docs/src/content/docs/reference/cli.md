@@ -512,6 +512,10 @@ wp-typia migrate verify --all
 wp-typia migrate fuzz --all --iterations 25 --seed 1
 ```
 
+Add `--deprecations` to `migrate verify` to exercise the generated
+[`isEligible` and `migrate` callbacks](../guides/migrations.md#exercise-deprecation-callbacks)
+against the same fixtures. Test saved markup separately in WordPress.
+
 Use the individual commands below as needed. Keep the last released schema
 intact when capturing the initial snapshot. Review any fixture edits before
 using `--force`, which can replace your custom cases.
@@ -538,6 +542,7 @@ Common flags:
 | `--from-migration-version <label>`    | Source migration version label.                                        |
 | `--to-migration-version <label>`      | Target migration version label.                                        |
 | `--all`                               | Run across every configured migration version and block target.        |
+| `--deprecations`                      | Exercise generated callbacks in Node during `verify`.                  |
 | `--force`                             | Force overwrite behavior where supported.                              |
 | `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
 | `--seed <value>`                      | Deterministic fuzz seed.                                               |

@@ -14,6 +14,11 @@ export const MIGRATE_OPTION_METADATA = {
     description: 'Current migration version label for `migrate init`.',
     type: 'string',
   },
+  deprecations: {
+    argumentKind: 'flag',
+    description: 'With verify, exercise generated isEligible and migrate functions without loading WordPress save components.',
+    type: 'boolean',
+  },
   force: {
     argumentKind: 'flag',
     description: 'Force overwrite behavior where supported.',
