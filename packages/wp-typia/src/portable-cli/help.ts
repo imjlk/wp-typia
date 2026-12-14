@@ -158,6 +158,7 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
     bodyLines: [
       'Run `wp-typia migrate` for subcommands and examples of version labels.',
       'Use `wp-typia migrate preview-reuse --all` to compare earlier rules without running them or writing files.',
+      'After scaffolding, add --apply to copy reviewed entries into current direct rules.',
       'For @wordpress/create-block projects, `wp-typia init` previews typed sync. `migrate init` does not discover `src/<slug>/` blocks.',
     ],
     heading: `Usage: ${WP_TYPIA_CANONICAL_MIGRATE_USAGE}`,

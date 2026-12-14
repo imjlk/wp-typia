@@ -11,6 +11,9 @@ export interface RuleEntry {
 }
 
 export interface RuleDecisions {
+  text: string;
+  insertion: { renameMap: number; transforms: number };
+  shadowedConverters: boolean;
   renameMap: Map<string, RuleEntry>;
   transforms: Map<string, RuleEntry>;
   unresolved: boolean;
@@ -24,33 +27,74 @@ function unwrap(node: ts.Expression): ts.Expression {
   return node;
 }
 
-// Limit copyable snippets to standalone arrow functions. A transform that
-// needs an import, a closure, or a project helper still gets a file and line.
+const converters = new Set(['String', 'Boolean', 'Number', 'undefined']);
+
+// Even an apparently standalone String(value) changes meaning if a rule
+// imports or declares its own String. Be conservative about shadowing.
+function shadowsConverter(node: ts.Node): boolean {
+  if (ts.isIdentifier(node) && converters.has(node.text)) {
+    const parent = node.parent;
+    if (ts.isVariableDeclaration(parent) || ts.isBindingElement(parent) ||
+      ts.isParameter(parent) || ts.isImportSpecifier(parent) ||
+      ts.isImportClause(parent) || ts.isNamespaceImport(parent) ||
+      ts.isImportEqualsDeclaration(parent) || ts.isClassDeclaration(parent) ||
+      ts.isFunctionDeclaration(parent) || ts.isEnumDeclaration(parent) ||
+      ts.isModuleDeclaration(parent)) return true;
+  }
+  return ts.forEachChild(node, shadowsConverter) ?? false;
+}
+
+// Only move inline conversions. A helper dependency, method call or
+// nested scope needs a separate review even when the property is familiar.
 function isLocalTransform(node: ts.Expression) {
   if (!ts.isArrowFunction(node) || node.modifiers?.length || node.typeParameters) return false;
-  const body = node.body;
-  const names = new Set(['String', 'Boolean', 'Number', 'undefined']);
+  const names = new Set(['undefined']);
   for (const parameter of node.parameters) {
-    if (!ts.isIdentifier(parameter.name) || parameter.initializer) return false;
+    if (!ts.isIdentifier(parameter.name) || parameter.initializer ||
+      parameter.dotDotDotToken || parameter.modifiers || parameter.type) return false;
     names.add(parameter.name.text);
   }
-  function needsContext(child: ts.Node): boolean {
-    // A nested scope may shadow or capture a binding. Keep the analysis
-    // conservative instead of trying to reconstruct TypeScript scopes.
-    if (child !== node && (ts.isFunctionLike(child) ||
-      (ts.isBlock(child) && child !== body))) return true;
-    if (ts.isVariableDeclaration(child)) {
-      if (!ts.isIdentifier(child.name)) return true;
-      names.add(child.name.text);
+
+  function scalar(value: ts.Expression): boolean {
+    if (ts.isIdentifier(value)) return names.has(value.text);
+    if (ts.isStringLiteral(value) || ts.isNumericLiteral(value) ||
+      value.kind === ts.SyntaxKind.NullKeyword || value.kind === ts.SyntaxKind.TrueKeyword ||
+      value.kind === ts.SyntaxKind.FalseKeyword) return true;
+    if (ts.isParenthesizedExpression(value) || ts.isTypeOfExpression(value)) {
+      return scalar(value.expression);
     }
-    if (ts.isIdentifier(child)) {
-      if (ts.isPropertyAccessExpression(child.parent) && child.parent.name === child) return false;
-      return !names.has(child.text);
+    if (ts.isConditionalExpression(value)) {
+      return scalar(value.condition) && scalar(value.whenTrue) && scalar(value.whenFalse);
     }
-    if (child.kind === ts.SyntaxKind.ThisKeyword || child.kind === ts.SyntaxKind.ImportKeyword) return true;
-    return ts.forEachChild(child, needsContext) ?? false;
+    if (ts.isBinaryExpression(value)) {
+      return [
+        ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.EqualsEqualsEqualsToken,
+        ts.SyntaxKind.ExclamationEqualsEqualsToken,
+      ].includes(value.operatorToken.kind) && scalar(value.left) && scalar(value.right);
+    }
+    if (!ts.isCallExpression(value) || value.arguments.length !== 1 ||
+      value.typeArguments || !scalar(value.arguments[0])) return false;
+    const callee = value.expression;
+    if (ts.isIdentifier(callee)) return ['Number', 'String', 'Boolean'].includes(callee.text);
+    return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) &&
+      callee.expression.text === 'Number' && ['isNaN', 'isFinite'].includes(callee.name.text);
   }
-  return !needsContext(node);
+
+  if (node.type) return false;
+  if (!ts.isBlock(node.body)) return scalar(node.body);
+  const statements = [...node.body.statements];
+  const last = statements.pop();
+  for (const item of statements) {
+    if (!ts.isVariableStatement(item) ||
+      !(item.declarationList.flags & ts.NodeFlags.Const)) return false;
+    for (const decl of item.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || decl.type || !decl.initializer ||
+        !scalar(decl.initializer)) return false;
+      names.add(decl.name.text);
+    }
+  }
+  return !!last && ts.isReturnStatement(last) && !!last.expression && scalar(last.expression);
 }
 
 function readMap(
@@ -79,16 +123,24 @@ function readMap(
       key,
       line: source.getLineAndCharacterOfPosition(field.getStart(source)).line + 1,
       entry: field.getText(source),
-      value: ts.isStringLiteral(value) ? value.text : value.getText(source),
-      needsReview: kind === 'transforms' && !isLocalTransform(field.initializer),
+      value: ts.isStringLiteral(value)
+        ? value.text
+        : value.getText(source).replace(/\r\n/gu, '\n'),
+      needsReview: kind === 'transforms'
+        ? !isLocalTransform(field.initializer)
+        : !ts.isStringLiteral(field.initializer),
     });
   }
   return entries;
 }
 
 /** Parse declarations without importing the rule or resolving its dependencies. */
-export function readRuleDecisions(file: string, from: string, to: string): RuleDecisions {
-  const text = fs.readFileSync(file, 'utf8');
+export function readRuleDecisions(
+  file: string,
+  from: string,
+  to: string,
+  text = fs.readFileSync(file, 'utf8'),
+): RuleDecisions {
   const source = ts.createSourceFile(
     file,
     text,
@@ -124,9 +176,21 @@ export function readRuleDecisions(file: string, from: string, to: string): RuleD
     }
   }
   const unresolved = declarations.get('unresolved');
+  const renameMap = readMap(source, 'renameMap', declarations.get('renameMap'));
+  const transforms = readMap(
+    source,
+    'transforms',
+    declarations.get('transforms'),
+  );
   return {
-    renameMap: readMap(source, 'renameMap', declarations.get('renameMap')),
-    transforms: readMap(source, 'transforms', declarations.get('transforms')),
+    text,
+    insertion: {
+      renameMap: declarations.get('renameMap')!.getStart(source) + 1,
+      transforms: declarations.get('transforms')!.getStart(source) + 1,
+    },
+    shadowedConverters: shadowsConverter(source),
+    renameMap,
+    transforms,
     unresolved: !unresolved || !ts.isArrayLiteralExpression(unresolved) ||
       unresolved.elements.length !== 0 || text.includes(MIGRATION_TODO_PREFIX),
     innerBlocks: innerBlocks || declarations.has('migrateInnerBlocks'),

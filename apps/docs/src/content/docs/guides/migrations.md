@@ -308,6 +308,28 @@ CANDIDATE transforms["schemaVersion"] (line 28): Same source and unchanged targe
 | `EXISTING`  | The current rule already contains this decision. Keep one copy.                                                            |
 | `REVIEW`    | Inspect the indicated field in the earlier file. The contract changed, a decision conflicts, or a transform needs context. |
 
+To reuse decisions you have reviewed, first scaffold the current version.
+Preview each source separately when you want to accept just one direct
+rule. The following command copies **all eligible entries for v1** across
+the selected blocks.
+
+```bash
+npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --apply --format text
+git diff -- src/migrations/rules
+```
+
+`APPLIED` means the entry was inserted into the current rule. `--all --apply` selects every eligible source. Running it again leaves existing
+entries alone. An explicit future version is preview-only. The command
+never creates a missing rule, executes project code or changes a fixture.
+Look for review notes on missing or unsupported rules.
+
+Only literal renames and self-contained scalar conversions can be copied.
+For example, `String(value ?? '')` can move with the rule. A transform
+that calls a project helper stays for manual review, along with any rename
+that supplies its input. The command clears corresponding rename and
+type-change markers only on an untouched scaffold. An edited file retains
+its comments, TODOs and unresolved entries.
+
 Check every remaining TODO, including suggestions you declined in the past.
 Preserve other mappings and any custom helpers. Review `migrateInnerBlocks()`
 separately. Clear only the `unresolved` entries you have addressed. Add a
@@ -317,7 +339,8 @@ fixture that checks the result, such as `7` becoming `"7"`. Then run
 
 The comparison uses the latest configured destination before the selected
 target. It reads literal mappings and inline transforms from TypeScript
-without importing the rules, running sync or writing any files. It compares
+without importing the rules or running sync. The default preview does
+not write files. It compares
 the containing attribute, including nested fields, defaults, constraints and
 WordPress storage. It cannot prove that custom code still expresses the
 right behavior. A missing rule or an unsupported declaration requires

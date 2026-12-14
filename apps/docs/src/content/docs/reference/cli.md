@@ -524,6 +524,7 @@ wp-typia migrate plan --from-migration-version v1
 wp-typia migrate diff --from-migration-version v1
 wp-typia migrate preview-reuse --all --to-migration-version v3
 wp-typia migrate preview-reuse --from-migration-version v1 --format json
+wp-typia migrate preview-reuse --from-migration-version v1 --apply
 wp-typia migrate scaffold --from-migration-version v1
 wp-typia migrate scaffold --all
 wp-typia migrate fixtures --all
@@ -549,7 +550,11 @@ supported.
 source version with the synced block. Choose `--all` or one
 `--from-migration-version`. The target defaults to the current label.
 Pass a newer `--to-migration-version` before taking the next snapshot.
-The preview reads rule declarations and writes no files. See
+The default preview reads rule declarations and writes no files.
+After scaffolding, add `--apply` to copy eligible entries into existing
+current rules. Review the diff and fixture expectations before verifying.
+JSON reports use `data.mode` of `preview` or `apply`, with `applied` on
+copied decisions. See
 [Preview earlier decisions](../guides/migrations.md#preview-earlier-decisions)
 for a v1 to v3 conversion and the JSON report.
 
