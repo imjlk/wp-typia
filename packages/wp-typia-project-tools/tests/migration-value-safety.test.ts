@@ -343,7 +343,7 @@ describe('migration value safety', () => {
         },
       );
       expect(doctorOutput).toContain(
-        'NOTE Value loss v1: title is not in the current schema, so saved values are dropped on migration.',
+        'WARN Value loss v1: title is not in the current schema, so saved values are dropped on migration.',
       );
     },
     { timeout: TIMEOUT_MS },

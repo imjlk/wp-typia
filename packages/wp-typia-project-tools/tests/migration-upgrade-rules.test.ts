@@ -424,3 +424,94 @@ describe('fixture assertion coverage', () => {
     );
   });
 });
+
+test('a confirmed manual rename adds a distinct value case and detects fallback', () => {
+  const cwd = path.join(temp, 'paired-rename');
+  createVersionedMigrationProject(cwd);
+  const root = path.join(cwd, 'src/migrations');
+  const original = path.join(root, 'versions/v1/typia.manifest.json');
+  const legacy = JSON.parse(fs.readFileSync(original, 'utf8'));
+  legacy.attributes.bannerCopy = legacy.attributes.content;
+  delete legacy.attributes.content;
+  writeJson(original, legacy);
+  const metadata = path.join(root, 'versions/v1/block.json');
+  const block = JSON.parse(fs.readFileSync(metadata, 'utf8'));
+  block.attributes.bannerCopy = block.attributes.content;
+  delete block.attributes.content;
+  writeJson(metadata, block);
+  migrate(cwd, 'scaffold', '--all');
+  const file = path.join(root, 'rules/v1-to-v3.ts');
+  const fixture = path.join(root, 'fixtures/v1-to-v3.json');
+  const rule = fs.readFileSync(file, 'utf8')
+    .replace(/export const renameMap: RenameMap = \{[\s\S]*?\};/u, `export const renameMap: RenameMap = {
+  content: 'bannerCopy',
+};`)
+    .replace(/export const unresolved = \[[\s\S]*?\] as const;/u, 'export const unresolved = [] as const;')
+    .replace(/^.*TODO MIGRATION:.*\n/gmu, '');
+  fs.writeFileSync(file, rule);
+  migrate(cwd, 'scaffold', '--all');
+  const cases = JSON.parse(fs.readFileSync(fixture, 'utf8')).cases;
+  const first = cases[0];
+  first.expected = { ...first.expected, content: 'Hello' };
+  writeJson(fixture, { fromVersion: 'v1', toVersion: 'v3', cases });
+  const before = snapshot(cwd);
+  const preview = migrate(cwd, 'upgrade-rules', '--all');
+  expect(preview).toContain('rename:bannerCopy->content:expected');
+  expect(migrate(cwd, 'doctor', '--all')).toContain('additional expected-value case');
+  expect(snapshot(cwd)).toEqual(before);
+  execFileSync('git', ['apply', '-'], { cwd, input: preview });
+  const patched = JSON.parse(fs.readFileSync(fixture, 'utf8')).cases;
+  expect(patched.slice(0, cases.length)).toEqual(cases);
+  const example = patched[patched.length - 1];
+  expect(example.input.bannerCopy).not.toBe('Hello');
+  expect(example.expected.content).toBe(example.input.bannerCopy);
+  expect(migrate(cwd, 'upgrade-rules', '--all')).not.toContain('+++ b/');
+  migrate(cwd, 'verify', '--all');
+  migrate(cwd, 'fixtures', '--all', '--force');
+  const refreshed = JSON.parse(fs.readFileSync(fixture, 'utf8')).cases;
+  expect(refreshed).toContainEqual(example);
+  expect(refreshed[0].expected?.content).toBeUndefined();
+  expect(migrate(cwd, 'doctor', '--all')).not.toContain('NOTE Fixture assertions');
+  fs.writeFileSync(file, rule.replace("content: 'bannerCopy',", ''));
+  expect(() => migrate(cwd, 'verify', '--all')).toThrow(/rename:bannerCopy->content:expected/);
+}, { timeout: 60_000 });
+
+test('reviewed fixtures skip transforms, incomplete maps and incompatible targets', () => {
+  const cwd = path.join(temp, 'ambiguous-rename');
+  createVersionedMigrationProject(cwd);
+  const root = path.join(cwd, 'src/migrations');
+  const file = path.join(root, 'versions/v1/typia.manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.attributes = { buttonCaption: manifest.attributes.content };
+  writeJson(file, manifest);
+  migrate(cwd, 'scaffold', '--all');
+  const direct = path.join(root, 'rules/v1-to-v3.ts');
+  for (const [target, transform, pending] of [
+    ['content', 'content: (value) => String(value)', ''],
+    ['content', 'content: customCoercion', ''],
+    ['content', '', "'review me'"],
+    ['isVisible', '', ''],
+  ]) {
+    fs.writeFileSync(direct, `export const fromVersion = 'v1';
+export const toVersion = 'v3';
+export const renameMap = { ${target}: 'buttonCaption' };
+export const transforms = { ${transform} };
+export const unresolved = [${pending}] as const;
+throw new Error('Do not run user code');
+`);
+    const before = snapshot(cwd);
+    const output = migrate(cwd, 'upgrade-rules', '--all');
+    expect(output).not.toContain('rename:buttonCaption->' + target + ':expected');
+    expect(snapshot(cwd)).toEqual(before);
+  }
+  fs.writeFileSync(direct, `export const fromVersion = 'v1';
+export const toVersion = 'v3';
+export const renameMap = { title: 'oldTitle', content: 'buttonCaption' };
+export const transforms = {};
+export const unresolved = [] as const;
+throw new Error('Do not run user code');
+`);
+  expect(migrate(cwd, 'upgrade-rules', '--all')).toContain(
+    'rename:buttonCaption->content:expected',
+  );
+}, { timeout: 30_000 });
