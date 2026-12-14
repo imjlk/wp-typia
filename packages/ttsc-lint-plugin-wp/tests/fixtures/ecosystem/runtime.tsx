@@ -1,5 +1,5 @@
 import { useSelect } from '@wordpress/data';
-import { useActionState, useEffect } from '@wordpress/element';
+import { useActionState, useEffect, useReducer, useRef, useTransition } from '@wordpress/element';
 
 export function useTypedPost(postId?: number, row?: { postId: number }) {
   useSelect(() => postId, [postId!]);
@@ -28,4 +28,28 @@ export function Controls({ activate }: { activate: () => void }) {
       <audio controls={false as const} onClick={activate} />
     </>
   );
+}
+
+export function useCallbacks(callback: () => void) {
+  useEffect(callback, [callback!]);
+  useEffect(callback, [callback as () => void]);
+  useEffect(callback, [callback satisfies () => void]);
+  let publish = () => {};
+  publish = callback;
+  useEffect(() => { publish(); }, []);
+  useEffect(publish, []);
+  useEffect(publish, [publish]);
+}
+
+export function useChangedBindings(callback: () => void, replacement: { current: number }) {
+  useEffect(callback, undefined as undefined);
+  let ref = useRef(0);
+  ref = replacement;
+  useEffect(() => { void ref.current; }, []);
+  let [, start] = useTransition();
+  start = callback;
+  useEffect(() => { start(callback); }, [callback]);
+  let [, dispatch] = useReducer((state: number) => state, 0);
+  [dispatch] = [callback];
+  useEffect(() => { dispatch(); }, []);
 }

@@ -232,6 +232,9 @@ A few cases intentionally differ from WordPress ESLint 29.
 - `[postId!]` and `[postId as number]` both depend on `postId`.
   The checker also follows `row!.postId`. An expression such as
   `postId * 2` still needs a separate variable.
+- `useEffect(callback, [callback!])` lists the callback explicitly.
+  If you reassign a local function before the effect runs, include the
+  function in the dependencies even if its original body captured nothing.
 - In `const [state, dispatch, pending] = useActionState(...)`,
   [React keeps dispatch stable](https://react.dev/reference/react/useActionState).
   Include `state` and `pending` when the callback reads them.

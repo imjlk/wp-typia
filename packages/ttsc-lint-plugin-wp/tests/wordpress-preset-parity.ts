@@ -278,8 +278,10 @@ function compareDiagnostics(reference: string[], native: string[]) {
   const runtime = (entry: string) => entry.startsWith(file + ' ');
   const hook = (line: number, message: string) =>
     key(file, line, 'wordpress/exhaustive-deps', 1, 'React Hook ' + message);
-  const missing = (line: number, name: string) =>
-    hook(line, "useSelect has a missing dependency: '" + name + "'");
+  const missing = (line: number, name: string, caller = 'useSelect') =>
+    hook(line, caller + " has a missing dependency: '" + name + "'");
+  const missingEffect = (line: number, name: string) =>
+    missing(line, name, 'useEffect');
   const assertion = (line: number, name: string) => [
     missing(line, name),
     hook(line, 'useSelect has a complex expression in the dependency array'),
@@ -292,13 +294,19 @@ function compareDiagnostics(reference: string[], native: string[]) {
       ...assertion(7, 'postId'),
       missing(8, 'row'),
       ...assertion(9, 'postId'),
-      hook(16, "useEffect has a missing dependency: 'submit'"),
+      missingEffect(16, 'submit'),
       key(
         file,
         23,
         'wordpress/role-supports-aria-props',
         2,
         'The attribute aria-checked is not supported by the role link',
+      ),
+      ...[34, 35, 36, 45].map((line) =>
+        hook(
+          line,
+          'useEffect received a function whose dependencies are unknown',
+        ),
       ),
     ].sort(),
   );
@@ -308,6 +316,11 @@ function compareDiagnostics(reference: string[], native: string[]) {
     native.filter(runtime).sort(),
     [
       missing(8, 'row.postId'),
+      missingEffect(39, 'publish'),
+      missingEffect(40, 'publish'),
+      missingEffect(48, 'ref'),
+      missingEffect(51, 'start'),
+      missingEffect(54, 'dispatch'),
       ...links.map((line) =>
         key(
           file,

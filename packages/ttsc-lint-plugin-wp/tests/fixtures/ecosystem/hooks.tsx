@@ -145,3 +145,24 @@ export function useWrappedRead(row: { read?: () => number }) {
   useSelect(() => row!.read!(), [row.read]);
   useSelect(() => row!.read!(), [row]);
 }
+
+export function useExplicitCallback(callback: () => void, alternate: () => void, swap: boolean) {
+  useEffect(callback, [callback]);
+  useEffect(callback, [swap ? callback : alternate]);
+  useEffect(callback, []);
+  useCallback(callback, [callback]);
+}
+
+export function useReassigned(onPublish: () => void) {
+  let publish = (() => {}) satisfies (() => void);
+  publish = onPublish;
+  useEffect(() => { publish(); }, []);
+  useEffect(publish, []);
+  useEffect(() => { publish(); }, [publish]);
+
+  let unchanged = () => {};
+  function shadow(unchanged: () => void) { unchanged = onPublish; unchanged(); }
+  shadow(unchanged);
+  useEffect(() => { unchanged(); }, []);
+  useEffect(unchanged, []);
+}

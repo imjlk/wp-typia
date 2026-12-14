@@ -84,11 +84,12 @@ func (exhaustiveDeps) Check(ctx *rule.Context, file *shimast.Node) {
 }
 
 type hookAnalysis struct {
-	ctx    *rule.Context
-	scope  *shimast.Node
-	name   string
-	effect bool
-	stable map[*shimast.Node]bool
+	ctx     *rule.Context
+	scope   *shimast.Node
+	name    string
+	effect  bool
+	stable  map[*shimast.Node]bool
+	written map[*shimast.Node]bool
 }
 
 func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index int) {
@@ -98,17 +99,16 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 	}
 	callback := wpUnwrapValue(args[index])
 	var deps *shimast.Node
-	if len(args) <= index+1 || identifierText(args[index+1]) == "undefined" {
+	if len(args) > index+1 {
+		deps = wpUnwrapValue(args[index+1])
+	}
+	if deps == nil || identifierText(deps) == "undefined" {
+		deps = nil
 		// useSelect(store) and useSelect(callback) are both legal overloads.
 		if name := calleeName(target); name == "useCallback" || name == "useMemo" {
 			h.ctx.Report(target, h.name+" does nothing when called with only one argument. Did you forget to pass an array of dependencies?")
 		}
 		if !h.effect || wpAsFunctionLike(callback) == nil {
-			return
-		}
-	} else {
-		deps = wpUnwrapValue(args[index+1])
-		if deps == nil {
 			return
 		}
 	}
@@ -118,7 +118,7 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 	if callback.Kind == shimast.KindIdentifier {
 		if deps != nil && deps.Kind == shimast.KindArrayLiteralExpression {
 			for _, entry := range deps.Elements() {
-				if identifierText(entry) == identifierText(callback) {
+				if identifierText(wpUnwrapValue(entry)) == identifierText(callback) {
 					return
 				}
 			}
@@ -127,7 +127,7 @@ func (h *hookAnalysis) check(target *shimast.Node, args []*shimast.Node, index i
 		if declaration == nil {
 			return
 		}
-		if hookVariableCallback(declaration) {
+		if hookVariableCallback(declaration) || h.isReassigned(declaration) {
 			h.report(target, map[string]bool{identifierText(callback): true}, "a missing", "include")
 			return
 		}
@@ -427,22 +427,29 @@ func hookWrite(node *shimast.Node) bool {
 	return false
 }
 
-func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
-	switch hookTupleBinding(decl) {
-	case "useState", "useActionState":
-		if shimast.IsConst(decl.Parent.Parent) {
-			return true
-		}
-		reassigned := false
-		name := identifierText(decl.Name())
+// The initializer only describes the callback while its binding is unchanged.
+// Resolve write targets once, by declaration, so a shadowed name is harmless.
+func (h *hookAnalysis) isReassigned(decl *shimast.Node) bool {
+	if decl.Kind == shimast.KindVariableDeclaration && shimast.IsConst(decl) {
+		return false
+	}
+	if h.written == nil {
+		h.written = make(map[*shimast.Node]bool)
 		walkAllNodes(h.scope, func(id *shimast.Node) {
-			if !reassigned && id.Kind == shimast.KindIdentifier && identifierText(id) == name && hookWrite(id) && h.localDeclaration(id) == decl {
-				reassigned = true
+			if id.Kind == shimast.KindIdentifier && hookWrite(id) {
+				if target := h.localDeclaration(id); target != nil {
+					h.written[target] = true
+				}
 			}
 		})
-		return !reassigned
-	case "useReducer", "useTransition":
-		return true
+	}
+	return h.written[decl]
+}
+
+func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
+	switch hookTupleBinding(decl) {
+	case "useState", "useActionState", "useReducer", "useTransition":
+		return shimast.IsConst(decl.Parent.Parent) || !h.isReassigned(decl)
 	}
 	if decl.Kind == shimast.KindVariableDeclaration {
 		value := wpUnwrapValue(decl.AsVariableDeclaration().Initializer)
@@ -455,12 +462,12 @@ func (h *hookAnalysis) stableBinding(decl *shimast.Node) bool {
 		case shimast.KindCallExpression:
 			switch hookInitializer(value.AsCallExpression().Expression) {
 			case "useRef", "useEffectEvent":
-				return true
+				return !h.isReassigned(decl)
 			}
 		}
 	}
 	fn := hookFunction(decl)
-	if fn == nil {
+	if fn == nil || h.isReassigned(decl) {
 		return false
 	}
 	captured := false
@@ -565,6 +572,9 @@ func (h *hookAnalysis) checkConstruction(dependency, deps *shimast.Node) {
 	kind, memo, operation := "", "useMemo", "initialization"
 	switch value.Kind {
 	case shimast.KindFunctionExpression, shimast.KindArrowFunction, shimast.KindFunctionDeclaration:
+		if h.isReassigned(decl) {
+			return
+		}
 		kind, memo, operation = "function", "useCallback", "definition"
 	case shimast.KindObjectLiteralExpression:
 		kind = "object"
