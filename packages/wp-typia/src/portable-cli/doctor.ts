@@ -12,6 +12,7 @@ async function renderPortableCliDoctorJson(
   cwd: string,
   exitPolicy: DoctorExitPolicy,
   wordpressVersionCheck: boolean,
+  probeLint: boolean,
   printLine: PrintLine,
   structuredNotices: readonly string[] | undefined,
 ): Promise<void> {
@@ -20,7 +21,7 @@ async function renderPortableCliDoctorJson(
     getDoctorChecks,
     getDoctorExitFailureDetailLines,
   } = await import('@wp-typia/project-tools/cli-doctor');
-  const checks = await getDoctorChecks(cwd, { wordpressVersionCheck });
+  const checks = await getDoctorChecks(cwd, { wordpressVersionCheck, probeLint });
   const summary = createDoctorRunSummary(checks, { exitPolicy });
   printLine(
     JSON.stringify(
@@ -49,15 +50,17 @@ export async function dispatchPortableCliDoctor({
     ? 'workspace-only'
     : 'strict';
   const wordpressVersionCheck = Boolean(mergedFlags['wp-version-check']);
+  const probeLint = Boolean(mergedFlags['probe-lint']);
   if (mergedFlags.format === 'json') {
     await renderPortableCliDoctorJson(
       cwd,
       exitPolicy,
       wordpressVersionCheck,
+      probeLint,
       printLine,
       structuredNotices,
     );
     return;
   }
-  await executeDoctorCommand(cwd, { exitPolicy, wordpressVersionCheck });
+  await executeDoctorCommand(cwd, { exitPolicy, wordpressVersionCheck, probeLint });
 }
