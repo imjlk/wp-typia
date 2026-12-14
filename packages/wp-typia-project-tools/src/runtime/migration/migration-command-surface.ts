@@ -53,7 +53,7 @@ export function formatMigrationHelpText(): string {
   wp-typia migrate snapshot --migration-version <label> [--force]
   wp-typia migrate plan --from-migration-version <label> [--to-migration-version current]
   wp-typia migrate wizard
-  wp-typia migrate diff --from-migration-version <label> [--to-migration-version current]
+  wp-typia migrate diff --from-migration-version <label> [--to-migration-version current] [--format text|json]
   wp-typia migrate scaffold (--from-migration-version <label>|--all) [--to-migration-version current]
   wp-typia migrate release --migration-version <label>
   wp-typia migrate upgrade-rules (--from-migration-version <label>|--all)

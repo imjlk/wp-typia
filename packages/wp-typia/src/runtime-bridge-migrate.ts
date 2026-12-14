@@ -36,8 +36,12 @@ export async function executeMigrateCommand({
   structuredNotices,
 }: MigrateExecutionInput): Promise<RuntimeCompletionPayload | void> {
   try {
-    const { formatMigrationHelpText, parseMigrationArgs, runMigrationCommand } =
-      await loadMigrationsRuntime();
+    const {
+      formatMigrationHelpText,
+      parseMigrationArgs,
+      reviewProjectMigrations,
+      runMigrationCommand,
+    } = await loadMigrationsRuntime();
     const outputLine = renderLine ?? printLine;
     if (!command) {
       const helpText = formatMigrationHelpText();
@@ -82,11 +86,14 @@ export async function executeMigrateCommand({
       outputLine(line);
     };
     const jsonPreview = !renderLine && command === 'preview-reuse' && flags.format === 'json';
-    const result = await runMigrationCommand(parsed, cwd, {
-      prompt,
-      renderLine: jsonPreview ? () => {} : captureLine,
-    });
-    if (jsonPreview) {
+    const jsonDiff = !renderLine && command === 'diff' && flags.format === 'json';
+    const result = jsonDiff
+      ? reviewProjectMigrations(cwd, parsed.flags)
+      : await runMigrationCommand(parsed, cwd, {
+          prompt,
+          renderLine: jsonPreview ? () => {} : captureLine,
+        });
+    if (jsonPreview || jsonDiff) {
       printLine(
         JSON.stringify(
           withStructuredOutputNotices(

@@ -329,7 +329,7 @@ describe('migration value safety', () => {
 
       const diffOutput = runCli(
         'node',
-        [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'],
+        [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'],
         { cwd: projectDir },
       );
       expect(diffOutput).toContain('Values dropped on migration:');
@@ -375,7 +375,7 @@ describe('migration value safety', () => {
 
     const output = runCli(
       'node',
-      [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'],
+      [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'],
       { cwd: projectDir },
     );
     expect(output).not.toContain('Auto-applied renames:');

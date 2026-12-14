@@ -36,7 +36,7 @@ test('scaffold and verify generate auto-migration artifacts for additive schema 
 	const projectDir = path.join(tempRoot, 'verify-project');
 	createVersionedMigrationProject(projectDir);
 
-	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'], {
+	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'], {
 		cwd: projectDir,
 	});
 	expect(diffOutput).toContain('Migration diff: v1 -> v3');
@@ -82,7 +82,7 @@ test('scaffold exposes renameMap and transforms helpers for rename candidates', 
 	const projectDir = path.join(tempRoot, 'rename-project');
 	createRenameCandidateProject(projectDir);
 
-	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'], {
+	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'], {
 		cwd: projectDir,
 	});
 	expect(diffOutput).toContain('Auto-applied renames:');
@@ -312,7 +312,7 @@ test('scaffold auto-applies nested leaf rename candidates', () => {
 	const projectDir = path.join(tempRoot, 'nested-rename-project');
 	createNestedRenameProject(projectDir);
 
-	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'], {
+	const diffOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'], {
 		cwd: projectDir,
 	});
 	expect(diffOutput).toContain('settings.label <- settings.title');
@@ -451,14 +451,14 @@ test('scaffold suggests transform bodies for semantic coercion', () => {
 test('union diff distinguishes additive and removal changes', () => {
 	const additiveProjectDir = path.join(tempRoot, 'union-additive-project');
 	createUnionProject(additiveProjectDir, { removeBranch: false });
-	const additiveOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'], {
+	const additiveOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'], {
 		cwd: additiveProjectDir,
 	});
 	expect(additiveOutput).toContain('union-branch-addition');
 
 	const removalProjectDir = path.join(tempRoot, 'union-removal-project');
 	createUnionProject(removalProjectDir, { removeBranch: true });
-	const removalOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1'], {
+	const removalOutput = runCli('node', [entryPath, 'migrate', 'diff', '--from-migration-version', 'v1', '--format', 'text'], {
 		cwd: removalProjectDir,
 	});
 	expect(removalOutput).toContain('union-branch-removal');
