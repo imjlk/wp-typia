@@ -134,7 +134,7 @@ Auto-applied renames:
   - show <- isVisible (high-confidence compatible field, score 0.90)
 
 Suggested renames:
-  - schemaRevision <- schemaVersion (name-similar compatible field, score 0.75)
+  - schemaRevision <- schemaVersion (name-similar compatible field, score 0.80)
 
 Risk summary: additive=2, removal=1, rename=2, semanticTransform=0, unionBreaking=0
 Scaffolded src/migrations/rules/my-block/v1-to-v2.ts

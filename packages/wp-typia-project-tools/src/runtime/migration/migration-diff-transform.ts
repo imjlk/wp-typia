@@ -10,6 +10,7 @@ import type {
 
 interface CreateTransformSuggestionsOptions {
   addedKeys: string[];
+  canPair?: (legacy: string, current: string) => boolean;
   manualItems: DiffOutcome[];
   newAttributes: Record<string, ManifestAttribute>;
   newLeafAttributes: FlattenedAttributeDescriptor[];
@@ -23,6 +24,7 @@ export function createTransformSuggestions({
 	oldAttributes,
 	newAttributes,
 	addedKeys,
+  canPair = () => true,
 	removedKeys,
 	manualItems,
 	renameCandidates,
@@ -33,6 +35,11 @@ export function createTransformSuggestions({
   const activeRenameTargets = new Set(
     renameCandidates.filter((candidate) => candidate.autoApply).map(
       (candidate) => candidate.currentPath,
+    ),
+  );
+  const activeRenameSources = new Set(
+    renameCandidates.filter((candidate) => candidate.autoApply).map(
+      (candidate) => candidate.legacyPath,
     ),
   );
   const oldLeafMap = new Map(
@@ -84,7 +91,7 @@ export function createTransformSuggestions({
     }
 
     const bestRenameCandidate = renameCandidates.find(
-      (candidate) => candidate.currentPath === currentPath,
+      (candidate) => !candidate.informational && candidate.currentPath === currentPath,
     );
     if (bestRenameCandidate && !bestRenameCandidate.autoApply) {
       suggestions.push({
@@ -112,7 +119,11 @@ export function createTransformSuggestions({
 			...oldLeafAttributes
 				.filter((descriptor) => !newLeafMap.has(descriptor.currentPath))
 				.map((descriptor) => descriptor.currentPath),
-		].find((legacyPath) => passesNameSimilarityRule(legacyPath, currentPath));
+		].find((legacyPath) =>
+      !activeRenameSources.has(legacyPath) &&
+      canPair(legacyPath, currentPath) &&
+      passesNameSimilarityRule(legacyPath, currentPath),
+    );
     if (compatibleLegacyPath) {
       suggestions.push({
         bodyLines: buildTransformBodyLines(
@@ -148,6 +159,11 @@ export function describeConstraintChange(
     'maxLength',
     'minimum',
     'maximum',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+    'minItems',
+    'maxItems',
+    'multipleOf',
     'pattern',
     'format',
     'typeTag',

@@ -39,7 +39,7 @@ export function createMigrationFuzzPlan(
 		...diff.summary.manualItems.map((item) => item.path),
 		...diff.summary.transformSuggestions.map((item) => item.currentPath),
 		...diff.summary.renameCandidates
-			.filter((candidate) => !candidate.autoApply)
+			.filter((candidate) => !candidate.autoApply && !candidate.informational)
 			.map((candidate) => candidate.currentPath),
 	]);
   const compatibleMappings: MigrationFuzzMapping[] = [];

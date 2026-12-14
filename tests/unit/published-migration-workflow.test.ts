@@ -173,8 +173,6 @@ test('the smoke resolves only the decisions in the published example', () => {
     '};',
     'export const unresolved = [',
     "  'schemaVersion: type-change (number -> string); transform suggested',",
-    "  'subtitle: rename candidate from className',",
-    "  'subtitle: rename candidate from content',",
     '] as const;',
     '  // TODO MIGRATION: schemaVersion',
   ].join('\n');
@@ -182,7 +180,11 @@ test('the smoke resolves only the decisions in the published example', () => {
   expect(reviewed).toContain('export const unresolved = [] as const;');
   expect(reviewed).toContain("schemaVersion: (legacyValue) => String(legacyValue ?? '')");
   expect(reviewed).not.toContain('TODO MIGRATION');
-  expect(() => reviewPublishedRule(source.replace('subtitle:', 'unrelated:'))).toThrow();
+  for (const field of ['content', 'className']) {
+    const extra = `'subtitle: rename candidate from ${field}',`;
+    expect(() => reviewPublishedRule(source.replace('] as const;', extra + '] as const;'))).toThrow();
+    expect(() => reviewPublishedRule(source + "\n// subtitle: '" + field + "'")).toThrow();
+  }
   expect(() => reviewPublishedRule(source.replace('legacyInput', 'newArg'))).toThrow();
 });
 
