@@ -13,6 +13,7 @@ import {
 } from './helpers/scaffold-test-harness.js';
 import { scaffoldProject } from '../src/runtime/index.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
+import { normalizePackageJson } from '../src/runtime/templates/scaffold-package-manager-files.js';
 import { getPackageVersions } from '../src/runtime/shared/package-versions.js';
 
 const GENERATED_INTERACTIVITY_TYPECHECK_TIMEOUT_MS = 300_000;
@@ -22,6 +23,39 @@ describe('@wp-typia/project-tools scaffold core', () => {
 
   afterAll(() => {
     cleanupScaffoldTempRoot(tempRoot);
+  });
+
+  test('preview follows the package manager and preserves external scripts', async () => {
+    const dir = path.join(tempRoot, 'package-commands');
+    fs.mkdirSync(dir);
+    const file = path.join(dir, 'package.json');
+    const base = { name: 'demo', scripts: { build: 'custom-build' } };
+    for (const [manager, runner] of [
+      ['npm', 'npx --yes'],
+      ['bun', 'bunx'],
+      ['pnpm', 'pnpm dlx'],
+      ['yarn', 'yarn dlx'],
+    ] as const) {
+      fs.writeFileSync(file, JSON.stringify(base));
+      await normalizePackageJson(dir, manager, true);
+      const { scripts, files } = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(scripts.preview).toStartWith(`${manager} run build && ${runner} @wp-playground/cli@`);
+      expect(scripts.preview).toEndWith(' server --auto-mount --login');
+      expect(scripts['plugin-zip']).toBe(`${manager} run build && wp-scripts plugin-zip`);
+      expect(files).toContain('demo.php');
+    }
+
+    fs.writeFileSync(file, JSON.stringify(base));
+    await normalizePackageJson(dir, 'npm');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(base);
+    const custom = {
+      ...base,
+      scripts: { ...base.scripts, preview: 'local-wp', 'plugin-zip': 'pack' },
+      files: ['my-plugin/'],
+    };
+    fs.writeFileSync(file, JSON.stringify(custom));
+    await normalizePackageJson(dir, 'npm', true);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(custom);
   });
 
   test(
@@ -56,6 +90,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
         fs.readFileSync(path.join(targetDir, 'src', 'block.json'), 'utf8'),
       );
       const readme = fs.readFileSync(readmePath, 'utf8');
+      expect(readme).toContain('npm run preview');
+      expect(readme).toContain('demo-npm.zip');
+      expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
       const generatedEdit = fs.readFileSync(
         path.join(targetDir, 'src', 'edit.tsx'),
         'utf8',

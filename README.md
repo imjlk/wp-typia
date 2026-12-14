@@ -121,6 +121,12 @@ npm run build
 
 Omit `--with-migration-ui` for a basic block without migration history.
 
+When the scaffold includes the [Playground and ZIP scripts](https://imjlk.github.io/wp-typia/guides/playground/#preview-your-own-plugin), you can test it without Docker.
+
+1. Run `npm run preview`, open the local URL and insert the block in a post. Press Ctrl+C to stop.
+2. Run `npm run plugin-zip` to rebuild and create `my-block.zip`.
+3. On a test site, go to **Plugins → Add New Plugin → Upload Plugin**, select the ZIP, install it and activate it.
+
 Use `bunx wp-typia create my-block` if you prefer Bun as a package runner.
 The npm CLI runs on Node.js. `wp-typia <project-dir>` remains an alias for
 `create` when the directory is the only positional argument.

@@ -76,6 +76,10 @@ describe('@wp-typia/project-tools scaffold query-loop', () => {
 			);
 			expect(packageJson.devDependencies['@wp-typia/block-runtime']).toBeUndefined();
 			expect(packageJson.scripts.sync).toBeUndefined();
+      expect(packageJson.scripts.preview).toContain('server --auto-mount');
+      expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+      expect(packageJson.files).toContain('inc/**/*.php');
+      expect(packageJson.files).toContain('src/patterns/**/*.php');
 			expect(packageJson.scripts['watch:sync-types']).toBeUndefined();
 			expect(packageJson.scripts.start).toBe('wp-scripts start --experimental-modules');
 			expect(packageJson.scripts.dev).toBe('wp-scripts start --experimental-modules');
