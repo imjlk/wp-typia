@@ -153,6 +153,16 @@ describe('Gunshi public CLI surfaces', () => {
       fs.renameSync(path.dirname(file(studio)), disabled);
       await sync(true);
       expect(fs.existsSync(file(studio))).toBe(false);
+
+      // A disabled link still records the user's choice if its target is gone.
+      if (fs.lstatSync(disabled).isSymbolicLink()) {
+        fs.rmSync(path.dirname(file(path.join(home, '.agents'))), { recursive: true });
+        expect(fs.existsSync(disabled)).toBe(false);
+        await sync(true);
+        expect(fs.readFileSync(file(claude), 'utf8')).toBe(guide);
+        expect(fs.readFileSync(path.join(disabled, 'SKILL.md'), 'utf8')).toBe(guide);
+        expect(fs.existsSync(file(studio))).toBe(false);
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

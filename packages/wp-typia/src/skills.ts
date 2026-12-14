@@ -594,7 +594,9 @@ export async function syncSkills(
   const canonicalDir = path.join(canonicalBase, skillName);
   const detectedAgents = detectSkillAgents(getBuiltinSkillAgents(runtime)).filter(
     (agent) => !isGlobal || agent.name !== 'WordPress Studio' ||
-      !fs.existsSync(path.join(agent.detectPath, 'disabled-skills', skillName)),
+      !fs.lstatSync(path.join(agent.detectPath, 'disabled-skills', skillName), {
+        throwIfNoEntry: false,
+      }),
   );
   const agentDirs = getAgentSkillDirs(
     detectedAgents,
