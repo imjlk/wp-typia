@@ -2042,6 +2042,10 @@ test('official workspace template scaffolds through the local npm template resol
   );
 
   expect(result.templateId).toBe(workspaceTemplatePackageManifest.name);
+  const instructions = fs.readFileSync(path.join(targetDir, 'AGENTS.md'), 'utf8');
+  expect(instructions).toContain('src/blocks/<slug>/');
+  expect(instructions).toContain('npm run check:code');
+  expect(fs.readFileSync(path.join(targetDir, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
   expect(packageJson.wpTypia).toEqual({
     projectType: 'workspace',
     templatePackage: workspaceTemplatePackageManifest.name,

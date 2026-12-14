@@ -107,6 +107,67 @@ describe('Gunshi public CLI surfaces', () => {
     expect(fish).toContain('-a "skills"');
   });
 
+  test('installs the block workflow for Studio and Claude Code and preserves edits', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-studio-'));
+    const home = path.join(root, 'home');
+    const cwd = path.join(root, 'site');
+    const runtime = {
+      homeDir: () => home,
+      dataHome: () => path.join(root, 'data'),
+    };
+    const claude = path.join(home, '.claude');
+    const studio = path.join(home, '.studio');
+    const file = (base: string) => path.join(base, 'skills/wp-typia/SKILL.md');
+    try {
+      for (const dir of [claude, studio, cwd]) fs.mkdirSync(dir, { recursive: true });
+      const env = {
+        CLAUDE_CONFIG_DIR: claude,
+        CODEX_HOME: path.join(home, '.codex'),
+        XDG_CONFIG_HOME: path.join(home, '.config'),
+      };
+      const sync = (global: boolean) => withProcessEnv(
+        env,
+        () => syncSkills({ cwd, global, runtime }),
+      );
+      const global = await sync(true);
+      expect(global.agents.map((agent) => agent.agent)).toContain('WordPress Studio');
+      const guide = fs.readFileSync(file(studio), 'utf8');
+      expect(fs.readFileSync(file(claude), 'utf8')).toBe(guide);
+      expect(guide).toContain("buttonLabel: 'buttonText'");
+      expect(guide).toContain('migration-version v1 --force');
+      expect(guide).toContain('tags.MaxLength<120>');
+      expect(guide.indexOf('## Change a block')).toBeLessThan(guide.indexOf('## Command lookup'));
+      await sync(false);
+      const shared = file(path.join(cwd, '.agents'));
+      expect(fs.readFileSync(shared, 'utf8')).toBe(guide);
+      expect(fs.readFileSync(file(path.join(cwd, '.claude')), 'utf8')).toBe(guide);
+      expect(fs.existsSync(path.join(cwd, '.studio'))).toBe(false);
+      fs.writeFileSync(shared, '# Local instructions');
+      const again = await sync(false);
+      expect(again.updated).toBe(false);
+      expect(again.agents[0]?.mode).toBe('skipped');
+      expect(fs.readFileSync(shared, 'utf8')).toBe('# Local instructions');
+
+      const disabled = path.join(studio, 'disabled-skills/wp-typia');
+      fs.mkdirSync(path.dirname(disabled), { recursive: true });
+      fs.renameSync(path.dirname(file(studio)), disabled);
+      await sync(true);
+      expect(fs.existsSync(file(studio))).toBe(false);
+
+      // A disabled link still records the user's choice if its target is gone.
+      if (fs.lstatSync(disabled).isSymbolicLink()) {
+        fs.rmSync(path.dirname(file(path.join(home, '.agents'))), { recursive: true });
+        expect(fs.existsSync(disabled)).toBe(false);
+        await sync(true);
+        expect(fs.readFileSync(file(claude), 'utf8')).toBe(guide);
+        expect(fs.readFileSync(path.join(disabled, 'SKILL.md'), 'utf8')).toBe(guide);
+        expect(fs.existsSync(file(studio))).toBe(false);
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test('derives skill command metadata and syncs compact SKILL.md files', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-skills-'));
     const home = path.join(tempRoot, 'home');

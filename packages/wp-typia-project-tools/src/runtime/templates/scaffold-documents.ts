@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { getPrimaryDevelopmentScript } from './local-dev-presets.js';
 import {
   getCompoundExtensionWorkflowSection,
@@ -24,6 +26,80 @@ import {
   isBuiltInTemplateId,
   normalizeTemplateLookupId,
 } from './template-registry.js';
+
+/** Write after presets so the instructions list only scripts the project has. */
+export async function writeProjectAgentGuidance(
+  projectDir: string,
+  packageManager: PackageManagerId,
+  templateId: string,
+) {
+  const pkg = JSON.parse(
+    await fs.readFile(path.join(projectDir, 'package.json'), 'utf8'),
+  ) as { scripts?: Record<string, string> };
+  const scripts = pkg.scripts ?? {};
+  const run = (name: string) => formatRunScript(packageManager, name);
+  const doctor = formatPackageExecCommand(
+    packageManager,
+    `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,
+    'doctor',
+  );
+  const commands = ['sync', 'check:code', 'build']
+    .filter((name) => scripts[name])
+    .map(run);
+  const lines = [
+    '# Working on this wp-typia plugin',
+    '',
+    templateId === 'query-loop'
+      ? 'This project registers a core/query variation. Edit the variation and its query extension together.'
+      : 'Define block attributes in the matching `types.ts` under `src/` or `src/blocks/<slug>/`. Update edit, save and any PHP renderer together.',
+    'Preserve user-authored metadata. Regenerate block.json attributes, manifests and validators through the project scripts.',
+    '',
+    'Run the applicable checks in order from the plugin root.',
+    '',
+    '```sh',
+    ...commands,
+    doctor,
+    '```',
+    '',
+    'Check exit codes. If sync stops after a rename, check `edit.tsx` and `save.tsx` for old attribute names.',
+  ];
+  if (scripts['migration:release']) {
+    lines.push(
+      '',
+      '## Protect saved blocks',
+      '',
+      'Before editing, compare the snapshot with the shipped code. Keep any version used by posts or drafts. Refresh the starter v1 only before any block ships or is saved.',
+      'Review dropped values and rename only compatible fields. Check a real legacy input against an independent `expected` value in the same fixture case.',
+      'After reviewing each direct rule, run the migration scripts and open an old post in the editor.',
+      '',
+      ...['migration:doctor', 'migration:verify', 'migration:fuzz']
+        .filter((name) => scripts[name])
+        .map((name) => `- \`${run(name)}\``),
+    );
+  }
+  if (scripts.preview) {
+    lines.push(
+      '',
+      `Run \`${run('preview')}\` to open a local preview. Check the block after saving and reloading a draft.`,
+    );
+  }
+  if (scripts['plugin-zip']) {
+    lines.push(
+      '',
+      `Run \`${run('plugin-zip')}\` for an installable archive and inspect its contents before sharing it.`,
+    );
+  }
+  for (const [file, text] of [
+    ['AGENTS.md', lines.join('\n') + '\n'],
+    ['CLAUDE.md', '@AGENTS.md\n'],
+  ] as const) {
+    try {
+      await fs.writeFile(path.join(projectDir, file), text, { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+}
 
 function formatReadmeTemplateIdentity(templateId: string): string {
   const normalizedTemplateId = normalizeTemplateLookupId(templateId);

@@ -111,6 +111,11 @@ export function buildCreateCompletionPayload(
       'doctor',
     ),
     ...flow.optionalOnboarding.steps,
+    formatPackageExecCommand(
+      packageManager,
+      `wp-typia@${packageJson.version}`,
+      'skills sync --local',
+    ),
   ];
 
   return {

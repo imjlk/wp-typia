@@ -128,6 +128,13 @@ export function getBuiltinSkillAgents(
       universal: true,
     },
     {
+      detectPath: path.join(home, '.studio'),
+      globalSkillsDir: path.join(home, '.studio', 'skills'),
+      name: 'WordPress Studio',
+      projectSkillsDir: '.agents/skills',
+      universal: true,
+    },
+    {
       detectPath: resolvedClaudeHome,
       globalSkillsDir: path.join(resolvedClaudeHome, 'skills'),
       name: 'Claude Code',
@@ -215,38 +222,92 @@ export function generateSkillMarkdown(): string {
   const commands = getSkillCommandSummaries();
   const lines = [
     renderFrontmatter({
-      description: 'wp-typia scaffolding and project workflow commands.',
+      description: 'Build WordPress blocks in wp-typia projects, sync TypeScript attributes and migrate saved posts safely when a schema changes.',
       name: 'wp-typia',
     }),
     '',
     '# wp-typia',
     '',
-    'Use `wp-typia` for WordPress block scaffolding, retrofit planning, generated-project sync, migrations, diagnostics, MCP metadata, shell completions, and skill installation.',
+    "Use the package manager and pinned wp-typia version in the project's",
+    '`package.json`. Check the scripts first. Use `wp-typia init` to preview',
+    'adoption of an existing plugin before considering `init --apply`.',
+    'A workspace may have many blocks under `src/blocks/<slug>/`.',
+    'A Query Loop variation uses the core block and can lack sync or migration scripts.',
     '',
-    '## Commands',
+    '## Start with saved content',
     '',
+    'Find out whether a post or draft already contains the block. Keep a sample',
+    'of its original markup. For a released schema, confirm the old snapshot',
+    'matches the shipped source **before editing**. If it is missing, recover',
+    'it from that release. Never take a historical snapshot from the new source.',
+    '',
+    '## Change a block',
+    '',
+    "1. Define the attribute schema in the block's `types.ts`. Leave generated",
+    '   `block.json` attributes, manifests, PHP validators and `migrations/generated`',
+    '   to the generator. Preserve project-owned block metadata.',
+    '2. Update `edit.tsx`, `save.tsx` and any server renderer together. Check',
+    '   optional fields before passing them to components, for example',
+    "   `value={attributes.headline ?? ''}`. Keep dynamic links accessible by",
+    '   rendering an anchor only when a URL exists.',
+    "3. Run the project's `sync` script. If it stops, check the exit code and",
+    '   fix stale property references in edit or save before retrying. Review',
+    '   the generated diff. Resolve the snapshot or migration below if needed.',
+    '4. Run `check:code`, then `build`, then `wp-typia doctor`. Run only scripts',
+    '   the project provides. Use `--format json` for CLI diagnostics.',
+    '   Open a saved post and a new block in the editor and compare the front end.',
+    '',
+    'Keep the existing block interface and tag import, commonly',
+    " `import type { tags } from '@wp-typia/block-runtime/typia-tags'`.",
+    'A missing optional field and a saved empty string have different meanings.',
+    '',
+    "- `headline?: string & tags.Default<'Welcome'> & tags.MaxLength<120>`",
+    "- `buttonUrl?: string & tags.Format<'uri'>`",
+    "- `columns?: number & tags.Type<'uint32'> & tags.Minimum<1> & tags.Maximum<4> & tags.Default<2>`",
+    "- `tone?: ('light' | 'dark') & tags.Default<'light'>`",
+    '',
+    '## Decide what to migrate',
+    '',
+    '- **Never shipped, no saved posts or drafts.** When the starter v1 no',
+    '  longer matches, sync first. Only after checking every block, refresh',
+    '  with `npm run migration:snapshot -- --migration-version v1 --force`',
+    "  and run `npm run migration:doctor`. Adapt npm's separator for other runners.",
+    '- **Existing saved content.** Preserve v1. For the next label, for example,',
+    '  run `npm run migration:release -- --migration-version v2`. Review the diff',
+    '  and every direct rule from older snapshots. A stop for review is expected',
+    '  when decisions remain. Do not clear unresolved items to silence a failure.',
+    '- A compatible rename uses `renameMap` in the direction',
+    "  `{ buttonLabel: 'buttonText' }`. Reject renames across different types or",
+    '  into a narrower enum. Write a transform or an explicit fallback instead.',
+    '  Treat each dropped value as a decision. Check the old content before',
+    '  accepting any proposed rename.',
+    '- For every manual mapping or conversion, save a realistic legacy input',
+    '  and an independent `expected` result in the **same fixture case**.',
+    '  For example, migrate `{"buttonText":"Buy"}` to `{"buttonLabel":"Buy"}`.',
+    '  After resolving the corresponding review markers, run `migration:scaffold --all`,',
+    '  `migration:doctor`, `migration:verify` and `migration:fuzz`. Check old posts in',
+    '  WordPress too. CLI validation alone cannot prove the editor chose the right',
+    '  deprecation.',
+    '',
+    "When the intended behavior is unclear, ask in the user's language.",
+    '“Has anyone saved this block in a post or draft?” “Should existing buttons',
+    'keep their text, or use the new default?” “How should an old value outside',
+    'the new choices appear?”',
+    '',
+    'If the project provides `preview`, run it to inspect a local draft in WordPress.',
+    'If it provides `plugin-zip`, build and inspect the archive before installation.',
+    'Use the package manager from the project and report any checks you could not run.',
+    '',
+    '## Command lookup',
+    '',
+    'Use the command help for current flags and `wp-typia skills list --format json` for the full inventory.',
+    '',
+    ...commands.map((command) =>
+      command.subcommands.length > 0
+        ? `- \`wp-typia ${command.name}\` (${command.subcommands.join(', ')})`
+        : `- \`wp-typia ${command.name}\``,
+    ),
   ];
-
-  for (const command of commands) {
-    lines.push(
-      `- \`wp-typia ${command.name}\`: ${command.description ?? command.name}`,
-    );
-    if (command.subcommands.length > 0) {
-      lines.push(`  Subcommands: ${command.subcommands.join(', ')}`);
-    }
-    if (command.options.length > 0) {
-      lines.push(
-        `  Options: ${command.options.map((option) => `--${option}`).join(', ')}`,
-      );
-    }
-  }
-
-  lines.push(
-    '',
-    'Prefer `--format json` for automation and agent-readable diagnostics.',
-    '',
-  );
-
   return `${lines.join('\n')}\n`;
 }
 
@@ -362,7 +423,12 @@ function hasGeneratedSkillMarker(targetDir: string): boolean {
     const marker = JSON.parse(
       fs.readFileSync(path.join(targetDir, GENERATED_SKILL_MARKER), 'utf8'),
     );
-    return marker?.tool === 'wp-typia' && marker?.skill === 'wp-typia';
+    const hash = createHash('sha256')
+      .update(fs.readFileSync(path.join(targetDir, SKILL_FILE)))
+      .digest('hex')
+      .slice(0, 16);
+    return marker?.tool === 'wp-typia' &&
+      marker?.skill === 'wp-typia' && marker?.hash === hash;
   } catch {
     return false;
   }
@@ -386,7 +452,9 @@ function skillTargetLooksGenerated(
     if (stat.isSymbolicLink()) {
       return skillFileMatches(targetDir, content);
     }
-    if (!stat.isDirectory() || !skillFileMatches(targetDir, content)) {
+    if (!stat.isDirectory() || (
+      !skillFileMatches(targetDir, content) && !hasGeneratedSkillMarker(targetDir)
+    )) {
       return false;
     }
 
@@ -415,7 +483,6 @@ function canReplaceSkillTarget(
   }
 
   return (
-    hasGeneratedSkillMarker(targetDir) ||
     skillTargetLooksGenerated(targetDir, content) ||
     isEmptyDirectory(targetDir)
   );
@@ -525,7 +592,12 @@ export async function syncSkills(
     'skills',
   );
   const canonicalDir = path.join(canonicalBase, skillName);
-  const detectedAgents = detectSkillAgents(getBuiltinSkillAgents(runtime));
+  const detectedAgents = detectSkillAgents(getBuiltinSkillAgents(runtime)).filter(
+    (agent) => !isGlobal || agent.name !== 'WordPress Studio' ||
+      !fs.lstatSync(path.join(agent.detectPath, 'disabled-skills', skillName), {
+        throwIfNoEntry: false,
+      }),
+  );
   const agentDirs = getAgentSkillDirs(
     detectedAgents,
     canonicalDir,
@@ -538,6 +610,29 @@ export async function syncSkills(
   const hash = createHash('sha256').update(content).digest('hex').slice(0, 16);
   const cacheKey = stalenessCacheKey(skillName, isGlobal, cwd, canonicalBase);
   const previousState = readState(cacheKey, runtime);
+  // Unlike agent-specific links, the shared directory is written in place.
+  // Check it before modifying any agent targets or the project's .gitignore.
+  const linked = [
+    canonicalDir,
+    path.join(canonicalDir, SKILL_FILE),
+    path.join(canonicalDir, GENERATED_SKILL_MARKER),
+  ].some((file) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink());
+  if (linked || !canReplaceSkillTarget(canonicalDir, content, Boolean(options.force))) {
+    return {
+      agents: [
+        {
+          agent: 'Shared skill',
+          mode: 'skipped',
+          path: canonicalDir,
+          reason: linked
+            ? 'the shared skill is a symbolic link'
+            : 'existing skill is not managed by wp-typia or was edited',
+        },
+      ],
+      paths: [],
+      updated: false,
+    };
+  }
   const gitignore = isGlobal
     ? undefined
     : await ensureLocalSkillsGitignore(cwd);

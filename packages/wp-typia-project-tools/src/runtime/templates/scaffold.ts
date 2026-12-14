@@ -1,6 +1,7 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 
+import { writeProjectAgentGuidance } from './scaffold-documents.js';
 import { getPackageManager } from '../shared/package-managers.js';
 import type { PackageManagerId } from '../shared/package-managers.js';
 import {
@@ -604,6 +605,13 @@ export async function scaffoldProject({
   await replaceTextRecursively(projectDir, resolvedPackageManager, {
     repositoryReference,
   });
+  if (isBuiltInTemplate || templateSource.isOfficialWorkspaceTemplate) {
+    await writeProjectAgentGuidance(
+      projectDir,
+      resolvedPackageManager,
+      resolvedTemplateId,
+    );
+  }
 
   if (!noInstall) {
     await reportScaffoldProgress(onProgress, {

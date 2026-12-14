@@ -246,6 +246,29 @@ describe('wp-typia package', () => {
     expect(doctorHelpOutput).not.toContain('toon');
   });
 
+  test('migration UI creation emits a single JSON document with local skill setup', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-agent-create-'));
+    try {
+      const output = runUtf8Command(
+        'node',
+        [
+          entryPath, 'create', 'banner', '--template', 'basic',
+          '--with-migration-ui', '--package-manager', 'npm',
+          '--no-install', '--yes', '--format', 'json',
+        ],
+        { cwd },
+      );
+      const completion = JSON.parse(output).data.completion;
+      expect(completion.optionalLines).toContain(
+        `npx --yes wp-typia@${packageManifest.version} skills sync --local`,
+      );
+      expect(fs.existsSync(path.join(cwd, 'banner/AGENTS.md'))).toBe(true);
+      expect(fs.existsSync(path.join(cwd, 'banner/.agents'))).toBe(false);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  }, { timeout: 60_000 });
+
   test('prints structured init plans through the canonical bin', () => {
     const fixtureRoot = createRetrofitInitFixture();
 

@@ -266,7 +266,7 @@ async function dispatchPortableCliSkills({
       );
       return;
     }
-    if (!result.updated) {
+    if (!result.updated && result.agents.length === 0) {
       printLine('Skills are up to date.');
       return;
     }
