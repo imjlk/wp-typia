@@ -592,8 +592,23 @@ Review `result.includedBlocks` and `result.summaries` before generating
 files. The [MCP tools reference](./mcp-tools.md) covers the read-only plan
 and diff, plus the separate `migration-scaffold` call that writes files.
 
-`skills sync` installs global skills by default. `skills sync --local` writes
-project-local skill files, adds the generated universal skill path
-`.agents/skills/wp-typia/` to the project `.gitignore` when missing, and leaves
-agent-specific local skill directories such as `.claude/skills` or
-`.continue/skills` under user control.
+### Give an agent the block workflow
+
+New built-in plugins and official workspaces include `AGENTS.md` and
+a `CLAUDE.md` import. The project instructions list the checks available
+in that scaffold. Run `wp-typia skills sync --local` for the longer guide
+to editing attributes, preserving a shipped snapshot and testing decisions
+with fixture inputs and expected values.
+
+`skills sync --local` writes `.agents/skills/wp-typia/SKILL.md` under the
+current directory. It adds only that skill directory to `.gitignore` and
+links detected agents such as [Claude Code](https://code.claude.com/docs/en/skills)
+under `.claude/skills/`. Run the command from the **site root** for
+[WordPress Studio site skills](https://wordpress.studio/docs/agent-skills-wordpress-studio/).
+A plugin nested under `wp-content/plugins` has a different root.
+
+For all sites, `wp-typia skills sync` installs the shared skill under
+`~/.agents/skills/` and links it into `~/.studio/skills/` when Studio is
+detected. A disabled Studio skill stays disabled. Check `skills list` for
+detected agents. Sync preserves edited shared skills by default. Review any
+local changes before using `--force`.

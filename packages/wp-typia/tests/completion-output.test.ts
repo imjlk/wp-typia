@@ -114,6 +114,7 @@ describe('runtime completion output helpers', () => {
     expect(payload.optionalLines).toEqual([
       `npx --yes wp-typia@${packageJson.version} doctor`,
       'npm run sync',
+      `npx --yes wp-typia@${packageJson.version} skills sync --local`,
     ]);
     expect(payload.optionalNote).toContain(
       'Skip npm run sync during normal npm run dev work.',

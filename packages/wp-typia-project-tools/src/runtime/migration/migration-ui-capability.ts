@@ -376,5 +376,7 @@ export async function applyMigrationUiCapability({
     projectDir,
     INITIAL_MIGRATION_VERSION,
     buildMigrationBlocks(templateId, variables),
+    // The create command owns stdout, including its single JSON document.
+    { renderLine: () => {} },
   );
 }

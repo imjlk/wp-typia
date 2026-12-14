@@ -17,6 +17,7 @@ import {
   buildGitignore,
   buildReadme,
   mergeTextLines,
+  writeProjectAgentGuidance,
 } from './scaffold-documents.js';
 import {
   getStarterManifestFiles,
@@ -340,6 +341,7 @@ export async function replaceTextRecursively(
     });
 
   async function visit(currentPath: string): Promise<void> {
+    if (['AGENTS.md', 'CLAUDE.md'].includes(path.relative(targetDir, currentPath))) return;
     const stats = await fsp.stat(currentPath);
     if (stats.isDirectory()) {
       const entries = await fsp.readdir(currentPath);
@@ -507,6 +509,7 @@ export async function applyBuiltInScaffoldProjectFiles({
   await replaceTextRecursively(projectDir, packageManager, {
     repositoryReference,
   });
+  await writeProjectAgentGuidance(projectDir, packageManager, templateId);
   if (!noInstall) {
     await reportScaffoldProgress(onProgress, {
       detail: 'Installing project dependencies with the selected package manager.',

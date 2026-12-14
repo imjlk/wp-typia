@@ -13,6 +13,7 @@ import {
 } from './helpers/scaffold-test-harness.js';
 import { scaffoldProject } from '../src/runtime/index.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
+import { writeProjectAgentGuidance } from '../src/runtime/templates/scaffold-documents.js';
 import { getPackageVersions } from '../src/runtime/shared/package-versions.js';
 
 const GENERATED_INTERACTIVITY_TYPECHECK_TIMEOUT_MS = 300_000;
@@ -22,6 +23,17 @@ describe('@wp-typia/project-tools scaffold core', () => {
 
   afterAll(() => {
     cleanupScaffoldTempRoot(tempRoot);
+  });
+
+  test('agent guidance preserves local instructions and existing Claude imports', async () => {
+    const dir = path.join(tempRoot, 'custom-instructions');
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"scripts":{"build":"wp-scripts build"}}');
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'Keep npm run build');
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '@team.md');
+    await writeProjectAgentGuidance(dir, 'bun', 'basic');
+    expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')).toBe('Keep npm run build');
+    expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8')).toBe('@team.md');
   });
 
   test(
@@ -50,6 +62,11 @@ describe('@wp-typia/project-tools scaffold core', () => {
 
       expect(fs.existsSync(packageJsonPath)).toBe(true);
       expect(fs.existsSync(readmePath)).toBe(true);
+      const agents = fs.readFileSync(path.join(targetDir, 'AGENTS.md'), 'utf8');
+      expect(agents).toContain('types.ts');
+      expect(agents).toContain('npm run sync\nnpm run check:code\nnpm run build');
+      expect(agents).not.toContain('migration:release');
+      expect(fs.readFileSync(path.join(targetDir, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
 
       const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
       const blockJson = JSON.parse(
@@ -495,6 +512,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
       );
       expect(readme).toContain('## Migration UI');
       expect(readme).toContain('initialized migration workspace at `v1`');
+      const agents = fs.readFileSync(path.join(targetDir, 'AGENTS.md'), 'utf8');
+      expect(agents).toContain('npm run migration:verify');
+      expect(agents).toContain('expected');
       expect(generatedEdit).toContain('MigrationDashboard');
       expect(generatedIndex).toContain(
         './migrations/generated/demo-migration-ui/deprecated',
