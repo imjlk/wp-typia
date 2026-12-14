@@ -5,6 +5,7 @@ import packageJson from '../package.json' with { type: 'json' };
 
 export const ruleNames = [
   'anchor-is-valid',
+  'array-callback-return',
   'click-events-have-key-events',
   'components-no-missing-40px-size-prop',
   'components-no-unsafe-button-disabled',
@@ -20,6 +21,7 @@ export const ruleNames = [
   'i18n-plural-placeholder',
   'i18n-text-domain',
   'i18n-translator-comments',
+  'import-no-duplicates',
   'jsdoc-check-access',
   'jsdoc-check-alignment',
   'jsdoc-check-line-alignment',

@@ -163,6 +163,18 @@ dispatcher is stable. Include `state` and `pending` if the hook reads them.
   Use a native `button` for an action. Interaction checks
   skip custom components such as `Link` because their rendered element is
   unknown. Test the rendered control with a keyboard.
+- **Array callbacks.** A `map` callback that returns a title only for
+  visible cards also adds an `undefined` item for every hidden card.
+  Filter first, then return a title for every remaining card. Use `forEach`
+  for side effects. `wordpress/array-callback-return` checks direct
+  callbacks and reports bare returns or paths that fall through. It uses
+  TypeScript control flow. Keep ESLint for callbacks returned by a factory
+  or when you rely on custom rule options.
+- **Duplicate imports.** In TypeScript, `wordpress/import-no-duplicates`
+  groups repeated imports from the same module, including relative paths
+  that TypeScript resolves to one file. A separate `import type` can coexist
+  with a value import. Keep ESLint for custom resolvers and automatic fixes.
+  JavaScript continues to use `no-duplicate-imports`.
 - **ARIA.** `aria-valuemin` is valid on `role="progressbar"`.
   `aria-checked` on a button triggers `wordpress/role-supports-aria-props`.
 - **JSDoc.** If a documented function changes `title` to `headline`, update
@@ -181,28 +193,29 @@ All 36 WordPress-owned rules have native implementations. The recommended
 preset enables 20 of them for ordinary block files.
 
 These counts use the pinned recommended configuration with TypeScript
-and Prettier present. The native column includes rules whose options differ.
+and Prettier present. The native column includes rules whose options differ
+and partial replacements listed in `partialRules`.
 Local overrides and dependency versions can change these numbers.
 
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
-| `src/edit.tsx`      |               132 |           121 |          1 |        10 |
-| `src/view.js`       |               144 |           126 |          1 |        17 |
-| `src/view.test.jsx` |               142 |           124 |          1 |        17 |
+| `src/edit.tsx`      |               132 |           123 |          1 |         8 |
+| `src/view.js`       |               144 |           127 |          1 |        16 |
+| `src/view.test.jsx` |               142 |           125 |          1 |        16 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
 Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
-rules. The contributor covers 113 of those rule IDs. Formatting accounts
-for one and 10 remain. On `src/view.test.jsx`, the matching optional runner
+rules. The contributor covers 115 of those rule IDs. Formatting accounts
+for one and eight remain. On `src/view.test.jsx`, the matching optional runner
 covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
 These counts measure active rule IDs. Eight native rules in each example
 use the upstream severity with different options. For `src/edit.tsx`,
-keep these ten checks in ESLint if your project relies on them.
+keep these eight checks in ESLint if your project relies on them.
 
 - `@typescript-eslint/no-shadow` and `@typescript-eslint/no-unused-vars`
-- `import/no-duplicates`, `import/no-extraneous-dependencies` and `array-callback-return`
+- `import/no-extraneous-dependencies`
 - `react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`,
   `react/no-unknown-property` and `react/require-render-return`
 

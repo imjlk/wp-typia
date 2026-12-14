@@ -27,3 +27,25 @@ declare module '@wordpress/ui' {
   export const Link: (props: Record<string, unknown>) => null;
   export const Button: typeof Link;
 }
+
+declare module 'acme/modal' {
+  export interface Dialog {}
+  export function open(): void;
+  export function close(): void;
+}
+
+declare module 'acme/fields' {
+  export default interface DefaultField {}
+  export type Entry = string;
+  export type Field = number;
+  export const text: string;
+  export const label: string;
+}
+declare module 'acme/colors' {
+  export type Color = string;
+  export const shade: string;
+}
+declare module 'acme/setup';
+declare module 'acme/other';
+declare module 'acme/module?raw';
+declare module 'acme/module?url';

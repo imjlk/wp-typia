@@ -39,6 +39,8 @@ export interface CompiledPreset {
     source: string;
     target: string;
   }[];
+  /** Enabled replacements with narrower scope than the original rule. */
+  partialRules?: readonly string[];
   runnerRules: readonly string[];
   sourceEntryCount: number;
   supportedRules: readonly string[];

@@ -1755,7 +1755,7 @@
 {"kind":"contributor","source":"@wordpress/valid-sprintf","target":"wordpress/valid-sprintf"},
 {"kind":"unsupported","source":"array-bracket-newline"},
 {"kind":"unsupported","source":"array-bracket-spacing"},
-{"kind":"unsupported","source":"array-callback-return"},
+{"kind":"contributor","source":"array-callback-return","target":"wordpress/array-callback-return"},
 {"kind":"unsupported","source":"array-element-newline"},
 {"kind":"runner","source":"arrow-parens","target":"ttsc format"},
 {"kind":"unsupported","source":"arrow-spacing"},
@@ -1816,7 +1816,7 @@
 {"kind":"unsupported","source":"implicit-arrow-linebreak"},
 {"kind":"unsupported","source":"import/default"},
 {"kind":"unsupported","source":"import/named"},
-{"kind":"unsupported","source":"import/no-duplicates"},
+{"kind":"contributor","source":"import/no-duplicates","target":"wordpress/import-no-duplicates"},
 {"kind":"unsupported","source":"import/no-extraneous-dependencies"},
 {"kind":"unsupported","source":"import/no-unresolved"},
 {"kind":"runner","source":"indent","target":"ttsc format"},
@@ -2387,6 +2387,7 @@
      "no-with": "error",
      "valid-typeof": "error",
      "vars-on-top": "off",
+     "wordpress/array-callback-return": "error",
      "no-dupe-class-members": "error",
      "no-duplicate-imports": "error",
      "no-useless-computed-key": "error",
@@ -2467,7 +2468,8 @@
     ],
     "rules": {
      "no-duplicate-imports": "off",
-     "typescript/method-signature-style": "error"
+     "typescript/method-signature-style": "error",
+     "wordpress/import-no-duplicates": "error"
     }
    }
   ],
@@ -2513,6 +2515,10 @@
     "target": "no-cond-assign"
    }
   ],
+  "partialRules": [
+   "array-callback-return",
+   "import/no-duplicates"
+  ],
   "runnerRules": [
    "arrow-parens",
    "comma-dangle",
@@ -2548,10 +2554,12 @@
    "@wordpress/no-unused-vars-before-return",
    "@wordpress/no-wp-process-env",
    "@wordpress/valid-sprintf",
+   "array-callback-return",
    "camelcase",
    "curly",
    "dot-notation",
    "eqeqeq",
+   "import/no-duplicates",
    "jsdoc/check-access",
    "jsdoc/check-alignment",
    "jsdoc/check-line-alignment",
@@ -2671,7 +2679,6 @@
    "@typescript-eslint/no-shadow",
    "@typescript-eslint/no-unused-vars",
    "array-bracket-spacing",
-   "array-callback-return",
    "arrow-spacing",
    "brace-style",
    "comma-spacing",
@@ -2681,7 +2688,6 @@
    "func-call-spacing",
    "import/default",
    "import/named",
-   "import/no-duplicates",
    "import/no-extraneous-dependencies",
    "import/no-unresolved",
    "jsdoc/no-defaults",

@@ -144,6 +144,7 @@ export default {
     'no-with': 'error',
     'valid-typeof': 'error',
     'vars-on-top': 'off',
+    'wordpress/array-callback-return': 'error',
     'no-dupe-class-members': 'error',
     'no-duplicate-imports': 'error',
     'no-useless-computed-key': 'error',

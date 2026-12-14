@@ -68,6 +68,11 @@ registerImplementedRule('wp-global-usage');
 // Ecosystem rules ported by this contributor keep their upstream source
 // namespace but resolve to the contributor's wordpress/ rule names.
 IMPLEMENTED_RULES.set(
+  'array-callback-return',
+  'wordpress/array-callback-return',
+);
+IMPLEMENTED_RULES.set('import/no-duplicates', 'wordpress/import-no-duplicates');
+IMPLEMENTED_RULES.set(
   'react/jsx-no-comment-textnodes',
   'wordpress/jsx-no-comment-textnodes',
 );
@@ -374,6 +379,9 @@ function compilePreset(
     optionDowngrades: [...optionDowngrades]
       .sort(([left], [right]) => compareCodeUnits(left, right))
       .map(([source, target]) => ({ source, target })),
+    partialRules: ['array-callback-return', 'import/no-duplicates'].filter(
+      (name) => supportedRules.has(name),
+    ),
     runnerRules: [...runnerRules].sort(),
     sourceEntryCount: entries.length,
     supportedRules: [...supportedRules].sort(),
