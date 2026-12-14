@@ -77,6 +77,18 @@ export async function writeProjectAgentGuidance(
         .map((name) => `- \`${run(name)}\``),
     );
   }
+  if (scripts.preview) {
+    lines.push(
+      '',
+      `Run \`${run('preview')}\` to open a local preview. Check the block after saving and reloading a draft.`,
+    );
+  }
+  if (scripts['plugin-zip']) {
+    lines.push(
+      '',
+      `Run \`${run('plugin-zip')}\` for an installable archive and inspect its contents before sharing it.`,
+    );
+  }
   for (const [file, text] of [
     ['AGENTS.md', lines.join('\n') + '\n'],
     ['CLAUDE.md', '@AGENTS.md\n'],
