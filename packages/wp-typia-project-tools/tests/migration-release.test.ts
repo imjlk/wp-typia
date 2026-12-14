@@ -89,7 +89,8 @@ describe('wp-typia migrate release', () => {
       lines.length = 0;
       expect(doctor).toThrow('Migration doctor failed');
       const report = lines.join('\n');
-      expect(report).toContain('FAIL Initial snapshot');
+      expect(report).toContain('WARN Initial snapshot');
+      expect(report).toContain('FAIL Generated typia-migration-registry.php');
       expect(report).toContain('If anyone has saved v1 content, keep v1');
       expect(report).toContain('npm run migration:release -- --migration-version v2');
       expect(report).toContain('Only if v1 has never shipped');
@@ -114,8 +115,10 @@ describe('wp-typia migrate release', () => {
       expect(lines.join('\n')).not.toContain('Initial snapshot');
 
       fs.appendFileSync(path.join(dir, 'src/save.tsx'), '\n// custom saved markup\n');
-      expect(doctor).toThrow('Migration doctor failed');
+      doctor();
+      expect(lines.join('\n')).toContain('WARN Initial snapshot');
       expect(lines.join('\n')).toContain('Only if v1 has never shipped');
+      expect(lines.join('\n')).toContain('PASS Migration doctor summary');
     },
     { timeout: RELEASE_TIMEOUT_MS },
   );

@@ -159,7 +159,9 @@ new migration label.
 
 The scaffold takes a v1 snapshot before you customize the block. After
 syncing, `migration:doctor` compares the first snapshot with the current
-block, including its saved markup. The command leaves the files untouched.
+block, including its saved markup. Differences produce a warning and leave
+the files untouched. A damaged snapshot or stale generated registry still
+fails the check.
 
 - **Someone has saved a v1 block, including in a draft, or v1 has shipped.**
   Keep the original v1 and run `npm run migration:release -- --migration-version v2`.

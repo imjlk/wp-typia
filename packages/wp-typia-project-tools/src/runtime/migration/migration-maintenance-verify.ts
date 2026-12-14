@@ -354,21 +354,21 @@ export function doctorProjectMigrations(
     }
   }
 
+  let initialAdvice: string | undefined;
   let refresh = 'Run `wp-typia migrate scaffold --all` to regenerate artifacts';
   try {
-    const advice = initialSnapshotAdvice(state);
-    if (advice) {
-      recordCheck('fail', 'Initial snapshot', advice);
+    initialAdvice = initialSnapshotAdvice(state);
+    if (initialAdvice) {
+      // Editing save.tsx or supports can be intentional while the generated
+      // registry is still valid. Keep the normal artifact checks authoritative.
+      renderLine(`WARN Initial snapshot: ${initialAdvice}`);
       refresh = 'Follow the initial snapshot guidance above, then run migration doctor again.';
     } else if (targetVersions.length === 0) {
       refresh = 'Restore the generated files from the matching release or regenerate them from the original source.';
     }
   } catch (error) {
-    recordCheck(
-      'fail',
-      'Initial snapshot',
-      error instanceof Error ? error.message : String(error),
-    );
+    initialAdvice = error instanceof Error ? error.message : String(error);
+    recordCheck('fail', 'Initial snapshot', initialAdvice);
     refresh = 'Repair the snapshot inputs first, then run migration doctor again.';
   }
 
@@ -667,12 +667,9 @@ export function doctorProjectMigrations(
 
   if (failedChecks.length > 0) {
     // A JSON consumer may only see the thrown diagnostic on stderr.
-    const initial = failedChecks.find(
-      (check) => check.label === 'Initial snapshot',
-    );
     throw new Error(
-      initial
-        ? 'Migration doctor failed. ' + initial.detail
+      initialAdvice
+        ? 'Migration doctor failed. ' + initialAdvice
         : 'Migration doctor failed.',
     );
   }
