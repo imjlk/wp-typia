@@ -109,7 +109,11 @@ npx wp-typia@latest migrate upgrade-rules --all --format text
 
 `npm run check:code`는 생성물 동기화와 타입 검사를 실행하고 플러그인의 텍스트 도메인 오류, 복수형 번역의 누락된 자리표시자, 편집기에서의 전역 DOM 접근 등을 잡습니다. WordPress ESLint 플러그인 29.0의 자체 규칙 36개를 모두 구현했고 일반 블록 파일에는 권장 규칙 20개를 적용합니다. Jest나 Vitest를 쓰면 테스트 전용 규칙을 선택해 `test.only`가 남아 있는지도 검사할 수 있습니다.
 
-린트 플러그인 0.8.x부터는 글을 바꿔도 이전 제목이 남을 수 있는 `useSelect`·`useSuspenseSelect` 의존성 누락, 키보드로 조작할 수 없는 클릭 요소, 함수와 맞지 않는 JSDoc 매개변수도 찾습니다. `src/edit.tsx` 기준으로 권장 규칙 132개 중 121개를 ttsc에서 실행합니다. 이 중 8개는 옵션에 차이가 있습니다. 포매터가 1개를 처리하고, 미사용 변수나 중복 import 등 10개는 별도 검사가 필요합니다. [파일별 적용 범위와 기존 프로젝트 업데이트](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+린트 플러그인 0.8.x부터는 글을 바꿔도 이전 제목이 남을 수 있는 `useSelect`·`useSuspenseSelect` 의존성 누락, 키보드로 조작할 수 없는 클릭 요소, 함수와 맞지 않는 JSDoc 매개변수도 찾습니다.
+
+`@wordpress/eslint-plugin` 29.0의 `src/edit.tsx` 권장 규칙 132개 중 123개를 ttsc에서 실행합니다. 이 중 8개는 옵션에 차이가 있고 배열 콜백의 반환값과 중복 import 검사는 일부 경우만 지원합니다. 나머지는 포매터가 1개를 처리하고 미사용 변수 등 8개는 별도 검사가 필요합니다.
+
+다음 CLI 버전으로 업데이트한 뒤에는 의존성을 설치한 신뢰할 수 있는 프로젝트에서 `npx wp-typia@latest doctor --probe-lint --workspace-only`를 실행해 보세요. 임시 파일에 잘못된 번역 도메인, `useSelect` 의존성 누락, 키보드로 조작할 수 없는 클릭 요소를 넣고 설치된 린터가 세 가지를 모두 잡는지 확인합니다. [파일별 적용 범위와 기존 프로젝트 업데이트](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
 
 - [create-block과 비교 및 도입 예제](https://imjlk.github.io/wp-typia/guides/create-block/)
 - [템플릿별 기능 비교](https://imjlk.github.io/wp-typia/guides/templates/)

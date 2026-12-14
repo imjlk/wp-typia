@@ -97,6 +97,11 @@ before resaving wide or full-width posts.
 
 ## Who this is for
 
+If you only need a reusable layout, try a WordPress block pattern first.
+If you maintain a custom block, start with a post saved by the last release.
+Use it to decide which values must survive the next change, even when an
+AI assistant writes the migration.
+
 | If you want to…                           | Start with                                                          | What you get                                                    |
 | ----------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------- |
 | Follow the official WordPress starter     | `npx @wordpress/create-block my-block --typescript`                 | A plugin that uses the standard WordPress build tools           |
@@ -256,33 +261,18 @@ sources you trust. See [external template inputs](https://imjlk.github.io/wp-typ
 
 ## Documentation
 
-- [Architecture Guide](https://imjlk.github.io/wp-typia/guides/architecture/)
-- [Block Generator Architecture](https://imjlk.github.io/wp-typia/architecture/block-generator-architecture/)
-- [Block Generator Tool Contract](https://imjlk.github.io/wp-typia/architecture/block-generator-tool-contract/)
-- [External Template-Layer Composition RFC](https://imjlk.github.io/wp-typia/architecture/external-template-layer-composition/)
-- [API Guide](https://imjlk.github.io/wp-typia/reference/api/)
-- [Migration Guide](https://imjlk.github.io/wp-typia/guides/migrations/)
-- [Retrofitting an Existing Project](https://imjlk.github.io/wp-typia/guides/retrofit-init/)
-- [Retrofit and Init](RETROFIT_INIT_DIRECTION.md)
-- [Error and Export Contract Guide](https://imjlk.github.io/wp-typia/reference/error-export-contracts/)
-- [Formatting Toolchain Policy](https://imjlk.github.io/wp-typia/maintainers/formatting-toolchain-policy/)
-- [Core Data Adapter Boundary](https://imjlk.github.io/wp-typia/maintainers/core-data-adapter-boundary/)
-- [Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)
-- [Package Manifest Policy](https://imjlk.github.io/wp-typia/maintainers/package-manifest-policy/)
-- [Scaffold Toolchain Policy](https://imjlk.github.io/wp-typia/maintainers/scaffold-toolchain-policy/)
-- [TypeScript Strictness Policy](https://imjlk.github.io/wp-typia/maintainers/typescript-strictness-policy/)
-- [Upgrade Guide](UPGRADE.md)
-- [License](LICENSE)
-- [Security Policy](SECURITY.md)
-- [Interactivity Guide](https://imjlk.github.io/wp-typia/guides/interactivity/)
-- [Examples Guide](examples/EXAMPLES.md)
-- [Package Graduation](https://imjlk.github.io/wp-typia/maintainers/package-graduation/)
-- [Union Support Guide](https://imjlk.github.io/wp-typia/guides/union-support/)
-- [Basic Block Tutorial](https://imjlk.github.io/wp-typia/tutorials/basic-block-tutorial/)
-- [Compound Block Tutorial](https://imjlk.github.io/wp-typia/tutorials/compound-block-tutorial/)
-- [Contributing Guide](CONTRIBUTING.md)
+- [Build your first block](https://imjlk.github.io/wp-typia/tutorials/basic-block-tutorial/)
+- [Add types to an existing create-block plugin](https://imjlk.github.io/wp-typia/guides/create-block/)
+- [Change attributes in a released block](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
+- [Check an old post before and after saving](https://imjlk.github.io/wp-typia/guides/check-saved-posts/)
+- [Choose which WordPress lint checks to keep](https://imjlk.github.io/wp-typia/guides/wordpress-lint/)
+- [Look up a CLI command or flag](https://imjlk.github.io/wp-typia/reference/cli/)
 
 ## Repository Development
+
+Read the [upgrade guide](UPGRADE.md) before updating a project. Contributors
+can find [architecture and maintainer guides](CONTRIBUTING.md#project-meta-docs)
+and the [security policy](SECURITY.md) in this repository.
 
 The repository uses Bun. With mise, review `mise.toml` and run `mise trust`,
 `mise install` and `mise exec -- bun install --frozen-lockfile`. With the
@@ -303,6 +293,8 @@ uses `ttsc format` and Prettier 3.10.1 for the files each tool owns.
 
 Run `bun run formatting-policy:validate` and
 `bun run maintenance-automation:validate` when changing tooling or workflows.
+The [Maintenance Automation Policy](https://imjlk.github.io/wp-typia/maintainers/maintenance-automation-policy/)
+covers dependency updates and release automation.
 PHP 8.1 is the maintainer lint baseline. CI checks generated PHP syntax on 8.0.
 
 ## License

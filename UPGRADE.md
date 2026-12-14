@@ -62,6 +62,9 @@ ARIA properties, and 22 more JSDoc rules. New errors can fail
    `wordpress/exhaustive-deps`. Preserve the
    [WordPress hook pattern](packages/ttsc-lint-plugin-wp/README.md#selectors-accessible-controls-and-jsdoc)
    when adding custom hooks. Remove the old rule override to avoid duplicate warnings.
+   The preset also selects `wordpress/anchor-is-valid` for links such as
+   `<a href={attributes.buttonUrl}>`. Keep the host `jsx-a11y/anchor-is-valid`
+   rule off in ttsc and validate the URL at runtime.
 2. For managed projects, run `npx wp-typia@latest init --apply`, then
    `npm install`. The CLI recognizes unchanged 0.32.0 helpers in
    `src/migrations/helpers.ts`, `src/query-extension.ts` and the Interactivity
@@ -72,7 +75,14 @@ ARIA properties, and 22 more JSDoc rules. New errors can fail
    the variation's scripts intact. In the original `useTrackElement` hook,
    the upgrade removes `getElement` and `getBlockContext` from the two
    dependency arrays, leaving `[]` and `[hasElement]`. Edited hooks are skipped.
-3. Run `npm run check:code` and `npm run build`. Check selector dependencies,
+3. In a trusted project, run `npx wp-typia@latest doctor --probe-lint --workspace-only`
+   after updating. The probe loads the installed toolchain, checks a temporary
+   TSX file for translation, selector and keyboard errors, then removes it.
+   Add `--format json` to check for `wordpress-lint-probe-active`.
+   Keep ESLint if you use custom import resolvers or array callbacks
+   returned by a factory. See the
+   [WordPress lint guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/).
+4. Run `npm run check:code` and `npm run build`. Check selector dependencies,
    keyboard behavior and documented parameter names before accepting fixes.
    If you need to defer the update, restore the saved files and reinstall
    with your previous lockfile.
