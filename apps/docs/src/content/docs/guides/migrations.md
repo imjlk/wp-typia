@@ -390,11 +390,17 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+A matching type alone is an `INFO` hint. For example, removing `className`
+and adding `subtitle` leaves the new default in place. The removal still
+appears in the value loss report. An automatic rename reserves both paths,
+so `content` cannot also supply `subtitle` after it moves to `headline`.
+A new enum that excludes old strings cannot accept a direct rename.
+
 Manual work is still required for:
 
-- renames the diff is not sure of: they are suggested, not applied. Two
-  attributes of the same type that sit side by side are only suggested when
-  their names are not alike, such as `schemaVersion` and `schemaRevision`
+- plausible renames that share a word, such as `buttonText` and
+  `buttonLabel` or `schemaVersion` and `schemaRevision`. Check whether the
+  new field should keep the saved value before editing `renameMap`
 - removals: a removed attribute is dropped, and `migrate diff` lists it under
   "Values dropped on migration". Map it in `renameMap` or a transform to keep
   its value

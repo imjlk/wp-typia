@@ -9,7 +9,10 @@ import {
   describeDefaultChange,
   hasDefaultChange,
 } from './migration-diff-default.js';
-import { createRenameCandidates } from './migration-diff-rename.js';
+import {
+  createRenameCandidates,
+  hasStricterConstraints,
+} from './migration-diff-rename.js';
 import {
   createTransformSuggestions,
   describeConstraintChange,
@@ -19,7 +22,7 @@ import {
   getAvailableSnapshotVersionsForBlock,
   getSnapshotManifestPath,
 } from './migration-project.js';
-import { isNumber, readJson } from './migration-utils.js';
+import { compareMigrationVersionLabels, readJson } from './migration-utils.js';
 import type {
   DiffOutcome,
   ManifestAttribute,
@@ -184,7 +187,25 @@ export function createMigrationDiff(
     }
   }
 
+  // A field dropped before this target must not become the source of
+  // a new field just because the direct migration still sees both names.
+  const previous = state.config.supportedMigrationVersions
+    .filter((version) =>
+      compareMigrationVersionLabels(fromVersion, version) < 0 &&
+      compareMigrationVersionLabels(version, toVersion) < 0 &&
+      fs.existsSync(getSnapshotManifestPath(state.projectDir, block, version)),
+    )
+    .sort(compareMigrationVersionLabels)
+    .pop();
+  const priorAttributes = previous && readJson<ManifestDocument>(
+    getSnapshotManifestPath(state.projectDir, block, previous),
+  ).attributes;
+  const canPair = (legacy: string, current: string) =>
+    !priorAttributes ||
+    getAttributeByCurrentPath(priorAttributes, legacy) !== null ||
+    getAttributeByCurrentPath(priorAttributes, current) !== null;
   const renameCandidates = createRenameCandidates({
+    canPair,
 		addedKeys,
 		isUnionRenameCompatible: (oldAttribute, newAttribute) =>
 			compareUnionAttribute(oldAttribute, newAttribute, '$rename').status === 'auto',
@@ -217,6 +238,7 @@ export function createMigrationDiff(
   }
 
   const transformSuggestions = createTransformSuggestions({
+    canPair,
     addedKeys,
     manualItems,
     newAttributes,
@@ -530,62 +552,6 @@ function compareUnionAttribute(
   }
 
   return autoOutcome(attributePath, 'copy', 'compatible discriminated union');
-}
-
-function hasStricterConstraints(oldAttribute: ManifestAttribute, newAttribute: ManifestAttribute): boolean {
-  const oldConstraints = oldAttribute.typia.constraints;
-  const nextConstraints = newAttribute.typia.constraints;
-  const oldEnum = oldAttribute.wp.enum ?? null;
-  const nextEnum = newAttribute.wp.enum ?? null;
-
-  if (nextEnum && (!oldEnum || !oldEnum.every((value) =>
-    nextEnum.includes(value),
-  ))) {
-    return true;
-  }
-  if (
-		isNumber(nextConstraints.minLength) &&
-		(!isNumber(
-      oldConstraints.minLength,
-    ) || nextConstraints.minLength > oldConstraints.minLength)
-	) {
-    return true;
-  }
-  if (
-		isNumber(nextConstraints.maxLength) &&
-		(!isNumber(
-      oldConstraints.maxLength,
-    ) || nextConstraints.maxLength < oldConstraints.maxLength)
-	) {
-    return true;
-  }
-  if (
-		isNumber(nextConstraints.minimum) &&
-		(!isNumber(
-      oldConstraints.minimum,
-    ) || nextConstraints.minimum > oldConstraints.minimum)
-	) {
-    return true;
-  }
-  if (
-		isNumber(nextConstraints.maximum) &&
-		(!isNumber(
-      oldConstraints.maximum,
-    ) || nextConstraints.maximum < oldConstraints.maximum)
-	) {
-    return true;
-  }
-  if (nextConstraints.pattern && nextConstraints.pattern !== oldConstraints.pattern) {
-    return true;
-  }
-  if (nextConstraints.format && nextConstraints.format !== oldConstraints.format) {
-    return true;
-  }
-  if (nextConstraints.typeTag && nextConstraints.typeTag !== oldConstraints.typeTag) {
-    return true;
-  }
-
-  return false;
 }
 
 function autoOutcome(pathLabel: string, kind: string, detail: string): DiffOutcome {

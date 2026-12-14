@@ -19,7 +19,16 @@ import {
   createDistinctFixtureValue,
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
-import type { MigrationFixtureDocument } from '../src/runtime/migration/migration-types.js';
+import { createMigrationDiff } from '../src/runtime/migration-diff.js';
+import { loadMigrationProject } from '../src/runtime/migration-project.js';
+import {
+  createRenameCandidates,
+  hasStricterConstraints,
+} from '../src/runtime/migration-diff-rename.js';
+import type {
+  ManifestAttribute,
+  MigrationFixtureDocument,
+} from '../src/runtime/migration/migration-types.js';
 
 const TIMEOUT_MS = 120_000;
 
@@ -349,7 +358,7 @@ describe('migration value safety', () => {
     { timeout: TIMEOUT_MS },
   );
 
-  test('an unrelated attribute of the same type is suggested, not renamed', () => {
+  test('a shared parent alone is informational and does not block a rule', () => {
     const projectDir = path.join(tempRoot, 'unrelated-rename-project');
     createVersionedMigrationProject(projectDir);
     const v1Dir = path.join(projectDir, 'src', 'migrations', 'versions', 'v1');
@@ -370,7 +379,113 @@ describe('migration value safety', () => {
       { cwd: projectDir },
     );
     expect(output).not.toContain('Auto-applied renames:');
-    expect(output).toContain('Suggested renames:\n  - caption <- summary');
+    expect(output).toContain('INFO Compatible types only (no rename proposed):\n  - caption <- summary');
+    expect(output).toContain('Values dropped on migration:');
+    expect(output).toContain('rename=0');
+    runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd: projectDir });
+    const rule = fs.readFileSync(
+      path.join(projectDir, 'src/migrations/rules/v1-to-v3.ts'),
+      'utf8',
+    );
+    expect(rule).toContain('export const unresolved = []');
+    expect(rule).not.toContain("caption: 'summary'");
+    expect(rule).not.toContain('TODO MIGRATION');
+  });
+
+  function scalar(kind: 'string' | 'number'): ManifestAttribute {
+    return {
+      ts: { kind, required: true },
+      wp: { type: kind },
+      typia: { constraints: {} },
+    };
+  }
+
+  test('rename suggestions require compatible saved values and unused paths', () => {
+    const string = scalar('string');
+    const icon = scalar('string');
+    icon.wp.enum = ['star', 'tag'];
+    function pairs(
+      oldAttributes: Record<string, ManifestAttribute>,
+      newAttributes: Record<string, ManifestAttribute>,
+    ) {
+      return createRenameCandidates({
+        addedKeys: Object.keys(newAttributes),
+        removedKeys: Object.keys(oldAttributes),
+        oldAttributes,
+        newAttributes,
+        oldLeafAttributes: [],
+        newLeafAttributes: [],
+        isUnionRenameCompatible: () => false,
+      });
+    }
+
+    const banner = pairs({ buttonText: string }, { buttonLabel: string, icon });
+    expect(banner).toHaveLength(1);
+    expect(banner[0]).toMatchObject({
+      autoApply: false,
+      legacyPath: 'buttonText',
+      currentPath: 'buttonLabel',
+    });
+    expect(banner[0]?.informational).toBeFalsy();
+    const renamed = pairs(
+      { content: string, className: string },
+      { headline: string, subtitle: string },
+    );
+    expect(renamed).toHaveLength(2);
+    expect(renamed[0]).toMatchObject({
+      autoApply: true, legacyPath: 'content', currentPath: 'headline',
+    });
+    expect(renamed[1]).toMatchObject({
+      informational: true, legacyPath: 'className', currentPath: 'subtitle',
+    });
+    expect(pairs({ content: string }, { headline: icon })).toEqual([]);
+    expect(pairs({ content: icon }, { headline: string })[0]?.autoApply).toBe(true);
+    const subset = scalar('string');
+    subset.wp.enum = ['star'];
+    expect(pairs({ content: icon }, { headline: subset })).toEqual([]);
+    expect(pairs({ content: subset }, { headline: icon })[0]?.autoApply).toBe(true);
+  });
+
+  test('a previously removed value cannot become a fresh rename or transform', () => {
+    const projectDir = path.join(tempRoot, 'dropped-before-target');
+    createVersionedMigrationProject(projectDir);
+    const state = loadMigrationProject(projectDir);
+    state.config.supportedMigrationVersions = ['v1', 'v2', 'v3'];
+    const string = scalar('string');
+    const manifest = (version: string) =>
+      path.join(projectDir, 'src/migrations/versions', version, 'typia.manifest.json');
+    writeJson(manifest('v1'), { attributes: { title: string, content: string } });
+    writeJson(manifest('v2'), { attributes: { headline: string } });
+    state.blocks[0]!.currentManifest.attributes = { headline: string, label: string };
+    const { summary } = createMigrationDiff(state, 'v1', 'v3');
+    expect(summary.renameCandidates).toEqual([
+      expect.objectContaining({ legacyPath: 'content', currentPath: 'headline', autoApply: true }),
+    ]);
+    expect(summary.transformSuggestions).toEqual([]);
+    expect(summary.manualItems).toContainEqual(expect.objectContaining({ path: 'label' }));
+    expect(summary.autoItems).toContainEqual(expect.objectContaining({ kind: 'drop', path: 'title' }));
+  });
+
+  test('new or tighter limits exclude values that were valid before', () => {
+    for (const [key, strict, relaxed] of [
+      ['minimum', 1, 0], ['maximum', 5, 10],
+      ['minLength', 4, 2], ['maxLength', 4, 7],
+      ['exclusiveMinimum', 2, 1], ['exclusiveMaximum', 3, 4],
+    ] as const) {
+      const kind = key.endsWith('Length') ? 'string' : 'number';
+      const earlier = scalar(kind);
+      const later = scalar(kind);
+      later.typia.constraints[key] = strict;
+      expect(hasStricterConstraints(earlier, later)).toBe(true);
+      earlier.typia.constraints[key] = relaxed;
+      expect(hasStricterConstraints(earlier, later)).toBe(true);
+      expect(hasStricterConstraints(later, earlier)).toBe(false);
+    }
+    const free = scalar('string');
+    const url = scalar('string');
+    url.typia.constraints.format = 'uri';
+    expect(hasStricterConstraints(free, url)).toBe(true);
+    expect(hasStricterConstraints(url, free)).toBe(false);
   });
   test(
     'a rule can migrate inner blocks through the generated deprecation',

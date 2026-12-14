@@ -60,7 +60,7 @@ export function formatDiffReport(
       (item) => item.autoApply,
     );
     const suggested = diff.summary.renameCandidates.filter(
-      (item) => !item.autoApply,
+      (item) => !item.autoApply && !item.informational,
     );
 
     if (autoApplied.length > 0) {
@@ -77,6 +77,15 @@ export function formatDiffReport(
         lines.push(
           `  - ${item.currentPath} <- ${item.legacyPath} (${item.reason}, score ${item.score.toFixed(2)})`,
         );
+      }
+    }
+    const hints = diff.summary.renameCandidates.filter(
+      (item) => item.informational,
+    );
+    if (hints.length > 0) {
+      lines.push('', 'INFO Compatible types only (no rename proposed):');
+      for (const item of hints) {
+        lines.push(`  - ${item.currentPath} <- ${item.legacyPath}`);
       }
     }
   }
@@ -126,7 +135,7 @@ export function renderMigrationRuleFile({
     (candidate) => candidate.autoApply,
   );
   const suggestedRenameCandidates = diff.summary.renameCandidates.filter(
-    (candidate) => !candidate.autoApply,
+    (candidate) => !candidate.autoApply && !candidate.informational,
   );
   const lines: string[] = [];
   const ruleDir = path.dirname(rulePath);

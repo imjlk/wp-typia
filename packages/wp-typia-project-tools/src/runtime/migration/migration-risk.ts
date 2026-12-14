@@ -93,7 +93,9 @@ export function createMigrationRiskSummary(diff: MigrationDiff): MigrationRiskSu
       .map(formatDiffOutcome),
   );
   const renameItems = unique(
-    diff.summary.renameCandidates.map(formatRenameCandidate),
+    diff.summary.renameCandidates
+      .filter((candidate) => !candidate.informational)
+      .map(formatRenameCandidate),
   );
   const semanticTransformItems = unique(
     diff.summary.transformSuggestions.map(formatTransformSuggestion),

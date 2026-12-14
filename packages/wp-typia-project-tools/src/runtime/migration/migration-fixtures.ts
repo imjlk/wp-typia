@@ -145,7 +145,7 @@ function readAddedDefaults(
   // legacy attribute, not the default.
   const suggestedRenameTargets = new Set(
     diff.summary.renameCandidates
-      .filter((candidate) => !candidate.autoApply)
+      .filter((candidate) => !candidate.autoApply && !candidate.informational)
       .map((candidate) => candidate.currentPath),
   );
   for (const item of diff.summary.autoItems) {
