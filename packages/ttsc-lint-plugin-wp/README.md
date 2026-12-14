@@ -224,7 +224,13 @@ The preset maps `jsx-a11y/anchor-is-valid` to `wordpress/anchor-is-valid`.
 Links can read their URLs from block attributes, including conditional
 expressions. Missing destinations and literals such as `""`, `"#"` and
 `"javascript:void(0)"` still fail. Validate dynamic URLs at runtime.
-Remove any explicit host rule override to avoid running the old check twice.
+An explicit `href` after a spread takes precedence. Boolean values and
+shorthand `href` leave the link without a destination. A later spread can
+still supply one. These checks follow the rendered element and differ from
+the pinned WordPress ESLint preset for those cases.
+
+Remove overrides that turn on the host `jsx-a11y/anchor-is-valid` rule.
+Keep an explicit `off` override if another config enables that host rule.
 
 Three other native checks handle JSX interaction and ARIA props. A clickable
 `div` needs keyboard support. A native `button` handles it already. A

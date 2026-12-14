@@ -58,7 +58,7 @@ func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 		attr := child.AsJsxAttribute()
 		name := identifierText(attr.Name())
 		key := strings.ToLower(name)
-		if _, ok := props[key]; ok {
+		if _, ok := props[key]; ok && key != "href" {
 			continue
 		}
 		prop := accessibleAttribute{name: name}
@@ -69,9 +69,11 @@ func readAccessibleProps(attrs *shimast.Node) accessibleProps {
 		switch {
 		case expr == nil || expr.Kind == shimast.KindTrueKeyword:
 			prop.literal = "true"
+			prop.absent = key == "href" // React omits booleans on href.
 		case expr.Kind == shimast.KindFalseKeyword:
 			prop.literal = "false"
 			prop.isFalse = true
+			prop.absent = key == "href"
 		case expr.Kind == shimast.KindNullKeyword || identifierText(expr) == "undefined":
 			prop.absent = true
 		default:
@@ -96,14 +98,19 @@ func (props accessibleProps) checkAnchor(ctx *rule.Context, node, attrs *shimast
 	if href.dynamic {
 		return
 	}
-	missing := !props.hasHref()
-	if missing {
-		for _, attr := range wpJsxAttributeList(attrs) {
-			if attr.Kind == shimast.KindJsxSpreadAttribute {
-				return
-			}
+	// A spread may supply a destination only if no later href replaces it.
+	list := wpJsxAttributeList(attrs)
+	for i := len(list) - 1; i >= 0; i-- {
+		attr := list[i]
+		if attr.Kind == shimast.KindJsxSpreadAttribute {
+			return
 		}
-	} else {
+		if attr.Kind == shimast.KindJsxAttribute && strings.EqualFold(identifierText(attr.AsJsxAttribute().Name()), "href") {
+			break
+		}
+	}
+	missing := !props.hasHref()
+	if !missing {
 		value := strings.ToLower(strings.TrimSpace(href.literal))
 		if value != "" && value != "#" && !strings.HasPrefix(value, "javascript:") {
 			return
