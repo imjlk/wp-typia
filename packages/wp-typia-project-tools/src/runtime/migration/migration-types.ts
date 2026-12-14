@@ -230,6 +230,7 @@ export interface ParsedMigrationArgs {
   command?: string;
   flags: {
     all: boolean;
+    apply?: boolean;
     currentMigrationVersion?: string;
     deprecations?: boolean;
     force: boolean;

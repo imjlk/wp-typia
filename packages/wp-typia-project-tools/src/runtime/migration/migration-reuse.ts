@@ -14,6 +14,12 @@ import {
   loadMigrationProject,
 } from './migration-project.js';
 import {
+  checkRuleFile,
+  planRuleUpdate,
+  writeRuleUpdates,
+  type RuleUpdate,
+} from './migration-reuse-apply.js';
+import {
   readRuleDecisions,
   type RuleDecisions,
   type RuleEntry,
@@ -33,17 +39,17 @@ import {
 } from './migration-utils.js';
 
 type DecisionKind = 'renameMap' | 'transforms';
-type Decision = {
+export type Decision = {
   kind: DecisionKind;
   line: number;
   source: string;
   target: string;
-  status: 'candidate' | 'existing' | 'automatic' | 'review';
+  status: 'candidate' | 'existing' | 'automatic' | 'review' | 'applied';
   reason: string;
   entry?: string;
 };
 
-interface RulePreview {
+export interface RulePreview {
   block: string;
   fromVersion: string;
   previousVersion: string;
@@ -96,6 +102,7 @@ function describePath(contract: Contract, key: string) {
   const projected = contract.metadata.attributes;
   return {
     attribute: attrs[root],
+    field,
     wp: isPlainObject(projected) ? projected[root] : undefined,
   };
 }
@@ -119,19 +126,45 @@ function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): De
     status: 'review',
     reason,
   });
-  if (!describePath(legacy, source)) return review('No single source field in the original snapshot.');
+  const overlaps = (a: string, b: string) => a === b ||
+    a.startsWith(b + '.') || b.startsWith(a + '.');
+  if ([...source.split('.'), ...target.split('.')].some((name) =>
+    !name || ['constructor', 'prototype', '__proto__'].includes(name))) {
+    return review('Inspect this field path manually.');
+  }
+  if (kind === 'transforms' && (earlier.shadowedConverters || direct?.shadowedConverters)) {
+    return review('A rule shadows a standard conversion function.');
+  }
+  for (const rule of [earlier, direct]) {
+    if (!rule) continue;
+    if ([...rule.transforms.keys(), ...rule.renameMap.keys()].some((key) =>
+      key !== target && overlaps(key, target))) {
+      return review('A rule maps a containing or nested field.');
+    }
+    if ([...rule.renameMap.values()].some((entry) =>
+      entry.key !== target && overlaps(entry.value, source))) {
+      return review('A rule uses this source for another target.');
+    }
+  }
+  const origin = describePath(legacy, source);
+  if (!origin) return review('No single source field in the original snapshot.');
   const before = describePath(previous, target);
   const after = describePath(current, target);
   if (!before || !after) return review('Target missing or no longer a single field.');
   if (!isDeepStrictEqual(before, after)) return review('Target type, constraints, default or storage changed.');
   if (source !== target && describePath(current, source)) return review('The legacy field also exists in the new target.');
+  // Without a transform, a rename must carry the saved value unchanged.
+  if (kind === 'renameMap' && !earlier.transforms.has(target) &&
+    (!isDeepStrictEqual(origin.field.ts, after.field.ts) ||
+      !isDeepStrictEqual(origin.field.wp.enum, after.field.wp.enum) ||
+      !isDeepStrictEqual(origin.field.typia.constraints, after.field.typia.constraints))) {
+    return review('A plain rename would change the value contract.');
+  }
 
-  if (field.needsReview) return review('Inspect the transform and its dependencies in the earlier file.');
+  if (field.needsReview) return review('Inspect the earlier entry and its dependencies before copying.');
   const mapping = direct?.renameMap.get(target)?.value ?? automatic.get(target);
   if (mapping !== undefined && mapping !== source) return review('The new rule maps a different source.');
-  const renames = direct
-    ? [...direct.renameMap].map(([key, entry]) => [key, entry.value])
-    : [...automatic];
+  const renames = [...automatic];
   if (renames.some(
     ([key]) => key.startsWith(target + '.') || target.startsWith(key + '.'),
   )) {
@@ -168,6 +201,7 @@ function previewRule(
   from: string,
   previous: string,
   target: string,
+  updates?: RuleUpdate[],
 ): RulePreview {
   const { projectDir, paths } = state;
   const priorPath = getRuleFilePath(paths, block, from, previous);
@@ -194,6 +228,16 @@ function previewRule(
       throw new Error(
         'Check the configured block name against the current block.json.',
       );
+    }
+    if (updates) {
+      checkRuleFile(projectDir, priorPath);
+      if (!fs.existsSync(directPath)) {
+        preview.notes.push(
+          'No current rule. Run `wp-typia migrate scaffold --all` first.',
+        );
+        return preview;
+      }
+      checkRuleFile(projectDir, directPath);
     }
     const earlier = readRuleDecisions(priorPath, from, previous);
     if (earlier.unresolved) {
@@ -235,7 +279,22 @@ function previewRule(
         preview.decisions.push(classify(kind, entry, context));
       }
     }
-    if (direct?.unresolved) {
+    // A rename and its transform describe one decision. Never copy half
+    // if the other half needs a review or conflicts with the destination.
+    for (const item of preview.decisions) {
+      if (item.status !== 'candidate') continue;
+      if (preview.decisions.some((peer) =>
+        peer.target === item.target && peer.status === 'review')) {
+        item.status = 'review';
+        item.reason = 'Review the paired rename and transform together.';
+        delete item.entry;
+      }
+    }
+    const update = updates && direct
+      ? planRuleUpdate(state, block, preview, direct)
+      : undefined;
+    if (update) updates?.push(update);
+    if (!update && direct?.unresolved) {
       preview.notes.push(
         'Review remaining TODOs and unresolved entries in the new rule.',
       );
@@ -259,7 +318,7 @@ export function previewMigrationReuse(
   if (flags.force || flags.currentMigrationVersion || flags.migrationVersion ||
     flags.iterations || flags.seed || flags.all === Boolean(flags.fromMigrationVersion)) {
     throw new Error(
-      'migrate preview-reuse is read-only. Select --all or --from-migration-version <label>.',
+      'Select --all or --from-migration-version <label> with migrate preview-reuse. Force and release options are unsupported.',
     );
   }
   const state = loadMigrationProject(projectDir, { allowSyncTypes: false });
@@ -268,6 +327,11 @@ export function previewMigrationReuse(
     ? flags.toMigrationVersion
     : current;
   assertMigrationVersionLabel(target, 'target migration version');
+  if (flags.apply && target !== current) {
+    throw new Error(
+      'Apply only to the current version (' + current + ') after scaffolding.',
+    );
+  }
   if (compareMigrationVersionLabels(target, current) < 0) {
     throw new Error(
       `Preview the current version (${current}) or a newer label using the synced source files.`,
@@ -277,13 +341,15 @@ export function previewMigrationReuse(
     .filter((version) => compareMigrationVersionLabels(version, target) < 0)
     .sort(compareMigrationVersionLabels).pop();
   const previews: RulePreview[] = [];
+  const updates: RuleUpdate[] | undefined = flags.apply ? [] : undefined;
   for (const from of resolveLegacyVersions(state, flags)) {
     if (!previous || compareMigrationVersionLabels(from, previous) >= 0) continue;
     for (const block of state.blocks) {
       if (isSnapshotOptionalForBlockVersion(state, block, from)) continue;
-      previews.push(previewRule(state, block, from, previous, target));
+      previews.push(previewRule(state, block, from, previous, target, updates));
     }
   }
+  if (updates) writeRuleUpdates(state.projectDir, updates);
   renderLine(
     `Direct migration decisions for ${target} using the synced project files`,
   );
@@ -301,7 +367,9 @@ export function previewMigrationReuse(
     for (const note of preview.notes) renderLine(`  NOTE ${note}`);
   }
   renderLine(
-    'Preview only. No rules were run or files written. Review each direct rule and test saved values with migrate verify --all.',
+    updates
+      ? `Updated ${updates.length} rule file(s). No rules were executed. Review fixtures and run migrate verify --all.`
+      : 'Preview only. No rules were run or files written. Review each direct rule and test saved values with migrate verify --all.',
   );
   return { targetVersion: target, previews };
 }

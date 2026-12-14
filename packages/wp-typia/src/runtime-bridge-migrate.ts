@@ -46,6 +46,7 @@ export async function executeMigrateCommand({
     }
 
     const argv = [command];
+    pushFlag(argv, 'apply', flags.apply);
     pushFlag(argv, 'all', flags.all);
     pushFlag(argv, 'deprecations', flags.deprecations);
     pushFlag(argv, 'force', flags.force);
@@ -96,7 +97,7 @@ export async function executeMigrateCommand({
               data: {
                 command: 'migrate',
                 subcommand: command,
-                mode: 'preview',
+                mode: parsed.flags.apply ? 'apply' : 'preview',
                 report: result,
               },
             },
