@@ -16,7 +16,10 @@ import {
   ZipReader,
   ZipWriter,
 } from '@zip.js/zip.js';
-import { createPlaygroundPreview } from '../src/commands/playground';
+import {
+  createPlaygroundPreview,
+  dispatchPlaygroundCommand,
+} from '../src/commands/playground';
 import { entryPath, runCapturedCommand } from './cli-package-test-helpers';
 
 const folders: string[] = [];
@@ -180,6 +183,56 @@ test('multiple blocks need an explicit selection for insertion', async () => {
   if (chosen.mode !== 'embedded') throw new Error('Expected the embedded preview');
   expect(fragment(chosen.url).steps[3].data).toContain("'studio/cards'");
   await expect(createPlaygroundPreview(dir, { block: 'studio/absent' })).rejects.toThrow('studio/cards');
+});
+
+test('a local multi-block preview explains selection without exposing ZIP bytes', async () => {
+  const { dir } = await plugin({ 'banner/build/cards/block.json': '{"name":"studio/cards"}' });
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, 'campaign.zip'));
+  const output: string[] = [];
+  const warnings: string[] = [];
+  const context = {
+    config: {},
+    cwd: dir,
+    mergedFlags: { 'plugin-zip': 'campaign.zip' },
+    positionals: ['playground'],
+    printLine: (line: string) => output.push(line),
+    warnLine: (line: string) => warnings.push(line),
+  };
+  await dispatchPlaygroundCommand(context);
+  expect(warnings.join(' ')).toContain('No files were uploaded');
+  expect(output.join(' ')).toContain('--block');
+  expect(output.join(' ')).toContain('studio/banner, studio/cards');
+  expect(output.join(' ')).toContain('--blueprint-url');
+  expect([...output, ...warnings].join(' ')).not.toContain('base64');
+
+  output.length = 0;
+  warnings.length = 0;
+  await dispatchPlaygroundCommand({
+    ...context,
+    mergedFlags: { ...context.mergedFlags, block: 'studio/cards', embed: true, format: 'json' },
+  });
+  expect(warnings).toEqual([]);
+  expect(output).toHaveLength(1);
+  const { data } = JSON.parse(output[0]);
+  expect(data.warning).toContain('Anyone with this link');
+  expect(data.block).toBe('studio/cards');
+  expect(fragment(data.url).steps[1].pluginData.resource).toBe('vfs');
+  await expect(dispatchPlaygroundCommand({
+    ...context,
+    positionals: ['playground', 'campaign.zip'],
+  })).rejects.toThrow('wp-typia playground --help');
+});
+
+test('a child-only ZIP can open an empty editor without offering the child for insertion', async () => {
+  const { dir } = await plugin({
+    'banner/build/block.json': '{"name":"studio/banner","parent":["studio/layout"]}',
+  });
+  await expect(createPlaygroundPreview(dir, { block: 'studio/banner' }))
+    .rejects.toThrow('No top-level blocks found');
+  await expect(createPlaygroundPreview(dir, {})).resolves.toMatchObject({
+    blocks: [],
+    landingPage: '/wp-admin/post-new.php',
+  });
 });
 
 test('hosted links round-trip the supplied URL without fetching it or reading a local project', async () => {
