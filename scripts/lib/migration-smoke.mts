@@ -273,7 +273,7 @@ export function reviewPublishedRule(source: string): string {
 }
 
 /** Exercise an expected failure without swallowing an install or compiler error. */
-export function expectMigrationFailure(
+function expectMigrationFailure(
   cwd: string,
   script: 'migration:release' | 'migration:verify',
   flags: string[],
@@ -294,10 +294,10 @@ export function expectMigrationFailure(
   return output;
 }
 
-export function exercisePublishedMigration(cwd: string, slug: string): void {
+/** Review one generated migration before running the production build. */
+export function reviewPublishedMigration(cwd: string, slug: string): void {
   const runScript = (...args: string[]) =>
     run(getNpmCommand(), ['run', ...args], { cwd });
-  editPublishedBlock(cwd);
   const review = expectMigrationFailure(
     cwd,
     'migration:release',
@@ -362,8 +362,13 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   assert.equal(fs.readFileSync(config, 'utf8'), previous);
   assert.equal(fs.existsSync(path.join(root, 'versions/v3')), false);
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);
+}
+
+export function exercisePublishedMigration(cwd: string, slug: string): void {
+  editPublishedBlock(cwd);
+  reviewPublishedMigration(cwd, slug);
   smokeWordPressLint(cwd, slug);
-  runScript('check:code');
+  run(getNpmCommand(), ['run', 'check:code'], { cwd });
   runGeneratedProjectBuild(cwd, 'npm');
 }
 

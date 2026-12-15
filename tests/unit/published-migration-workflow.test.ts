@@ -7,7 +7,7 @@ import {
   assertMigrationPins,
   assertPublishedFixtures,
   editPublishedBlock,
-  expectMigrationFailure,
+  reviewPublishedMigration,
   reviewPublishedRule,
   smokePublishedMigration,
 } from '../../scripts/lib/migration-smoke.mjs';
@@ -141,39 +141,101 @@ test('the published scenario edits all three sources without renaming CSS proper
   }
 });
 
-test('the smoke reads quoted diagnostics when a migration script defaults to JSON', () => {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-smoke-format-'));
+const exampleCases = [
+  { name: 'default', input: {}, expected: { size: 3 } },
+  {
+    name: 'rename:content->headline',
+    input: { content: 'Saved' },
+    expected: { headline: 'Saved' },
+  },
+  {
+    name: 'rename:isVisible->show',
+    input: { isVisible: false },
+    expected: { show: false },
+  },
+  {
+    name: 'transform:schemaVersion->schemaVersion',
+    input: { schemaVersion: 7 },
+    expected: { schemaVersion: '7' },
+  },
+];
+
+const exampleRule = [
+  "export const renameMap = { headline: 'content', show: 'isVisible' };",
+  'export const transforms: TransformMap = {',
+  '  // schemaVersion: (legacyValue, legacyInput) => {',
+  '  //   return String(legacyValue);',
+  '  // },',
+  '};',
+  'export const unresolved = [',
+  "  'schemaVersion: type-change (number -> string); transform suggested',",
+  '] as const;',
+  '  // TODO MIGRATION: schemaVersion',
+].join('\n');
+
+test('the release smoke requires a decision, checks the conversion and restores the reviewed rule', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-smoke-review-'));
   try {
-    fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({
-      private: true,
-      scripts: { 'migration:verify': 'node verify.mjs' },
-    }));
-    fs.writeFileSync(path.join(cwd, 'verify.mjs'), [
-      'const flags = process.argv.slice(2);',
-      'const message = \'schemaVersion = "dropped", expected "2"\';',
-      "if (!flags.includes('--strict')) throw new Error('Expected strict mode');",
-      "const text = flags.includes('--format') && flags[flags.indexOf('--format') + 1] === 'text';",
-      'console.error(text ? message : JSON.stringify({ message }));',
-      'process.exitCode = 1;',
-    ].join('\n'));
-    expectMigrationFailure(
-      cwd,
-      'migration:verify',
-      ['--strict'],
-      /schemaVersion = "dropped", expected "2"/u,
-    );
+    const root = path.join(cwd, 'src/migrations');
+    const rule = path.join(root, 'rules/demo/v1-to-v2.ts');
+    const fixture = path.join(root, 'fixtures/demo/v1-to-v2.json');
+    for (const file of [rule, fixture]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(path.join(root, 'config.ts'), 'v2');
+    fs.writeFileSync(rule, exampleRule);
+    const original = { fromVersion: 'v1', toVersion: 'v2', cases: exampleCases };
+    fs.writeFileSync(fixture, JSON.stringify(original));
+
+    // Emulate npm scripts that default to JSON in an agent shell. Capture the
+    // real flags, rule and fixture at each verification boundary.
+    const commands = ['release', 'scaffold', 'doctor', 'verify', 'fuzz'];
+    const scripts = Object.fromEntries(commands.map((command) => [
+      'migration:' + command, 'node probe.mts ' + command,
+    ]));
+    fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ private: true, scripts }));
+    fs.writeFileSync(path.join(cwd, 'probe.mts'), String.raw`
+      import fs from 'node:fs';
+      const [command, ...flags] = process.argv.slice(2);
+      const log = (line) => fs.appendFileSync('calls', line + '\n');
+      const fail = (message) => {
+        const text = flags.includes('--format') && flags[flags.indexOf('--format') + 1] === 'text';
+        console.error(text ? message : JSON.stringify({ message }));
+        process.exitCode = 1;
+      };
+      if (command === 'release') {
+        fail(flags.includes('v2')
+          ? 'Migration release v2 needs review\nWARN Value loss demo: className'
+          : 'No migration changes since v2');
+      }
+      if (command === 'verify' || command === 'doctor') {
+        const file = JSON.parse(fs.readFileSync('src/migrations/fixtures/demo/v1-to-v2.json', 'utf8'));
+        const rule = fs.readFileSync('src/migrations/rules/demo/v1-to-v2.ts', 'utf8');
+        const broken = rule.includes("() => 'dropped'");
+        const approved = Boolean(file.approvedDrops?.className);
+        log([command, ...flags, approved, broken].join(' '));
+        if (!approved) fail('FAIL Saved values demo: record approvedDrops["className"].');
+        else if (broken) fail('case transform:schemaVersion->schemaVersion has schemaVersion = "dropped", expected "7"');
+      }
+    `);
+
+    reviewPublishedMigration(cwd, 'demo');
+    expect(fs.readFileSync(path.join(cwd, 'calls'), 'utf8').trim().split('\n')).toEqual([
+      'verify --strict --format text false false',
+      'doctor --strict true false',
+      'verify --strict --format text true true',
+      'verify --strict --deprecations true false',
+    ]);
+    expect(fs.readFileSync(rule, 'utf8')).toBe(reviewPublishedRule(exampleRule));
+    expect(JSON.parse(fs.readFileSync(fixture, 'utf8'))).toEqual({
+      ...original,
+      approvedDrops: { className: expect.stringMatching(/\S/u) },
+    });
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }
-});
+}, 30_000);
 
 test('the smoke checks both renames and rejects the old placeholder and a constant result', () => {
-  const cases = [
-    { name: 'default', input: {}, expected: { size: 3 } },
-    { name: 'rename:content->headline', input: { content: 'Saved' }, expected: { headline: 'Saved' } },
-    { name: 'rename:isVisible->show', input: { isVisible: false }, expected: { show: false } },
-    { name: 'transform:schemaVersion->schemaVersion', input: { schemaVersion: 7 }, expected: { schemaVersion: '7' } },
-  ];
+  const cases = exampleCases;
   const fixture = { fromVersion: 'v1', toVersion: 'v2', cases };
   expect(() => assertPublishedFixtures(fixture)).not.toThrow();
   for (const change of [
@@ -200,21 +262,12 @@ test('the smoke checks both renames and rejects the old placeholder and a consta
 });
 
 test('the smoke resolves only the decisions in the published example', () => {
-  const source = [
-    "export const renameMap = { headline: 'content', show: 'isVisible' };",
-    'export const transforms: TransformMap = {',
-    '  // schemaVersion: (legacyValue, legacyInput) => {',
-    '  //   return String(legacyValue);',
-    '  // },',
-    '};',
-    'export const unresolved = [',
-    "  'schemaVersion: type-change (number -> string); transform suggested',",
-    '] as const;',
-    '  // TODO MIGRATION: schemaVersion',
-  ].join('\n');
+  const source = exampleRule;
   const reviewed = reviewPublishedRule(source);
   expect(reviewed).toContain('export const unresolved = [] as const;');
-  expect(reviewed).toContain("schemaVersion: (legacyValue) => String(legacyValue ?? '')");
+  expect(reviewed).toContain(
+    "schemaVersion: (legacyValue) => String(legacyValue ?? '')",
+  );
   expect(reviewed).not.toContain('TODO MIGRATION');
   for (const field of ['content', 'className']) {
     const extra = `'subtitle: rename candidate from ${field}',`;
