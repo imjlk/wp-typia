@@ -106,6 +106,28 @@ npm run migration:verify
 npm run migration:fuzz -- --iterations 25 --seed 1
 ```
 
+## Why does strict mode flag a field I meant to remove?
+
+With CLI 0.33.0 or later, run `npm run migration:doctor -- --strict` to find
+unreviewed removals. If the old value should survive, map it to its new field
+and check the result in a fixture. If the owner confirms that the campaign
+subtitle must disappear, add this property to the matching fixture, such
+as `src/migrations/fixtures/my-block/v1-to-v2.json`. Keep the existing
+`fromVersion`, `toVersion` and `cases`.
+
+```json
+{
+  "approvedDrops": {
+    "subtitle": "The expired offer must no longer appear on saved banners."
+  }
+}
+```
+
+Use the old field path and a reason for this version pair. A later v1 to v3
+migration needs its own decision. [Check the expected values](./migrations.md#require-a-decision-for-every-removed-value),
+then run `npm run migration:verify -- --deprecations --strict` and reopen a
+saved draft in the editor to check its HTML.
+
 ## How do I update older rules?
 
 Commit your rules, fixtures and frozen snapshots first. CLI 0.31.0 can

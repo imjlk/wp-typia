@@ -18,11 +18,15 @@ npx wp-typia create my-block --template basic --with-migration-ui --package-mana
 cd my-block
 # Rename isVisible to show in src/types.ts, src/edit.tsx and src/save.tsx.
 npm run migration:release -- --migration-version v2
-npm run migration:verify
+npm run migration:doctor -- --strict
+npm run migration:verify -- --deprecations --strict
 ```
 
 If a rule needs review, the release stops after writing the snapshot.
 [Review the rule and verify the result](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/#step-4-review-the-rule).
+In CLI 0.33.0, `--strict` catches unapproved removals and missing expectations.
+`--deprecations` exercises the generated callbacks in Node.js. Edit the body
+of a v1 draft in WordPress, save it and reopen it to check the saved HTML.
 
 When you prepare v3, run `npm run sync` and
 `npx wp-typia migrate preview-reuse --all --to-migration-version v3`.
@@ -44,13 +48,28 @@ Already using `@wordpress/create-block`? Run `npx wp-typia init` in the plugin
 directory to preview the changes. [Compare the workflows](https://imjlk.github.io/wp-typia/guides/create-block/)
 and check [runtime compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/).
 
+## Build a banner from JSON
+
+Save the [sample spec](https://github.com/imjlk/wp-typia/blob/main/examples/promo-banner.block.spec.json)
+as `promo-banner.block.spec.json`. With CLI 0.33.0 or later, try the block locally.
+
+```bash
+npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
+cd promo-banner
+npm run preview
+```
+
+Stop the preview with Ctrl+C. Run `npm run plugin-zip` for an installable ZIP
+or `npm run preview:share` to prepare a local Playground bundle for a reviewer.
+
 ## Work with a local coding agent
 
 Start [the stdio server](https://imjlk.github.io/wp-typia/reference/mcp-tools/)
 with `wp-typia mcp serve --root /absolute/path/to/plugins`. Pick a trusted
 folder. Code checks, builds and migration verification run project code.
 Review the proposed fields and saved-value changes before applying edits.
-Use `wp-typia playground` after packaging to prepare a local preview for review.
+With `--format json`, show `error.userMessage` and `error.nextAction` to the
+owner. Branch on `error.code` in scripts.
 
 ## More ways to start
 
@@ -61,9 +80,8 @@ Use `wp-typia playground` after packaging to prepare a local preview for review.
 - `npx wp-typia create my-plugin --template workspace --profile plugin-qa`
 - `npx wp-typia create my-books --template query-loop --query-post-type book`
 
-The published package executes through the Node-first CLI runtime. `bunx` is a
-supported package-runner invocation, not a requirement for npm-installed
-commands.
+The npm CLI runs on Node.js alone. The `engines.bun` version applies when
+you choose Bun, including for repository development.
 
 Generated scaffolds default to WordPress 7.2 in their `Tested up to` plugin
 headers. Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier
@@ -104,16 +122,9 @@ Configuration files:
 - object values are deep-merged, while arrays such as `mcp.schemaSources` replace earlier arrays instead of concatenating
 - projects can declare block API compatibility intent with `wordpress.minVersion`, `wordpress.testedVersions`, `compatibility.strict`, and `compatibility.allowUnknownFutureKeys`; future Supports, Variations, and Bindings helpers use those values for version-aware diagnostics
 
-Compatibility notes:
-
-- `@wp-typia/project-tools` is the canonical programmatic project orchestration package
-- the published CLI ships a built `dist` runtime, and the canonical Node bin supports `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `skills`, `complete`, the legacy `completions` alias, `playground`, `mcp`, `--version`, `--help`, and template inspection without requiring a locally installed Bun binary
-- Bun remains supported for repository development, tests, and builds, while Node is the canonical npm runtime for the published CLI
-- when you request machine-readable output with `--format json`, CLI failures now include a stable `error.code` field so wrappers and CI can branch without parsing English text
-- the stable machine-handled branching key is `error.code`. Structured context like `error.command`, `error.kind`, and `error.tag` may also be useful to consumers, while free-form text like `error.message`, `error.summary`, and `error.detailLines` stays human-facing guidance and can evolve without notice
-- standalone release assets are published per platform together with checksum manifests and install scripts: `install-wp-typia.sh` for macOS/Linux and `install-wp-typia.ps1` for Windows
-- internal runtime-bridge helper modules are implementation details; integrations
-  should target the CLI or `@wp-typia/project-tools`, not CLI internals
+Use the [CLI reference](https://imjlk.github.io/wp-typia/reference/cli/) or
+`@wp-typia/project-tools` for integrations. [Standalone downloads](https://github.com/imjlk/wp-typia/releases/latest)
+include checksums and installers for macOS, Linux and Windows.
 
 Maintainers: see [`docs/gunshi-runtime-contract.md`](https://imjlk.github.io/wp-typia/maintainers/gunshi-runtime-contract/)
 for the Gunshi runtime contract.

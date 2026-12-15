@@ -86,6 +86,27 @@ describe('render-release-package-versions', () => {
 		]);
 	}, 30_000);
 
+	test('leads the lint 0.8.0 release with the upgrade warning exactly once', () => {
+		const lint = {
+			packageDir: 'packages/ttsc-lint-plugin-wp',
+			packageName: '@wp-typia/ttsc-lint-plugin-wp',
+			previousVersion: '0.7.0',
+			nextVersion: '0.8.0',
+		};
+		const other = { ...lint, packageName: '@wp-typia/rest', packageDir: 'packages/wp-typia-rest' };
+		const markdown = renderReleasePackageVersionBlock([other, lint]);
+		const firstLine = markdown.split('\n')[0];
+		expect(firstLine).toContain('npm run check:code');
+		expect(firstLine).toContain('UPGRADE.md#adopt-wordpress-lint-contributor-08x');
+		expect(markdown.match(/upgrade guide/g)).toHaveLength(1);
+		expect(markdown).toContain('## Published package versions');
+		expect(markdown).toContain('0.7.0 -> 0.8.0');
+		expect(renderReleasePackageVersionBlock([other])).not.toContain('check:code');
+		expect(renderReleasePackageVersionBlock([
+			{ ...lint, previousVersion: '0.8.0', nextVersion: '0.8.1' },
+		])).not.toContain('check:code');
+	});
+
 	test('renders previous-to-next versions and new package entries', () => {
 		expect(
 			renderReleasePackageVersionBlock([

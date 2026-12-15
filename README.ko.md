@@ -38,7 +38,9 @@ npm run check:code
 npm run build
 ```
 
-릴리즈 명령은 v2 스냅샷을 저장하고 이전 버전별 규칙과 테스트 데이터를 만든 뒤 검증합니다. 자동으로 판단하기 어려운 변경은 검토를 요청합니다. 기존 글의 값이 사라진다는 경고가 있으면 `renameMap`과 `transforms`를 확인하세요. 배포 전에는 예전 글을 열어 본문을 수정하고 저장한 뒤 다시 열어 보세요.
+릴리스 명령은 v2 스냅샷을 저장하고 이전 버전별 규칙과 테스트 데이터를 만든 뒤 검증합니다. 기존 글의 값이 사라진다는 경고가 있으면 `renameMap`과 `transforms`를 확인하세요.
+
+CLI 0.33.0 이상으로 만든 프로젝트에서는 `npm run migration:verify -- --deprecations --strict`로 생성된 마이그레이션 함수까지 실행합니다. 삭제에 동의한 기록이나 테스트 기대값이 빠졌으면 검사가 중단됩니다. [값을 삭제하기 전에 확인할 내용](https://imjlk.github.io/wp-typia/guides/migrations/#require-a-decision-for-every-removed-value)을 검토하세요. 실제 HTML은 WordPress에서 예전 글의 본문을 수정하고 저장한 뒤 다시 열어 확인하세요.
 
 0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
@@ -63,6 +65,8 @@ npm run preview
 > 제목이 ‘여름 할인’, 버튼이 ‘상품 보기’인 배너를 만들고 싶어요. 먼저 필드와 기본값을 보여 주세요. 확인 후 빌드하고 Playground에서 열 수 있는 파일을 만들어 주세요.
 
 기존 블록을 바꾸는 경우에는 예전에 저장한 글의 어떤 값을 유지할지 먼저 확인하세요. 미리보기 링크에 코드 전체를 포함하는 옵션은 공유 범위를 확인한 뒤 사용합니다.
+
+`--format json`으로 실행한 명령이 실패하면 `error.userMessage`에서 원인을, `error.nextAction`에서 다음 조치를 확인하세요. 자동화에서는 `error.code`로 오류를 구분합니다.
 
 ## 평소에는 속성을 한 곳에서 관리하기
 

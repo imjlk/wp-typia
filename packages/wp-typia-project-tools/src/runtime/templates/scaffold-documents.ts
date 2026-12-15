@@ -27,6 +27,17 @@ import {
   normalizeTemplateLookupId,
 } from './template-registry.js';
 
+function migrationChecks(packageManager: PackageManagerId, scripts?: Record<string, string>) {
+  const checks = [
+    ['migration:doctor', '--strict'],
+    ['migration:verify', '--deprecations --strict'],
+    ['migration:fuzz', ''],
+  ] as const;
+  return checks
+    .filter(([name]) => !scripts || scripts[name])
+    .map(([name, args]) => formatRunScript(packageManager, name, args));
+}
+
 /** Write after presets so the instructions list only scripts the project has. */
 export async function writeProjectAgentGuidance(
   projectDir: string,
@@ -70,11 +81,9 @@ export async function writeProjectAgentGuidance(
       '',
       'Before editing, compare the snapshot with the shipped code. Keep any version used by posts or drafts. Refresh the starter v1 only before any block ships or is saved.',
       'Review dropped values and rename only compatible fields. Check a real legacy input against an independent `expected` value in the same fixture case.',
-      'After reviewing each direct rule, run the migration scripts and open an old post in the editor.',
+      'Ask the owner before recording an intentional removal in `approvedDrops`. Run the checks below, then edit the body of an old draft in WordPress, save it and reopen it to verify the HTML.',
       '',
-      ...['migration:doctor', 'migration:verify', 'migration:fuzz']
-        .filter((name) => scripts[name])
-        .map((name) => `- \`${run(name)}\``),
+      ...migrationChecks(packageManager, scripts).map((command) => `- \`${command}\``),
     );
   }
   if (scripts.preview) {
@@ -232,7 +241,19 @@ export function buildReadme(
     ? `## Local Test Preset\n\n\`\`\`bash\n${formatRunScript(packageManager, 'wp-env:start:test')}\n${formatRunScript(packageManager, 'wp-env:wait:test')}\n${formatRunScript(packageManager, 'test:e2e')}\n\`\`\`\n\nThe generated smoke test uses \`.wp-env.test.json\` and verifies that the scaffolded block registers in the WordPress editor.`
     : '';
   const migrationSection = withMigrationUi
-    ? `## Migration UI\n\nThis scaffold already includes an initialized migration workspace at \`v1\`, generated deprecated/runtime artifacts, and an editor-embedded migration dashboard. Migration versions are schema lineage labels and are separate from your package or plugin release version. Use the existing CLI commands to snapshot, diff, scaffold, verify, and fuzz future schema changes.\n\n\`\`\`bash\n${formatRunScript(packageManager, 'migration:doctor')}\n${formatRunScript(packageManager, 'migration:verify')}\n${formatRunScript(packageManager, 'migration:fuzz')}\n\`\`\`\n\nRun \`migration:init\` only when retrofitting migration support into an older project that was not scaffolded with \`--with-migration-ui\`.`
+    ? `## Migration UI
+
+This scaffold includes an initialized migration workspace at \`v1\` and an editor dashboard. Migration versions track saved blocks separately from plugin versions.
+
+After reviewing a new migration rule, run these checks.
+
+\`\`\`bash
+${migrationChecks(packageManager).join('\n')}
+\`\`\`
+
+\`--strict\` stops on unapproved removals and missing fixture expectations. \`--deprecations\` tests the generated callbacks in Node.js. To check saved HTML, edit the body of an old draft in WordPress, save it and reopen it.
+
+Run \`migration:init\` only when adding migration support to an existing project.`
     : '';
   const advancedSyncSection =
     optionalOnboardingSteps.length > 0

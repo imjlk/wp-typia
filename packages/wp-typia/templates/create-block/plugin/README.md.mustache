@@ -12,7 +12,8 @@ If a later build reports a missing snapshot, restore it from version control. If
 
 1. Rename `isVisible` to `show` in `src/types.ts`, `src/edit.tsx` and `src/save.tsx`. Keep the v1 snapshot intact.
 2. Run `npm run migration:release -- --migration-version v2`. Review the generated rule and fixture under `src/migrations`.
-3. Run `npm run migration:doctor`, `npm run migration:verify`, `npm run migration:fuzz -- --seed 1`, `npm run check:code` and `npm run build`.
-4. Reopen the old draft on a test site, edit it and save it. Confirm the block stays hidden and its comment now stores `"show":false`.
+3. Run `npm run migration:doctor -- --strict` to catch missing expectations or unapproved removals. Test the generated callbacks with `npm run migration:verify -- --deprecations --strict`.
+4. Run `npm run migration:fuzz -- --seed 1`, `npm run check:code` and `npm run build`.
+5. Edit the body of the old draft on a test site, save it and reopen it. Confirm the block stays hidden and its comment now stores `"show":false`.
 
 Read the [migration guide](https://imjlk.github.io/wp-typia/guides/migrations/) for manual conversions.
