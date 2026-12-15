@@ -152,10 +152,11 @@ export function inferPackageManagerId(
   const fieldPackageManager =
 		parsePackageManagerField(packageManagerField) ??
 		parsePackageManagerField(readPackageManagerField(projectDir));
-  if (fieldPackageManager) {
-    return fieldPackageManager;
-  }
+  return fieldPackageManager ?? detectPackageManagerFromLockfiles(projectDir) ?? 'npm';
+}
 
+/** Return a lockfile or PnP signal without assuming npm in an unknown project. */
+export function detectPackageManagerFromLockfiles(projectDir: string): PackageManagerId | null {
   for (const signal of PACKAGE_MANAGER_LOCKFILE_SIGNALS) {
     if (
 			signal.filenames.some((filename) =>
@@ -166,7 +167,7 @@ export function inferPackageManagerId(
     }
   }
 
-  return 'npm';
+  return null;
 }
 
 export function getPackageManagerSelectOptions(): Array<{

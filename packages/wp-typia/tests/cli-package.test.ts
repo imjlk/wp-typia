@@ -983,6 +983,47 @@ process.exit(0);
     }
   });
 
+  // Use a private PATH with just two POSIX executables, even on runners with Bun installed.
+  test.skipIf(process.platform === 'win32')('doctor respects the nearest package manager without Bun', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-doctor-manager-'));
+    const cwd = path.join(root, 'src');
+    const bin = path.join(root, 'bin');
+    fs.mkdirSync(cwd);
+    fs.mkdirSync(bin);
+    const run = () => {
+      const result = runCapturedCommand(process.execPath, [entryPath, 'doctor', '--format', 'json'], {
+        cwd,
+        env: { ...withoutLocalBunEnv(), PATH: bin },
+      });
+      const payload = parseJsonObjectFromOutput<{
+        checks: Array<{ label: string; status: string; detail: string }>;
+        summary: { exitCode: number; exitPolicy: string };
+      }>(result.stdout);
+      expect(payload.summary.exitPolicy).toBe('strict');
+      expect(result.status).toBe(payload.summary.exitCode);
+      return { status: result.status, bun: payload.checks.find((row) => row.label === 'Bun') };
+    };
+    try {
+      for (const [cmd, version] of [['node', 'v24.0.0'], ['git', 'git version 2.43.0']] as const) {
+        fs.writeFileSync(path.join(bin, cmd), `#!/bin/sh\necho "${version}"\n`, { mode: 0o755 });
+      }
+      const manifest = path.join(root, 'package.json');
+      fs.writeFileSync(manifest, '{}');
+      fs.writeFileSync(path.join(root, 'package-lock.json'), '{}');
+      const npm = run();
+      expect(npm.bun).toMatchObject({ status: 'pass', detail: expect.stringContaining('npm') });
+      expect(npm.status).toBe(0);
+      fs.writeFileSync(path.join(root, 'bun.lock'), '');
+      expect(run().status).toBe(1);
+      fs.writeFileSync(manifest, '{"packageManager":"pnpm@10.0.0"}');
+      expect(run().status).toBe(0);
+      fs.rmSync(path.join(bin, 'node'));
+      expect(run().status).toBe(1);
+    } finally {
+      fs.rmSync(root, { force: true, recursive: true });
+    }
+  }, 30_000);
+
   test('keeps strict doctor JSON failures while offering workspace-only advisory exits', () => {
     const fixtureRoot = fs.mkdtempSync(
       path.join(os.tmpdir(), 'wp-typia-doctor-workspace-only-'),
