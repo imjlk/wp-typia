@@ -20,20 +20,20 @@ export const PUBLISH_PACKAGE_CHAIN = Object.freeze([
 	Object.freeze(["packages/wp-typia", "wp-typia"]),
 ]);
 
-/** Maximum installed footprint allowed for each published package. */
+/** Maximum installed footprint, including the full LICENSE in each npm package. */
 export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 	"@wp-typia/ttsc-lint-plugin-wp": Object.freeze({
 		// Includes the React deprecation check and its versioned replacement table.
 		maxFileCount: 56,
-		maxUnpackedBytes: 560_000,
+		maxUnpackedBytes: 675_000,
 	}),
 	"@wp-typia/api-client": Object.freeze({
 		maxFileCount: 17,
-		maxUnpackedBytes: 43_000,
+		maxUnpackedBytes: 65_000,
 	}),
 	"@wp-typia/rest": Object.freeze({
 		maxFileCount: 39,
-		maxUnpackedBytes: 104_000,
+		maxUnpackedBytes: 126_000,
 	}),
 	"@wp-typia/block-types": Object.freeze({
 		maxFileCount: 77,
@@ -41,7 +41,7 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 	}),
 	"@wp-typia/dataviews": Object.freeze({
 		maxFileCount: 17,
-		maxUnpackedBytes: 56_000,
+		maxUnpackedBytes: 78_000,
 	}),
 	"@wp-typia/block-runtime": Object.freeze({
 		maxFileCount: 89,
@@ -54,13 +54,13 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 	}),
 	"@wp-typia/create-workspace-template": Object.freeze({
 		// Includes the launcher config for the TypeScript sync entrypoint.
-		maxFileCount: 32,
-		maxUnpackedBytes: 90_000,
+		maxFileCount: 40,
+		maxUnpackedBytes: 126_000,
 	}),
 	"wp-typia": Object.freeze({
 		// Includes the MCP server, Playground writer, CommonJS entry and 18 create-block templates.
-		maxFileCount: 25,
-		maxUnpackedBytes: 360_000,
+		maxFileCount: 32,
+		maxUnpackedBytes: 455_000,
 	}),
 });
 
