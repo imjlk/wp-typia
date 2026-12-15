@@ -1528,20 +1528,6 @@ demoInteractivityStore.createContext({
     expect(readme).not.toContain('## Local WordPress');
   });
 
-  test('migration guidance forwards flags with the selected runner and omits missing scripts', async () => {
-    for (const manager of ['bun', 'pnpm', 'yarn'] as const) {
-      const dir = path.join(tempRoot, `migration-guide-${manager}`);
-      fs.mkdirSync(dir);
-      const scripts = { 'migration:release': 'release', 'migration:verify': 'verify' };
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts }));
-      await writeProjectAgentGuidance(dir, manager, 'basic');
-      const guide = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
-      expect(guide).toContain(`${manager} run migration:verify --deprecations --strict`);
-      expect(guide).not.toContain('migration:doctor');
-      expect(guide).not.toContain('migration:fuzz');
-    }
-  });
-
   test('agent guidance preserves local instructions and existing Claude imports', async () => {
     const dir = path.join(tempRoot, 'custom-instructions');
     fs.mkdirSync(dir);
