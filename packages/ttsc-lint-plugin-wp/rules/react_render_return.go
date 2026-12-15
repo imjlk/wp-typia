@@ -18,12 +18,13 @@ func (requireRenderReturn) AcceptsTtscLintOptions() bool { return false }
 // Match React's default pragma. An unrelated object or an implements
 // clause with a render method does not define a class component.
 func reactClassName(expr *shimast.Node) string {
+	expr = translationUnwrap(expr)
 	if expr == nil {
 		return ""
 	}
 	if expr.Kind == shimast.KindPropertyAccessExpression {
 		access := expr.AsPropertyAccessExpression()
-		if identifierText(access.Expression) != "React" {
+		if identifierText(translationUnwrap(access.Expression)) != "React" {
 			return ""
 		}
 		return identifierText(access.Name())
@@ -31,14 +32,19 @@ func reactClassName(expr *shimast.Node) string {
 	return identifierText(expr)
 }
 
-func ownsReactRender(owner *shimast.Node) bool {
+func isReactComponentOwner(owner *shimast.Node) bool {
 	if owner == nil {
 		return false
 	}
 	switch owner.Kind {
 	case shimast.KindObjectLiteralExpression:
-		return owner.Parent != nil && owner.Parent.Kind == shimast.KindCallExpression &&
-			reactClassName(owner.Parent.AsCallExpression().Expression) == "createReactClass"
+		// Skip only the parentheses espree omits around a component spec.
+		parent := owner.Parent
+		for parent != nil && parent.Kind == shimast.KindParenthesizedExpression {
+			parent = parent.Parent
+		}
+		return parent != nil && parent.Kind == shimast.KindCallExpression &&
+			reactClassName(parent.AsCallExpression().Expression) == "createReactClass"
 	case shimast.KindClassDeclaration, shimast.KindClassExpression:
 		return owner.ForEachChild(func(child *shimast.Node) bool {
 			if child.Kind != shimast.KindHeritageClause {
@@ -66,7 +72,7 @@ func ownsReactRender(owner *shimast.Node) bool {
 func (requireRenderReturn) Check(ctx *rule.Context, node *shimast.Node) {
 	name := node.Name()
 	literal, _ := stringLiteralText(name)
-	if (identifierText(name) != "render" && literal != "render") || !ownsReactRender(node.Parent) {
+	if (identifierText(name) != "render" && literal != "render") || !isReactComponentOwner(node.Parent) {
 		return
 	}
 	fn := node

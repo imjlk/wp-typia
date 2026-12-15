@@ -271,7 +271,7 @@ the supported ecosystem rules and file overrides.
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
 | WordPress-owned rules                          | 36 of 36 have native contributors                                              |
 | WordPress-owned rules enabled by `recommended` | 20 of 20, including all 10 i18n rules                                          |
-| Wider `recommended` configuration              | 145 rule IDs mapped to native checks, 10 handled by formatting, 52 unsupported |
+| Wider `recommended` configuration              | 146 rule IDs mapped to native checks, 10 handled by formatting, 51 unsupported |
 | Differences within the mapped set              | 10 upstream option payloads reduced to severity                                |
 
 Counts span all 17 upstream entries. File overrides can disable an earlier
@@ -285,9 +285,9 @@ The native column includes rules running with reduced options.
 
 | File                | Enabled upstream | Native | Formatting | Unsupported |
 | ------------------- | ---------------: | -----: | ---------: | ----------: |
-| `src/edit.tsx`      |              132 |    125 |          1 |           6 |
-| `src/view.js`       |              144 |    131 |          1 |          12 |
-| `src/view.test.jsx` |              142 |    129 |          1 |          12 |
+| `src/edit.tsx`      |              132 |    126 |          1 |           5 |
+| `src/view.js`       |              144 |    132 |          1 |          11 |
+| `src/view.test.jsx` |              142 |    130 |          1 |          11 |
 
 The recommended preset also checks React DOM properties and class components.
 `wordpress/no-unknown-property` checks authored HTML and SVG attributes with
@@ -296,8 +296,12 @@ directives alone. An unambiguous spelling such as `class` can be fixed to
 `className`. The check skips a fix if that name is already present.
 `wordpress/require-render-return` catches a missing return in a standard
 React class or `createReactClass` render method. A nested callback's return
-does not satisfy the check. Both rules are partial. Keep ESLint for custom
-React pragmas, version-specific names and project-specific ignore lists.
+does not satisfy the check. `wordpress/no-deprecated` reports old React
+APIs such as `ReactDOM.render` and lifecycle methods such as
+`componentWillMount`. Check the suggested replacement against the React
+version you support. All three rules are partial. Keep ESLint for custom
+pragmas, older React versions, JSDoc-only component declarations and
+project-specific ignore lists.
 
 The recommended preset maps `array-callback-return` to
 `wordpress/array-callback-return`. This is partial coverage, recorded in

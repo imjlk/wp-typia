@@ -39,3 +39,35 @@ export function TypedProperties(props: Record<string, unknown>) {
     </>
   );
 }
+
+declare const ReactDOM: { render: (child: unknown, node: unknown) => void };
+export function mountLegacyEditor(child: unknown, node: unknown) {
+  ReactDOM.render(child, node);
+}
+
+export class OldInspector extends React.Component {
+  componentWillMount() {}
+  componentWillReceiveProps() {}
+  componentWillUpdate() {}
+  render() { return null; }
+}
+
+export class NewInspector extends React.Component {
+  componentDidMount() {}
+  componentDidUpdate() {}
+  render() { return null; }
+}
+
+// Grouped superclasses and namespaces still identify the same component.
+export class GroupedInspector extends ((React.Component)) {
+  componentWillMount() {}
+  render() {}
+}
+export class GroupedReact extends (React).PureComponent {
+  componentWillReceiveProps() {}
+  render() {}
+}
+export class GroupedOther extends (Other.Component) {
+  componentWillMount() {}
+  render() {}
+}

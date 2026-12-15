@@ -14,7 +14,7 @@ import {
   renderJsdocTypes,
   validateJsdocOptions,
 } from './upstream-jsdoc.js';
-import { renderReactProperties } from './upstream-react.js';
+import { renderReactTables } from './upstream-react.js';
 import { renderAccessibilityData } from './upstream-accessibility.js';
 import {
   UPSTREAM_INTEGRITY,
@@ -82,7 +82,11 @@ IMPLEMENTED_RULES.set(
   'wordpress/no-render-return-value',
 );
 
-for (const name of ['no-unknown-property', 'require-render-return']) {
+for (const name of [
+  'no-deprecated',
+  'no-unknown-property',
+  'require-render-return',
+]) {
   IMPLEMENTED_RULES.set('react/' + name, 'wordpress/' + name);
 }
 
@@ -277,7 +281,7 @@ fs.writeFileSync(
 );
 fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/react_properties_data.go'),
-  renderReactProperties(packageRoot),
+  renderReactTables(packageRoot),
 );
 fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/accessibility_data.go'),
@@ -391,6 +395,7 @@ function compilePreset(
     partialRules: [
       'array-callback-return',
       'import/no-duplicates',
+      'react/no-deprecated',
       'react/no-unknown-property',
       'react/require-render-return',
     ].filter(
