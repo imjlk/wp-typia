@@ -95,6 +95,7 @@ export async function executeMigrateCommand({
     const lines: string[] | null = renderLine ? [] : null;
     const captureLine = (line: string) => {
       lines?.push(line);
+      if (structured && command === 'release') collectDiagnostic(line);
       outputLine(line);
     };
     const jsonReport = structured && [
@@ -156,7 +157,8 @@ export async function executeMigrateCommand({
     if (!shouldWrapCliCommandError({ renderLine })) {
       throw error;
     }
-    const data = structured && command === 'doctor' && failures.length
+    const data = structured && failures.length &&
+      (command === 'doctor' || command === 'release')
       ? { subcommand: command, report: { failures, notes, warnings } }
       : undefined;
     throw await wrapCliCommandError('migrate', error, data);

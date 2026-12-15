@@ -1,3 +1,5 @@
+import { diagnosticGuidance } from './cli-diagnostic-guidance.js';
+
 /**
  * Shared human-readable diagnostics for non-interactive `wp-typia` CLI flows.
  */
@@ -493,13 +495,16 @@ export function serializeCliDiagnosticError(error: unknown): {
   kind: 'command-execution';
   message: string;
   name: string;
+  nextAction: string;
   summary?: string;
   tag: 'CommandExecutionError';
+  userMessage: string;
 } {
   if (isCliDiagnosticError(error)) {
     return {
       code: error.code,
       command: error.command,
+      ...diagnosticGuidance(error.code, error.command, error.data),
       ...(error.data ? { data: { ...error.data } } : {}),
       detailLines: [...error.detailLines],
       kind: 'command-execution',
@@ -515,12 +520,14 @@ export function serializeCliDiagnosticError(error: unknown): {
     };
   }
 
+  const code = inferCliDiagnosticCode({
+    command: 'unknown',
+    detailLines: [],
+    error,
+  });
   return {
-    code: inferCliDiagnosticCode({
-      command: 'unknown',
-      detailLines: [],
-      error,
-    }),
+    code,
+    ...diagnosticGuidance(code),
     kind: 'command-execution',
     message: getErrorMessage(error),
     name: error instanceof Error ? error.name : 'Error',

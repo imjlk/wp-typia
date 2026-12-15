@@ -79,6 +79,8 @@ Structured context that automation may also inspect:
 
 The human-facing fields are intentionally not the compatibility surface:
 
+- `error.userMessage`
+- `error.nextAction`
 - `error.message`
 - `error.summary`
 - `error.detailLines`

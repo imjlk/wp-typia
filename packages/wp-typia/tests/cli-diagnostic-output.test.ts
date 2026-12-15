@@ -153,6 +153,10 @@ describe('CLI structured diagnostic output', () => {
     expect(parsed.ok).toBe(false);
     expect(parsed.error?.code).toBe(CLI_DIAGNOSTIC_CODES.INVALID_COMMAND);
     expect(parsed.error?.command).toBe('templates');
+    expect(parsed.error).toMatchObject({
+      userMessage: expect.stringContaining('does not recognize'),
+      nextAction: expect.stringContaining('wp-typia --help'),
+    });
   });
 
   test('returns false for human output and serializes structured argv errors to stderr', () => {
@@ -178,6 +182,10 @@ describe('CLI structured diagnostic output', () => {
     expect(parsed.error?.command).toBe('doctor');
     expect(parsed.error?.kind).toBe('command-execution');
     expect(parsed.error?.message).toContain('doctor exploded');
+    expect(parsed.error).toMatchObject({
+      userMessage: expect.stringContaining('project check'),
+      nextAction: expect.stringContaining('wp-typia doctor'),
+    });
   });
 
   test('adds AI-agent notices only for implicit structured argv errors', () => {
