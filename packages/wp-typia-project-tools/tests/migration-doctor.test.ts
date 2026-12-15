@@ -81,6 +81,14 @@ describe('wp-typia migrate doctor', () => {
     expect(report.failures.join(' ')).toContain('approvedDrops["title"]');
     expect(report.warnings.join(' ')).toContain('Value loss v1: title');
     const args = [entryPath, 'migrate', 'verify', '--all', '--strict', '--format', 'text'];
+    const verifyJson = [...args.slice(0, -1), 'json'];
+    const review = spawnSync('node', verifyJson, { cwd, encoding: 'utf8' });
+    expect(review.status).toBe(1);
+    expect(review.stdout).toBe('');
+    const problem = JSON.parse(review.stderr).error;
+    expect(problem.data.subcommand).toBe('verify');
+    expect(problem.data.report.failures).toEqual(report.failures);
+    expect(problem.nextAction).toContain('block owner');
     const blocked = spawnSync('node', args, { cwd, encoding: 'utf8' });
     expect(blocked.status).toBe(1);
     expect(blocked.stdout).not.toContain('Verified v1');
@@ -100,6 +108,13 @@ describe('wp-typia migrate doctor', () => {
         .toThrow('Migration doctor failed');
     }
     writeJson(file, { ...fixture, approvedDrops });
+    const approved = spawnSync('node', verifyJson, { cwd, encoding: 'utf8' });
+    expect(approved.status).toBe(0);
+    expect(approved.stderr).toBe('');
+    const verified = JSON.parse(approved.stdout).data;
+    expect(verified.report.verifiedVersions).toEqual(['v1']);
+    expect(verified.report.failures).toEqual([]);
+    expect(verified.output).toContain('Verified v1 -> v3');
     const output = runCli('node', args, { cwd });
     expect(output).toContain('Reviewed 1 intentional removal');
     expect(output).toContain('Verified v1 -> v3');

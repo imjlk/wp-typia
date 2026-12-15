@@ -596,6 +596,21 @@ Common flags:
 | `--iterations <count>`                | Iteration count for `migrate fuzz`.                                    |
 | `--seed <value>`                      | Deterministic fuzz seed.                                               |
 
+For a machine-readable release, run
+`wp-typia migrate release --migration-version v2 --strict --format json`.
+This command writes the snapshot and migration files. A successful run
+writes one JSON document to stdout. Check `data.report.verifiedVersions`
+and `data.report.warnings`. If the release stops for review, read
+`error.data.report.failures` and `error.data.report.warnings` on stderr.
+If sync fails before a snapshot is saved, check `error.detailLines`.
+
+Use `wp-typia migrate verify --all --strict --deprecations --format json`
+to check the reviewed files. Strict checks can stop verification before
+any fixtures run. Inspect `error.data.report.failures` for missing
+expectations and unapproved removals. Execution errors include details
+in `error.message`. On success, `data.report.verifiedVersions` identifies
+the verified versions and `data.output` summarizes the checks.
+
 Run sync first. The JSON reports below read existing files without running
 project scripts or writing changes. Read a successful report from
 `data.report` on stdout.

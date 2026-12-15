@@ -64,6 +64,7 @@ export function verifyDeprecations(
   selected: MigrationEntry[],
   compiler: string,
   renderLine: RenderLine,
+  captureScriptOutput = false,
 ) {
   const entries = discoverMigrationEntries(state)
     .filter((entry) => entry.block.key === block.key);
@@ -184,14 +185,18 @@ process.stdout.write(${quoteTypeScriptString(marker)});
       cwd: state.projectDir,
       shell: process.platform === 'win32',
       encoding: 'utf8',
-      stdio: ['inherit', 'pipe', 'inherit'],
+      stdio: ['inherit', 'pipe', captureScriptOutput ? 'pipe' : 'inherit'],
     });
     if (result.error) throw result.error;
     const output = result.stdout.replace(marker, '').trim();
     if (output) renderLine(output);
+    const detail = result.stderr?.trim().slice(-4096);
     if (result.status !== 0) {
-      throw new Error('Deprecation verification failed for ' + block.blockName);
+      throw new Error([
+        'Deprecation verification failed for ' + block.blockName, detail,
+      ].filter(Boolean).join('\n'));
     }
+    if (detail) renderLine(`WARN Deprecations ${block.blockName}: ${detail}`);
     if (!result.stdout.includes(marker)) {
       throw new Error(
         'ttsx exited without completing the deprecation checks. Check the local compiler and tsconfig.',

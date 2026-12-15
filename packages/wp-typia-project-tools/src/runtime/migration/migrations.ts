@@ -123,7 +123,11 @@ export { formatDiffReport };
 export function runMigrationCommand(
 	command: ParsedMigrationArgs,
 	cwd: string,
-	{ prompt, renderLine = console.log as RenderLine }: CommandRenderOptions = {},
+  {
+    prompt,
+    captureScriptOutput = false,
+    renderLine = console.log as RenderLine,
+  }: CommandRenderOptions & { captureScriptOutput?: boolean } = {},
 ) {
   switch (command.command) {
     case 'init':
@@ -200,12 +204,14 @@ export function runMigrationCommand(
         );
       }
       return releaseProjectVersion(cwd, command.flags.migrationVersion, {
+        captureScriptOutput,
         strict: command.flags.strict,
         renderLine,
       });
     case 'verify':
       return verifyProjectMigrations(cwd, {
         all: command.flags.all,
+        captureScriptOutput,
         deprecations: command.flags.deprecations,
         strict: command.flags.strict,
         fromMigrationVersion: command.flags.fromMigrationVersion,
@@ -507,9 +513,10 @@ function syncSnapshotSource(
   migrationVersion: string,
   retryCommand: string,
   quiet = false,
+  renderLine?: RenderLine,
 ) {
   try {
-    runProjectScriptIfPresent(projectDir, 'sync-types', { quiet });
+    runProjectScriptIfPresent(projectDir, 'sync-types', { quiet, renderLine });
   } catch (error) {
     const syncTypesCommand = formatRunScript(
       detectPackageManagerId(projectDir),
@@ -580,6 +587,7 @@ function captureSnapshot(
       migrationVersion,
       `${command} --migration-version`,
       quiet,
+      renderLine,
     );
   }
 
@@ -937,10 +945,16 @@ export function scaffoldAllProjectMigrations(
 export function releaseProjectVersion(
   projectDir: string,
   migrationVersion: string,
-  { renderLine = console.log as RenderLine, strict = false }: CommandRenderOptions & { strict?: boolean } = {},
+  {
+    captureScriptOutput = false,
+    renderLine = console.log as RenderLine,
+    strict = false,
+  }: CommandRenderOptions & { captureScriptOutput?: boolean; strict?: boolean } = {},
 ) {
   assertMigrationVersionLabel(migrationVersion, 'migration version');
-  const current = loadMigrationProject(projectDir);
+  const current = loadMigrationProject(projectDir, {
+    quiet: captureScriptOutput,
+  });
   const previousVersion = current.config.currentMigrationVersion;
   if (compareMigrationVersionLabels(migrationVersion, previousVersion) <= 0) {
     throw new Error(
@@ -954,7 +968,10 @@ export function releaseProjectVersion(
       'Add a block before running `migrate release`. An empty workspace has no block definitions to migrate.',
     );
   }
-  captureSnapshot(projectDir, migrationVersion, 'release', { renderLine });
+  captureSnapshot(projectDir, migrationVersion, 'release', {
+    quiet: captureScriptOutput,
+    renderLine,
+  });
   const edges = scaffoldAllProjectMigrations(projectDir, { renderLine });
   for (const { fromMigrationVersion: from } of edges) {
     if (from === previousVersion) continue;
@@ -1005,10 +1022,21 @@ export function releaseProjectVersion(
     throw new Error(`Migration release ${migrationVersion} needs review.`);
   }
 
-  const verified = verifyProjectMigrations(projectDir, {
-    all: true,
-    renderLine,
-  });
+  let verified: ReturnType<typeof verifyProjectMigrations>;
+  try {
+    verified = verifyProjectMigrations(projectDir, {
+      all: true,
+      captureScriptOutput,
+      renderLine,
+    });
+  } catch (error) {
+    if (captureScriptOutput) {
+      renderLine(
+        `FAIL Migration verification: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    throw error;
+  }
   renderLine(
     `Released migration version ${migrationVersion} with ${edges.length} edge(s): ${edges
       .map((edge) => `${edge.fromMigrationVersion} -> ${migrationVersion}`)
