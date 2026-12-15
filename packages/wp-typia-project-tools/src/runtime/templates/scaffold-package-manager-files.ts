@@ -16,6 +16,7 @@ import {
   readOptionalUtf8File,
 } from '../shared/fs-async.js';
 import { safeJsonParse } from '../shared/json-utils.js';
+import { getPackageVersions } from '../shared/package-versions.js';
 import { pluginArchive } from '../shared/plugin-package.js';
 import { SHARED_TEMPLATE_ROOT } from './template-registry.js';
 
@@ -186,7 +187,16 @@ export async function normalizePackageJson(
       ? formatRunScript(packageManagerId, 'sync-rest:package') + ' && '
       : '';
     scripts.preview ??= `${build} && ${preview}`;
-    scripts['plugin-zip'] ??= `${stage}${build} && ${archive.command}`;
+    const pack = `${stage}${build} && ${archive.command}`;
+    scripts['plugin-zip'] ??= pack;
+    if (scripts['plugin-zip'] === pack) {
+      const cli = formatPackageExecCommand(
+        packageManagerId,
+        `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,
+        'playground',
+      );
+      scripts['preview:share'] ??= formatRunScript(packageManagerId, 'plugin-zip') + ' && ' + cli;
+    }
     packageJson.files ??= archive.files;
   }
 

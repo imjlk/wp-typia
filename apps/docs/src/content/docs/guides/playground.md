@@ -90,3 +90,62 @@ keeping migration snapshots, local settings and test data out of the ZIP.
 On a test site, choose **Plugins → Add New Plugin → Upload Plugin**.
 Select the ZIP, install it and activate it. Open the post editor and
 verify that the block appears and loads its assets.
+
+## Share your own block
+
+Start in the plugin folder. Review the contents of the plugin ZIP for private
+files, credentials and customer data before sharing any preview. These commands
+do not upload the plugin or contact your WordPress site.
+
+### Send a file
+
+```sh
+npm run preview:share
+```
+
+The script rebuilds the plugin and creates a [Playground Blueprint bundle](https://developer.wordpress.org/playground/blueprints/bundles/).
+Older scaffolds can run `npm run plugin-zip` followed by `npx wp-typia playground`.
+Send the printed `*.blueprint.zip` file to the reviewer. They can run the printed
+local command in that folder and open the indicated editor path on the local
+site. Only open bundles from trusted authors. They run PHP and JavaScript.
+
+The bundle contains the installable plugin ZIP and a Blueprint that activates it.
+The CLI looks for top-level blocks in the packaged `build/**/block.json` files.
+If it finds exactly one, WordPress starts a new post with that block's defaults.
+For a workspace, pick a block by name after packaging.
+
+```sh
+npx wp-typia playground --block studio/promo-banner
+```
+
+Without a selection, a workspace with multiple blocks opens an empty post.
+Use the inserter to try a block or a Query Loop variation. Save a draft, reopen
+it and check that your edits survived. The preview hook runs only on the
+marked new-post page in the temporary site.
+
+### Send a link
+
+For a small plugin ZIP (up to 64 KiB), you can include the whole ZIP in a
+[Blueprint URL fragment](https://developer.wordpress.org/playground/blueprints/using-blueprints/).
+**Everyone with this link can read the packaged files**, including anyone who can
+see the command output. Use a file if your messaging app truncates long URLs.
+
+```sh
+npx wp-typia playground --embed
+```
+
+If you already host the bundle, supply its public HTTPS URL. The host must
+allow cross-origin requests from Playground. Avoid private or signed URLs.
+The CLI formats the link without downloading or validating the remote files.
+
+```sh
+npx wp-typia playground --blueprint-url https://example.org/banner.blueprint.zip
+```
+
+For an existing hosted **plugin** ZIP, use `--plugin-url` and optionally
+`--block studio/promo-banner` instead. Install only the original plugin ZIP
+on a WordPress site. The outer Blueprint bundle is for Playground.
+
+The local command accepts a plugin ZIP up to 16 MiB with up to 10,000 entries
+and 128 MiB of declared unpacked data. Each block metadata file can be up to
+1 MiB. Remove unused assets or use a hosted plugin when a limit is exceeded.

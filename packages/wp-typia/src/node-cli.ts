@@ -674,6 +674,10 @@ const PORTABLE_CLI_COMMAND_DISPATCHERS = {
       userConfig: config,
     });
   },
+  playground: async (context: PortableCliDispatchContext) => {
+    const { dispatchPlaygroundCommand } = await import('./commands/playground');
+    await dispatchPlaygroundCommand(context);
+  },
   skills: dispatchPortableCliSkills,
   templates: dispatchPortableCliTemplatesLazy,
 } satisfies Record<

@@ -41,7 +41,7 @@ export function throwUnsupportedPortableCliCommand(command: string): never {
     detailLines: [
       [
         `The wp-typia CLI does not support \`${command}\`.`,
-        'Supported commands: `--version`, `--help`, `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `templates`, `mcp`, `skills`, `complete`, and `completions`.',
+        'Supported commands: `--version`, `--help`, `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `templates`, `playground`, `mcp`, `skills`, `complete`, and `completions`.',
         STANDALONE_GUIDANCE_LINE,
       ].join(' '),
     ],

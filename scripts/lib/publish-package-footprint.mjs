@@ -57,9 +57,9 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 		maxUnpackedBytes: 90_000,
 	}),
 	"wp-typia": Object.freeze({
-		// The CLI also ships a CommonJS entry and 18 create-block templates.
+		// Includes the Playground bundle writer, CommonJS entry and 18 create-block templates.
 		maxFileCount: 25,
-		maxUnpackedBytes: 320_000,
+		maxUnpackedBytes: 335_000,
 	}),
 });
 

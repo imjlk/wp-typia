@@ -5,6 +5,7 @@ export type CommandOptionMetadata = {
   description: string;
   hidden?: boolean;
   repeatable?: boolean;
+  requireBareFlag?: boolean;
   short?: string;
   type: 'boolean' | 'string';
 };
@@ -22,6 +23,7 @@ export type ShortOptionDescriptor = {
 };
 
 export type CommandOptionParser = {
+  bareFlagNames?: Set<string>;
   booleanOptionNames: Set<string>;
   repeatableOptionNames: Set<string>;
   shortFlagMap: Map<string, ShortOptionDescriptor>;
@@ -35,6 +37,7 @@ export type CommandOptionGroupName =
   | 'init'
   | 'migrate'
   | 'mcp'
+  | 'playground'
   | 'skills'
   | 'sync'
   | 'doctor'

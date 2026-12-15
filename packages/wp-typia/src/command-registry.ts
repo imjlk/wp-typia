@@ -77,6 +77,13 @@ export const WP_TYPIA_COMMAND_REGISTRY = [
   },
   {
     commandTree: true,
+    description: 'Share a plugin preview in WordPress Playground.',
+    name: 'playground',
+    portableCli: true,
+    optionGroups: ['playground'],
+  },
+  {
+    commandTree: true,
     description: 'Inspect or sync schema-driven MCP metadata. Call built-in migration tools.',
     name: 'mcp',
     portableCli: true,

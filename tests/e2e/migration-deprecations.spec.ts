@@ -146,6 +146,24 @@ async function saveAndReopen(wpPage: WordPressPage, blockName: string) {
   return { block, saved };
 }
 
+test('a Playground preview uses the real block defaults and survives saving a draft', async ({ page }) => {
+  test.skip(
+    process.env.WP_TYPIA_REQUIRE_MIGRATION_FIXTURE !== '1' &&
+    !fs.existsSync('.e2e/wp-typia-preview.php'),
+    'Build the migration e2e fixture to mount the Playground hook.',
+  );
+  const wpPage = new WordPressPage(page);
+  await wpPage.login();
+  await page.goto('/wp-admin/post-new.php?wp-typia-preview=1');
+  await wpPage.createPost('Shared preview');
+  await expect(wpPage.getBlockLocator(BLOCK_NAME)).toBeVisible();
+  const initial = await readEditorBlock(wpPage, BLOCK_NAME);
+  expect(initial.isValid).toBe(true);
+  const { block, saved } = await saveAndReopen(wpPage, BLOCK_NAME);
+  expect(saved).toContain('<!-- wp:' + BLOCK_NAME);
+  expect(block.attributes.content).toEqual(initial.attributes.content);
+});
+
 test.describe('generated block deprecations', () => {
   test.describe.configure({ mode: 'serial' });
 

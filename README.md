@@ -132,6 +132,8 @@ When the scaffold includes the [Playground and ZIP scripts](https://imjlk.github
 2. Run `npm run plugin-zip` to rebuild and create `my-block.zip`.
 3. On a test site, go to **Plugins → Add New Plugin → Upload Plugin**, select the ZIP, install it and activate it.
 
+Run `npm run preview:share` to prepare a [Playground bundle for a reviewer](https://imjlk.github.io/wp-typia/guides/playground/#share-your-own-block). The command keeps the files local. Inspect the plugin ZIP before sharing.
+
 Use `bunx wp-typia create my-block` if you prefer Bun as a package runner.
 The npm CLI runs on Node.js. `wp-typia <project-dir>` remains an alias for
 `create` when the directory is the only positional argument.

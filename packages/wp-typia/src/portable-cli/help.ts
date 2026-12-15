@@ -9,6 +9,7 @@ import {
   INIT_OPTION_METADATA,
   MCP_OPTION_METADATA,
   MIGRATE_OPTION_METADATA,
+  PLAYGROUND_OPTION_METADATA,
   SKILLS_OPTION_METADATA,
   SYNC_OPTION_METADATA,
   TEMPLATES_OPTION_METADATA,
@@ -165,6 +166,15 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
     ],
     heading: `Usage: ${WP_TYPIA_CANONICAL_MIGRATE_USAGE}`,
     optionMetadata: MIGRATE_OPTION_METADATA,
+  },
+  playground: {
+    bodyLines: [
+      'Run the plugin-zip script first. The default writes a local Blueprint bundle without uploading files.',
+      'Use --blueprint-url for a hosted bundle or --plugin-url for a hosted plugin ZIP.',
+      'Only use --embed if everyone with the link may read the packaged plugin.',
+    ],
+    heading: 'Usage: wp-typia playground [options]',
+    optionMetadata: PLAYGROUND_OPTION_METADATA,
   },
   skills: {
     bodyLines: [

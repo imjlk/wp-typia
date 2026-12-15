@@ -60,6 +60,8 @@ npm run build
 2. `npm run plugin-zip`으로 다시 빌드해 프로젝트 폴더에 ZIP 파일을 만듭니다.
 3. 테스트 사이트의 **플러그인 → 새 플러그인 추가 → 플러그인 업로드**에서 ZIP 파일을 선택한 뒤 설치하고 활성화합니다.
 
+다른 사람에게 블록을 보여주려면 `npm run preview:share`로 [Playground 미리보기 ZIP](https://imjlk.github.io/wp-typia/guides/playground/#share-your-own-block)을 만드세요. 자동 업로드는 없습니다. 파일을 보내기 전에 플러그인 ZIP에 민감한 정보가 없는지 확인하세요.
+
 ## Create Block으로 새 블록 만들기
 
 `wp-typia` 0.31.0부터는 WordPress 공식 생성기에서 같은 npm 패키지를 외부 템플릿으로 쓸 수 있습니다.

@@ -490,6 +490,28 @@ Older imports lack the marker. If you generated the plugin from a create-block
 source and kept that layout, add this field at the top level of `package.json`
 and rerun `wp-typia doctor`. Keep built-in templates on their original checks.
 
+## `playground`
+
+Prepare a [shareable preview](../guides/playground.md#share-your-own-block) from an
+installable plugin ZIP. The command reads the existing ZIP. Run `npm run preview:share`
+in a new scaffold to build, package and prepare the preview in one step.
+
+```sh
+wp-typia playground --format json
+wp-typia playground --plugin-zip promo-banner.zip --block studio/promo-banner
+wp-typia playground --blueprint-url https://example.com/banner.blueprint.zip
+wp-typia playground --plugin-url https://example.com/banner.zip --block studio/promo-banner
+```
+
+| Option            | Effect                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--plugin-zip`    | Use this ZIP filename in the project folder. Defaults to the package slug plus `.zip`.                                  |
+| `--block`, `-b`   | Start a new post with this top-level block. For local ZIPs, the CLI selects the only top-level block automatically.     |
+| `--blueprint-url` | Print a Playground URL for a hosted Blueprint. Use this option on its own.                                              |
+| `--plugin-url`    | Print a Playground URL for a hosted plugin ZIP. Supply `--block` for automatic insertion.                               |
+| `--embed`         | Include the entire local plugin ZIP in a link. Anyone with the link gets all files. Maximum ZIP size is 64 KiB.         |
+| `--format json`   | Read `data.bundle`, `data.localCommand` and `data.landingPage` for the default local mode or `data.url` for link modes. |
+
 ## `templates`
 
 Inspect scaffold templates.

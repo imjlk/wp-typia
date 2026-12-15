@@ -33,6 +33,7 @@
  * environment through `.wp-env.test.override.json`. Both are ignored by git.
  * Run it after `bun run packages:build` and before starting wp-env.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { typeChangeFixture } from './lib/migration-type-fixture.mts';
@@ -301,6 +302,29 @@ const projectDirs = [
   buildPersistenceEditorFixture(repoRoot, fixtureRoot, installFixture),
 ];
 
+// Exercise the real preview hook in wp-env. The fixture plugin is already
+// mounted by the test environment, so the placeholder URL is never fetched.
+const preview = JSON.parse(
+  execFileSync(
+    runtime,
+    [
+      entryPath,
+      'playground',
+      '--plugin-url',
+      'https://example.invalid/migration-fixture.zip',
+      '--block',
+      'wp-typia-e2e/migration-fixture',
+      '--format',
+      'json',
+    ],
+    { encoding: 'utf8' },
+  ),
+);
+const fragment = new URL(preview.data.url).hash.slice(1);
+const blueprint = JSON.parse(decodeURIComponent(fragment));
+const hook = blueprint.steps.find((step) => step.step === 'writeFile');
+fs.writeFileSync(path.join(fixtureRoot, 'wp-typia-preview.php'), hook.data);
+
 const testConfig = JSON.parse(
   fs.readFileSync(path.join(repoRoot, '.wp-env.test.json'), 'utf8'),
 );
@@ -308,6 +332,10 @@ fs.writeFileSync(
   path.join(repoRoot, '.wp-env.test.override.json'),
   `${JSON.stringify(
     {
+      mappings: {
+        'wp-content/mu-plugins/wp-typia-preview.php':
+          './.e2e/wp-typia-preview.php',
+      },
       plugins: [
         ...testConfig.plugins,
         ...projectDirs.map(
