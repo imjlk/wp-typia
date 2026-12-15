@@ -1,5 +1,22 @@
 # @wp-typia/ttsc-lint-plugin-wp
 
+## 0.8.0 — 2026-12-15
+
+### Minor changes
+
+- [f203c59e](https://github.com/imjlk/wp-typia/commit/f203c59ec827af7c689d9a46ddcb5e4e3757345c) Check deprecated React APIs and component lifecycle methods with `wordpress/no-deprecated` in the recommended WordPress preset. Review each diagnostic against the React version your plugin supports. Projects using a custom React pragma can keep the original ESLint rule. — Thanks @imjlk!
+- [e96ab4f0](https://github.com/imjlk/wp-typia/commit/e96ab4f00de1cf0f84e3a82840a88a3912abf843) Report missing JSDoc types on JavaScript function parameters and return values in the compiled WordPress preset. Keep both checks disabled on TypeScript files in line with WordPress. Existing JavaScript and JSX projects can add types to their `@param` and `@return` tags before enabling the new checks. — Thanks @imjlk!
+- [0f5c03b1](https://github.com/imjlk/wp-typia/commit/0f5c03b1a270290594085503ee8834b41dadc239) Check `useSelect`, `useSuspenseSelect` and React dependencies without flagging module imports. Restore keyboard, interaction and ARIA checks for JSX and add 22 WordPress JSDoc checks to `configs.wpScriptsRecommended`. New diagnostics can fail `check:code`. Preview `wp-typia init` to update managed project dependencies, missing parameter documentation and the original Interactivity effect dependencies. Edited helpers and released snapshots stay intact. See the [lint upgrade guide](https://imjlk.github.io/wp-typia/guides/wordpress-lint/#upgrade-an-existing-wp-typia-project). — Thanks @imjlk!
+- [9764ca47](https://github.com/imjlk/wp-typia/commit/9764ca47dfdb23c46aec2432122e22f7131bde04) Catch misspelled JSX attributes and missing returns in React class render methods with `wordpress/no-unknown-property` and `wordpress/require-render-return`. The recommended preset checks HTML and SVG names while allowing WordPress data directives and custom elements. Both replacements are listed in `partialRules`. — Thanks @imjlk!
+- [d8fcb1c0](https://github.com/imjlk/wp-typia/commit/d8fcb1c0625d7f493d26b2f3e79f39be0e4caf89) Check for missing values in inline array callbacks with `wordpress/array-callback-return`. The recommended preset flags incomplete `map`, `filter` and `reduce` callbacks and leaves `forEach` available for side effects. The compatibility inventory identifies partial coverage through `partialRules`.
+  
+  Catch duplicate TypeScript imports with `wordpress/import-no-duplicates`, including module paths resolved to the same relative file. Keep separate value and type-only imports. JavaScript keeps the existing host rule. — Thanks @imjlk!
+
+### Patch changes
+
+- [f30f7de2](https://github.com/imjlk/wp-typia/commit/f30f7de2e59f3a8701f92471977f98dff99d3394) Accept dynamic block URLs such as `href={attributes.buttonUrl}` in the WordPress preset. The new `wordpress/anchor-is-valid` check keeps reporting missing and invalid literal destinations. — Thanks @imjlk!
+- [5ad41fd0](https://github.com/imjlk/wp-typia/commit/5ad41fd0388cde2502b5f938b0913fb474d908a4) Include the repository’s full license text in the npm package so you can read it offline after installation. The declared GPL-2.0-or-later license stays the same. — Thanks @imjlk!
+
 ## 0.7.0 — 2026-12-13
 
 ### Minor changes

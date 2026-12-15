@@ -1,5 +1,14 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.6 — 2026-12-15
+
+### Patch changes
+
+- [66472e6e](https://github.com/imjlk/wp-typia/commit/66472e6e704706a758a3de071ddfb6d1da751ffc) Prepare the standard `build/` directory before the editor and script-module compilers load WordPress lint rules. This prevents intermittent `@ttsc/lint: config dependency changed between base evaluations` errors on a clean webpack build. Existing output stays in place until webpack handles it. — Thanks @imjlk!
+- [ab45cb46](https://github.com/imjlk/wp-typia/commit/ab45cb4620e977a8218422eb44b1fd01d706518f) Run `preview` in a new built-in plugin or official workspace to build it and start WordPress Playground locally. Run `plugin-zip` to stage the runtime files and prepare an installable archive without migration snapshots. — Thanks @imjlk!
+- [71874617](https://github.com/imjlk/wp-typia/commit/718746175eaadabdf810937253d57078f118cbcd) Show how to update the editor and save components when TypeScript rejects an attribute change during sync. New scaffolds run the sync launcher with its own small ttsx project so the full project check can report failures through it. — Thanks @imjlk!
+- [5ad41fd0](https://github.com/imjlk/wp-typia/commit/5ad41fd0388cde2502b5f938b0913fb474d908a4) Include the repository’s full license text in the npm package so you can read it offline after installation. The declared GPL-2.0-or-later license stays the same. — Thanks Junglei Kim!
+
 ## 0.21.5 — 2026-12-13
 
 ### Patch changes

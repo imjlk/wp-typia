@@ -1,5 +1,11 @@
 # `@wp-typia/api-client`
 
+## 0.5.5 — 2026-12-15
+
+### Patch changes
+
+- [5ad41fd0](https://github.com/imjlk/wp-typia/commit/5ad41fd0388cde2502b5f938b0913fb474d908a4) Include the repository’s full license text in the npm package so you can read it offline after installation. The declared GPL-2.0-or-later license stays the same. — Thanks Junglei Kim!
+
 ## 0.5.4 — 2026-12-12
 
 ### Patch changes
