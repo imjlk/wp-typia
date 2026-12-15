@@ -88,7 +88,9 @@ describe('@wp-typia/project-tools scaffold CLI flow', () => {
       kind: string;
       message: string;
       name: string;
+      nextAction: string;
       summary?: string;
+      userMessage: string;
       tag: string;
     };
     ok: false;
@@ -277,7 +279,26 @@ test('CLI diagnostic metadata covers every stable code', () => {
     const metadata = getCliDiagnosticCodeMetadata(code);
     expect(metadata.cause.length).toBeGreaterThan(0);
     expect(metadata.recovery.length).toBeGreaterThan(0);
+    const message = serializeCliDiagnosticError(
+      createCliDiagnosticCodeError(code, 'Private tool output'),
+    );
+    expect(message.code).toBe(code);
+    expect(message.userMessage).toMatch(/\w+ .*\.$/);
+    expect(message.nextAction).toMatch(/\w+ .*\.$/);
+    expect(message.userMessage + message.nextAction).not.toContain('Private tool output');
   }
+});
+
+test('guidance for failed sync and unknown errors preserves the technical reason', () => {
+  const source = new Error('TS2339: Property title is missing.');
+  const sync = serializeCliDiagnosticError(createCliCommandError({ command: 'sync', error: source }));
+  expect(sync.userMessage).toContain('WordPress');
+  expect(sync.nextAction).toContain('edit.tsx and save.tsx');
+  expect(sync.detailLines).toEqual([source.message]);
+  const fallback = serializeCliDiagnosticError(source);
+  expect(fallback.message).toBe(source.message);
+  expect(fallback.nextAction).toContain('first error');
+  expect(fallback.userMessage).not.toContain('TS2339');
 });
 
 test('structured CLI diagnostics preserve code-specific data', () => {
@@ -294,6 +315,8 @@ test('structured CLI diagnostics preserve code-specific data', () => {
     }),
   );
 
+  expect(payload.userMessage).toContain('out of date');
+  expect(payload.nextAction).toContain('wp-typia sync --check');
   expect(payload.data).toEqual({
     artifacts: [{ path: 'src/block.json', status: 'stale' }],
     exitCode: 1,
@@ -311,6 +334,8 @@ test('node and bun entries keep structured diagnostic envelopes stable', () => {
 
     expect(payload.ok).toBe(false);
     expect(payload.error.code).toBe('missing-argument');
+    expect(payload.error.userMessage).toBe('A required value is missing.');
+    expect(payload.error.nextAction).toContain('name or option');
     expect(payload.error.command).toBe('create');
     expect(payload.error.kind).toBe('command-execution');
     expect(payload.error.name).toBe('CliDiagnosticError');

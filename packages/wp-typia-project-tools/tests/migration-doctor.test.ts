@@ -57,6 +57,8 @@ describe('wp-typia migrate doctor', () => {
     expect(failed.stdout).toBe('');
     const result = JSON.parse(failed.stderr);
     expect(result).toMatchObject({ ok: false, error: { command: 'migrate' } });
+    expect(result.error.userMessage).toContain('older posts');
+    expect(result.error.nextAction).toContain('Keep any version already used');
     expect(result.error.data.subcommand).toBe('doctor');
     expect(result.error.data.report.failures.join('\n')).toContain('v1-to-v3.json');
   });

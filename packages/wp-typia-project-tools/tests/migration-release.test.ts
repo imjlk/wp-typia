@@ -201,6 +201,31 @@ describe('wp-typia migrate release', () => {
   );
 
   test(
+    'structured release errors explain what was saved and retain failed checks',
+    () => {
+      const cwd = path.join(tempRoot, 'release-review-json');
+      createVersionedMigrationProject(cwd);
+      setCurrentAttribute(cwd, 'isVisible', 'string', 'yes');
+      const cli = spawnSync(
+        'node',
+        [
+          entryPath, 'migrate', 'release', '--migration-version', 'v4',
+          '--format', 'json',
+        ],
+        { cwd, encoding: 'utf8' },
+      );
+      expect(cli.status).toBe(1);
+      const { error } = JSON.parse(cli.stderr);
+      expect(error.userMessage).toContain('new version was saved');
+      expect(error.nextAction).toContain('wp-typia migrate doctor --all');
+      expect(error.nextAction).not.toContain('--force');
+      expect(error.data.subcommand).toBe('release');
+      expect(error.data.report.failures.join('\n')).toContain('isVisible: type-change');
+    },
+    { timeout: RELEASE_TIMEOUT_MS },
+  );
+
+  test(
     'release stops before verify while a rule needs review',
     () => {
       const projectDir = path.join(tempRoot, 'release-review-project');

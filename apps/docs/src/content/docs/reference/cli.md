@@ -105,6 +105,10 @@ code-specific fields.
 
 - `ok: true` JSON success payloads are written to stdout.
 - `ok: false` JSON error payloads are written to stderr.
+- Show `error.userMessage` and `error.nextAction` to the person using the block.
+  Keep the technical details available for the developer. When a migration
+  release stops for review, inspect `error.data.report.failures` before
+  deciding how to handle values in existing posts.
 - Completion-oriented success payloads keep human-facing title/summary/next-step
   data under `data.completion`.
 
@@ -114,6 +118,8 @@ code-specific fields.
   "error": {
     "code": "missing-argument",
     "command": "create",
+    "userMessage": "A required value is missing.",
+    "nextAction": "Supply the name or option shown in the details and try again.",
     "kind": "command-execution",
     "tag": "CommandExecutionError"
   }
