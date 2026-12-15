@@ -122,8 +122,8 @@ async function verifyCoverage(reference: ESLint) {
   const preset = compatibilityManifest.compiledPresets.recommended;
   for (const [file, enabled, native, remaining] of [
     ['src/edit.tsx', 132, 125, 6],
-    ['src/view.js', 144, 129, 14],
-    ['src/view.test.jsx', 142, 127, 14],
+    ['src/view.js', 144, 131, 12],
+    ['src/view.test.jsx', 142, 129, 12],
   ] as const) {
     const { rules } = (await reference.calculateConfigForFile(file)) as {
       rules: Record<string, [number, ...unknown[]]>;
@@ -151,14 +151,19 @@ async function verifyCoverage(reference: ESLint) {
       8,
       file,
     );
+    const effective: Record<string, unknown> = {};
+    for (const entry of preset.entries) {
+      if (!entry.files || entry.files.some((pattern) => new Bun.Glob(pattern).match(file))) {
+        Object.assign(effective, entry.rules);
+      }
+    }
     for (const [source, target] of ports) {
       if (source === 'import/no-duplicates' && !file.endsWith('.tsx')) {
         assert.equal(rules[source], undefined);
         continue;
       }
-      const level = rules[source][0] === 1 ? 'warn' : 'error';
-      const setting = preset.entries.find((entry) => target in entry.rules)
-        ?.rules[target];
+      const level = ['off', 'warn', 'error'][rules[source][0]];
+      const setting = effective[target];
       assert.equal(
         Array.isArray(setting) ? setting[0] : setting,
         level,

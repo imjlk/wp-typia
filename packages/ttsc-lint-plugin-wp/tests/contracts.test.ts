@@ -82,7 +82,7 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
     ).toHaveLength(36);
     expect(
       compatibilityManifest.compiledPresets.recommended.supportedRules,
-    ).toHaveLength(143);
+    ).toHaveLength(145);
     expect(
       compatibilityManifest.compiledPresets.recommended.partialRules,
     ).toEqual([
@@ -93,7 +93,7 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
     ]);
     expect(
       compatibilityManifest.compiledPresets.recommended.unsupportedRules,
-    ).toHaveLength(54);
+    ).toHaveLength(52);
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
     ).toHaveLength(10);

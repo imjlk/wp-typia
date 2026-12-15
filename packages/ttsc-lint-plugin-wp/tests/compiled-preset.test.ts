@@ -39,8 +39,8 @@ describe('compiled WordPress presets', () => {
     const entries = await loadConfigChain(projectConfig);
     for (const [file, count, wordpress] of [
       ['src/edit.tsx', 125, 20],
-      ['src/view.js', 129, 20],
-      ['src/view.test.jsx', 127, 18],
+      ['src/view.js', 131, 20],
+      ['src/view.test.jsx', 129, 18],
     ] as const) {
       const effective: Record<string, unknown> = {};
       for (const { files, rules } of entries) {
@@ -55,6 +55,11 @@ describe('compiled WordPress presets', () => {
         (name) => effective[name] !== 'off',
       );
       expect(active).toHaveLength(count);
+      for (const rule of ['param', 'returns']) {
+        expect(effective[`wordpress/jsdoc-require-${rule}-type`]).toBe(
+          file.endsWith('.tsx') ? 'off' : 'error',
+        );
+      }
       expect(active.includes('wordpress/import-no-duplicates')).toBe(
         file.endsWith('.tsx'),
       );

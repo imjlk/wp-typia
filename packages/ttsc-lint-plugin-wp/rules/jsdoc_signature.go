@@ -9,7 +9,22 @@ import (
 
 func (b *docBlock) checkSignature() {
 	fn := wpAsFunctionLike(b.node)
-	if fn == nil || b.has("override", "inheritdoc", "inheritDoc", "augments", "extends", "type") {
+	if fn == nil {
+		return
+	}
+	// Explicit tags require types even on overrides.
+	for _, tag := range b.tags {
+		if tag.typ != "" || tag.typeLen > 2 {
+			continue
+		}
+		switch tag.tag {
+		case "param":
+			b.report("require-param-type", tag.line, "Missing JSDoc @param \""+tag.name+"\" type.")
+		case "return":
+			b.report("require-returns-type", tag.line, "Missing JSDoc @return type.")
+		}
+	}
+	if b.has("override", "inheritdoc", "inheritDoc", "augments", "extends", "type") {
 		return
 	}
 	if fn.Kind != shimast.KindGetAccessor && fn.Kind != shimast.KindSetAccessor {
