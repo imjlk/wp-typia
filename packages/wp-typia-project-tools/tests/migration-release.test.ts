@@ -54,6 +54,34 @@ function setCurrentAttribute(
   writeJson(manifestPath, manifest);
 }
 
+function releaseJson(cwd: string, failSync = false) {
+  const manifest = path.join(cwd, 'package.json');
+  writeJson(manifest, {
+    ...readJson(manifest),
+    packageManager: 'npm@11.0.0',
+    scripts: { 'sync-types': 'node sync.cjs' },
+  });
+  fs.writeFileSync(path.join(cwd, 'sync.cjs'), [
+    "console.log('Syncing block metadata');",
+    "console.warn('Only in typia.manifest.json: maxLength');",
+    failSync ? "console.error('Invalid block type'); process.exitCode = 1;" : '',
+  ].join('\n'));
+  return spawnSync(
+    'node',
+    [
+      entryPath,
+      'migrate',
+      'release',
+      '--migration-version',
+      'v4',
+      '--strict',
+      '--format',
+      'json',
+    ],
+    { cwd, encoding: 'utf8' },
+  );
+}
+
 function captureLines() {
   const lines: string[] = [];
   return { lines, renderLine: (line: string) => lines.push(line) };
@@ -200,22 +228,68 @@ describe('wp-typia migrate release', () => {
     { timeout: RELEASE_TIMEOUT_MS },
   );
 
+  test('structured releases keep sync warnings and verification progress inside one result', () => {
+    const cwd = path.join(tempRoot, 'release-success-json');
+    createVersionedMigrationProject(cwd);
+    setCurrentAttribute(cwd, 'subtitle', 'string', '');
+    const cli = releaseJson(cwd);
+    expect(cli.status).toBe(0);
+    expect(cli.stderr).toBe('');
+    const { ok, data } = JSON.parse(cli.stdout);
+    expect(ok).toBe(true);
+    expect(data.subcommand).toBe('release');
+    expect(data.mode).toBe('apply');
+    expect(data.report.migrationVersion).toBe('v4');
+    expect(data.report.verifiedVersions).toEqual(['v1', 'v3']);
+    expect(data.report.warnings.join('\n')).toContain('Only in typia.manifest.json');
+    expect(data.report.summary).toContain('Released migration version v4');
+  }, RELEASE_TIMEOUT_MS);
+
+  test('verification failures after the snapshot retain the child diagnostic in the release report', () => {
+    const cwd = path.join(tempRoot, 'release-verification-failed-json');
+    createVersionedMigrationProject(cwd);
+    setCurrentAttribute(cwd, 'subtitle', 'string', '');
+    const runner = path.join(cwd, 'node_modules/.bin/ttsx');
+    fs.unlinkSync(runner);
+    fs.writeFileSync(runner, [
+      '#!/usr/bin/env node',
+      "console.log('Checking older blocks');",
+      "console.error('Unexpected saved value');",
+      'process.exitCode = 1;',
+    ].join('\n'), { flag: 'wx', mode: 0o755 });
+    const cli = releaseJson(cwd);
+    expect(cli.status).toBe(1);
+    expect(cli.stdout).toBe('');
+    const { error } = JSON.parse(cli.stderr);
+    expect(error.userMessage).toContain('new version was saved');
+    expect(error.data.report.failures.join('\n')).toContain('Unexpected saved value');
+    expect(error.data.report.warnings.join('\n')).toContain('Only in typia.manifest.json');
+  }, RELEASE_TIMEOUT_MS);
+
+  test('a failed sync returns its diagnostic before saving a release snapshot', () => {
+    const cwd = path.join(tempRoot, 'release-sync-failed-json');
+    createVersionedMigrationProject(cwd);
+    setCurrentAttribute(cwd, 'subtitle', 'string', '');
+    const cli = releaseJson(cwd, true);
+    expect(cli.status).toBe(1);
+    expect(cli.stdout).toBe('');
+    const { error } = JSON.parse(cli.stderr);
+    expect(error.message).toContain('Invalid block type');
+    expect(error.userMessage).not.toContain('new version was saved');
+    expect(fs.existsSync(path.join(cwd, 'src/migrations/versions/v4'))).toBe(false);
+  }, RELEASE_TIMEOUT_MS);
+
   test(
     'structured release errors explain what was saved and retain failed checks',
     () => {
       const cwd = path.join(tempRoot, 'release-review-json');
       createVersionedMigrationProject(cwd);
       setCurrentAttribute(cwd, 'isVisible', 'string', 'yes');
-      const cli = spawnSync(
-        'node',
-        [
-          entryPath, 'migrate', 'release', '--migration-version', 'v4',
-          '--format', 'json',
-        ],
-        { cwd, encoding: 'utf8' },
-      );
+      const cli = releaseJson(cwd);
       expect(cli.status).toBe(1);
+      expect(cli.stdout).toBe('');
       const { error } = JSON.parse(cli.stderr);
+      expect(error.data.report.warnings.join('\n')).toContain('Only in typia.manifest.json');
       expect(error.userMessage).toContain('new version was saved');
       expect(error.nextAction).toContain('wp-typia migrate doctor --all');
       expect(error.nextAction).not.toContain('--force');

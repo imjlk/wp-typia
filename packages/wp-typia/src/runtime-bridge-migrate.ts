@@ -36,10 +36,13 @@ export async function executeMigrateCommand({
   structuredNotices,
 }: MigrateExecutionInput): Promise<RuntimeCompletionPayload | void> {
   const structured = !renderLine && flags.format === 'json';
+  const jsonRelease = structured && command === 'release';
+  let summary = '';
   const failures: string[] = [];
   const warnings: string[] = [];
   const notes: string[] = [];
   const collectDiagnostic = (line: string) => {
+    if (jsonRelease && line.startsWith('Released migration version ')) summary = line;
     if (line.startsWith('FAIL ')) failures.push(line);
     if (line.startsWith('WARN ')) warnings.push(line);
     if (line.startsWith('NOTE ')) notes.push(line);
@@ -95,23 +98,31 @@ export async function executeMigrateCommand({
     const lines: string[] | null = renderLine ? [] : null;
     const captureLine = (line: string) => {
       lines?.push(line);
-      if (structured && command === 'release') collectDiagnostic(line);
       outputLine(line);
     };
     const jsonReport = structured && [
-      'plan', 'diff', 'doctor', 'upgrade-rules', 'preview-reuse',
+      'plan', 'diff', 'doctor', 'upgrade-rules', 'preview-reuse', 'release',
     ].includes(command);
     const result = jsonReport && command === 'diff'
       ? reviewProjectMigrations(cwd, parsed.flags)
       : await runMigrationCommand(parsed, cwd, {
           prompt,
+          captureScriptOutput: jsonRelease,
           renderLine: jsonReport ? collectDiagnostic : captureLine,
         });
     if (jsonReport) {
-      const report = command === 'doctor'
-        ? { ...result, failures, notes, warnings }
-        : result;
-      const action = parsed.flags.apply ? 'apply' : 'preview';
+      const report = jsonRelease && result && 'verified' in result
+        ? {
+            migrationVersion: parsed.flags.migrationVersion,
+            verifiedVersions: result.verified.verifiedVersions,
+            summary,
+            notes,
+            warnings,
+          }
+        : command === 'doctor'
+          ? { ...result, failures, notes, warnings }
+          : result;
+      const action = jsonRelease || parsed.flags.apply ? 'apply' : 'preview';
       const mode = command === 'doctor' ? 'check' : action;
       printLine(
         JSON.stringify(

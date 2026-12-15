@@ -209,7 +209,7 @@ export function sanitizeSnapshotBlockJson(blockJson: JsonObject): JsonObject {
 export function runProjectScriptIfPresent(
   projectDir: string,
   scriptName: string,
-  { quiet = false }: { quiet?: boolean } = {},
+  { quiet = false, renderLine }: { quiet?: boolean; renderLine?: (line: string) => void } = {},
 ): void {
   const packageJson = readJson<{
     packageManager?: string;
@@ -226,9 +226,25 @@ export function runProjectScriptIfPresent(
     return;
   }
 
-  // In JSON mode stdout is the success document and stderr is the error
-  // document. Keep validation enabled and include failures inside the latter.
-  const result = spawnSync(packageManagerId, ['run', scriptName], {
+  captureMigrationScript(
+    projectDir,
+    packageManagerId,
+    ['run', scriptName],
+    command,
+    renderLine,
+  );
+}
+
+// In JSON mode stdout is the success document and stderr is the error
+// document. Preserve child warnings and failures without mixing the streams.
+export function captureMigrationScript(
+  projectDir: string,
+  binary: string,
+  args: string[],
+  command: string,
+  renderLine?: (line: string) => void,
+) {
+  const result = spawnSync(binary, args, {
     cwd: projectDir,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
@@ -242,6 +258,8 @@ export function runProjectScriptIfPresent(
       .filter(Boolean);
     throw new Error([`Command failed: ${command}`, ...details].join('\n'));
   }
+  const warning = result.stderr.trim().slice(-4096);
+  if (warning) renderLine?.(`WARN ${command}: ${warning}`);
 }
 
 export function detectPackageManagerId(

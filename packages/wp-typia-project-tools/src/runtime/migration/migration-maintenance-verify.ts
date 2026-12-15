@@ -61,7 +61,11 @@ import {
   legacyManifestImports,
   usesUntypedManifest,
 } from './migration-upgrade.js';
-import { getLocalTtsxBinary, readJson } from './migration-utils.js';
+import {
+  captureMigrationScript,
+  getLocalTtsxBinary,
+  readJson,
+} from './migration-utils.js';
 import { readWorkspaceInventory } from '../workspace/workspace-inventory.js';
 import {
   getInvalidWorkspaceProjectReason,
@@ -85,11 +89,12 @@ export function verifyProjectMigrations(
   projectDir: string,
   {
     all = false,
+    captureScriptOutput = false,
     deprecations = false,
     strict = false,
     fromMigrationVersion,
     renderLine = console.log,
-  }: VerifyOptions = {},
+  }: VerifyOptions & { captureScriptOutput?: boolean } = {},
 ) {
   if (strict) {
     doctorProjectMigrations(projectDir, {
@@ -148,11 +153,22 @@ export function verifyProjectMigrations(
     const filteredArgs = all
       ? ['--all']
       : ['--from-migration-version', selectedVersionsForBlock[0]];
-    execFileSync(ttsxBinary, [verifyScriptPath, ...filteredArgs], {
-      cwd: projectDir,
-      shell: process.platform === 'win32',
-      stdio: 'inherit',
-    });
+    const args = [verifyScriptPath, ...filteredArgs];
+    if (captureScriptOutput) {
+      captureMigrationScript(
+        projectDir,
+        ttsxBinary,
+        args,
+        `verify ${block.blockName}`,
+        renderLine,
+      );
+    } else {
+      execFileSync(ttsxBinary, args, {
+        cwd: projectDir,
+        shell: process.platform === 'win32',
+        stdio: 'inherit',
+      });
+    }
     if (deprecations) {
       verifyDeprecations(state, block, entries, ttsxBinary, renderLine);
     }
