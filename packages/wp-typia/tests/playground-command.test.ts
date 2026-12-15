@@ -24,7 +24,7 @@ afterEach(() => {
   for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function plugin(extra: Record<string, string> = {}) {
+async function plugin(extra: Record<string, string> = {}, comment?: Uint8Array) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'wp-typia-preview-'));
   folders.push(dir);
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });
@@ -40,7 +40,7 @@ async function plugin(extra: Record<string, string> = {}) {
       { useWebWorkers: false },
     );
   }
-  const bytes = await writer.close();
+  const bytes = await writer.close(comment);
   writeFileSync(path.join(dir, 'banner.zip'), bytes);
   writeFileSync(path.join(dir, 'package.json'), '{"name":"@studio/banner"}');
   writeFileSync(path.join(dir, '.env'), 'private');
@@ -126,7 +126,11 @@ test('partial writes leave no bundle and concurrent retries publish just one com
 });
 
 test('only explicit embedding puts the entire plugin in a link and warns the recipient', async () => {
-  const { dir, bytes } = await plugin();
+  // A long ZIP comment guarantees a long final base64 segment, regardless of
+  // timestamps and the number of slashes in the rest of the encoded archive.
+  const { dir, bytes } = await plugin({}, new TextEncoder().encode('a'.repeat(1024)));
+  const url = 'data:application/zip;base64,' + Buffer.from(bytes).toString('base64');
+  expect(new URL(url).pathname.split('/').pop()?.length).toBeGreaterThan(255);
   const { status, stdout, stderr } = runCapturedCommand(
     'node',
     [entryPath, 'playground', '--embed', '--format', 'text'],
@@ -149,10 +153,18 @@ test('only explicit embedding puts the entire plugin in a link and warns the rec
   );
   expect(dry.status).toBe(1);
   expect(dry.stderr).toContain('--dry-run');
-  const data = fragment(stdout.trim()).steps[0].pluginData;
-  expect(data.url).toBe(
-    'data:application/zip;base64,' + Buffer.from(bytes).toString('base64'),
-  );
+  const [write, install, cleanup, insert] = fragment(stdout.trim()).steps;
+  expect(write).toMatchObject({
+    step: 'writeFile', data: { resource: 'url', url },
+  });
+  expect(write.path).toMatch(/^\/tmp\/[a-z0-9-]{1,64}\.zip$/u);
+  expect(install).toEqual({
+    step: 'installPlugin',
+    pluginData: { resource: 'vfs', path: write.path },
+    options: { activate: true },
+  });
+  expect(cleanup).toEqual({ step: 'rm', path: write.path });
+  expect(insert.data).toContain("'studio/banner'");
   const large = await plugin({ 'banner/build/index.js': 'x'.repeat(65536) });
   await expect(createPlaygroundPreview(large.dir, { embed: true })).rejects.toThrow('64 KiB');
   expect((await createPlaygroundPreview(large.dir, {})).mode).toBe('bundle');
@@ -162,10 +174,11 @@ test('multiple blocks need an explicit selection for insertion', async () => {
   const { dir } = await plugin({ 'banner/build/cards/block.json': '{"name":"studio/cards"}' });
   const empty = await createPlaygroundPreview(dir, { embed: true });
   if (empty.mode !== 'embedded') throw new Error('Expected the embedded preview');
-  expect(fragment(empty.url).steps).toHaveLength(1);
+  expect(fragment(empty.url).steps.map((step: { step: string }) => step.step))
+    .toEqual(['writeFile', 'installPlugin', 'rm']);
   const chosen = await createPlaygroundPreview(dir, { block: 'studio/cards', embed: true });
   if (chosen.mode !== 'embedded') throw new Error('Expected the embedded preview');
-  expect(fragment(chosen.url).steps[1].data).toContain("'studio/cards'");
+  expect(fragment(chosen.url).steps[3].data).toContain("'studio/cards'");
   await expect(createPlaygroundPreview(dir, { block: 'studio/absent' })).rejects.toThrow('studio/cards');
 });
 

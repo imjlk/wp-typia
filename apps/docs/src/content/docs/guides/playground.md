@@ -136,6 +136,9 @@ For a small plugin ZIP (up to 64 KiB), you can include the whole ZIP in a
 [Blueprint URL fragment](https://developer.wordpress.org/playground/blueprints/using-blueprints/).
 **Everyone with this link can read the packaged files**, including anyone who can
 see the command output. Use a file if your messaging app truncates long URLs.
+The Blueprint writes the ZIP to a short temporary path inside Playground and
+removes it after installation. If an older embedded link reports “Filename
+too long”, regenerate the link or send a local bundle.
 
 ```sh
 wp-typia playground --embed
