@@ -39,6 +39,10 @@ export const CREATE_OPTION_METADATA = {
       'Local path, GitHub locator, or npm package that exposes wp-typia.layers.json for built-in templates.',
     type: 'string',
   },
+  'from-spec': {
+    description: 'Create a basic block from a JSON file describing its fields, controls and defaults.',
+    type: 'string',
+  },
   'inner-blocks-preset': {
     description:
       'Compound-only InnerBlocks preset (freeform, ordered, horizontal, locked-structure).',

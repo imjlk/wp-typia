@@ -6,6 +6,7 @@ import {
   buildGeneratedProject,
   cleanupScaffoldTempRoot,
   createScaffoldTempRoot,
+  entryPath,
   linkWorkspaceNodeModules,
   normalizedBlockRuntimePackageVersion,
   runCapturedCli,
@@ -13,6 +14,7 @@ import {
   typecheckGeneratedProject,
   wpTypiaPackageManifest,
 } from './helpers/scaffold-test-harness.js';
+import { parseBlockSpec } from '../src/runtime/cli-scaffold.js';
 import { writeProjectAgentGuidance } from '../src/runtime/templates/scaffold-documents.js';
 import { scaffoldProject } from '../src/runtime/index.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
@@ -27,6 +29,100 @@ describe('@wp-typia/project-tools scaffold core', () => {
   afterAll(() => {
     cleanupScaffoldTempRoot(tempRoot);
   });
+
+  test('create validates a JSON block spec before writing and supports a preview', () => {
+    const cwd = path.join(tempRoot, 'spec-preview');
+    fs.mkdirSync(cwd);
+    const file = 'field list.json';
+    const field = { name: 'lead', type: 'string', default: 'Welcome' };
+    const valid = { slug: 'my-card', attributes: [field] };
+    const create = (...flags: string[]) => runCapturedCli('node', [
+      entryPath, 'create', '--from-spec', file, '--no-install', '--format', 'json', ...flags,
+    ], { cwd });
+    fs.writeFileSync(path.join(cwd, file), JSON.stringify(valid));
+    const preview = create('--dry-run');
+    expect(preview.status).toBe(0);
+    expect(JSON.parse(String(preview.stdout)).data.dryRun).toBe(true);
+    expect(String(preview.stdout)).toContain('src/edit.tsx');
+    const conflict = create('--template', 'compound');
+    expect(conflict.status).toBe(1);
+    expect(String(conflict.stderr)).toContain('basic template');
+    expect(JSON.parse(String(conflict.stderr)).error.code).toBe('invalid-argument');
+    fs.writeFileSync(path.join(cwd, file), '{invalid');
+    expect(String(create().stderr)).toContain('Invalid JSON');
+    fs.writeFileSync(path.join(cwd, file), JSON.stringify({ ...valid, attributes: [field, field] }));
+    expect(String(create().stderr)).toContain('Duplicate attribute name');
+    expect(fs.readdirSync(cwd)).toEqual([file]);
+    for (const invalid of [
+      { slug: '../outside' },
+      { version: 2 },
+      { title: 'bad */ plugin' },
+      { template: 'untrusted' },
+      { attributes: [] },
+      { attributes: [{ ...field, name: 'metadata' }] },
+      { attributes: [{ ...field, name: '__proto__' }] },
+      { attributes: [{ ...field, name: 'bad; code()' }] },
+      { attributes: [{ ...field, maxLength: 2 }] },
+      { attributes: [{ ...field, control: 'url', default: 'javascript:alert(1)' }] },
+      { attributes: [{ ...field, control: 'url', default: '', linkText: 'missing' }] },
+      { attributes: [{ ...field, control: 'color' }] },
+      { attributes: [{ ...field, control: 'select', enum: ['red', 'green'] }] },
+      { attributes: [{ ...field, type: 'number', default: -1, minimum: 0 }] },
+      { attributes: [{ ...field, type: 'number', default: 2, control: 'range' }] },
+      { attributes: [{ ...field, type: 'boolean' }] },
+      { attributes: [{ ...field, typeExpression: 'string' }] },
+    ]) {
+      expect(() => parseBlockSpec({ ...valid, ...invalid })).toThrow('Invalid block spec');
+    }
+  }, 120_000);
+
+  test('the banner spec seeds the editor, static save and first migration snapshot', () => {
+    const cwd = path.join(tempRoot, 'spec-banner');
+    fs.mkdirSync(cwd);
+    const source = path.resolve(import.meta.dirname, '../../../examples/promo-banner.block.spec.json');
+    const spec = JSON.parse(fs.readFileSync(source, 'utf8'));
+    spec.attributes.push(
+      { name: 'tone', type: 'string', default: 'bright', control: 'select', enum: ['quiet', 'bright'] },
+      { name: 'quantity', type: 'number', default: 2, control: 'range', minimum: 1, maximum: 5 },
+      { name: 'price', type: 'number', default: 2.5, minimum: 0 },
+      { name: 'isFeatured', type: 'boolean', control: 'toggle', default: true },
+    );
+    spec.attributes[0].default = "Editor's preview <strong>한글</strong>";
+    fs.writeFileSync(path.join(cwd, 'banner.json'), JSON.stringify(spec));
+    const result = runCapturedCli('node', [
+      entryPath, 'create', '--from-spec', 'banner.json', '--with-migration-ui',
+      '--no-install', '--package-manager', 'npm', '--format', 'json',
+    ], { cwd });
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const project = path.join(cwd, 'promo-banner');
+    const read = (file: string) => fs.readFileSync(path.join(project, 'src', file), 'utf8');
+    expect(fs.realpathSync(JSON.parse(String(result.stdout)).data.projectDir))
+      .toBe(fs.realpathSync(project));
+    const metadata = JSON.parse(read('block.json'));
+    expect(metadata.name).toBe('studio/promo-banner');
+    expect(metadata.attributes.content).toBeUndefined();
+    expect(metadata.attributes.title.default).toBe(spec.attributes[0].default);
+    expect(metadata.attributes.tone.enum).toEqual(['quiet', 'bright']);
+    const manifest = JSON.parse(read('typia.manifest.json'));
+    expect(manifest.attributes.quantity.typia.constraints.minimum).toBe(1);
+    expect(manifest.attributes.title.typia.constraints.maxLength).toBe(96);
+    const snapshot = 'migrations/versions/v1/promo-banner/';
+    expect(JSON.parse(read(snapshot + 'typia.manifest.json'))).toEqual(manifest);
+    expect(JSON.parse(read(snapshot + 'block.json')).attributes).toEqual(metadata.attributes);
+    expect(read('types.ts')).toContain('tags.MaxLength<96>');
+    expect(read('edit.tsx')).toContain('<ColorPicker');
+    expect(read('edit.tsx')).toContain('<MigrationDashboard');
+    expect(read('edit.tsx')).toContain('setAttributes({ buttonText: value })');
+    expect(read('save.tsx')).toContain('isWebLink(attributes.buttonUrl)');
+    expect(read('save.tsx')).toContain('useBlockProps.save');
+    expect(read(snapshot + 'save.tsx')).toContain('href={attributes.buttonUrl}');
+    expect(read(snapshot + 'save.tsx')).not.toContain("from './types'");
+    runGeneratedScript(project, 'scripts/sync-project.ts', ['--check']);
+    typecheckGeneratedProject(project);
+    buildGeneratedProject(project);
+    expect(fs.existsSync(path.join(project, 'build/index.js'))).toBe(true);
+  }, GENERATED_INTERACTIVITY_TYPECHECK_TIMEOUT_MS);
 
   test('preview follows the package manager and preserves external scripts', async () => {
     const dir = path.join(tempRoot, 'package-commands');

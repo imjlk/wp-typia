@@ -48,6 +48,7 @@ import type {
 } from './scaffold.js';
 
 export interface BlockSpec {
+  fields?: ScaffoldAnswers['fields'];
   alternateRenderTargets: readonly AlternateRenderTargetId[];
   block: {
     namespace: string;
@@ -247,6 +248,7 @@ export function createBuiltInBlockSpec({
 
   return {
 		alternateRenderTargets: parsedAlternateRenderTargets,
+    ...(answers.fields ? { fields: answers.fields } : {}),
 		block: identifiers,
 		compound: {
 			innerBlocksPreset,

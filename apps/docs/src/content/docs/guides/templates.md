@@ -22,6 +22,100 @@ column means the scaffold generates `typia-validator.php`. A static block
 can still save its HTML in JavaScript. Adding a PHP validator alone does not
 turn it into a server-rendered block.
 
+### Start from a block spec
+
+For a static block, describe the editor fields in a local JSON file. With
+CLI 0.33.0+, save the following as `promo-banner.block.spec.json`, or
+[download the sample](https://github.com/imjlk/wp-typia/blob/main/examples/promo-banner.block.spec.json).
+The editor uses the block sidebar for controls. The saved HTML includes
+a heading, a description, a link and the selected background color.
+
+```json
+{
+  "version": 1,
+  "slug": "promo-banner",
+  "namespace": "studio",
+  "title": "Promo banner",
+  "description": "A campaign banner with a call to action.",
+  "author": "Block team",
+  "attributes": [
+    {
+      "name": "title",
+      "type": "string",
+      "label": "Title",
+      "heading": true,
+      "default": "Summer offers",
+      "maxLength": 96
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "control": "textarea",
+      "default": "Save on this week’s collection.",
+      "maxLength": 260
+    },
+    {
+      "name": "buttonText",
+      "type": "string",
+      "default": "View collection"
+    },
+    {
+      "name": "buttonUrl",
+      "type": "string",
+      "control": "url",
+      "linkText": "buttonText",
+      "default": "https://example.com/offers",
+      "label": "Button URL"
+    },
+    {
+      "name": "backgroundColor",
+      "type": "string",
+      "control": "color",
+      "default": "#e6f6ed"
+    }
+  ]
+}
+```
+
+```bash
+npx wp-typia create --from-spec promo-banner.block.spec.json --dry-run --with-migration-ui
+npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
+cd promo-banner
+npm run check:code
+npm run build
+npm run preview
+```
+
+Insert **Promo banner**, change the button text in the sidebar and save
+a draft. Reopen it and verify that the button still has the new text. Links
+use absolute HTTP or HTTPS destinations. The editor shows the link text
+without navigating away. Empty or invalid links save as plain text.
+
+The file describes one `basic` block. The command uses `slug` as the
+directory when you omit a positional path. Otherwise the supplied path
+selects the directory and the spec's slug names the block. If the spec
+omits `slug`, pass a directory. The CLI's `--namespace` takes precedence.
+The optional `title`, `author` and `description` become plugin metadata.
+
+Each field needs a unique camelCase `name`, a `type` and a `default`.
+Set `label` for a custom sidebar label. Use up to 32 fields.
+
+| Type      | Control                      | Options                                                                        |
+| --------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| `string`  | `text` (default), `textarea` | `minLength`, `maxLength`. Set `heading: true` on text for a heading.           |
+| `string`  | `url`                        | Use `linkText` to name another text field. Its value becomes the link label.   |
+| `string`  | `color`                      | One background color per block. Use a six-digit hex value.                     |
+| `string`  | `select`                     | Supply an `enum` of distinct strings including the default.                    |
+| `number`  | `number` (default), `range`  | Use `minimum` and `maximum`. A range needs both limits and an integer default. |
+| `boolean` | `toggle`                     | Show the label when enabled.                                                   |
+
+The scaffold keeps `id` and `schemaVersion` for runtime use. It rejects
+reserved names and incompatible templates before writing the project.
+With `--with-migration-ui`, the v1 snapshot already describes your fields.
+The JSON file is used only at creation. Make later edits in `src/types.ts`,
+`src/edit.tsx` and `src/save.tsx`. Use the
+[migration workflow](./migrations.md) to preserve existing posts.
+
 ### One block or a family
 
 ```bash

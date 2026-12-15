@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { invalidSpec, readBlockSpec } from './block-spec-input.js';
 
 import {
   collectScaffoldAnswers,
@@ -48,6 +49,8 @@ import {
 	resolveScaffoldWordPressTargetVersion,
 } from './scaffold-compatibility.js';
 
+export { blockSpecSchema, parseBlockSpec } from './block-spec-input.js';
+export type { BlockSpecInput, BlockSpecField } from './block-spec-input.js';
 export { getNextSteps, getOptionalOnboarding } from './cli-scaffold-output.js';
 export type {
   OptionalOnboardingGuidance,
@@ -64,6 +67,7 @@ interface RunScaffoldFlowOptions {
   dryRun?: boolean;
   externalLayerId?: string;
   externalLayerSource?: string;
+  fromSpec?: string;
   installDependencies?: ScaffoldInstallDependencies;
   innerBlocksPreset?: string;
   isInteractive?: boolean;
@@ -106,6 +110,7 @@ interface RunScaffoldFlowOptions {
  */
 export async function runScaffoldFlow({
 	projectInput,
+	fromSpec,
 	cwd = process.cwd(),
 	templateId,
 	alternateRenderTargets,
@@ -150,6 +155,25 @@ export async function runScaffoldFlow({
     value: externalLayerSource,
   });
 
+  const spec = fromSpec ? await readBlockSpec(cwd, fromSpec) : undefined;
+  if (spec) {
+    if ((templateId && templateId !== 'basic') || alternateRenderTargets ||
+      externalLayerId || externalLayerSource || variant || innerBlocksPreset ||
+      dataStorageMode || persistencePolicy || queryPostType || profile) {
+      throw invalidSpec(
+        '--from-spec supports the built-in basic template without layers, variants or template-specific options.',
+      );
+    }
+    if (!projectInput && !spec.slug) {
+      throw invalidSpec(
+        'Provide a project directory or a slug in the block spec.',
+      );
+    }
+    templateId = 'basic';
+    projectInput ||= spec.slug ?? '';
+    namespace ??= spec.namespace;
+    yes = true;
+  }
   validateCreateProjectInput(projectInput);
 
   const resolvedTemplateId = await resolveTemplateId({
@@ -242,7 +266,7 @@ export async function runScaffoldFlow({
       yes,
     });
     const projectDir = path.resolve(cwd, projectInput);
-    const projectName = path.basename(projectDir);
+    const projectName = spec?.slug ?? path.basename(projectDir);
     const answers = await collectScaffoldAnswers({
       dataStorageMode: resolvedDataStorage,
       namespace,
@@ -255,6 +279,12 @@ export async function runScaffoldFlow({
       yes,
       promptText,
     });
+    if (spec) {
+      answers.fields = spec.attributes;
+      answers.title = spec.title ?? answers.title;
+      answers.author = spec.author ?? answers.author;
+      answers.description = spec.description ?? answers.description;
+    }
     if (resolvedTemplateId === 'compound' && resolvedInnerBlocksPreset) {
       answers.compoundInnerBlocksPreset = resolvedInnerBlocksPreset;
     }

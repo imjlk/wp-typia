@@ -1,3 +1,5 @@
+import type { BlockSpecField } from './block-spec-input.js';
+import { specAttributes } from './block-spec-render.js';
 import type { BlockSupports } from '@wp-typia/block-types/blocks/supports';
 import type { ManifestDocument } from '../migration/migration-types.js';
 import type { ScaffoldTemplateVariables } from './scaffold.js';
@@ -35,8 +37,9 @@ function stringifyBlockJsonDocument(document: Record<string, unknown>): string {
 
 function buildBasicArtifact(
 	variables: ScaffoldTemplateVariables,
+  fields?: readonly BlockSpecField[],
 ): BuiltInBlockArtifact {
-  const attributes = buildBasicAttributes();
+  const attributes = fields ? specAttributes(fields) : buildBasicAttributes();
   return {
     blockJsonDocument: {
       $schema: 'https://schemas.wp.org/trunk/block.json',
@@ -274,14 +277,16 @@ export function buildCompoundChildStarterManifestDocument(
  * parent and child outputs when applicable.
  */
 export function buildBuiltInBlockArtifacts({
+  fields,
 	templateId,
 	variables,
 }: {
   templateId: BuiltInTemplateId;
+  fields?: readonly BlockSpecField[];
   variables: ScaffoldTemplateVariables;
 }): BuiltInBlockArtifact[] {
   if (templateId === 'basic') {
-    return [buildBasicArtifact(variables)];
+    return [buildBasicArtifact(variables, fields)];
   }
 
   if (templateId === 'interactivity') {

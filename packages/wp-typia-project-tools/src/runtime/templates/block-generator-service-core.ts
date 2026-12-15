@@ -59,8 +59,9 @@ const renderedArtifactCache = new WeakMap<
 
 function createVariablesFingerprint(
 	variables: RenderBlockResult['variables'],
+  fields: BlockSpec['fields'],
 ): string {
-  return stableJsonStringify(variables);
+  return stableJsonStringify({ variables, fields });
 }
 
 function buildProtectedTemplateOutputPaths({
@@ -253,10 +254,12 @@ export class BlockGeneratorService {
     const persistenceEnabled = validated.spec.persistence.enabled;
     const artifacts = buildBuiltInBlockArtifacts({
       templateId: validated.spec.template.family,
+      fields: validated.spec.fields,
       variables,
     });
     const codeArtifacts = buildBuiltInCodeArtifacts({
       templateId: validated.spec.template.family,
+      fields: validated.spec.fields,
       variables,
     });
     const templateVariantOptions = {
@@ -378,7 +381,10 @@ export class BlockGeneratorService {
     renderedArtifactCache.set(rendered, {
       artifacts,
       codeArtifacts,
-      variablesFingerprint: createVariablesFingerprint(variables),
+      variablesFingerprint: createVariablesFingerprint(
+        variables,
+        validated.spec.fields,
+      ),
     });
 
     return rendered;
@@ -393,6 +399,7 @@ export class BlockGeneratorService {
     const cachedArtifacts = renderedArtifactCache.get(rendered);
     const currentVariablesFingerprint = createVariablesFingerprint(
       rendered.variables,
+      rendered.spec.fields,
     );
     const artifacts =
 			cachedArtifacts &&
@@ -400,6 +407,7 @@ export class BlockGeneratorService {
 				? cachedArtifacts.artifacts
 				: buildBuiltInBlockArtifacts({
 						templateId: rendered.spec.template.family,
+            fields: rendered.spec.fields,
 						variables: rendered.variables,
 					});
     const codeArtifacts =
@@ -408,6 +416,7 @@ export class BlockGeneratorService {
 				? cachedArtifacts.codeArtifacts
 				: buildBuiltInCodeArtifacts({
 						templateId: rendered.spec.template.family,
+            fields: rendered.spec.fields,
 						variables: rendered.variables,
 					});
 

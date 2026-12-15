@@ -80,6 +80,10 @@ export async function executeCreateCommand({
   let activePrompt: ReadlinePrompt | undefined;
 
   try {
+    const fromSpec = readOptionalLooseStringFlag(flags, 'from-spec');
+    if ('from-spec' in flags && flags['from-spec'] !== undefined && !fromSpec) {
+      throw new Error('--from-spec requires a JSON file.');
+    }
     const requestedTemplateId = readOptionalLooseStringFlag(flags, 'template');
     const resolvedTemplateId = requestedTemplateId
       ? (
@@ -96,7 +100,7 @@ export async function executeCreateCommand({
       loadCliTemplatesRuntime(),
     ]);
     const shouldPrompt =
-      interactive ?? (!Boolean(flags.yes) && isInteractiveTerminal());
+      !fromSpec && (interactive ?? (!Boolean(flags.yes) && isInteractiveTerminal()));
     activePrompt = shouldPrompt
       ? (prompt ?? createReadlinePrompt())
       : undefined;
@@ -104,7 +108,7 @@ export async function executeCreateCommand({
     const shouldPromptForExternalLayerSelection =
       Boolean(scaffoldPrompt) && scaffoldPrompt !== prompt;
     const effectiveYes =
-      Boolean(flags.yes) ||
+      Boolean(fromSpec) || Boolean(flags.yes) ||
       (Boolean(flags['dry-run']) && !Boolean(scaffoldPrompt));
 
     const flow = await runScaffoldFlow({
@@ -134,6 +138,7 @@ export async function executeCreateCommand({
       ),
       phpPrefix: readOptionalLooseStringFlag(flags, 'php-prefix'),
       profile: readOptionalLooseStringFlag(flags, 'profile'),
+      fromSpec,
       projectInput: projectDir,
       onProgress: async (progress) => {
         const payload = {

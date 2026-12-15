@@ -4,6 +4,8 @@ import type {
 import type {
 	BuiltInTemplateId,
 } from './template-registry.js';
+import { specSources } from './block-spec-render.js';
+import type { BlockSpecField } from './block-spec-input.js';
 import { buildBuiltInNonTsArtifacts } from './built-in-block-non-ts-artifacts.js';
 import {
   BASIC_EDIT_TEMPLATE,
@@ -504,15 +506,25 @@ function buildQueryLoopCodeArtifacts(
  * boundary rather than stale Mustache sources.
  */
 export function buildBuiltInCodeArtifacts({
+  fields,
 	templateId,
 	variables,
 }: {
   templateId: BuiltInTemplateId;
+  fields?: readonly BlockSpecField[];
   variables: ScaffoldTemplateVariables;
 }): BuiltInCodeArtifact[] {
   switch (templateId) {
-    case 'basic':
-      return buildBasicCodeArtifacts(variables);
+    case 'basic': {
+      const files = buildBasicCodeArtifacts(variables);
+      if (!fields) return files;
+      const { edit, save } = specSources(fields, variables);
+      return files.map((file) => {
+        if (file.relativePath === 'src/edit.tsx') return { ...file, source: edit };
+        if (file.relativePath === 'src/save.tsx') return { ...file, source: save };
+        return file;
+      });
+    }
     case 'interactivity':
       return buildInteractivityCodeArtifacts(variables);
     case 'persistence':
