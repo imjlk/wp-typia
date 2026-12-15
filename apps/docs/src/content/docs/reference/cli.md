@@ -48,8 +48,9 @@ version-pinned scripts.
 | `--config <path>`         | Load a config override file for the current invocation.                                                                                     |
 | `--format <json \| text>` | Select command output for supported commands; detected AI-agent environments default to `json`, while other environments default to `text`. |
 
-An explicit `--format json` or `--format text` always overrides the detected
-environment default.
+When `CURSOR_AGENT` is set to a nonempty value, `create` defaults to JSON.
+The top-level `notices` array explains the choice. Pass `--format text` for
+terminal output. An explicit format always overrides agent detection.
 
 Status markers honor `WP_TYPIA_ASCII=1`, `WP_TYPIA_ASCII=0`, and `NO_COLOR` in
 the same way as generated project onboarding output.

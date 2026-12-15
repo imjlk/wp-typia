@@ -71,9 +71,11 @@ Released migration version v2 with 1 edge(s): v1 -> v2
 fixture. Its expected value should be `false`, even though the new default
 is `true`.
 
-`migration:verify` checks the rules against fixtures. The
-[Migration Tutorial](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
-also checks that the editor selects the right rule when you reopen a post.
+`migration:verify` checks the rules against fixtures. In projects created with
+CLI 0.33.0 or later, run `npm run migration:verify -- --deprecations --strict`
+to exercise the generated callbacks and catch unapproved removals and missing
+expectations. [Edit, save and reopen an old draft](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
+in WordPress to check the saved HTML.
 
 | Change                                       | What `wp-typia` does                                    |
 | -------------------------------------------- | ------------------------------------------------------- |

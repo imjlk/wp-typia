@@ -190,6 +190,7 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(agents).toContain('types.ts');
       expect(agents).toContain('npm run sync\nnpm run check:code\nnpm run build');
       expect(agents).not.toContain('migration:release');
+      expect(agents).not.toContain('migration:verify');
       expect(fs.readFileSync(path.join(targetDir, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
 
       const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
@@ -678,10 +679,19 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(packageJson.scripts['migration:doctor']).toBe(
         `npx --yes wp-typia@${wpTypiaPackageManifest.version} migrate doctor --all`,
       );
+      expect(packageJson.scripts['migration:verify']).toBe(
+        `npx --yes wp-typia@${wpTypiaPackageManifest.version} migrate verify --all`,
+      );
       expect(readme).toContain('## Migration UI');
       expect(readme).toContain('initialized migration workspace at `v1`');
       const agents = fs.readFileSync(path.join(targetDir, 'AGENTS.md'), 'utf8');
-      expect(agents).toContain('npm run migration:verify');
+      for (const guide of [readme, agents]) {
+        expect(guide).toContain('npm run migration:doctor -- --strict');
+        expect(guide).toContain('npm run migration:verify -- --deprecations --strict');
+        expect(guide).toContain('npm run migration:fuzz');
+        expect(guide).toContain('reopen');
+      }
+      expect(agents).toContain('approvedDrops');
       expect(agents).toContain('expected');
       expect(generatedEdit).toContain('MigrationDashboard');
       expect(generatedIndex).toContain(
@@ -1516,6 +1526,20 @@ demoInteractivityStore.createContext({
     expect(gitignore).toContain('test-results/');
     expect(readme).toContain('## Local Test Preset');
     expect(readme).not.toContain('## Local WordPress');
+  });
+
+  test('migration guidance forwards flags with the selected runner and omits missing scripts', async () => {
+    for (const manager of ['bun', 'pnpm', 'yarn'] as const) {
+      const dir = path.join(tempRoot, `migration-guide-${manager}`);
+      fs.mkdirSync(dir);
+      const scripts = { 'migration:release': 'release', 'migration:verify': 'verify' };
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts }));
+      await writeProjectAgentGuidance(dir, manager, 'basic');
+      const guide = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+      expect(guide).toContain(`${manager} run migration:verify --deprecations --strict`);
+      expect(guide).not.toContain('migration:doctor');
+      expect(guide).not.toContain('migration:fuzz');
+    }
   });
 
   test('agent guidance preserves local instructions and existing Claude imports', async () => {

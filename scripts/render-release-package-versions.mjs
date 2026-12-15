@@ -92,7 +92,16 @@ function formatVersionTransition(previousVersion, nextVersion) {
 }
 
 export function renderReleasePackageVersionBlock(changes) {
-	const lines = ["## Published package versions", ""];
+	const lines = [];
+	if (changes.some(({ packageName, nextVersion }) =>
+		packageName === "@wp-typia/ttsc-lint-plugin-wp" && nextVersion === "0.8.0"
+	)) {
+		lines.push(
+			"**New WordPress lint checks can make `npm run check:code` fail.** [Review the 0.8.0 upgrade guide](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#adopt-wordpress-lint-contributor-08x) before updating your project.",
+			"",
+		);
+	}
+	lines.push("## Published package versions", "");
 
 	if (changes.length === 0) {
 		lines.push("- No publishable package version changes were detected.");

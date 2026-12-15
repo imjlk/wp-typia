@@ -21,6 +21,9 @@ describe('wp-typia as an external create-block template', () => {
   test('loads both template trees relative to the installed CLI', () => {
     const root = path.join(packageRoot, 'dist/create-block');
     expect(template.pluginTemplatesPath).toBe(path.join(root, 'plugin'));
+    const readme = fs.readFileSync(path.join(root, 'plugin/README.md.mustache'), 'utf8');
+    expect(readme).toContain('npm run migration:doctor -- --strict');
+    expect(readme).toContain('npm run migration:verify -- --deprecations --strict');
     expect(template.blockTemplatesPath).toBe(path.join(root, 'block'));
     for (const file of [
       'block/index.ts',
