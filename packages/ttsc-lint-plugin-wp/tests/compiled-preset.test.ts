@@ -38,9 +38,9 @@ describe('compiled WordPress presets', () => {
   test('keeps the documented native rule counts for representative files', async () => {
     const entries = await loadConfigChain(projectConfig);
     for (const [file, count, wordpress] of [
-      ['src/edit.tsx', 123, 20],
-      ['src/view.js', 127, 20],
-      ['src/view.test.jsx', 125, 18],
+      ['src/edit.tsx', 125, 20],
+      ['src/view.js', 129, 20],
+      ['src/view.test.jsx', 127, 18],
     ] as const) {
       const effective: Record<string, unknown> = {};
       for (const { files, rules } of entries) {

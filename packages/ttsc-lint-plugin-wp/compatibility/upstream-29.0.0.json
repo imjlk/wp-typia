@@ -2109,11 +2109,11 @@
 {"kind":"contributor","source":"react/no-render-return-value","target":"wordpress/no-render-return-value"},
 {"kind":"builtin","source":"react/no-string-refs","target":"react/no-string-refs"},
 {"kind":"builtin","source":"react/no-unescaped-entities","target":"react/no-unescaped-entities"},
-{"kind":"unsupported","source":"react/no-unknown-property"},
+{"kind":"contributor","source":"react/no-unknown-property","target":"wordpress/no-unknown-property"},
 {"kind":"unsupported","source":"react/no-unsafe"},
 {"kind":"unsupported","source":"react/prop-types"},
 {"kind":"unsupported","source":"react/react-in-jsx-scope"},
-{"kind":"unsupported","source":"react/require-render-return"},
+{"kind":"contributor","source":"react/require-render-return","target":"wordpress/require-render-return"},
 {"kind":"unsupported","source":"rest-spread-spacing"},
 {"kind":"runner","source":"semi","target":"ttsc format"},
 {"kind":"unsupported","source":"semi-spacing"},
@@ -2310,6 +2310,8 @@
      "react/no-unescaped-entities": "error",
      "wordpress/jsx-no-comment-textnodes": "error",
      "wordpress/no-render-return-value": "error",
+     "wordpress/no-unknown-property": "error",
+     "wordpress/require-render-return": "error",
      "react/rules-of-hooks": "error",
      "wordpress/exhaustive-deps": [
       "warn",
@@ -2517,7 +2519,9 @@
   ],
   "partialRules": [
    "array-callback-return",
-   "import/no-duplicates"
+   "import/no-duplicates",
+   "react/no-unknown-property",
+   "react/require-render-return"
   ],
   "runnerRules": [
    "arrow-parens",
@@ -2672,6 +2676,8 @@
    "react/no-render-return-value",
    "react/no-string-refs",
    "react/no-unescaped-entities",
+   "react/no-unknown-property",
+   "react/require-render-return",
    "valid-typeof",
    "vars-on-top"
   ],
@@ -2720,10 +2726,8 @@
    "react/jsx-uses-react",
    "react/jsx-uses-vars",
    "react/no-deprecated",
-   "react/no-unknown-property",
    "react/prop-types",
    "react/react-in-jsx-scope",
-   "react/require-render-return",
    "semi-spacing",
    "space-before-blocks",
    "space-before-function-paren",

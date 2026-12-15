@@ -231,25 +231,30 @@ Local overrides and dependency versions can change these numbers.
 
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
-| `src/edit.tsx`      |               132 |           123 |          1 |         8 |
-| `src/view.js`       |               144 |           127 |          1 |        16 |
-| `src/view.test.jsx` |               142 |           125 |          1 |        16 |
+| `src/edit.tsx`      |               132 |           125 |          1 |         6 |
+| `src/view.js`       |               144 |           129 |          1 |        14 |
+| `src/view.test.jsx` |               142 |           127 |          1 |        14 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
 Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
-rules. The contributor covers 115 of those rule IDs. Formatting accounts
-for one and eight remain. On `src/view.test.jsx`, the matching optional runner
+rules. The contributor covers 117 of those rule IDs. Formatting accounts
+for one and six remain. On `src/view.test.jsx`, the matching optional runner
 covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
 These counts measure active rule IDs. Eight native rules in each example
 use the upstream severity with different options. For `src/edit.tsx`,
-keep these eight checks in ESLint if your project relies on them.
+keep these six checks in ESLint if your project relies on them.
 
 - `@typescript-eslint/no-shadow` and `@typescript-eslint/no-unused-vars`
 - `import/no-extraneous-dependencies`
-- `react/jsx-uses-react`, `react/jsx-uses-vars`, `react/no-deprecated`,
-  `react/no-unknown-property` and `react/require-render-return`
+- `react/jsx-uses-react`, `react/jsx-uses-vars` and `react/no-deprecated`
+
+The WordPress preset checks HTML and SVG property names in JSX. For example,
+use `className` in `save.tsx` and keep `data-wp-interactive` as written.
+It also checks that a React class component's `render` method returns a value.
+Both checks use the default React syntax and the React 19 property list.
+Keep the original rules for projects with custom pragmas or older React targets.
 
 For JavaScript, keep `jsdoc/require-param-type` and
 `jsdoc/require-returns-type` where needed. Compare `wp-scripts lint-js`

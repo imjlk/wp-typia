@@ -68,7 +68,9 @@ CLI 0.32.0 and project-tools 0.33.0 selected `^0.7.0`. The next minor
 versions select `^0.8.0`. Existing lockfiles stay on the installed version
 until you update the dependency. The wider `configs.wpScriptsRecommended`
 preset now checks `useSelect` and `useSuspenseSelect`, JSX interaction and
-ARIA properties, and 22 more JSDoc rules. New errors can fail
+ARIA properties, React DOM property spelling, missing returns in class
+render methods, and 22 more JSDoc rules. Check custom React pragmas and
+the React version when reviewing new JSX diagnostics. New errors can fail
 `npm run check:code` and commands that check a project before syncing it.
 
 1. Commit or back up the project, including your lint config and lockfile.

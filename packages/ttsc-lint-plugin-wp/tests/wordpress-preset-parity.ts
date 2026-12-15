@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 import type { ESLint } from 'eslint';
 
+import { renderReactProperties } from '../scripts/upstream-react.js';
 import { renderJsdocTypes } from '../scripts/upstream-jsdoc.js';
 import { renderAccessibilityData } from '../scripts/upstream-accessibility.js';
 import {
@@ -79,6 +80,16 @@ function prepareReference(consumerRoot: string, fixtureRoot: string) {
     renderJsdocTypes(path.join(root, 'node_modules/@wordpress/eslint-plugin')),
     'Regenerate the WordPress JSDoc type list.',
   );
+  assert.equal(
+    fs.readFileSync(
+      path.join(import.meta.dirname, '../rules/react_properties_data.go'),
+      'utf8',
+    ),
+    renderReactProperties(
+      path.join(root, 'node_modules/@wordpress/eslint-plugin'),
+    ),
+    'Regenerate the React property table from the reference installation.',
+  );
   const { ESLint: Reference } = resolve('eslint') as typeof import('eslint');
   const wp = resolve('@wordpress/eslint-plugin') as {
     configs: { recommended: ESLint.Options['overrideConfig'] };
@@ -100,6 +111,7 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
     kind === 'contributor' &&
     target &&
     (source === 'array-callback-return' || source === 'import/no-duplicates' ||
+      source === 'react/no-unknown-property' || source === 'react/require-render-return' ||
       /^(?:react-hooks|jsx-a11y|jsdoc)\//u.test(source))
   ) {
     ports.set(source, target);
@@ -109,9 +121,9 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
 async function verifyCoverage(reference: ESLint) {
   const preset = compatibilityManifest.compiledPresets.recommended;
   for (const [file, enabled, native, remaining] of [
-    ['src/edit.tsx', 132, 123, 8],
-    ['src/view.js', 144, 127, 16],
-    ['src/view.test.jsx', 142, 125, 16],
+    ['src/edit.tsx', 132, 125, 6],
+    ['src/view.js', 144, 129, 14],
+    ['src/view.test.jsx', 142, 127, 14],
   ] as const) {
     const { rules } = (await reference.calculateConfigForFile(file)) as {
       rules: Record<string, [number, ...unknown[]]>;
@@ -262,6 +274,7 @@ export async function verifyEcosystem(
       }
     }
     const matched = compareDiagnostics(expected, actual);
+    verifyPropertyFixes(root, ttscBinary, env, compilerOptions);
     console.log(
       'Matched',
       matched,
@@ -272,6 +285,48 @@ export async function verifyEcosystem(
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+}
+
+function verifyPropertyFixes(
+  root: string,
+  binary: string,
+  env: NodeJS.ProcessEnv,
+  compilerOptions: Record<string, unknown>,
+) {
+  const file = path.join(root, 'src/properties.jsx');
+  const original = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(
+    path.join(root, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions, files: ['src/properties.jsx'] }),
+  );
+  fs.writeFileSync(
+    path.join(root, 'lint.config.mjs'),
+    [
+      "import plugin from '@wp-typia/ttsc-lint-plugin-wp';",
+      'export default { plugins: { wordpress: plugin },',
+      "  rules: { 'wordpress/no-unknown-property': 'error' } };",
+    ].join('\n'),
+  );
+  const result = spawnSync(
+    binary,
+    ['fix', '--pretty', 'false', '--project', 'tsconfig.json'],
+    { cwd: root, encoding: 'utf8', env, timeout },
+  );
+  assert.ifError(result.error);
+  const output = result.stdout + result.stderr;
+  assert.equal(result.status, 2, output);
+  assert.doesNotMatch(output, /panicked/u);
+  // Only distinct, unambiguous spellings can change. Keep two conflicting
+  // attributes for review even when both could resolve to className.
+  assert.equal(
+    fs.readFileSync(file, 'utf8'),
+    original
+      .replace('class="banner" tabindex', 'className="banner" tabIndex')
+      .replace('<label for=', '<label htmlFor=')
+      .replace('xlink:href=', 'xlinkHref=')
+      .replace('stroke-width=', 'strokeWidth='),
+    output,
+  );
 }
 
 function key(

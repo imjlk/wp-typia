@@ -69,9 +69,11 @@ declare module '@ttsc/lint' {
     'wordpress/no-setting-ds-tokens'?: TtscLintRuleSetting;
     'wordpress/no-unguarded-get-range-at'?: TtscLintRuleSetting;
     'wordpress/no-unknown-ds-tokens'?: TtscLintRuleSetting;
+    'wordpress/no-unknown-property'?: TtscLintRuleSetting;
     'wordpress/no-unmerged-classname'?: TtscLintRuleSetting;
     'wordpress/no-wp-process-env'?: TtscLintRuleSetting;
     'wordpress/react-no-unsafe-timeout'?: TtscLintRuleSetting;
+    'wordpress/require-render-return'?: TtscLintRuleSetting;
     'wordpress/role-supports-aria-props'?: TtscLintRuleSetting;
     'wordpress/valid-sprintf'?: TtscLintRuleSetting;
     'wordpress/wp-global-usage'?: TtscLintRuleSetting;
