@@ -104,7 +104,9 @@ export function verifyProjectMigrations(
       strict,
     });
   }
-  const state = loadMigrationProject(projectDir);
+  const state = loadMigrationProject(projectDir, {
+    quiet: captureScriptOutput,
+  });
   const targetVersions = resolveLegacyVersions(state, {
     all,
     fromMigrationVersion,
@@ -155,13 +157,14 @@ export function verifyProjectMigrations(
       : ['--from-migration-version', selectedVersionsForBlock[0]];
     const args = [verifyScriptPath, ...filteredArgs];
     if (captureScriptOutput) {
-      captureMigrationScript(
+      const output = captureMigrationScript(
         projectDir,
         ttsxBinary,
         args,
         `verify ${block.blockName}`,
         renderLine,
       );
+      if (output) renderLine(output);
     } else {
       execFileSync(ttsxBinary, args, {
         cwd: projectDir,
@@ -170,7 +173,14 @@ export function verifyProjectMigrations(
       });
     }
     if (deprecations) {
-      verifyDeprecations(state, block, entries, ttsxBinary, renderLine);
+      verifyDeprecations(
+        state,
+        block,
+        entries,
+        ttsxBinary,
+        renderLine,
+        captureScriptOutput,
+      );
     }
     renderLine(
       legacySingleBlock

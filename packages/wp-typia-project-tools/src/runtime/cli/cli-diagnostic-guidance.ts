@@ -75,7 +75,7 @@ export function diagnosticGuidance(
         nextAction: 'Review the listed rules and saved examples before publishing. Run wp-typia migrate doctor --all to check again.',
       };
     }
-    if (data.subcommand === 'doctor') {
+    if (data.subcommand === 'doctor' || data.subcommand === 'verify') {
       return {
         userMessage: 'Some checks for blocks in older posts failed.',
         nextAction: 'Review the failed checks with the block owner. Keep any version already used in posts.',

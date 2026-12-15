@@ -211,6 +211,7 @@ export function runMigrationCommand(
     case 'verify':
       return verifyProjectMigrations(cwd, {
         all: command.flags.all,
+        captureScriptOutput,
         deprecations: command.flags.deprecations,
         strict: command.flags.strict,
         fromMigrationVersion: command.flags.fromMigrationVersion,

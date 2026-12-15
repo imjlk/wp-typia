@@ -260,6 +260,7 @@ export function captureMigrationScript(
   }
   const warning = result.stderr.trim().slice(-4096);
   if (warning) renderLine?.(`WARN ${command}: ${warning}`);
+  return result.stdout.trim().slice(-8192);
 }
 
 export function detectPackageManagerId(

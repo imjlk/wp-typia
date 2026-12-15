@@ -179,9 +179,10 @@ test('verify can exercise actual deprecations without importing a browser save',
   ] as const) {
     expect(broken).not.toBe(source);
     fs.writeFileSync(file, broken);
-    const attempt = spawnSync('node', flags, { cwd, encoding: 'utf8' });
+    const attempt = spawnSync('node', [...flags, '--format', 'json'], { cwd, encoding: 'utf8' });
     expect(attempt.status).toBe(1);
-    expect(attempt.stderr + attempt.stdout).toContain(error);
+    expect(attempt.stdout).toBe('');
+    expect(JSON.parse(attempt.stderr).error.message).toContain(error);
     expect(fs.readFileSync(file, 'utf8')).toBe(broken);
     expect(fs.readdirSync(dir)).toEqual(files);
   }

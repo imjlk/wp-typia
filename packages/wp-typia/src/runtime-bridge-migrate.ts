@@ -37,6 +37,8 @@ export async function executeMigrateCommand({
 }: MigrateExecutionInput): Promise<RuntimeCompletionPayload | void> {
   const structured = !renderLine && flags.format === 'json';
   const jsonRelease = structured && command === 'release';
+  const jsonVerify = structured && command === 'verify';
+  const verification: string[] = [];
   let summary = '';
   const failures: string[] = [];
   const warnings: string[] = [];
@@ -46,6 +48,7 @@ export async function executeMigrateCommand({
     if (line.startsWith('FAIL ')) failures.push(line);
     if (line.startsWith('WARN ')) warnings.push(line);
     if (line.startsWith('NOTE ')) notes.push(line);
+    if (jsonVerify && !/^(PASS|FAIL|WARN|NOTE) /.test(line)) verification.push(line);
   };
   try {
     const {
@@ -101,13 +104,13 @@ export async function executeMigrateCommand({
       outputLine(line);
     };
     const jsonReport = structured && [
-      'plan', 'diff', 'doctor', 'upgrade-rules', 'preview-reuse', 'release',
+      'plan', 'diff', 'doctor', 'upgrade-rules', 'preview-reuse', 'release', 'verify',
     ].includes(command);
     const result = jsonReport && command === 'diff'
       ? reviewProjectMigrations(cwd, parsed.flags)
       : await runMigrationCommand(parsed, cwd, {
           prompt,
-          captureScriptOutput: jsonRelease,
+          captureScriptOutput: jsonRelease || jsonVerify,
           renderLine: jsonReport ? collectDiagnostic : captureLine,
         });
     if (jsonReport) {
@@ -119,11 +122,11 @@ export async function executeMigrateCommand({
             notes,
             warnings,
           }
-        : command === 'doctor'
+        : command === 'doctor' || jsonVerify
           ? { ...result, failures, notes, warnings }
           : result;
       const action = jsonRelease || parsed.flags.apply ? 'apply' : 'preview';
-      const mode = command === 'doctor' ? 'check' : action;
+      const mode = command === 'doctor' || jsonVerify ? 'check' : action;
       printLine(
         JSON.stringify(
           withStructuredOutputNotices(
@@ -134,6 +137,7 @@ export async function executeMigrateCommand({
                 subcommand: command,
                 mode,
                 report,
+                ...(jsonVerify ? { output: verification.join('\n') } : {}),
               },
             },
             structuredNotices,
@@ -169,7 +173,7 @@ export async function executeMigrateCommand({
       throw error;
     }
     const data = structured && failures.length &&
-      (command === 'doctor' || command === 'release')
+      (command === 'doctor' || command === 'release' || jsonVerify)
       ? { subcommand: command, report: { failures, notes, warnings } }
       : undefined;
     throw await wrapCliCommandError('migrate', error, data);
