@@ -89,6 +89,12 @@ export async function writeProjectAgentGuidance(
       `Run \`${run('plugin-zip')}\` for an installable archive and inspect its contents before sharing it.`,
     );
   }
+  if (scripts['preview:share']) {
+    lines.push(
+      '',
+      `Use \`${run('preview:share')}\` to prepare a local Playground bundle. Review its contents with the owner before sharing any file or embedded link.`,
+    );
+  }
   for (const [file, text] of [
     ['AGENTS.md', lines.join('\n') + '\n'],
     ['CLAUDE.md', '@AGENTS.md\n'],
@@ -244,6 +250,8 @@ export function buildReadme(
         `1. Run \`${formatRunScript(packageManager, 'preview')}\` to build and start a temporary WordPress Playground without Docker. Open the local URL and create a post. Press Ctrl+C to stop.`,
         `2. Run \`${formatRunScript(packageManager, 'plugin-zip')}\` to rebuild and create \`${variables.slug}.zip\` in this directory.`,
         '3. On a test site, go to Plugins → Add New Plugin → Upload Plugin. Choose the ZIP, install it and activate it.',
+        '',
+        `To share a preview, run \`${formatRunScript(packageManager, 'preview:share')}\`. Review the plugin contents before sending the generated Blueprint ZIP. This command does not upload any files.`,
         '',
       ].join('\n')
     : '';

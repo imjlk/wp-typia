@@ -10,6 +10,7 @@ import {
   INIT_OPTION_METADATA,
   MCP_OPTION_METADATA,
   MIGRATE_OPTION_METADATA,
+  PLAYGROUND_OPTION_METADATA,
   SKILLS_OPTION_METADATA,
   SYNC_OPTION_METADATA,
   TEMPLATES_OPTION_METADATA,
@@ -39,6 +40,7 @@ export {
   INIT_OPTION_METADATA,
   MCP_OPTION_METADATA,
   MIGRATE_OPTION_METADATA,
+  PLAYGROUND_OPTION_METADATA,
   SKILLS_OPTION_METADATA,
   SYNC_OPTION_METADATA,
   TEMPLATES_OPTION_METADATA,
@@ -52,6 +54,7 @@ export const COMMAND_OPTION_METADATA_BY_GROUP = {
   init: INIT_OPTION_METADATA,
   migrate: MIGRATE_OPTION_METADATA,
   mcp: MCP_OPTION_METADATA,
+  playground: PLAYGROUND_OPTION_METADATA,
   skills: SKILLS_OPTION_METADATA,
   sync: SYNC_OPTION_METADATA,
   templates: TEMPLATES_OPTION_METADATA,
@@ -131,6 +134,9 @@ export function buildCommandOptionParser(
   }
 
   return {
+    bareFlagNames: new Set(
+      Object.keys(metadata).filter((name) => metadata[name].requireBareFlag),
+    ),
     booleanOptionNames: new Set(collectOptionNamesByType(metadata, 'boolean')),
     repeatableOptionNames: new Set(
       Object.entries(metadata)
@@ -311,6 +317,12 @@ function walkArgvOptions(
         continue;
       }
       if (booleanOptionNames.has(rawName)) {
+        if (inlineValue !== undefined && options.parser.bareFlagNames?.has(rawName)) {
+          throw createCliDiagnosticCodeError(
+            CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+            `Use --${rawName} without a value or omit the flag to disable it.`,
+          );
+        }
         flags[rawName] = true;
         continue;
       }

@@ -1,0 +1,175 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import {
+  Uint8ArrayReader,
+  Uint8ArrayWriter,
+  ZipReader,
+  ZipWriter,
+  type Entry,
+} from '@zip.js/zip.js';
+import {
+  CLI_DIAGNOSTIC_CODES,
+  createCliDiagnosticCodeError,
+} from '@wp-typia/project-tools/cli-diagnostics';
+
+const MAX_PLUGIN_BYTES = 16 * 1024 * 1024;
+const MAX_METADATA_BYTES = 1024 * 1024;
+const localZip = /^[a-z0-9][a-z0-9._-]{0,100}\.zip$/i;
+export const blockName = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
+
+export function invalidPreview(message: string): never {
+  throw createCliDiagnosticCodeError(
+    CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+    message,
+  );
+}
+
+async function projectZip(cwd: string): Promise<string> {
+  try {
+    const { name } = JSON.parse(
+      await fs.readFile(path.join(cwd, 'package.json'), 'utf8'),
+    );
+    if (typeof name === 'string' && /^(?:@[^/]+\/)?[^/]+$/.test(name)) {
+      return name.split('/').pop() + '.zip';
+    }
+  } catch {
+    // A local ZIP is also usable without a package manifest.
+  }
+  return invalidPreview(
+    'Run this in the plugin folder or pass --plugin-zip my-block.zip.',
+  );
+}
+
+// Read only built metadata, in memory. Bound the actual bytes as well as the
+// declared entry sizes. Nothing in the plugin is extracted or executed here.
+async function topLevelBlock(entry: Entry) {
+  if (!entry.getData || entry.uncompressedSize > MAX_METADATA_BYTES) {
+    return invalidPreview('The packaged block.json exceeds 1 MiB.');
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  await entry.getData(
+    new WritableStream<Uint8Array>({
+      write(chunk) {
+        size += chunk.byteLength;
+        if (size > MAX_METADATA_BYTES) invalidPreview('The packaged block.json exceeds 1 MiB.');
+        chunks.push(chunk);
+      },
+    }),
+    { checkSignature: true },
+  );
+  const { name, parent, ancestor } = JSON.parse(
+    Buffer.concat(chunks).toString('utf8'),
+  );
+  if (typeof name !== 'string' || !blockName.test(name)) {
+    return invalidPreview(
+      'Rebuild the plugin with a valid block name in block.json.',
+    );
+  }
+  if (!parent?.length && !ancestor?.length) return name;
+}
+
+async function inspectPlugin(bytes: Uint8Array) {
+  const reader = new ZipReader(new Uint8ArrayReader(new Uint8Array(bytes)), {
+    useWebWorkers: false,
+  });
+  try {
+    const blocks = new Set<string>();
+    let php = false;
+    let total = 0;
+    let count = 0;
+    for await (const entry of reader.getEntriesGenerator()) {
+      total += entry.uncompressedSize;
+      if (++count > 10_000 || total > 128 * 1024 * 1024) {
+        invalidPreview(
+          'The plugin has too many files or exceeds 128 MiB unpacked.',
+        );
+      }
+      const file = entry.filename;
+      if (entry.encrypted || /[\\:\x00-\x1f]|^\/|(?:^|\/)\.{1,2}(?:\/|$)/u.test(file)) {
+        invalidPreview(
+          'Rebuild the plugin ZIP without encrypted files or unsafe paths.',
+        );
+      }
+      if (entry.directory) continue;
+      if (/^(?:[^/]+\/)?[^/]+\.php$/i.test(file)) php = true;
+      if (/^(?:[^/]+\/)?build\/(?:[^/]+\/)*block\.json$/.test(file) &&
+          !file.includes('/migrations/')) {
+        const name = await topLevelBlock(entry);
+        if (name) blocks.add(name);
+      }
+    }
+    if (!php) invalidPreview('The plugin ZIP needs a PHP entry file. Run the plugin-zip script first.');
+    return [...blocks].sort();
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT) {
+      throw error;
+    }
+    return invalidPreview(
+      'Cannot read the plugin ZIP or its block metadata. Run the plugin-zip script again.',
+    );
+  } finally {
+    await reader.close();
+  }
+}
+
+export async function readPluginZip(cwd: string, filename?: string) {
+  const file = filename ?? await projectZip(cwd);
+  if (!localZip.test(file) || file.endsWith('.blueprint.zip')) {
+    invalidPreview(
+      'Choose a plugin ZIP filename in the project folder, such as my-block.zip.',
+    );
+  }
+  const zip = path.join(cwd, file);
+  const info = await fs.lstat(zip).catch(() => undefined);
+  if (!info?.isFile() || info.size > MAX_PLUGIN_BYTES) {
+    invalidPreview(
+      'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '.',
+    );
+  }
+  const bytes = await fs.readFile(zip);
+  return { file, bytes, blocks: await inspectPlugin(bytes) };
+}
+
+export async function writePreviewBundle(
+  cwd: string,
+  archive: { file: string; bytes: Uint8Array },
+  blueprint: object,
+) {
+  const writer = new ZipWriter(new Uint8ArrayWriter(), {
+    level: 0,
+    lastModDate: new Date(2000, 0, 1),
+    extendedTimestamp: false,
+  });
+  const options = { useWebWorkers: false };
+  const json = new TextEncoder().encode(JSON.stringify(blueprint));
+  await writer.add('blueprint.json', new Uint8ArrayReader(json), options);
+  await writer.add('plugin.zip', new Uint8ArrayReader(archive.bytes), options);
+  const bytes = await writer.close();
+  const id = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+  const file = archive.file.slice(0, -4) + '.' + id + '.blueprint.zip';
+  const output = path.join(cwd, file);
+  // A failed write must leave the final name available for a retry. Link
+  // the completed file on the same volume so an existing file always wins.
+  const staging = await fs.mkdtemp(path.join(cwd, '.wp-typia-preview-'));
+  const candidate = path.join(staging, 'bundle');
+  try {
+    await fs.writeFile(candidate, bytes, { flag: 'wx', mode: 0o600 });
+    try {
+      await fs.link(candidate, output);
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+      const info = await fs.lstat(output);
+      if (!info.isFile() || info.size !== bytes.length || !(await fs.readFile(output)).equals(bytes)) {
+        invalidPreview(
+          'A different file already exists at ' + file + '. Move it before trying again.',
+        );
+      }
+    }
+  } finally {
+    await fs.rm(staging, { force: true, recursive: true });
+  }
+  return file;
+}

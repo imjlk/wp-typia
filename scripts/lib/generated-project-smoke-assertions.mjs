@@ -404,6 +404,23 @@ export function assertGeneratedPackageBoundary(projectDir) {
     if (!scriptValue.includes('wp-typia')) {
       continue;
     }
+    if (scriptName === 'preview:share') {
+      const runners = [
+        'bun run plugin-zip && bunx',
+        'npm run plugin-zip && npx --yes',
+        'pnpm run plugin-zip && pnpm dlx',
+        'yarn run plugin-zip && yarn dlx',
+      ];
+      const pinned = /^(.*) wp-typia@\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)? playground$/u.exec(
+        scriptValue,
+      );
+      if (!pinned || !runners.includes(pinned[1])) {
+        throw new Error(
+          'Expected preview:share to package the plugin and run a pinned wp-typia playground command',
+        );
+      }
+      continue;
+    }
     if (scriptName.startsWith('migration:')) {
       if (!/wp-typia@\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?/u.test(scriptValue)) {
         throw new Error(

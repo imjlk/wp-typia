@@ -23,7 +23,7 @@ and the project-tools split.
   registry, and the custom dispatchers. That path owns global flag parsing,
   config defaults, AI-agent structured-output defaults, shared diagnostics, and
   the public command handlers for `create`, `init`, `sync`, `add`, `migrate`,
-  `templates`, `doctor`, `mcp`, and `skills`.
+  `templates`, `doctor`, `playground`, `mcp`, and `skills`.
 - This is the current maintained boundary after the migration, not a temporary
   compatibility lane. Future parser work should document any change that moves
   general command dispatch away from the registry/custom dispatcher layer.
@@ -54,7 +54,7 @@ Published runtime support model:
 - `npx wp-typia`, `bunx wp-typia`, and direct Node execution should target the
   built `dist` artifact rather than source TypeScript.
 - Portable Node support is guaranteed for `--version`, `--help`, `create`,
-  `init`, `add`, `migrate`, `doctor`, `sync`, `templates`, `mcp`, `skills`,
+  `init`, `add`, `migrate`, `doctor`, `sync`, `templates`, `playground`, `mcp`, `skills`,
   `complete`, and `completions`.
 - The portable CLI should preserve stable machine-readable `error.code`
   identifiers whenever `--format json` is requested, so automation can branch
@@ -183,6 +183,7 @@ script output.
 - `migrate`
 - `templates`
 - `doctor`
+- `playground`
 - `mcp`
 - `skills`
 - `complete`

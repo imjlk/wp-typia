@@ -141,6 +141,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(scripts.preview).toStartWith(`${manager} run build && ${runner} @wp-playground/cli@`);
       expect(scripts.preview).toEndWith(' server --auto-mount --login');
       expect(scripts['plugin-zip']).toBe(`${manager} run build && wp-scripts plugin-zip`);
+      expect(scripts['preview:share']).toBe(
+        `${manager} run plugin-zip && ${runner} wp-typia@${getPackageVersions().wpTypiaPackageExactVersion} playground`,
+      );
       expect(files).toContain('demo.php');
     }
 
@@ -195,6 +198,7 @@ describe('@wp-typia/project-tools scaffold core', () => {
       );
       const readme = fs.readFileSync(readmePath, 'utf8');
       expect(readme).toContain('npm run preview');
+      expect(readme).toContain('npm run preview:share');
       expect(readme).toContain('demo-npm.zip');
       expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
       const generatedEdit = fs.readFileSync(
