@@ -129,7 +129,10 @@ export function buildBasicTypesSource(
 	attributes: readonly EmittedAttributeDefinition[],
 ): string {
   return emitTypesModule({
-    preambleLines: [...STANDARD_PREAMBLE_LINES],
+    preambleLines: STANDARD_PREAMBLE_LINES.filter((line) =>
+      !line.includes('TextAlignment') ||
+      attributes.some((attribute) => attribute.typeExpression.startsWith('TextAlignment &')),
+    ),
     interfaces: [
       {
         description: {

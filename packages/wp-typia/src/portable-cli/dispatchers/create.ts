@@ -19,8 +19,8 @@ export async function dispatchPortableCliCreate({
   structuredNotices,
   warnLine,
 }: PortableCliDispatchContext): Promise<void> {
-  const projectDir = positionals[1];
-  if (!projectDir) {
+  const projectDir = positionals[1] ?? '';
+  if (!projectDir && !mergedFlags['from-spec']) {
     throw createCliCommandError({
       code: CLI_DIAGNOSTIC_CODES.MISSING_ARGUMENT,
       command: 'create',

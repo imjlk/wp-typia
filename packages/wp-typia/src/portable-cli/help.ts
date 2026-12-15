@@ -126,6 +126,9 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
     optionMetadata: ADD_OPTION_METADATA,
   },
   create: {
+    bodyLines: [
+      'Use wp-typia create --from-spec block.spec.json --yes when the spec supplies a slug. You can also pass a project directory.',
+    ],
     heading: `Usage: ${WP_TYPIA_CANONICAL_CREATE_USAGE}`,
     optionMetadata: CREATE_OPTION_METADATA,
   },

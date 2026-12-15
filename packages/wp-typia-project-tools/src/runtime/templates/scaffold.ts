@@ -62,6 +62,7 @@ import { pathExists } from '../shared/fs-async.js';
  */
 export interface ScaffoldAnswers {
   author: string;
+  fields?: readonly import('./block-spec-input.js').BlockSpecField[];
   compoundInnerBlocksPreset?: import('../add/compound-inner-blocks.js').CompoundInnerBlocksPresetId;
   dataStorageMode?: DataStorageMode;
   description: string;

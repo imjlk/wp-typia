@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "slug": "promo-banner",
+  "namespace": "studio",
+  "title": "Promo banner",
+  "description": "A campaign banner with a call to action.",
+  "author": "Block team",
+  "attributes": [
+    {
+      "name": "title",
+      "type": "string",
+      "label": "Title",
+      "heading": true,
+      "default": "Summer offers",
+      "maxLength": 96
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "control": "textarea",
+      "default": "Save on this week’s collection.",
+      "maxLength": 260
+    },
+    {
+      "name": "buttonText",
+      "type": "string",
+      "default": "View collection"
+    },
+    {
+      "name": "buttonUrl",
+      "type": "string",
+      "control": "url",
+      "linkText": "buttonText",
+      "default": "https://example.com/offers",
+      "label": "Button URL"
+    },
+    {
+      "name": "backgroundColor",
+      "type": "string",
+      "control": "color",
+      "default": "#e6f6ed"
+    }
+  ]
+}

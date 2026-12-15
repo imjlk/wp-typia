@@ -42,6 +42,18 @@ npm run build
 
 0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
+## 명세에서 배너 블록 만들기
+
+CLI 0.33.0부터 [배너 명세 예제](examples/promo-banner.block.spec.json)를 저장하고 다음 명령을 실행하면 제목, 설명, 버튼 문구, 링크, 배경색을 갖춘 정적 블록이 생성됩니다.
+
+```bash
+npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
+cd promo-banner
+npm run preview
+```
+
+첫 스냅샷에 명세의 필드와 저장 HTML이 포함됩니다. 생성 후에는 `src/types.ts`, `src/edit.tsx`, `src/save.tsx`를 수정하세요. [명세와 지원하는 입력 방식](https://imjlk.github.io/wp-typia/guides/templates/#start-from-a-block-spec)에서 자세한 내용을 확인할 수 있습니다.
+
 ## 평소에는 속성을 한 곳에서 관리하기
 
 기본 블록의 `src/types.ts`에서 타입과 기본값, 최대 길이 같은 조건을 정의하고 `npm run sync`를 실행합니다.

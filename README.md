@@ -126,6 +126,12 @@ npm run build
 
 Omit `--with-migration-ui` for a basic block without migration history.
 
+Have a list of fields already? With CLI 0.33.0+, save the
+[banner spec](examples/promo-banner.block.spec.json) and run
+`npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes`.
+The [spec guide](https://imjlk.github.io/wp-typia/guides/templates/#start-from-a-block-spec)
+shows how to generate the editor controls and saved HTML alongside the attributes.
+
 When the scaffold includes the [Playground and ZIP scripts](https://imjlk.github.io/wp-typia/guides/playground/#preview-your-own-plugin), you can test it without Docker.
 
 1. Run `npm run preview`, open the local URL and insert the block in a post. Press Ctrl+C to stop.

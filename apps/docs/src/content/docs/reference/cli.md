@@ -151,6 +151,7 @@ Scaffold a new project.
 
 ```bash
 wp-typia create <project-dir> --template basic --package-manager npm --yes
+wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
 wp-typia create <project-dir> --template basic --wp-version 6.9 --package-manager npm --yes
 wp-typia create <project-dir> --template persistence --data-storage custom-table --persistence-policy public
 wp-typia create <project-dir> --template workspace
@@ -161,6 +162,7 @@ Common flags:
 
 | Flag                                                   | Description                                                                                                                                              |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--from-spec <file>`                                   | [Create a static block from local JSON](../guides/templates.md#start-from-a-block-spec). The spec can supply the directory slug.                         |
 | `--template <id \| path \| github:... \| npm-package>` | Template id or external template source. Built-ins include `basic`, `interactivity`, `persistence`, `compound`, `query-loop`, and the `workspace` alias. |
 | `--package-manager <bun \| npm \| pnpm \| yarn>`       | Package manager for generated install and script commands.                                                                                               |
 | `--wp-version <6.9 \| 7.0 \| 7.1 \| 7.2>`              | WordPress target for generated `Tested up to` plugin headers. Defaults to `7.2`.                                                                         |
