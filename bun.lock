@@ -162,11 +162,11 @@
     },
     "packages/create-workspace-template": {
       "name": "@wp-typia/create-workspace-template",
-      "version": "0.21.5",
+      "version": "0.21.6",
     },
     "packages/ttsc-lint-plugin-wp": {
       "name": "@wp-typia/ttsc-lint-plugin-wp",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "devDependencies": {
         "@ttsc/lint": "^0.40.0",
         "@ttsc/lint-baseline": "npm:@ttsc/lint@0.23.0",
@@ -182,15 +182,15 @@
     },
     "packages/wp-typia": {
       "name": "wp-typia",
-      "version": "0.32.0",
+      "version": "0.33.0",
       "bin": {
         "wp-typia": "bin/wp-typia.js",
       },
       "dependencies": {
         "@gunshi/plugin-completion": "0.37.3",
         "@modelcontextprotocol/sdk": "~1.32.0",
-        "@wp-typia/api-client": "^0.5.4",
-        "@wp-typia/project-tools": "0.33.0",
+        "@wp-typia/api-client": "^0.5.5",
+        "@wp-typia/project-tools": "0.34.0",
         "@zip.js/zip.js": "2.7.57",
         "gunshi": "0.37.3",
         "zod": "4.6.7",
@@ -202,7 +202,7 @@
     },
     "packages/wp-typia-api-client": {
       "name": "@wp-typia/api-client",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "dependencies": {
         "@typia/interface": "^15.6.0",
       },
@@ -213,10 +213,10 @@
     },
     "packages/wp-typia-block-runtime": {
       "name": "@wp-typia/block-runtime",
-      "version": "0.11.5",
+      "version": "0.11.6",
       "dependencies": {
         "@typescript/typescript6": "^6.0.2",
-        "@wp-typia/api-client": "^0.5.4",
+        "@wp-typia/api-client": "^0.5.5",
         "ajv": "^8.20.0",
       },
       "devDependencies": {
@@ -234,7 +234,7 @@
     },
     "packages/wp-typia-block-types": {
       "name": "@wp-typia/block-types",
-      "version": "0.5.6",
+      "version": "0.5.7",
       "devDependencies": {
         "@types/react": "^18.3.32",
         "@types/wordpress__block-editor": "^11.5.17",
@@ -254,7 +254,7 @@
     },
     "packages/wp-typia-dataviews": {
       "name": "@wp-typia/dataviews",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "devDependencies": {
         "ttsc": "^0.40.0",
         "typescript": "^7.0.2",
@@ -262,13 +262,13 @@
     },
     "packages/wp-typia-project-tools": {
       "name": "@wp-typia/project-tools",
-      "version": "0.33.0",
+      "version": "0.34.0",
       "dependencies": {
         "@typescript/typescript6": "^6.0.2",
-        "@wp-typia/api-client": "^0.5.4",
+        "@wp-typia/api-client": "^0.5.5",
         "@wp-typia/block-runtime": "workspace:*",
         "@wp-typia/block-types": "workspace:*",
-        "@wp-typia/rest": "^0.4.4",
+        "@wp-typia/rest": "^0.4.5",
         "diff": "^8.0.4",
         "mustache": "^4.2.0",
         "npm-package-arg": "^13.0.2",
@@ -286,7 +286,7 @@
     },
     "packages/wp-typia-rest": {
       "name": "@wp-typia/rest",
-      "version": "0.4.4",
+      "version": "0.4.5",
       "dependencies": {
         "@typia/interface": "^15.6.0",
         "@wordpress/api-fetch": "^7.57.0",

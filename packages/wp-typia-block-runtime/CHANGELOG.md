@@ -1,5 +1,13 @@
 # @wp-typia/block-runtime
 
+## 0.11.6 — 2026-12-15
+
+### Patch changes
+
+- [66472e6e](https://github.com/imjlk/wp-typia/commit/66472e6e704706a758a3de071ddfb6d1da751ffc) Prepare the standard `build/` directory before the editor and script-module compilers load WordPress lint rules. This prevents intermittent `@ttsc/lint: config dependency changed between base evaluations` errors on a clean webpack build. Existing output stays in place until webpack handles it. — Thanks @imjlk!
+- [5ad41fd0](https://github.com/imjlk/wp-typia/commit/5ad41fd0388cde2502b5f938b0913fb474d908a4) Include the repository’s full license text in the npm package so you can read it offline after installation. The declared GPL-2.0-or-later license stays the same. — Thanks Junglei Kim!
+- Updated dependencies: api-client (npm)@0.5.5
+
 ## 0.11.5 — 2026-12-13
 
 ### Patch changes
