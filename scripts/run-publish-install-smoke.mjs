@@ -225,6 +225,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	const tarballs = new Map();
 	const packedManifests = new Map();
 	const footprintResults = [];
+	const license = fs.readFileSync(path.join(repoRoot, "LICENSE"));
 
 	phaseTimer.measureSync("pack publishable workspaces", () => {
 	for (const [packageDir, packageName] of PUBLISH_PACKAGE_CHAIN) {
@@ -236,6 +237,10 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 			throw new Error(
 				`Packed ${packageDir} as ${JSON.stringify(metadata.name ?? null)} instead of ${packageName}.`,
 			);
+		}
+		const packedLicense = execFileSync(tarCommand, ["-xOf", tarballPath, "package/LICENSE"]);
+		if (!packedLicense.equals(license)) {
+			throw new Error(`Packed ${packageName} LICENSE differs from the repository LICENSE.`);
 		}
 		footprintResults.push(validatePublishPackageFootprint(metadata));
 		tarballs.set(packageName, tarballPath);

@@ -212,7 +212,7 @@ describe('publish package footprint policy', () => {
 
 		expect(result.valid).toBe(false);
 		expect(result.errors).toEqual([
-			`${PACKAGE_NAME} unpacked size 43,001 bytes exceeds the 43,000 byte budget.`,
+			`${PACKAGE_NAME} unpacked size 65,001 bytes exceeds the 65,000 byte budget.`,
 		]);
 	});
 
@@ -245,7 +245,7 @@ describe('publish package footprint policy', () => {
 			`${PACKAGE_NAME} budget is missing a valid maxFileCount.`,
 		]);
 		expect(formatPublishPackageFootprintReport(result)).toContain(
-			'43,000 / invalid unpacked bytes; 17 / invalid files',
+			'65,000 / invalid unpacked bytes; 17 / invalid files',
 		);
 	});
 
@@ -289,6 +289,19 @@ describe('publish package footprint policy', () => {
 		expect(formatPublishPackageFootprintReport(missingCompressedSize)).toContain(
 			'unknown compressed bytes (report only)',
 		);
+	});
+
+	test('ships the same license from every public workspace, even when pack scripts are skipped', () => {
+		const license = fs.readFileSync(path.join(repoRoot, 'LICENSE'));
+		for (const [packageDir] of PUBLISH_PACKAGE_CHAIN) {
+			const dir = path.join(repoRoot, packageDir);
+			const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+			expect(manifest.license).toBe('GPL-2.0-or-later');
+			expect(manifest.files).toContain('LICENSE');
+			const file = path.join(dir, 'LICENSE');
+			expect(fs.lstatSync(file).isFile()).toBe(true);
+			expect(fs.readFileSync(file).equals(license)).toBe(true);
+		}
 	});
 
 	test('covers every current release package in both the pack chain and budgets', () => {

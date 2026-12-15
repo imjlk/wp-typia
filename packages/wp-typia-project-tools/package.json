@@ -122,6 +122,7 @@
   "files": [
     "dist/",
     "templates/",
+    "LICENSE",
     "README.md",
     "package.json"
   ],

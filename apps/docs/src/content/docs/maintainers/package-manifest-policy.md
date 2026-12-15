@@ -56,6 +56,12 @@ Private manifests, including the repo root, may still use `workspace:*` where th
 
 ## Published Package Footprint Budgets
 
+Keep a regular copy of the repository `LICENSE` in each public package and
+include it in the `files` list. This also works when npm skips lifecycle
+scripts. When the license text changes, refresh the copies in the same PR.
+The published-install smoke compares the file in each tarball with the
+repository copy byte for byte.
+
 The published-install smoke checks every release package in `PUBLISH_PACKAGE_CHAIN` (nine today) against the unpacked-byte and file-count budgets in `scripts/lib/publish-package-footprint.mjs`. These limits catch accidentally published source trees, caches, and build artifacts while reusing the tarballs that the smoke test already creates.
 
 When an intentional package-content change exceeds a budget:

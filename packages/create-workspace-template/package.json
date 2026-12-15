@@ -19,6 +19,7 @@
     "languages/",
     "*.php.mustache",
     "README.md.mustache",
+    "LICENSE",
     "README.md",
     "package.json"
   ],
