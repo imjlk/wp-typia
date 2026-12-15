@@ -804,6 +804,37 @@ test('generated project smoke assertions accept non-Bun aggregate runners', asyn
 	expect(() => assertGeneratedPackageBoundary(projectDir)).not.toThrow();
 });
 
+test('preview:share only invokes the pinned Playground command after packaging', async () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'wp-typia-preview-boundary-'));
+  tempDirs.push(dir);
+  const { assertGeneratedPackageBoundary } = (await import(
+    new URL('../../scripts/lib/generated-project-smoke-assertions.mjs', import.meta.url).href
+  )) as {
+    assertGeneratedPackageBoundary: (projectDir: string) => void;
+  };
+  const check = (command: string) => {
+    const manifest = addGeneratedLintBoundary(dir, {
+      name: 'demo-preview',
+      scripts: { 'preview:share': command },
+    });
+    fs.writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest));
+    assertGeneratedPackageBoundary(dir);
+  };
+  for (const runner of ['bunx', 'npx --yes', 'pnpm dlx', 'yarn dlx']) {
+    const manager = runner === 'bunx' ? 'bun' : runner === 'npx --yes' ? 'npm' : runner.split(' ')[0];
+    expect(() => check(`${manager} run plugin-zip && ${runner} wp-typia@0.33.0 playground`)).not.toThrow();
+  }
+  for (const command of [
+    'bun run plugin-zip && bunx wp-typia playground',
+    'bun run plugin-zip && bunx wp-typia@latest playground',
+    'bun run plugin-zip && bunx wp-typia@0.33.0 sync',
+    'bunx wp-typia@0.33.0 playground',
+    'bun run plugin-zip && bunx wp-typia@0.33.0 playground --embed',
+  ]) {
+    expect(() => check(command)).toThrow('pinned wp-typia playground');
+  }
+});
+
 test('generated project smoke assertions allow official workspace CLI helper scripts', async () => {
 	const projectDir = fs.mkdtempSync(
 		join(os.tmpdir(), 'wp-typia-generated-smoke-workspace-boundary-'),
