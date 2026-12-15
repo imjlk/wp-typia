@@ -55,6 +55,21 @@ export function renderReactProperties(upstream: string) {
     if (!names.has(lower)) names.set(lower, value);
   }
   const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').trim();
+  // A padded key/value table would ship every spelling twice. Keep the
+  // canonical spelling once and index it when the contributor loads.
+  function namesTable(name: string, values: Iterable<string>) {
+    const lines: string[] = [];
+    for (const value of values) {
+      assert.match(value, /^[A-Za-z0-9_-]+$/u);
+      const previous = lines[lines.length - 1];
+      if (previous && previous.length + value.length < 84) {
+        lines[lines.length - 1] = previous + ' ' + value;
+      } else {
+        lines.push(value);
+      }
+    }
+    return 'var ' + name + ' = reactNameTable(`\n' + lines.join('\n') + '\n`)';
+  }
   function table(name: string, rows: Iterable<readonly [string, string]>) {
     const data = [...new Map(rows)].sort(([a], [b]) =>
       a < b ? -1 : a > b ? 1 : 0,
@@ -73,7 +88,7 @@ export function renderReactProperties(upstream: string) {
     '/*\n' + license + '\n*/',
     'package wordpress',
     '',
-    table('reactPropertyNames', names),
+    namesTable('reactPropertyNames', names.values()),
     '',
     table('reactPropertyAliases', [
       ...entries('DOM_ATTRIBUTE_NAMES', literal),
@@ -86,7 +101,7 @@ export function renderReactProperties(upstream: string) {
       (key) => [key.toLowerCase(), key] as const,
     )),
     '',
-    table('reactARIA', strings(tables.get('ARIA_PROPERTIES')).map((key) => [key, key] as const)),
+    namesTable('reactARIA', strings(tables.get('ARIA_PROPERTIES'))),
     '',
   ].join('\n');
 }

@@ -21,6 +21,14 @@ func (noUnknownProperty) NeedsTypeChecker() bool       { return false }
 func (noUnknownProperty) VisitsDeclarationFiles() bool { return false }
 func (noUnknownProperty) AcceptsTtscLintOptions() bool { return false }
 
+func reactNameTable(names string) map[string]string {
+	index := make(map[string]string)
+	for _, name := range strings.Fields(names) {
+		index[strings.ToLower(name)] = name
+	}
+	return index
+}
+
 func canonicalProperty(name string) string {
 	if alias := reactPropertyAliases[name]; alias != "" {
 		return alias
