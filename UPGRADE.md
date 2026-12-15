@@ -36,6 +36,28 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Connect an agent or share a preview with CLI 0.33.0
+
+The CLI now reserves `playground` as a command. If you used `wp-typia playground`
+to create a folder named `playground`, use `wp-typia create playground`.
+Existing project files and scripts are unchanged. To try sharing in a project
+with an existing packaging script, run `npm run plugin-zip` and then
+`wp-typia playground` using CLI 0.33.0 or later. If npm lists an earlier
+version, [use a source checkout](apps/docs/src/content/docs/reference/cli.md#check-command-availability).
+Check the printed filename and inspect the
+plugin archive before sharing it. If the script writes a ZIP with a different
+name than `<package-name>.zip`, pass its filename in the project folder, for
+example `wp-typia playground --plugin-zip campaign.zip`.
+Keep the original ZIP for WordPress installs.
+
+The [stdio server](apps/docs/src/content/docs/reference/mcp-tools.md) adds
+`mcp serve` alongside the existing metadata commands. Use a trusted root.
+Inspect `tools/list` after connecting. If you need to revert the connection,
+remove the server entry from your client and keep using the CLI directly.
+The server runs strict checks for `migration_release`. Check the recorded
+rules and fixture expectations if it stops. Keep snapshots that match
+versions already used in posts.
+
 ### Choose the migration output format in CLI 0.33.0
 
 CLI 0.32.0 printed terminal text for `migrate plan`, `migrate doctor` and
@@ -51,6 +73,13 @@ when you pass `--format json` or the CLI detects an agent.
   `upgrade-rules` diff for `git apply`. If an existing pipeline saved JSON,
   regenerate the patch with `--format text` and review it before applying.
   These report commands leave your rules, fixtures and snapshots intact.
+
+`migrate release` and `migrate verify` also return one document in JSON mode.
+Use `data.report.verifiedVersions` for successful runs. On a strict review
+failure, show the owner `error.data.report.failures` from stderr before
+changing a rule. A release can save a new snapshot before stopping for
+review. Keep that snapshot and rerun verification after editing the rules.
+Scripts that use terminal progress lines can request `--format text`.
 
 ### Reopen Interactivity blocks created with CLI 0.32.0
 

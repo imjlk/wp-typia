@@ -12,6 +12,11 @@
       "import": "./dist/runtime/index.js",
       "default": "./dist/runtime/index.js"
     },
+    "./block-spec": {
+      "types": "./dist/runtime/block-spec.d.ts",
+      "import": "./dist/runtime/block-spec.js",
+      "default": "./dist/runtime/block-spec.js"
+    },
     "./cli-add": {
       "types": "./dist/runtime/cli-add.d.ts",
       "import": "./dist/runtime/cli-add.js",

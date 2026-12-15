@@ -31,6 +31,7 @@ This document is descriptive, not normative. For support guarantees, see
 - `@wp-typia/project-tools/typia-llm`
   Opt-in build-time `typia.llm` adapter emitter for downstream tool/function
   consumers.
+- `@wp-typia/project-tools/block-spec`
 - `@wp-typia/project-tools/cli-add`
 - `@wp-typia/project-tools/cli-add-kind-ids`
 - `@wp-typia/project-tools/cli-diagnostics`
@@ -117,6 +118,7 @@ orchestration entrypoints. They are not the preferred programmatic imports;
 see the programmatic project tooling list in
 [`docs/runtime-import-policy.md`](./runtime-import-policy.md).
 
+- `@wp-typia/project-tools/block-spec`
 - `@wp-typia/project-tools/cli-add`
 - `@wp-typia/project-tools/cli-add-kind-ids`
 - `@wp-typia/project-tools/cli-diagnostics`

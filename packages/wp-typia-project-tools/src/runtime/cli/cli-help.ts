@@ -12,6 +12,7 @@ import { TEMPLATE_IDS } from '../templates/template-registry.js';
 export function formatHelpText(): string {
   return `Usage:
   wp-typia create <project-dir> [--template <basic|interactivity>] [--wp-version <6.9|7.0|7.1|7.2>] [--external-layer-source <./path|github:owner/repo/path[#ref]|npm-package>] [--external-layer-id <layer-id>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--with-migration-ui] [--with-wp-env] [--with-test-preset] [--yes] [--dry-run] [--no-install] [--package-manager <id>]
+  wp-typia create [project-dir] --from-spec <block.spec.json> [--with-migration-ui] [--yes] [--dry-run] [--no-install]
   wp-typia create <project-dir> [--template workspace] [--wp-version <6.9|7.0|7.1|7.2>] [--profile <plugin-qa>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--with-migration-ui] [--with-wp-env] [--with-test-preset] [--yes] [--dry-run] [--no-install] [--package-manager <id>]
   wp-typia create <project-dir> [--template query-loop] [--wp-version <6.9|7.0|7.1|7.2>] [--external-layer-source <./path|github:owner/repo/path[#ref]|npm-package>] [--external-layer-id <layer-id>] [--query-post-type <post-type>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--with-wp-env] [--with-test-preset] [--yes] [--dry-run] [--no-install] [--package-manager <id>]
   wp-typia create <project-dir> [--template <./path|github:owner/repo/path[#ref]>] [--wp-version <6.9|7.0|7.1|7.2>] [--variant <name>] [--namespace <value>] [--text-domain <value>] [--php-prefix <value>] [--with-wp-env] [--with-test-preset] [--yes] [--dry-run] [--no-install] [--package-manager <id>]
@@ -41,6 +42,8 @@ export function formatHelpText(): string {
   wp-typia templates list
   wp-typia templates inspect <id>
   wp-typia doctor [--wp-version-check]
+  wp-typia playground [--block <namespace/name>] [--plugin-zip <file> | --blueprint-url <url> | --plugin-url <url>] [--embed]
+  wp-typia mcp serve [--root <trusted-folder>]
   wp-typia mcp <list|sync|call>
   wp-typia skills <list|sync>
   wp-typia completions <bash|zsh|fish|powershell>

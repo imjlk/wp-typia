@@ -136,6 +136,7 @@ describe('CI phase timing', () => {
       'build workspace packages',
       'pack publishable workspaces',
       'install default CLI package',
+      'check installed MCP server',
       'install packed workspace consumer',
       'install and typecheck basic scaffold',
       'install and typecheck admin-view scaffold',

@@ -44,6 +44,14 @@ Already using `@wordpress/create-block`? Run `npx wp-typia init` in the plugin
 directory to preview the changes. [Compare the workflows](https://imjlk.github.io/wp-typia/guides/create-block/)
 and check [runtime compatibility](https://imjlk.github.io/wp-typia/reference/compatibility/).
 
+## Work with a local coding agent
+
+Start [the stdio server](https://imjlk.github.io/wp-typia/reference/mcp-tools/)
+with `wp-typia mcp serve --root /absolute/path/to/plugins`. Pick a trusted
+folder. Code checks, builds and migration verification run project code.
+Review the proposed fields and saved-value changes before applying edits.
+Use `wp-typia playground` after packaging to prepare a local preview for review.
+
 ## More ways to start
 
 - `npx wp-typia create my-block`
@@ -99,7 +107,7 @@ Configuration files:
 Compatibility notes:
 
 - `@wp-typia/project-tools` is the canonical programmatic project orchestration package
-- the published CLI ships a built `dist` runtime, and the canonical Node bin supports `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `skills`, `complete`, the legacy `completions` alias, `mcp`, `--version`, `--help`, and template inspection without requiring a locally installed Bun binary
+- the published CLI ships a built `dist` runtime, and the canonical Node bin supports `create`, `init`, `add`, `migrate`, `doctor`, `sync`, `skills`, `complete`, the legacy `completions` alias, `playground`, `mcp`, `--version`, `--help`, and template inspection without requiring a locally installed Bun binary
 - Bun remains supported for repository development, tests, and builds, while Node is the canonical npm runtime for the published CLI
 - when you request machine-readable output with `--format json`, CLI failures now include a stable `error.code` field so wrappers and CI can branch without parsing English text
 - the stable machine-handled branching key is `error.code`. Structured context like `error.command`, `error.kind`, and `error.tag` may also be useful to consumers, while free-form text like `error.message`, `error.summary`, and `error.detailLines` stays human-facing guidance and can evolve without notice

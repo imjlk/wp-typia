@@ -11,6 +11,7 @@ import {
   loadMcpToolGroupsWithBuiltin,
   syncMcpSchemasFromGroups,
 } from '../mcp.js';
+import { readOptionalStrictStringFlag } from '../cli-string-flags';
 import type { PrintLine } from '../print-line';
 
 type McpToolGroupSummary = {
@@ -66,7 +67,7 @@ function throwUnknownMcpSubcommand(subcommand: string): never {
     code: CLI_DIAGNOSTIC_CODES.INVALID_COMMAND,
     command: 'mcp',
     detailLines: [
-      `Unknown mcp subcommand "${subcommand}". Expected list, sync or call.`,
+      `Unknown mcp subcommand "${subcommand}". Expected serve, list, sync or call.`,
     ],
   });
 }
@@ -80,6 +81,21 @@ export async function dispatchMcpCommand({
   userConfig,
 }: DispatchMcpCommandOptions): Promise<void> {
   const subcommand = positionals[1] ?? 'list';
+  if (subcommand === 'serve') {
+    if (positionals.length !== 2 || Object.keys(flags).some((key) =>
+      flags[key] !== undefined && key !== 'root' && key !== 'format',
+    )) {
+      throw createCliCommandError({
+        code: CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
+        command: 'mcp',
+        detailLines: ['Use wp-typia mcp serve --root <trusted-folder>.'],
+      });
+    }
+    const root = readOptionalStrictStringFlag(flags, 'root') ?? '.';
+    const { serveMcp } = await import('../mcp-server/server');
+    await serveMcp(path.resolve(cwd, root));
+    return;
+  }
   const schemaSources = getMcpSchemaSources(userConfig);
   const structured = format === 'json';
 

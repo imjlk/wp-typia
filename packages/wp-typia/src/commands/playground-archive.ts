@@ -2,13 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import {
-  Uint8ArrayReader,
-  Uint8ArrayWriter,
-  ZipReader,
-  ZipWriter,
-  type Entry,
-} from '@zip.js/zip.js';
+import type { Entry } from '@zip.js/zip.js';
 import {
   CLI_DIAGNOSTIC_CODES,
   createCliDiagnosticCodeError,
@@ -72,6 +66,7 @@ async function topLevelBlock(entry: Entry) {
 }
 
 async function inspectPlugin(bytes: Uint8Array) {
+  const { Uint8ArrayReader, ZipReader } = await import('@zip.js/zip.js');
   const reader = new ZipReader(new Uint8ArrayReader(new Uint8Array(bytes)), {
     useWebWorkers: false,
   });
@@ -126,7 +121,7 @@ export async function readPluginZip(cwd: string, filename?: string) {
   const info = await fs.lstat(zip).catch(() => undefined);
   if (!info?.isFile() || info.size > MAX_PLUGIN_BYTES) {
     invalidPreview(
-      'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '.',
+      'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '. For another filename use --plugin-zip <filename>.',
     );
   }
   const bytes = await fs.readFile(zip);
@@ -138,6 +133,9 @@ export async function writePreviewBundle(
   archive: { file: string; bytes: Uint8Array },
   blueprint: object,
 ) {
+  const { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } = await import(
+    '@zip.js/zip.js'
+  );
   const writer = new ZipWriter(new Uint8ArrayWriter(), {
     level: 0,
     lastModDate: new Date(2000, 0, 1),

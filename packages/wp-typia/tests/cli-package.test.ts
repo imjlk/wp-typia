@@ -728,7 +728,7 @@ process.exit(0);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('Usage: wp-typia mcp <list|sync|call>');
+    expect(result.stdout).toContain('Usage: wp-typia mcp <serve|list|sync|call>');
     expect(result.stdout).toContain('--tool <value>');
     expect(result.stdout).toContain('--from-migration-version');
     expect(result.stdout).toContain('--to-migration-version');

@@ -44,15 +44,25 @@ npm run build
 
 ## 명세에서 배너 블록 만들기
 
+`npm view wp-typia version`으로 배포 버전을 확인하세요. 아직 0.33.0 미만이라면 [소스에서 미리 실행하는 방법](https://imjlk.github.io/wp-typia/reference/cli/#check-command-availability)을 사용하세요.
+
 CLI 0.33.0부터 [배너 명세 예제](examples/promo-banner.block.spec.json)를 저장하고 다음 명령을 실행하면 제목, 설명, 버튼 문구, 링크, 배경색을 갖춘 정적 블록이 생성됩니다.
 
 ```bash
-npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
+wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
 cd promo-banner
 npm run preview
 ```
 
 첫 스냅샷에 명세의 필드와 저장 HTML이 포함됩니다. 생성 후에는 `src/types.ts`, `src/edit.tsx`, `src/save.tsx`를 수정하세요. [명세와 지원하는 입력 방식](https://imjlk.github.io/wp-typia/guides/templates/#start-from-a-block-spec)에서 자세한 내용을 확인할 수 있습니다.
+
+## 에이전트로 배너 블록 만들기
+
+[로컬 MCP 서버 설정](https://imjlk.github.io/wp-typia/reference/mcp-tools/)에 따라 `wp-typia mcp serve --root /절대/경로/plugins`를 연결합니다. 프로젝트 스크립트가 내 계정으로 실행되므로 신뢰하는 폴더를 지정하세요.
+
+> 제목이 ‘여름 할인’, 버튼이 ‘상품 보기’인 배너를 만들고 싶어요. 먼저 필드와 기본값을 보여 주세요. 확인 후 빌드하고 Playground에서 열 수 있는 파일을 만들어 주세요.
+
+기존 블록을 바꾸는 경우에는 예전에 저장한 글의 어떤 값을 유지할지 먼저 확인하세요. 미리보기 링크에 코드 전체를 포함하는 옵션은 공유 범위를 확인한 뒤 사용합니다.
 
 ## 평소에는 속성을 한 곳에서 관리하기
 
