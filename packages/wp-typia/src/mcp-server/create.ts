@@ -13,6 +13,8 @@ import { invalidInput } from './workspace';
 
 const slug = blockSpecSchema.shape.slug.unwrap();
 
+const multiline = (value: string) => /[\r\n]/.test(value);
+
 export const propose = tool(
   'propose_attributes',
   'Propose editable fields from example values. Review labels, links and defaults with the owner before creating the block.',
@@ -33,10 +35,12 @@ export const propose = tool(
       }
       if (/url$/i.test(name) && (!value || /^https?:\/\//i.test(value))) {
         const key = name.slice(0, -3) + 'Text';
-        return { ...base, control: 'url', linkText: typeof examples[key] === 'string' ? key : undefined };
+        const label = examples[key];
+        const linkText = typeof label === 'string' && !multiline(label) ? key : undefined;
+        return { ...base, control: 'url', linkText };
       }
       if (name === 'title' || name === 'headline') return { ...base, heading: true };
-      if (name === 'description' || value.includes('\n')) return { ...base, control: 'textarea' };
+      if (name === 'description' || multiline(value)) return { ...base, control: 'textarea' };
       return base;
     });
     return {

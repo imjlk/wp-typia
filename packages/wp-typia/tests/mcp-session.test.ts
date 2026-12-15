@@ -120,6 +120,37 @@ test('project output stays bounded and a script cannot impersonate a successful 
 }, { timeout: 30_000 });
 
 test(
+  'clipped diagnostics keep only complete rows under the correct file',
+  async () => {
+    writeJson(path.join(root, 'package.json'), {
+      name: 'banner', packageManager: 'bun@1.4.5',
+      scripts: { 'check:code': 'node lint.cjs' },
+    });
+    // Each cut lands inside a diagnostic. The middle file header is lost too.
+    const head = 'src/early.js\n  2:1  error  First  test/first\n  3:1  error  Partial  test/left';
+    const tail = [
+      'partial.ts(6,3): error TS2322: Lost prefix.',
+      '  4:1  error  No visible file  test/orphan',
+      'src/last.js',
+      '  8:1  error  Last  test/last',
+      '',
+    ].join('\n');
+    fs.writeFileSync(path.join(root, 'diagnostics.txt'),
+      head.padEnd(1024 * 1024, 'x') + '\nsrc/middle.js\nprefix' + tail.padEnd(16_384));
+    fs.writeFileSync(path.join(root, 'lint.cjs'), [
+      "process.stdout.write(require('node:fs').readFileSync('diagnostics.txt'));",
+      'process.exitCode = 1;',
+    ].join('\n'));
+    expect(await call('check_code', {}, false)).toMatchObject({
+      error: { diagnostics: [
+        { file: 'src/early.js', line: 2, rule: 'test/first' },
+        { file: 'src/last.js', line: 8, rule: 'test/last' },
+      ] },
+    });
+  }, { timeout: 30_000 },
+);
+
+test(
   'a scoped package must produce a fresh local ZIP',
   async () => {
     writeJson(path.join(root, 'package.json'), {

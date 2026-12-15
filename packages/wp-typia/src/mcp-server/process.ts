@@ -42,6 +42,7 @@ export function compilerDiagnostics(output: string, cwd: string): Diagnostic[] {
       });
       continue;
     }
+    if (line === '[output clipped]') lintFile = undefined;
     if (/^.+\.[cm]?[jt]sx?$/.test(line)) lintFile = line;
     const lint = /^(\d+):(\d+)\s+(error|warning)\s+(.+?)\s{2,}(\S+)$/.exec(
       line,
@@ -72,16 +73,24 @@ export class RunFailure extends Error {
 // envelope is never reported as a complete structured result.
 function capture() {
   const max = 1024 * 1024;
+  const end = 16_384;
   let head = '';
   let tail = '';
   return {
     append(chunk: string) {
       const space = max - head.length;
       head += chunk.slice(0, space);
-      if (chunk.length > space) tail = (tail + chunk.slice(space)).slice(-16_384);
+      if (chunk.length > space) tail = (tail + chunk.slice(space)).slice(-end - 1);
     },
     value() {
-      return stripVTControlCharacters(head + (tail ? '\n[output clipped]\n' + tail : '')).trim();
+      // Retain one extra character to detect a cut just after a newline.
+      // Only complete rows on either side can identify a file or diagnostic.
+      if (tail.length <= end) return stripVTControlCharacters(head + tail).trim();
+      const start = tail.indexOf('\n');
+      return stripVTControlCharacters(
+        head.slice(0, head.lastIndexOf('\n') + 1) + '[output clipped]\n' +
+          (start < 0 ? '' : tail.slice(start + 1)),
+      ).trim();
     },
   };
 }
@@ -121,14 +130,18 @@ async function execute(cwd: string, signal: AbortSignal, command: Command) {
   });
   child.stdout.setEncoding('utf8').on('data', stdout.append);
   child.stderr.setEncoding('utf8').on('data', stderr.append);
-  const cancel = () => {
+  let escalation: ReturnType<typeof setTimeout> | undefined;
+  const terminate = (sig: 'SIGTERM' | 'SIGKILL') => {
     if (!child.pid) return;
-    if (windows) child.kill();
-    else {
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch { /* already exited */ }
-    }
+    try {
+      if (windows) child.kill(sig);
+      else process.kill(-child.pid, sig);
+    } catch { /* already exited */ }
+  };
+  const cancel = () => {
+    terminate('SIGTERM');
+    // Stay in the queue until close, even if a build ignores SIGTERM.
+    escalation = setTimeout(() => terminate('SIGKILL'), 1500);
   };
   signal.addEventListener('abort', cancel, { once: true });
   try {
@@ -178,6 +191,7 @@ async function execute(cwd: string, signal: AbortSignal, command: Command) {
       diagnostics,
     });
   } finally {
+    clearTimeout(escalation);
     signal.removeEventListener('abort', cancel);
   }
 }

@@ -77,6 +77,8 @@ export const tools = [
       return createPlaygroundPreview(cwd, options);
     },
   ),
+  // runCli always requests JSON. The diff route uses reviewProjectMigrations
+  // with allowSyncTypes disabled, so missing metadata never starts a script.
   ...(['plan', 'diff', 'preview-reuse'] as const).map((action) => tool(
     action === 'preview-reuse' ? 'migration_preview_reuse' : 'migration_' + action,
     action === 'plan' ? 'Plan a direct upgrade from an earlier block version.'

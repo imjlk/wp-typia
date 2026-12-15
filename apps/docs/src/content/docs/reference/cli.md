@@ -16,6 +16,29 @@ repository development and build toolchain, and `bunx` remains a supported
 package-runner invocation, but npm-installed CLI commands such as `mcp`,
 `skills`, and shell `completions` do not require a local Bun binary.
 
+## Check command availability
+
+These docs follow `main`. A feature can appear here before its npm release.
+Run `npm view wp-typia version` to check the latest published CLI and
+`wp-typia --version` to check the executable on your path.
+Spec-based scaffolding, `mcp serve` and `playground` need CLI 0.33.0 or later.
+
+If the published version is older, you can preview the bundled example from
+[a trusted source checkout](https://github.com/imjlk/wp-typia). Run these
+commands at the repository root with Bun and Node installed.
+
+```sh
+bun install --frozen-lockfile
+bun run packages:build
+node packages/wp-typia/bin/wp-typia.js create --from-spec examples/promo-banner.block.spec.json --dry-run --with-migration-ui --yes --format text
+```
+
+The plan lists the files without creating the plugin or installing its
+dependencies. To use a preview command in another folder, replace
+`wp-typia` with `node /absolute/path/to/wp-typia/packages/wp-typia/bin/wp-typia.js`.
+Wait for the matching npm release before relying on a new scaffold's
+version-pinned scripts.
+
 ## Global flags
 
 | Flag                      | Description                                                                                                                                 |

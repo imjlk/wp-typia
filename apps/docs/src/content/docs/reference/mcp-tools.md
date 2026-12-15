@@ -5,18 +5,18 @@ description: Built-in MCP tools exposed by wp-typia for AI agent discovery and e
 
 ## Connect an MCP client
 
-With wp-typia 0.33.0 or later, configure your client's local stdio server
-settings. Replace the example folder with an existing absolute path you
-trust. A client that uses `mcpServers` can use this configuration.
+Use wp-typia 0.33.0 or later, or [build the CLI from a source checkout](./cli.md#check-command-availability)
+if the npm release is pending. The example uses a local build. Replace both
+paths with absolute paths on your computer and choose an existing plugins
+folder you trust.
 
 ```json
 {
   "mcpServers": {
     "wp-typia": {
-      "command": "npx",
+      "command": "node",
       "args": [
-        "--yes",
-        "wp-typia@0.33.0",
+        "/absolute/path/to/wp-typia/packages/wp-typia/bin/wp-typia.js",
         "mcp",
         "serve",
         "--root",
@@ -28,17 +28,16 @@ trust. A client that uses `mcpServers` can use this configuration.
 ```
 
 Use the same command and argument list in a Claude Code or Cursor stdio
-configuration. With the standalone installation, set `command` to the absolute
-path of the installed executable and start the arguments at `mcp`. For a
-source checkout, use `node` with the absolute path to the built checkout's
-`packages/wp-typia/bin/wp-typia.js` followed by the same arguments. The
-working directory is the default root when you omit `--root`.
+configuration. With a compatible standalone or npm installation, set
+`command` to the absolute path of the installed executable and start the
+arguments at `mcp`. The working directory is the default root when you omit
+`--root`.
 
 For example, you can register the server in Claude Code from the project
 directory and check the connection.
 
 ```sh
-claude mcp add --scope local --transport stdio wp-typia -- npx --yes wp-typia@0.33.0 mcp serve --root /absolute/path/to/plugins
+claude mcp add --scope local --transport stdio wp-typia -- node /absolute/path/to/wp-typia/packages/wp-typia/bin/wp-typia.js mcp serve --root /absolute/path/to/plugins
 claude mcp list
 ```
 
@@ -97,7 +96,8 @@ You can change the proposal before creating anything.
    `error.diagnostics` with file, line, column, code and rule.
 4. Use `package_zip` and `preview_url` to prepare a [local Playground bundle](../guides/playground.md#share-your-own-block).
    Use `data.bundle`, `data.localCommand` and `data.landingPage` to open it.
-   Check the block in a draft, save and reopen. Share only reviewed files.
+   Change the body of the draft, save and reopen it. Editing the post title
+   alone can leave the original block markup in storage. Share only reviewed files.
 
 ## Server tools
 

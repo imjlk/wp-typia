@@ -24,8 +24,12 @@ turn it into a server-rendered block.
 
 ### Start from a block spec
 
-For a static block, describe the editor fields in a local JSON file. With
-CLI 0.33.0+, save the following as `promo-banner.block.spec.json`, or
+For a static block, describe the editor fields in a local JSON file.
+This workflow needs CLI 0.33.0 or later. Check `npm view wp-typia version`
+first. If npm lists an earlier version, [preview the example from a checkout](../reference/cli.md#check-command-availability)
+and skip the installation steps below.
+
+Save the following as `promo-banner.block.spec.json`, or
 [download the sample](https://github.com/imjlk/wp-typia/blob/main/examples/promo-banner.block.spec.json).
 The editor uses the block sidebar for controls. The saved HTML includes
 a heading, a description, a link and the selected background color.
@@ -77,9 +81,12 @@ a heading, a description, a link and the selected background color.
 }
 ```
 
+Use your installed CLI. With a compatible npm release, you can also replace
+`wp-typia` with `npx wp-typia@latest`.
+
 ```bash
-npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --dry-run --with-migration-ui
-npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
+wp-typia create --from-spec promo-banner.block.spec.json --dry-run --with-migration-ui
+wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
 cd promo-banner
 npm run check:code
 npm run build

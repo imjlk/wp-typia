@@ -128,7 +128,8 @@ Omit `--with-migration-ui` for a basic block without migration history.
 
 Have a list of fields already? With CLI 0.33.0+, save the
 [banner spec](examples/promo-banner.block.spec.json) and run
-`npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --with-migration-ui --yes`.
+`wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes`.
+If `npm view wp-typia version` shows an earlier release, [try the dry run from source](https://imjlk.github.io/wp-typia/reference/cli/#check-command-availability).
 The [spec guide](https://imjlk.github.io/wp-typia/guides/templates/#start-from-a-block-spec)
 shows how to generate the editor controls and saved HTML alongside the attributes.
 

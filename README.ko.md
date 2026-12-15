@@ -44,10 +44,12 @@ npm run build
 
 ## 명세에서 배너 블록 만들기
 
+`npm view wp-typia version`으로 배포 버전을 확인하세요. 아직 0.33.0 미만이라면 [소스에서 미리 실행하는 방법](https://imjlk.github.io/wp-typia/reference/cli/#check-command-availability)을 사용하세요.
+
 CLI 0.33.0부터 [배너 명세 예제](examples/promo-banner.block.spec.json)를 저장하고 다음 명령을 실행하면 제목, 설명, 버튼 문구, 링크, 배경색을 갖춘 정적 블록이 생성됩니다.
 
 ```bash
-npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
+wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes
 cd promo-banner
 npm run preview
 ```

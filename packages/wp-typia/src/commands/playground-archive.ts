@@ -121,7 +121,7 @@ export async function readPluginZip(cwd: string, filename?: string) {
   const info = await fs.lstat(zip).catch(() => undefined);
   if (!info?.isFile() || info.size > MAX_PLUGIN_BYTES) {
     invalidPreview(
-      'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '.',
+      'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '. For another filename use --plugin-zip <filename>.',
     );
   }
   const bytes = await fs.readFile(zip);

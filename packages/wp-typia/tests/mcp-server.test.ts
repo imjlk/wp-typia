@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
@@ -113,6 +114,51 @@ test('SDK discovery, proposal, preview, create and hash-checked edits use one cl
   expect(error.nextAction).toContain('Install');
 }, { timeout });
 
+test('a multiline button label stays editable without an invalid linkText pair', async () => {
+  const { call } = await session(workspace());
+  const { spec } = await call('propose_attributes', {
+    slug: 'notice',
+    examples: {
+      buttonUrl: 'https://example.org/sale', buttonText: 'First\nSecond',
+      moreUrl: 'https://example.org/more', moreText: 'Read more',
+    },
+  });
+  expect(spec.attributes[0].control).toBe('url');
+  expect(spec.attributes[0].linkText).toBeUndefined();
+  expect(spec.attributes[1]).toMatchObject({ control: 'textarea', default: 'First\nSecond' });
+  expect(spec.attributes[2].linkText).toBe('moreText');
+  expect((await call('create_block', { spec, dryRun: true })).dryRun).toBe(true);
+}, { timeout });
+
+test(
+  'read-only migration tools never run sync-types for missing metadata',
+  async () => {
+    const root = workspace();
+    createVersionedMigrationProject(root);
+    const file = path.join(root, 'package.json');
+    writeJson(file, {
+      ...JSON.parse(fs.readFileSync(file, 'utf8')),
+      scripts: { 'sync-types': 'node sync.cjs' },
+    });
+    fs.writeFileSync(
+      path.join(root, 'sync.cjs'),
+      "require('node:fs').writeFileSync('ran', 'yes');",
+    );
+    fs.unlinkSync(path.join(root, 'typia.manifest.json'));
+    const { call, client } = await session(root);
+    const { tools } = await client.listTools();
+    for (const name of ['migration_diff', 'migration_plan', 'migration_preview_reuse']) {
+      expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint).toBe(
+        true,
+      );
+      const error = await call(name, { fromMigrationVersion: 'v1' }, false);
+      expect(error.message).toContain('Missing current manifest');
+      expect(fs.existsSync(path.join(root, 'ran'))).toBe(false);
+    }
+  },
+  { timeout },
+);
+
 test('tool arguments stay within the project and ignore external schema configuration', async () => {
   const root = workspace();
   const outside = workspace();
@@ -205,6 +251,33 @@ test('clients can request progress and cancel a build without blocking the next 
   const proposal = await call('propose_attributes', { slug: 'banner', examples: { title: 'Sale' } });
   expect(proposal.spec.slug).toBe('banner');
   expect(fs.existsSync(path.join(root, 'late'))).toBe(false);
+}, { timeout });
+
+test.skipIf(process.platform === 'win32')('cancellation also stops a running process group that ignores SIGTERM', async () => {
+  const root = workspace();
+  writeJson(path.join(root, 'package.json'), {
+    name: 'fixture',
+    packageManager: 'bun@1.4.5',
+    scripts: { build: 'node build.cjs' },
+  });
+  fs.writeFileSync(path.join(root, 'build.cjs'), [
+    "process.on('SIGTERM', () => {});",
+    "require('node:fs').writeFileSync('ready', '1');",
+    'setTimeout(() => process.exit(0), 20000);',
+  ].join('\n'));
+  const { client } = await session(root);
+  const abort = new AbortController();
+  const build = client.callTool({ name: 'build' }, undefined, { signal: abort.signal });
+  const ready = path.join(root, 'ready');
+  for (let i = 0; !fs.existsSync(ready) && i < 400; i++) await delay(25);
+  expect(fs.existsSync(ready)).toBe(true);
+  abort.abort();
+  await expect(build).rejects.toThrow();
+  const next = await client.callTool({
+    name: 'propose_attributes',
+    arguments: { slug: 'offer', examples: { title: 'Sale' } },
+  }, undefined, { timeout: 7000 });
+  expect(next.isError).toBe(false);
 }, { timeout });
 
 test('migrations preview, scaffold, verify and stop a changed version for review', async () => {

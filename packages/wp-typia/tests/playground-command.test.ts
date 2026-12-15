@@ -47,6 +47,17 @@ async function plugin(extra: Record<string, string> = {}) {
   return { dir, bytes };
 }
 
+test('a custom archive name is discoverable and accepted in the project folder', async () => {
+  const { dir } = await plugin();
+  const pluginZip = 'campaign.zip';
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, pluginZip));
+  await expect(createPlaygroundPreview(dir, {})).rejects.toThrow('--plugin-zip');
+  expect(await createPlaygroundPreview(dir, { pluginZip })).toMatchObject({
+    mode: 'bundle',
+    pluginZip,
+  });
+});
+
 function fragment(url: string) {
   expect(url).toStartWith('https://playground.wordpress.net/#');
   return JSON.parse(decodeURIComponent(new URL(url).hash.slice(1)));

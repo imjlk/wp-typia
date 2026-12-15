@@ -42,8 +42,13 @@ The CLI now reserves `playground` as a command. If you used `wp-typia playground
 to create a folder named `playground`, use `wp-typia create playground`.
 Existing project files and scripts are unchanged. To try sharing in a project
 with an existing packaging script, run `npm run plugin-zip` and then
-`npx wp-typia@0.33.0 playground`. Check the printed filename and inspect the
-plugin archive before sharing it. Keep the original ZIP for WordPress installs.
+`wp-typia playground` using CLI 0.33.0 or later. If npm lists an earlier
+version, [use a source checkout](apps/docs/src/content/docs/reference/cli.md#check-command-availability).
+Check the printed filename and inspect the
+plugin archive before sharing it. If the script writes a ZIP with a different
+name than `<package-name>.zip`, pass its filename in the project folder, for
+example `wp-typia playground --plugin-zip campaign.zip`.
+Keep the original ZIP for WordPress installs.
 
 The [stdio server](apps/docs/src/content/docs/reference/mcp-tools.md) adds
 `mcp serve` alongside the existing metadata commands. Use a trusted root.
