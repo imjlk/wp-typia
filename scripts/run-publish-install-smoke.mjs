@@ -433,6 +433,13 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 	);
 	const defaultCliInstallPackageCount = getInstalledPackageCount(defaultCliDir);
 	const defaultCliPath = getInstalledWpTypiaCliPath(defaultCliDir);
+	phaseTimer.measureSync("check installed MCP server", () => {
+		run(process.execPath, [
+			path.join(repoRoot, "packages/wp-typia/scripts/smoke-installed-mcp.mts"),
+			defaultCliPath,
+			packedManifests.get("wp-typia").version,
+		], { cwd: defaultCliDir, env: createNodeOnlyEnv(), timeout: 60_000 });
+	});
 	const defaultVersionOutput = runWpTypiaCli(
 		defaultCliDir,
 		defaultCliPath,

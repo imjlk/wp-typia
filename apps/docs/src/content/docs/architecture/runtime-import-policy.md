@@ -36,6 +36,12 @@ surfaces.
 - `@wp-typia/project-tools/typia-llm`
   Opt-in build-time `typia.llm` adapter emitter for downstream tool/function
   consumers.
+- `@wp-typia/project-tools/block-spec`
+  The CLI and [stdio server](../reference/mcp-tools.md) share this parser for
+  [JSON block specs](../guides/templates.md#start-from-a-block-spec). The
+  `blockSpecSchema` and `parseBlockSpec` exports validate input without loading
+  templates. Use `BlockSpecInput` for the JSON document and `BlockSpecField`
+  for a normalized attribute. `BlockGeneratorService` uses its own `BlockSpec`.
 - `@wp-typia/project-tools/cli-add`
   CLI support: `wp-typia add` orchestration facade.
 - `@wp-typia/project-tools/cli-add-kind-ids`

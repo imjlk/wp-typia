@@ -33,7 +33,7 @@ export const STANDALONE_GUIDANCE_LINE =
 export const PORTABLE_CLI_RUNTIME_SUMMARY_LINES = [
   'Runtime: Node-first wp-typia CLI',
   'Gunshi provides the `complete` integration; the command registry owns shared dispatch and diagnostics.',
-  'Supported command surfaces include create/init/add/migrate flows, doctor, sync, templates, MCP metadata, skills, completions, --help, and --version.',
+  'Supported command surfaces include create/init/add/migrate flows, doctor, sync, templates, playground, MCP, skills, completions, --help, and --version.',
   STANDALONE_GUIDANCE_LINE,
   'Output markers: WP_TYPIA_ASCII=1 forces ASCII markers, WP_TYPIA_ASCII=0 opts back into Unicode markers, and non-empty NO_COLOR requests ASCII markers when WP_TYPIA_ASCII is unset.',
 ];
@@ -145,10 +145,11 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   },
   mcp: {
     bodyLines: [
+      'Use wp-typia mcp serve --root <trusted-folder> for an MCP client. Keep stdin and stdout open for JSON-RPC.',
       'Inspect or sync schema-driven MCP metadata from configured mcp.schemaSources. The default sync output is .wp-typia/mcp; pass --output-dir for a custom path.',
-      'Use mcp call --tool migration-plan --from-migration-version v1 --format json to preview a migration. Only migration-scaffold writes files.',
+      'Use mcp call --tool migration-plan --from-migration-version v1 --format json to preview a migration. Of the three mcp call tools, only migration-scaffold writes files.',
     ],
-    heading: 'Usage: wp-typia mcp <list|sync|call>',
+    heading: 'Usage: wp-typia mcp <serve|list|sync|call>',
     optionMetadata: MCP_OPTION_METADATA,
   },
   init: {

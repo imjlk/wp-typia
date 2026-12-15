@@ -78,8 +78,8 @@ a heading, a description, a link and the selected background color.
 ```
 
 ```bash
-npx wp-typia create --from-spec promo-banner.block.spec.json --dry-run --with-migration-ui
-npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
+npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --dry-run --with-migration-ui
+npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --with-migration-ui --package-manager npm --yes
 cd promo-banner
 npm run check:code
 npm run build

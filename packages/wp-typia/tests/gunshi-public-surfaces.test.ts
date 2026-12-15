@@ -189,7 +189,8 @@ describe('Gunshi public CLI surfaces', () => {
         subcommands: ['list', 'sync'],
       });
       expect(commands.find((command) => command.name === 'mcp')).toMatchObject({
-        subcommands: ['list', 'sync', 'call'],
+        subcommands: ['serve', 'list', 'sync', 'call'],
+        options: expect.arrayContaining(['root', 'tool']),
       });
       expect(commands.find((command) => command.name === 'add')?.options).toContain(
         'tags',
@@ -229,6 +230,7 @@ describe('Gunshi public CLI surfaces', () => {
       expect(fs.readFileSync(canonicalSkill, 'utf8')).toContain(
         '`wp-typia skills`',
       );
+      expect(fs.readFileSync(canonicalSkill, 'utf8')).toContain('wp-typia mcp serve');
       expect(fs.existsSync(codexSkill)).toBe(true);
       expect(result.agents).toContainEqual(
         expect.objectContaining({

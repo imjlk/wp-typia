@@ -662,6 +662,7 @@ These commands run through the published Node-first CLI runtime and do not
 require a local Bun binary.
 
 ```bash
+wp-typia mcp serve --root /absolute/path/to/plugins
 wp-typia mcp list
 wp-typia mcp sync
 wp-typia skills list
@@ -670,7 +671,11 @@ wp-typia skills sync --local
 wp-typia complete zsh
 ```
 
-`mcp` reads configured `mcp.schemaSources` and can emit MCP metadata for
+Use [`mcp serve`](./mcp-tools.md) for a local stdio connection. It exposes
+a fixed set of block development tools and reserves stdout for JSON-RPC.
+Use it only with a trusted folder because project scripts run locally.
+
+`mcp list` reads configured `mcp.schemaSources` and can emit MCP metadata for
 downstream tooling. `mcp sync` writes to `.wp-typia/mcp` by default, and
 `skills` plus `complete` are first-party CLI surfaces. `completions` remains
 available as a legacy alias for `complete`.

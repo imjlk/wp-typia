@@ -128,7 +128,7 @@ Omit `--with-migration-ui` for a basic block without migration history.
 
 Have a list of fields already? With CLI 0.33.0+, save the
 [banner spec](examples/promo-banner.block.spec.json) and run
-`npx wp-typia create --from-spec promo-banner.block.spec.json --with-migration-ui --yes`.
+`npx wp-typia@0.33.0 create --from-spec promo-banner.block.spec.json --with-migration-ui --yes`.
 The [spec guide](https://imjlk.github.io/wp-typia/guides/templates/#start-from-a-block-spec)
 shows how to generate the editor controls and saved HTML alongside the attributes.
 
@@ -155,6 +155,10 @@ with each GitHub Release:
 
 - macOS / Linux: `curl -fsSL https://github.com/imjlk/wp-typia/releases/latest/download/install-wp-typia.sh | sh`
 - Windows: `irm https://github.com/imjlk/wp-typia/releases/latest/download/install-wp-typia.ps1 | iex`
+
+### Connect a coding agent
+
+Use [`wp-typia mcp serve --root /absolute/path/to/plugins`](https://imjlk.github.io/wp-typia/reference/mcp-tools/) as a local stdio server. Give the agent example content for a banner, review the proposed fields, then ask it to build the block and prepare a Playground preview. Choose a trusted folder because project scripts run with your account.
 
 ### Define attributes in TypeScript
 

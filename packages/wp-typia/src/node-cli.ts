@@ -165,7 +165,7 @@ function commandNeedsNodeCliConfig(
 ): boolean {
   return (
     command === 'create' ||
-    command === 'mcp' ||
+    (command === 'mcp' && subcommand !== 'serve') ||
     (command === 'add' && subcommand === 'block')
   );
 }
