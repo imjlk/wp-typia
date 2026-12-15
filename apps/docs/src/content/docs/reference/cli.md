@@ -481,6 +481,12 @@ also get inventory, source-tree drift, and shared convention checks. Use
 `--format json` for CI, IDE, and wrapper integrations that need stable
 machine-readable check results.
 
+From CLI 0.33.0, missing Bun does not fail `doctor` in a project identified
+as npm, pnpm or Yarn. The nearest `package.json` can specify `packageManager`.
+Otherwise doctor checks that directory for lockfiles or Yarn PnP markers.
+An explicit `engines.bun` requirement, a Bun project or an unidentified
+environment keeps the Bun check strict. Node, Git and project checks still run.
+
 After `init --apply` adopts an `@wordpress/create-block` project, doctor
 checks `scripts/block-config.ts`, the installed dependencies and the generated
 files for each `src/<slug>/` block. It leaves the plugin's own registration

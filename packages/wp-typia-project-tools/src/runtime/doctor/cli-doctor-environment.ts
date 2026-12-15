@@ -9,6 +9,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { readJsonFileSync } from '../shared/json-utils.js';
+import { isPlainObject } from '../shared/object-utils.js';
+import {
+  detectPackageManagerFromLockfiles,
+  parsePackageManagerField,
+  type PackageManagerId,
+} from '../shared/package-managers.js';
 import {
   getBuiltInTemplateLayerDirs,
   isOmittableBuiltInTemplateLayerDir,
@@ -40,6 +47,43 @@ function compareMajorVersion(actualVersion: string, minimumMajor: number): boole
     10,
   );
   return Number.isFinite(parsed) && parsed >= minimumMajor;
+}
+
+/** Only a known project manager can make Bun optional. Stop at the nearest package. */
+function optionalBunManager(cwd: string): PackageManagerId | null {
+  let dir = path.resolve(cwd);
+  while (!fs.existsSync(path.join(dir, 'package.json'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir || fs.existsSync(path.join(dir, '.git'))) return null;
+    dir = parent;
+  }
+
+  try {
+    const pkg = readJsonFileSync(path.join(dir, 'package.json'));
+    if (!isPlainObject(pkg) || (isPlainObject(pkg.engines) && pkg.engines.bun !== undefined)) {
+      return null;
+    }
+    if (pkg.packageManager !== undefined && typeof pkg.packageManager !== 'string') return null;
+    const manager = pkg.packageManager === undefined
+      ? detectPackageManagerFromLockfiles(dir)
+      : parsePackageManagerField(pkg.packageManager);
+    return manager === 'bun' ? null : manager;
+  } catch {
+    // The workspace checks report malformed manifests. Keep environment checks strict.
+    return null;
+  }
+}
+
+function checkBun(cwd: string): DoctorCheck {
+  const version = readCommandVersion('bun');
+  const detail = version ? `Detected ${version}` : 'Not available';
+  if (version && compareMajorVersion(version, 1)) {
+    return createDoctorCheck('Bun', 'pass', detail);
+  }
+  const manager = optionalBunManager(cwd);
+  if (!manager) return createDoctorCheck('Bun', 'fail', detail);
+  const message = `Optional for ${manager} projects. ${detail}.`;
+  return createDoctorCheck('Bun', 'pass', message);
 }
 
 async function checkWritableDirectory(directory: string): Promise<boolean> {
@@ -146,18 +190,14 @@ function getTemplateDoctorChecks(): DoctorCheck[] {
  * @returns Ordered environment check rows ready for CLI rendering.
  */
 export async function getEnvironmentDoctorChecks(cwd: string): Promise<DoctorCheck[]> {
-  const bunVersion = readCommandVersion('bun');
+  const bun = checkBun(cwd);
   const nodeVersion = readCommandVersion('node');
   const gitVersion = readCommandVersion('git');
   const cwdWritable = await checkWritableDirectory(cwd);
   const tempWritable = await checkTempDirectory();
 
   return [
-    createDoctorCheck(
-      'Bun',
-      bunVersion && compareMajorVersion(bunVersion, 1) ? 'pass' : 'fail',
-      bunVersion ? `Detected ${bunVersion}` : 'Not available',
-    ),
+    bun,
     createDoctorCheck(
       'Node',
       nodeVersion && compareMajorVersion(nodeVersion, 24) ? 'pass' : 'fail',
