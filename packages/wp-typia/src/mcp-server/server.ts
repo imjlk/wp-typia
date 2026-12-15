@@ -17,17 +17,15 @@ function result(payload: Record<string, unknown>, isError = false): CallToolResu
 }
 
 /** One local session. No HTTP listener, dynamic schema modules or arbitrary shell tools. */
-export async function serveMcp(folder: string) {
+export async function createMcpServer(folder: string) {
   const root = trustedRoot(folder);
   // Load the SDK only when serving. The Node CLI bundles local modules in
   // one file, so static npm imports here also affect --help and sync.
   const [
     { Server },
-    { StdioServerTransport },
     { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError },
   ] = await Promise.all([
     import('@modelcontextprotocol/sdk/server/index.js'),
-    import('@modelcontextprotocol/sdk/server/stdio.js'),
     import('@modelcontextprotocol/sdk/types.js'),
   ]);
   const server = new Server(
@@ -89,6 +87,14 @@ export async function serveMcp(folder: string) {
     return response;
   });
 
+  return server;
+}
+
+export async function serveMcp(folder: string) {
+  const server = await createMcpServer(folder);
+  const { StdioServerTransport } = await import(
+    '@modelcontextprotocol/sdk/server/stdio.js'
+  );
   const transport = new StdioServerTransport();
   await server.connect(transport);
   process.stdin.once('end', () => {

@@ -10,9 +10,30 @@ import {
 } from '../../wp-typia-project-tools/tests/helpers/migration-test-harness.js';
 import { entryPath, runCapturedCommand } from './cli-package-test-helpers';
 import {
+  dispatchMcpCommand,
   printMcpSyncSummary,
   printMcpToolGroupSummary,
 } from '../src/commands/mcp';
+
+test('MCP server rejects invalid settings before taking over stdio', async () => {
+  const cwd = createMigrationTempRoot('wp-typia-serve-');
+  const lines: string[] = [];
+  try {
+    for (const [args, flags] of [
+      [['extra'], {}],
+      [[], { tool: 'migration-plan' }],
+      [[], { root: 'missing-directory' }],
+    ] as const) {
+      await expect(dispatchMcpCommand({
+        cwd, flags, positionals: ['mcp', 'serve', ...args],
+        userConfig: {}, printLine: (line) => lines.push(line),
+      })).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    expect(lines).toEqual([]);
+  } finally {
+    cleanupMigrationTempRoot(cwd);
+  }
+});
 
 test('MCP list human output uses an injected PrintLine', () => {
   const lines: string[] = [];
