@@ -10,6 +10,7 @@ import {
   createMigrationTempRoot,
   createMultiBlockMigrationProject,
   createRemovalProject,
+  createRenameCandidateProject,
   createTypeCoercionProject,
   createVersionedMigrationProject,
   entryPath,
@@ -59,6 +60,142 @@ describe('wp-typia migrate doctor', () => {
     expect(result).toMatchObject({ ok: false, error: { command: 'migrate' } });
     expect(result.error.data.subcommand).toBe('doctor');
     expect(result.error.data.report.failures.join('\n')).toContain('v1-to-v3.json');
+  });
+
+  test('strict verification requires an exact, reasoned approval in this fixture before executing rules', () => {
+    const cwd = path.join(tempRoot, 'strict-loss');
+    createRemovalProject(cwd);
+    const renderLine = () => {};
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const file = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+    const original = fs.readFileSync(file, 'utf8');
+    const fixture = JSON.parse(original);
+    const failed = spawnSync('node', [
+      entryPath, 'migrate', 'doctor', '--strict', '--all', '--format', 'json',
+    ], { cwd, encoding: 'utf8' });
+    expect(failed.status).toBe(1);
+    expect(failed.stdout).toBe('');
+    const { report } = JSON.parse(failed.stderr).error.data;
+    expect(report.failures.join(' ')).toContain('approvedDrops["title"]');
+    expect(report.warnings.join(' ')).toContain('Value loss v1: title');
+    const args = [entryPath, 'migrate', 'verify', '--all', '--strict', '--format', 'text'];
+    const blocked = spawnSync('node', args, { cwd, encoding: 'utf8' });
+    expect(blocked.status).toBe(1);
+    expect(blocked.stdout).not.toContain('Verified v1');
+    expect(fs.readFileSync(file, 'utf8')).toBe(original);
+    const approvedDrops = { title: 'This block only uses its body in v3.' };
+    for (const invalid of [
+      { approvedDrops: null },
+      { approvedDrops: ['title'] },
+      { approvedDrops: { title: true } },
+      { approvedDrops: { title: '   ' } },
+      { approvedDrops: { '*': 'any' } },
+      { approvedDrops: { ...approvedDrops, content: 'stale' } },
+      { approvedDrops, toVersion: 'v2' },
+    ]) {
+      writeJson(file, { ...fixture, ...invalid });
+      expect(() => doctorProjectMigrations(cwd, { strict: true, all: true, renderLine }))
+        .toThrow('Migration doctor failed');
+    }
+    writeJson(file, { ...fixture, approvedDrops });
+    const output = runCli('node', args, { cwd });
+    expect(output).toContain('Reviewed 1 intentional removal');
+    expect(output).toContain('Verified v1 -> v3');
+  }, 120_000);
+
+  test('a declared transform keeps removed inputs with an independent output check', () => {
+    const cwd = path.join(tempRoot, 'strict-transform-sources');
+    createRemovalProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    const legacy = path.join(root, 'versions/v1/typia.manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(legacy, 'utf8'));
+    manifest.attributes.suffix = manifest.attributes.title;
+    writeJson(legacy, manifest);
+    const lines: string[] = [];
+    const renderLine = (line: string) => lines.push(line);
+    const options = { all: true, strict: true, renderLine };
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const rule = path.join(root, 'rules/v1-to-v3.ts');
+    const fixture = path.join(root, 'fixtures/v1-to-v3.json');
+    const initial = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+    const source = fs.readFileSync(rule, 'utf8');
+    fs.writeFileSync(rule, source.replace(
+      /export const transforms: TransformMap = \{[\s\S]*?\};/u,
+      "export const transforms: TransformMap = { content: (value, input) => String(input.title) + ': ' + String(value) + String(input.suffix) };",
+    ));
+    const transformSources = { content: ['title', 'suffix'] };
+    const example = {
+      name: 'default',
+      input: { content: 'Hello', title: 'Saved', suffix: '!' },
+      expected: { content: 'Saved: Hello!' },
+    };
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const reviewed = { ...initial, transformSources, cases: [example] };
+    writeJson(fixture, reviewed);
+    for (const strict of [false, true]) {
+      lines.length = 0;
+      doctorProjectMigrations(cwd, { ...options, strict });
+      expect(lines.join('\n')).not.toContain('WARN Value loss');
+    }
+    expect(runCli('node', [entryPath, 'migrate', 'verify', '--strict', '--all'], { cwd }))
+      .toContain('Verified v1 -> v3');
+    for (const patch of [
+      { transformSources: { absent: ['title'] } },
+      { transformSources: { content: [] } },
+      { transformSources: { content: ['title', 'title'] } },
+      { transformSources: { content: ['missing'] } },
+      { transformSources: true },
+      { approvedDrops: { title: 'Stale' } },
+      { cases: [{ ...example, input: { content: 'Hello', title: 'Saved' } }] },
+      { cases: [{ ...example, expected: undefined }] },
+    ]) {
+      writeJson(fixture, { ...reviewed, ...patch });
+      expect(() => doctorProjectMigrations(cwd, options)).toThrow('Migration doctor failed');
+    }
+    writeJson(fixture, reviewed);
+    fs.writeFileSync(rule, source);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    expect(() => doctorProjectMigrations(cwd, options)).toThrow('Migration doctor failed');
+  }, 120_000);
+
+  test('strict doctor checks saved inputs and their expectations even when the case still exists', () => {
+    const cwd = path.join(tempRoot, 'strict-expectation');
+    createVersionedMigrationProject(cwd);
+    const options = { strict: true, fromMigrationVersion: 'v1', renderLine: () => {} };
+    scaffoldProjectMigrations(cwd, options);
+    doctorProjectMigrations(cwd, options);
+    const file = path.join(cwd, 'src/migrations/fixtures/v1-to-v3.json');
+    const fixture = JSON.parse(fs.readFileSync(file, 'utf8'));
+    delete fixture.cases[0].expected;
+    writeJson(file, fixture);
+    doctorProjectMigrations(cwd, { ...options, strict: false });
+    const lines: string[] = [];
+    expect(() => doctorProjectMigrations(cwd, {
+      ...options,
+      renderLine: (line) => lines.push(line),
+    })).toThrow('Migration doctor failed');
+    expect(lines.join('\n')).toContain('FAIL Fixture assertions');
+    expect(lines.join('\n')).toContain('isVisible');
+  });
+
+  test('a missing automatic rename is a dropped value even when the schema suggests a match', () => {
+    const cwd = path.join(tempRoot, 'strict-missing-map');
+    createRenameCandidateProject(cwd);
+    const lines: string[] = [];
+    const options = { strict: true, fromMigrationVersion: 'v1', renderLine: (line: string) => lines.push(line) };
+    scaffoldProjectMigrations(cwd, options);
+    doctorProjectMigrations(cwd, options);
+    const file = path.join(cwd, 'src/migrations/rules/v1-to-v3.ts');
+    const source = fs.readFileSync(file, 'utf8');
+    for (const body of ["// content: 'headline',", "unknown: 'headline',", '...legacyMapping,']) {
+      lines.length = 0;
+      fs.writeFileSync(file, source.replace(/export const renameMap: RenameMap = \{[\s\S]*?\};/u,
+        'export const renameMap: RenameMap = {\n' + body + '\n};'));
+      expect(() => doctorProjectMigrations(cwd, options)).toThrow('Migration doctor failed');
+      expect(lines.join('\n')).toContain(body.includes('...')
+        ? 'Cannot check saved values'
+        : 'approvedDrops["headline"]');
+    }
   });
 
   function supportsNotes(projectDir: string) {

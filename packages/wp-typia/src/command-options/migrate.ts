@@ -46,6 +46,11 @@ export const MIGRATE_OPTION_METADATA = {
     description: 'Deterministic fuzz seed.',
     type: 'string',
   },
+  strict: {
+    argumentKind: 'flag',
+    description: 'Require reviewed value loss and fixture assertions in doctor, verify or release.',
+    type: 'boolean',
+  },
   'to-migration-version': {
     description: 'Target migration version label.',
     type: 'string',

@@ -5,6 +5,10 @@ import { execFileSync } from 'node:child_process';
 import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
+import {
+  inspectDroppedValues,
+  reviewSavedValues,
+} from './migration-value-review.js';
 import { verifyDeprecations } from './migration-verify-deprecations.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { initialSnapshotAdvice } from './migration-snapshot-guard.js';
@@ -65,6 +69,7 @@ import {
 } from '../workspace/workspace-project.js';
 import type { VerifyOptions } from './migration-command-surface.js';
 import type {
+  ManifestDocument,
   MigrationFixtureDocument,
   MigrationProjectState,
 } from './migration-types.js';
@@ -81,10 +86,19 @@ export function verifyProjectMigrations(
   {
     all = false,
     deprecations = false,
+    strict = false,
     fromMigrationVersion,
     renderLine = console.log,
   }: VerifyOptions = {},
 ) {
+  if (strict) {
+    doctorProjectMigrations(projectDir, {
+      all,
+      fromMigrationVersion,
+      renderLine,
+      strict,
+    });
+  }
   const state = loadMigrationProject(projectDir);
   const targetVersions = resolveLegacyVersions(state, {
     all,
@@ -237,6 +251,7 @@ export function doctorProjectMigrations(
   projectDir: string,
   {
     all = false,
+    strict = false,
     fromMigrationVersion,
     renderLine = console.log,
   }: VerifyOptions = {},
@@ -582,26 +597,41 @@ export function doctorProjectMigrations(
           block,
           expectedFixture,
           diff,
+          strict,
+        );
+        const scalarInputs = readRuleAssertionSources(
+          projectDir,
+          block,
+          version,
+          metadata,
         );
         const { additions, review } = inspectFixtureAssertions(
           fixtureDocument.cases ?? [],
           expectedFixture.cases,
           diff,
-          readRuleAssertionSources(projectDir, block, version, metadata),
+          scalarInputs,
           reviewed,
         );
-        for (const gap of review) {
-          renderLine(
-            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: ${gap}.`,
-          );
-        }
+        const fixtureLabel = path.relative(projectDir, fixturePath);
+        const gaps = [...review];
         if (additions.length > 0) {
           const targets = additions.flatMap(({ expected }) =>
             Object.keys(expected ?? {}),
           );
-          renderLine(
-            `NOTE Fixture assertions ${path.relative(projectDir, fixturePath)}: Preview ${additions.length} additional expected-value case(s) for ${targets.join(', ')} with \`${preview}\`.`,
+          gaps.push(
+            `Preview ${additions.length} additional expected-value case(s) for ${targets.join(', ')} with \`${preview}\``,
           );
+        }
+        for (const gap of gaps) {
+          if (strict) {
+            recordCheck(
+              'fail',
+              `Fixture assertions ${fixtureLabel}`,
+              gap + '.',
+            );
+          } else {
+            renderLine(`NOTE Fixture assertions ${fixtureLabel}: ${gap}.`);
+          }
         }
         recordCheck(
           missingCases.length === 0 ? 'pass' : 'fail',
@@ -621,17 +651,36 @@ export function doctorProjectMigrations(
           formatMigrationRiskSummary(createMigrationRiskSummary(diff)),
         );
 
-        // Removed attributes are dropped on migration unless the rule maps
-        // them: a deliberate removal is fine, an accidental one loses data.
-        const mappedLegacyPaths = new Set(
-          metadata.renameMap.map((entry) => entry.legacyPath),
+        const { droppedPaths, problems } = inspectDroppedValues(
+          diff,
+          readJson<ManifestDocument>(
+            getSnapshotManifestPath(projectDir, block, version),
+          ),
+          block,
+          metadata,
+          fixtureDocument,
         );
-        const droppedPaths = diff.summary.autoItems
-          .filter(
-            (item) =>
-              item.kind === 'drop' && !mappedLegacyPaths.has(item.path),
-          )
-          .map((item) => item.path);
+        if (strict) {
+          problems.push(...reviewSavedValues(
+            fixtureDocument,
+            diff,
+            block,
+            metadata,
+            droppedPaths,
+            scalarInputs,
+          ));
+          recordCheck(
+            problems.length ? 'fail' : 'pass',
+            `Saved values ${fixtureLabel}`,
+            problems.length
+              ? problems.join(' ')
+              : `Reviewed ${droppedPaths.length} intentional removal(s)`,
+          );
+        } else {
+          for (const problem of problems) {
+            renderLine(`NOTE Transform sources ${fixtureLabel}: ${problem}`);
+          }
+        }
         if (droppedPaths.length > 0) {
           renderLine(
             `WARN Value loss ${legacySingleBlock ? version : `${block.blockName} @ ${version}`}: ${droppedPaths.join(', ')} ${droppedPaths.length === 1 ? 'is' : 'are'} not in the current schema, so saved values are dropped on migration. Map ${droppedPaths.length === 1 ? 'it' : 'them'} in renameMap or a transform to keep ${droppedPaths.length === 1 ? 'it' : 'them'}.`,

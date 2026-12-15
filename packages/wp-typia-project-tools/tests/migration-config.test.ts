@@ -17,6 +17,13 @@ import {
 } from '../src/runtime/migration-project.js';
 
 describe('wp-typia migrate config parsing', () => {
+  test('only commands with a saved-value check accept --strict', () => {
+    for (const command of ['doctor', 'release', 'verify']) {
+      expect(parseMigrationArgs([command, '--strict']).flags.strict).toBe(true);
+    }
+    expect(() => parseMigrationArgs(['diff', '--strict'])).toThrow('only supported');
+  });
+
   test('only verify accepts the deprecations flag', () => {
     const args = parseMigrationArgs(['verify', '--deprecations', '--all']);
     expect(args.flags.deprecations).toBe(true);

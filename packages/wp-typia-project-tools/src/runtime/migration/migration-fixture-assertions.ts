@@ -58,7 +58,7 @@ export function readRuleAssertionSources(
 
 // verify reads each expected key as a dotted path. A whole-object assertion
 // also checks its children because the comparison is recursive.
-function checksPath(expected: unknown, target: string): boolean {
+export function checksPath(expected: unknown, target: string): boolean {
   if (!isPlainObject(expected)) return false;
   return Object.entries(expected).some(([key, value]) =>
     key === target || (
