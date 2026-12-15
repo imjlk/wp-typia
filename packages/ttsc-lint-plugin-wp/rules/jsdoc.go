@@ -29,9 +29,11 @@ func init() {
 		"no-undefined-types",
 		"require-next-type",
 		"require-param",
+		"require-param-type",
 		"require-property",
 		"require-property-type",
 		"require-returns-check",
+		"require-returns-type",
 		"require-throws-type",
 		"require-yields-check",
 		"require-yields-type",
@@ -286,6 +288,9 @@ func parseDocBlock(text string, start, end int, issues docIssues) *docBlock {
 		t.nameCol = len(nameLine) - len(rest)
 		t.rawName, t.description = docWord(rest)
 		t.name = docName(t.rawName)
+		if strings.HasPrefix(rest, "{") && t.typeLen == 0 {
+			t.name = ""
+		}
 		t.descCol = len(nameLine) - len(t.description)
 		b.tags = append(b.tags, t)
 	}
@@ -321,6 +326,11 @@ func docDelimiterEnd(s string, open, close byte) int {
 }
 
 func docWord(s string) (string, string) {
+	if strings.HasPrefix(s, "\"") {
+		if label, rest, ok := strings.Cut(s[1:], "\""); ok {
+			return label, strings.TrimSpace(rest)
+		}
+	}
 	if strings.HasPrefix(s, "[") {
 		if end := docDelimiterEnd(s, '[', ']'); end >= 0 {
 			return s[:end+1], strings.TrimSpace(s[end+1:])
@@ -336,5 +346,5 @@ func docName(s string) string {
 	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") {
 		s, _, _ = strings.Cut(s[1:len(s)-1], "=")
 	}
-	return strings.TrimPrefix(s, "...")
+	return s
 }

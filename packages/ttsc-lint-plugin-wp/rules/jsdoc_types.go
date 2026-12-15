@@ -57,7 +57,7 @@ func (b *docBlock) checkTypes(defined map[string]bool) {
 		default:
 			continue
 		}
-		if (tag.tag == "param" || tag.tag == "property") && strings.HasSuffix(tag.name, "...") {
+		if (tag.tag == "param" || tag.tag == "property") && (strings.HasPrefix(tag.name, "...") || strings.HasSuffix(tag.name, "...")) {
 			b.report("valid-types", tag.line, "Syntax error in namepath: "+tag.name)
 		}
 		if tag.typ == "" {

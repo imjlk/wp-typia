@@ -39,3 +39,37 @@ export function arrayRest([...items]) { return items; }
 
 /** Forward the last items. */
 export function remaining([, ...rest]) { return rest; }
+
+/**
+ * @param [label=Save] Button label.
+ * @return Button label.
+ */
+export function buttonLabel(label = 'Save') {
+  return label;
+}
+
+/**
+ * @param {Object} options  Block settings.
+ * @param options.title Field title.
+ * @return {string} Field title.
+ */
+export const getTitle = (options) => options.title;
+
+/** @param ...labels */
+export const labels = (...labels) => labels;
+
+/**
+ * @override
+ * @param current The current page.
+ * @return The next page.
+ */
+export function nextPage(current) { return current + 1; }
+
+/**
+ * @arg field The original label.
+ * @returns The same label.
+ */
+export function alias(field) { return field; }
+
+/** @param unrelated */
+export const placeholder = 1;

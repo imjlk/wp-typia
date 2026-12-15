@@ -45,9 +45,11 @@ declare module '@ttsc/lint' {
     'wordpress/jsdoc-no-undefined-types'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-next-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-param'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-param-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-property'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-property-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-returns-check'?: TtscLintRuleSetting;
+    'wordpress/jsdoc-require-returns-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-throws-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-yields-check'?: TtscLintRuleSetting;
     'wordpress/jsdoc-require-yields-type'?: TtscLintRuleSetting;

@@ -138,3 +138,11 @@ export function isText(value: unknown): value is string {
 export function inspector({ name }: { name: string }) {
   return name;
 }
+
+/**
+ * @param label Button label.
+ * @return The label for the button.
+ */
+export function typedButtonLabel(label: string): string {
+  return label;
+}

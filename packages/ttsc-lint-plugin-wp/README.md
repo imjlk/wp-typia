@@ -17,11 +17,9 @@ wp-typia, Typia or WordPress.
 npm install --save-dev @wp-typia/ttsc-lint-plugin-wp @ttsc/lint@0.40.1 ttsc@0.40.1 typescript
 ```
 
-In your project root, create these three files. When updating an existing
-config, keep your text domain and any local overrides. The two re-exports
-belong next to the main config because `ttsc` resolves file patterns relative
-to the **declaring file**. A selector declared inside `node_modules` cannot
-match your project's `src`.
+Create all three files in the project root. Keep your text domain and local
+overrides. `ttsc` resolves file patterns relative to the **declaring file**,
+so both re-exports must sit beside your config to match `src`.
 
 ```ts
 // lint.wp-tests.mts
@@ -60,18 +58,15 @@ For example, `document.activeElement` is flagged in `edit.jsx` and allowed in
 `edit.test.jsx`. When adding your own `ignores`, spread
 `configs.wpScriptsRecommended.ignores` to retain the declaration exclusions.
 
-When the current `@ttsc/lint` baseline implements a rule but not an upstream
-option payload, the compiled config keeps the severity and records the pair in
-`compiledPresets.recommended.optionDowngrades`. Consumers never receive an
-option tuple that the native host would silently ignore or reject.
+For rules with unsupported options, the compiled preset keeps the severity
+and lists the rule pairs in `compiledPresets.recommended.optionDowngrades`.
 
 The only entry in `compiledPresets.recommended.behaviorDowngrades` is
 `no-shadow`. The host rule can panic on a catch clause. Keep that check in
 ESLint if you rely on it.
 
-Use `ttsc check --noEmit` as the combined TypeScript and lint gate, or `ttsc
-fix` to apply available lint and format fixes. Expose the combined gate under a clear script name such as
-`check:code`.
+Use `ttsc check --noEmit` for the `check:code` script. Run `ttsc fix` to
+apply available lint and format fixes.
 
 For JavaScript and JSX coverage, set `allowJs: true` and include the relevant
 `.js`, `.jsx`, `.cjs`, and `.mjs` paths in the TypeScript project used by the
@@ -255,11 +250,13 @@ A few cases intentionally differ from WordPress ESLint 29.
   video without controls or with `controls={false}`. Test dynamic controls
   in each state.
 
-The 22 `wordpress/jsdoc-*` checks cover access tags, alignment, parameter
+The 24 `wordpress/jsdoc-*` checks cover access tags, alignment, parameter
 and property names, returns, yields, throws and documented types. Each can
 be disabled or promoted independently. They implement the WordPress 29
 settings, including its known browser and block types. Type expressions use
-the TypeScript parser. Keep other JSDoc checks for custom dialects, complex
+the TypeScript parser. In JavaScript the recommended preset also requires
+types on existing `@param` and `@return` tags. TypeScript overrides disable
+these two checks. Keep other JSDoc checks for custom dialects, complex
 Closure signatures, project-wide type resolution or automatic fixes. The
 selector, accessibility and JSDoc additions only report diagnostics.
 
@@ -274,7 +271,7 @@ the supported ecosystem rules and file overrides.
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
 | WordPress-owned rules                          | 36 of 36 have native contributors                                              |
 | WordPress-owned rules enabled by `recommended` | 20 of 20, including all 10 i18n rules                                          |
-| Wider `recommended` configuration              | 143 rule IDs mapped to native checks, 10 handled by formatting, 54 unsupported |
+| Wider `recommended` configuration              | 145 rule IDs mapped to native checks, 10 handled by formatting, 52 unsupported |
 | Differences within the mapped set              | 10 upstream option payloads reduced to severity                                |
 
 Counts span all 17 upstream entries. File overrides can disable an earlier
@@ -289,8 +286,8 @@ The native column includes rules running with reduced options.
 | File                | Enabled upstream | Native | Formatting | Unsupported |
 | ------------------- | ---------------: | -----: | ---------: | ----------: |
 | `src/edit.tsx`      |              132 |    125 |          1 |           6 |
-| `src/view.js`       |              144 |    129 |          1 |          14 |
-| `src/view.test.jsx` |              142 |    127 |          1 |          14 |
+| `src/view.js`       |              144 |    131 |          1 |          12 |
+| `src/view.test.jsx` |              142 |    129 |          1 |          12 |
 
 The recommended preset also checks React DOM properties and class components.
 `wordpress/no-unknown-property` checks authored HTML and SVG attributes with
@@ -319,7 +316,7 @@ continues to use `no-duplicate-imports`.
 When moving an existing project, keep custom ESLint checks and review
 `unsupportedRules` and `optionDowngrades`. Examples include
 `@typescript-eslint/no-unused-vars`, `import/no-extraneous-dependencies` and, for
-JavaScript files, `jsdoc/require-param-type` and `jsdoc/require-returns-type`. Keep Stylelint and
+JavaScript files, `import/no-unresolved` and `no-undef`. Keep Stylelint and
 the project's formatting checks. The npm export `./compatibility.json`
 lists all 13 presets, including disabled rules.
 

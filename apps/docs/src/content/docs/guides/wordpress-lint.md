@@ -232,8 +232,8 @@ Local overrides and dependency versions can change these numbers.
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
 | `src/edit.tsx`      |               132 |           125 |          1 |         6 |
-| `src/view.js`       |               144 |           129 |          1 |        14 |
-| `src/view.test.jsx` |               142 |           127 |          1 |        14 |
+| `src/view.js`       |               144 |           131 |          1 |        12 |
+| `src/view.test.jsx` |               142 |           129 |          1 |        12 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
@@ -256,8 +256,24 @@ It also checks that a React class component's `render` method returns a value.
 Both checks use the default React syntax and the React 19 property list.
 Keep the original rules for projects with custom pragmas or older React targets.
 
-For JavaScript, keep `jsdoc/require-param-type` and
-`jsdoc/require-returns-type` where needed. Compare `wp-scripts lint-js`
+In JavaScript and JSX, the recommended preset checks each documented
+`@param` and `@return` for a type. For example, when a block label comes
+from an optional parameter, document the default and the return value.
+
+```js
+/**
+ * @param {string} [label=Save] Button label.
+ * @return {string} Label for the button.
+ */
+export function buttonLabel(label = 'Save') {
+  return label;
+}
+```
+
+The two checks are `wordpress/jsdoc-require-param-type` and
+`wordpress/jsdoc-require-returns-type`. The TypeScript override turns
+both off for `.ts` and `.tsx` files. Keep other JavaScript checks such as
+`no-undef` and `import/no-unresolved` where needed. Compare `wp-scripts lint-js`
 and `npm run check:code` on the same files before removing any CI checks.
 Keep project-specific ESLint rules, Stylelint and formatting checks.
 Review `eslint-disable` comments when you switch. They refer to ESLint
