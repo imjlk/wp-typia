@@ -75,6 +75,8 @@ export default {
     'react/no-unescaped-entities': 'error',
     'wordpress/jsx-no-comment-textnodes': 'error',
     'wordpress/no-render-return-value': 'error',
+    'wordpress/no-unknown-property': 'error',
+    'wordpress/require-render-return': 'error',
     'react/rules-of-hooks': 'error',
     'wordpress/exhaustive-deps': [
       'warn',

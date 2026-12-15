@@ -23,9 +23,9 @@ export const PUBLISH_PACKAGE_CHAIN = Object.freeze([
 /** Maximum installed footprint allowed for each published package. */
 export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 	"@wp-typia/ttsc-lint-plugin-wp": Object.freeze({
-		// Includes the callback and import checks, Go sources and ARIA tables.
-		maxFileCount: 52,
-		maxUnpackedBytes: 525_000,
+		// Includes the React render check and compact HTML/SVG attribute data.
+		maxFileCount: 55,
+		maxUnpackedBytes: 550_000,
 	}),
 	"@wp-typia/api-client": Object.freeze({
 		maxFileCount: 17,

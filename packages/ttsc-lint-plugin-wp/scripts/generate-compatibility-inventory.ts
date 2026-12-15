@@ -14,6 +14,7 @@ import {
   renderJsdocTypes,
   validateJsdocOptions,
 } from './upstream-jsdoc.js';
+import { renderReactProperties } from './upstream-react.js';
 import { renderAccessibilityData } from './upstream-accessibility.js';
 import {
   UPSTREAM_INTEGRITY,
@@ -80,6 +81,10 @@ IMPLEMENTED_RULES.set(
   'react/no-render-return-value',
   'wordpress/no-render-return-value',
 );
+
+for (const name of ['no-unknown-property', 'require-render-return']) {
+  IMPLEMENTED_RULES.set('react/' + name, 'wordpress/' + name);
+}
 
 IMPLEMENTED_RULES.set(
   'react-hooks/exhaustive-deps',
@@ -271,6 +276,10 @@ fs.writeFileSync(
   ruleData,
 );
 fs.writeFileSync(
+  path.resolve(import.meta.dirname, '../rules/react_properties_data.go'),
+  renderReactProperties(packageRoot),
+);
+fs.writeFileSync(
   path.resolve(import.meta.dirname, '../rules/accessibility_data.go'),
   renderAccessibilityData(packageRoot),
 );
@@ -379,7 +388,12 @@ function compilePreset(
     optionDowngrades: [...optionDowngrades]
       .sort(([left], [right]) => compareCodeUnits(left, right))
       .map(([source, target]) => ({ source, target })),
-    partialRules: ['array-callback-return', 'import/no-duplicates'].filter(
+    partialRules: [
+      'array-callback-return',
+      'import/no-duplicates',
+      'react/no-unknown-property',
+      'react/require-render-return',
+    ].filter(
       (name) => supportedRules.has(name),
     ),
     runnerRules: [...runnerRules].sort(),
