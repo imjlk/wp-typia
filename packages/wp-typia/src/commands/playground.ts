@@ -33,17 +33,27 @@ type PluginResource =
   | { resource: 'bundled'; path: string }
   | { resource: 'url'; url: string };
 
-function pluginBlueprint(pluginData: PluginResource, block?: string) {
+function pluginBlueprint(source: PluginResource, block?: string) {
   // Let Gutenberg instantiate the current block with its actual defaults. A
   // hand-written self-closing comment can invalidate static save markup.
   if (block !== undefined && !blockName.test(block)) {
-    return invalidPreview(
-      'Use a registered block name such as studio/promo-banner.',
-    );
+    return invalidPreview('Use a block name like studio/banner.');
   }
   const landingPage = '/wp-admin/post-new.php' + (block ? '?wp-typia-preview=1' : '');
+  // Playground derives its extraction directory from the URL's last segment.
+  // A base64 payload can exceed the filename limit even for a small archive.
+  const embedded = source.resource === 'url' && source.url.startsWith('data:');
+  const path = '/tmp/wp-typia-preview.zip';
   const steps = [
-    { step: 'installPlugin', pluginData, options: { activate: true } },
+    ...(embedded ? [{
+      step: 'writeFile', path, data: { ...source, caption: 'Loading plugin ZIP' },
+    }] : []),
+    {
+      step: 'installPlugin',
+      pluginData: embedded ? { resource: 'vfs', path } : source,
+      options: { activate: true },
+    },
+    ...(embedded ? [{ step: 'rm', path }] : []),
     ...(block ? [{
       step: 'writeFile',
       path: '/wordpress/wp-content/mu-plugins/wp-typia-preview.php',
@@ -73,9 +83,7 @@ export async function createPlaygroundPreview(cwd: string, options: PlaygroundOp
   const { block, blueprintUrl, pluginUrl, pluginZip, embed } = options;
   if (blueprintUrl !== undefined) {
     if (block !== undefined || pluginUrl !== undefined || pluginZip !== undefined || embed) {
-      invalidPreview(
-        'Use --blueprint-url alone. The hosted Blueprint already defines the preview.',
-      );
+      invalidPreview('Use --blueprint-url on its own.');
     }
     const url = new URL(playground);
     url.searchParams.set('blueprint-url', hosted(blueprintUrl));
@@ -95,21 +103,21 @@ export async function createPlaygroundPreview(cwd: string, options: PlaygroundOp
   const blocks = archive.blocks;
   const selected = block ?? (blocks.length === 1 ? blocks[0] : undefined);
   if (block !== undefined && !blocks.includes(block)) {
-    invalidPreview('Choose a top-level block from the plugin ZIP. Available blocks: ' +
-      (blocks.join(', ') || 'none') + '. Omit --block to start in an empty editor.');
+    const choices = blocks.length
+      ? 'Choose a top-level block from ' + blocks.join(', ')
+      : 'No top-level blocks found';
+    invalidPreview(choices + '. Omit --block for a blank post.');
   }
   const metadata = { block: selected, blocks, pluginZip: archive.file };
   if (embed) {
     if (archive.bytes.length > 64 * 1024) {
-      invalidPreview(
-        'Embedded links support plugin ZIPs up to 64 KiB. Omit --embed to create a bundle.',
-      );
+      invalidPreview('ZIP exceeds 64 KiB. Omit --embed to create a bundle.');
     }
     const url = 'data:application/zip;base64,' + archive.bytes.toString('base64');
     return {
       ...metadata,
       mode: 'embedded',
-      warning: 'Anyone with this link can read every file in the packaged plugin. Review the ZIP before sharing.',
+      warning: 'Anyone with this link can read every file in the ZIP. Review it before sharing.',
       url: previewLink(pluginBlueprint({ resource: 'url', url }, selected)),
     } as const;
   }
@@ -124,14 +132,14 @@ export async function createPlaygroundPreview(cwd: string, options: PlaygroundOp
     bundle,
     localCommand: 'npx @wp-playground/cli@3.1.68 server --blueprint=./' + bundle + ' --login',
     landingPage: blueprint.landingPage,
-    warning: 'The bundle contains the entire plugin ZIP. Review it before sharing. No files were uploaded.',
+    warning: 'Review the full plugin ZIP before sharing. No files were uploaded.',
   } as const;
 }
 
 export async function dispatchPlaygroundCommand({
   cwd, mergedFlags: flags, positionals, printLine, warnLine, structuredNotices,
 }: PortableCliDispatchContext) {
-  if (positionals.length > 1) invalidPreview('Run wp-typia playground --help for available options.');
+  if (positionals.length > 1) invalidPreview('Run wp-typia playground --help.');
   const allowed = new Set([
     'format',
     ...Object.keys(PLAYGROUND_OPTION_METADATA),
@@ -143,12 +151,13 @@ export async function dispatchPlaygroundCommand({
       );
     }
   }
+  const option = (name: string) => readOptionalStrictStringFlag(flags, name);
   const data = await createPlaygroundPreview(cwd, {
-    block: readOptionalStrictStringFlag(flags, 'block'),
-    blueprintUrl: readOptionalStrictStringFlag(flags, 'blueprint-url'),
+    block: option('block'),
+    blueprintUrl: option('blueprint-url'),
     embed: flags.embed === true,
-    pluginUrl: readOptionalStrictStringFlag(flags, 'plugin-url'),
-    pluginZip: readOptionalStrictStringFlag(flags, 'plugin-zip'),
+    pluginUrl: option('plugin-url'),
+    pluginZip: option('plugin-zip'),
   });
   if (flags.format === 'json') {
     printLine(
@@ -165,13 +174,11 @@ export async function dispatchPlaygroundCommand({
   }
   printLine('Playground bundle: ' + data.bundle);
   if (!data.block && data.blocks.length > 1) {
-    printLine(
-      'Use --block to start with one of these blocks: ' + data.blocks.join(', '),
-    );
+    printLine('Set --block to one of ' + data.blocks.join(', ') + '.');
   }
   printLine(data.localCommand);
   printLine('Open ' + data.landingPage + ' on the local site.');
   printLine(
-    'For a hosted bundle, run wp-typia playground --blueprint-url <public-https-url>.',
+    'For a hosted bundle run wp-typia playground --blueprint-url <https-url>.',
   );
 }
