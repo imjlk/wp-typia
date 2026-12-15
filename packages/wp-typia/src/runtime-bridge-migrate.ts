@@ -63,6 +63,7 @@ export async function executeMigrateCommand({
     pushFlag(argv, 'all', flags.all);
     pushFlag(argv, 'deprecations', flags.deprecations);
     pushFlag(argv, 'force', flags.force);
+    pushFlag(argv, 'strict', flags.strict);
     pushFlag(
       argv,
       'current-migration-version',

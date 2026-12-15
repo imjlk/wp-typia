@@ -517,6 +517,58 @@ also store attributes through block supports. For example, if you remove
 editor when the block supports custom classes. Check both the rule output
 and the block comment after saving a draft.
 
+### Require a decision for every removed value
+
+Use strict mode in CI to stop before running a migration with unreviewed
+removals or missing fixture assertions. Run it on your own block project.
+
+```bash
+npm run migration:doctor -- --strict
+npm run migration:verify -- --strict --deprecations
+```
+
+For a new version, `npm run migration:release -- --migration-version v2 --strict`
+keeps the snapshot, rules and fixtures for review if the checks fail. Resolve
+the reported issues and run the two commands above. The version already exists.
+
+For example, if `buttonText` becomes `buttonLabel`, map it with
+`renameMap`, then add a case that checks the original text reached the new
+field. If the author **intentionally removed** the old `badge` field,
+record the decision alongside `cases` in that block's `v1-to-v2.json` fixture.
+Keep the existing cases and version labels.
+
+```json
+{
+  "fromVersion": "v1",
+  "toVersion": "v2",
+  "approvedDrops": {
+    "badge": "The campaign ended and existing badges must disappear."
+  },
+  "cases": [
+    { "name": "default", "input": {} },
+    {
+      "name": "button label",
+      "input": { "buttonText": "Buy", "badge": "Sale" },
+      "expected": { "buttonLabel": "Buy" }
+    }
+  ]
+}
+```
+
+Each approval needs an exact removed path and a non-empty reason.
+A stale path, wildcard or incorrect version fails strict checks. Other blocks
+and later versions require their own review. The warning stays visible even
+for approved removals. Regenerating fixtures with `--force` replaces your
+handwritten decisions along with the test cases.
+
+Strict checks read literal rule maps and flag gaps in generated expectations
+and custom conversions. Use concrete object literals for `renameMap` and
+`transforms`. Run `migrate upgrade-rules --all` to preview missing cases.
+Only verification runs the rules and compares values. Include realistic inputs
+for each branch of custom code and test the result in WordPress.
+
+### Refresh fixtures
+
 `migration:fixtures` is the explicit refresh path for edge fixtures. Without
 `--force`, existing fixture files are preserved and reported as skipped. Use
 `--force` when you want the CLI to refresh those files from the current

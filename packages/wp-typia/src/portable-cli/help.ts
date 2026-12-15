@@ -158,6 +158,7 @@ const PORTABLE_CLI_COMMAND_HELP_CONFIG = {
   migrate: {
     bodyLines: [
       'Run `wp-typia migrate` for subcommands and examples of version labels.',
+      'Use --strict with doctor, verify or release to require approved removals and expected values in fixtures.',
       'Run `wp-typia migrate verify --all --deprecations` to check generated eligibility and migration callbacks in Node. Check saved markup in WordPress.',
       'Use `wp-typia migrate preview-reuse --all` to compare earlier rules without running them or writing files.',
       'After scaffolding, add --apply to copy reviewed entries into current direct rules.',

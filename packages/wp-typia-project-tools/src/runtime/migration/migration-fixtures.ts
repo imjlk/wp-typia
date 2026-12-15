@@ -98,6 +98,7 @@ export function readFixtureDecisions(
   block: ResolvedMigrationBlockTarget,
   generated: MigrationFixtureDocument,
   diff: MigrationDiff,
+  requireStatic = false,
 ) {
   const reviewed = new Map<string, MigrationFixtureCase>();
   const metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'> = {
@@ -116,7 +117,12 @@ export function readFixtureDecisions(
   let rule;
   try {
     rule = readRuleDecisions(file, fromVersion, toVersion);
-  } catch {
+  } catch (error) {
+    if (requireStatic) {
+      throw new Error(
+        `Cannot check saved values in ${path.relative(projectDir, file)}. ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     // Dynamic maps, helpers and legacy declarations require manual review.
     return { reviewed, metadata: readRuleMetadata(file) };
   }

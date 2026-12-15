@@ -230,6 +230,30 @@ describe('wp-typia migrate release', () => {
     { timeout: RELEASE_TIMEOUT_MS },
   );
 
+  test('strict release leaves the edge available for review and never carries old approvals forward', () => {
+    const cwd = path.join(tempRoot, 'strict-release');
+    createRemovalProject(cwd);
+    const { lines, renderLine } = captureLines();
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const root = path.join(cwd, 'src/migrations/fixtures');
+    const file = path.join(root, 'v1-to-v3.json');
+    writeJson(file, { ...readJson(file), approvedDrops: { title: 'Retire the old heading.' } });
+    doctorProjectMigrations(cwd, { all: true, strict: true, renderLine });
+    setCurrentAttribute(cwd, 'edition', 'number', 4);
+    const result = spawnSync('node', [
+      entryPath, 'migrate', 'release', '--migration-version', 'v4', '--strict', '--format', 'text',
+    ], { cwd, encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('approvedDrops["title"]');
+    expect(result.stdout).toContain('migration:verify -- --strict');
+    expect(result.stdout).not.toContain('Released migration version');
+    expect(readJson(path.join(root, 'v1-to-v4.json')).approvedDrops).toBeUndefined();
+    expect(readJson(file).approvedDrops).toEqual({ title: 'Retire the old heading.' });
+    lines.length = 0;
+    doctorProjectMigrations(cwd, { fromMigrationVersion: 'v3', strict: true, renderLine });
+    expect(lines.join('\n')).not.toContain('approvedDrops');
+  }, RELEASE_TIMEOUT_MS);
+
   for (const needsReview of [false, true]) {
     test(
       `release forwards dropped-value warnings when review is ${needsReview ? 'required' : 'unnecessary'}`,

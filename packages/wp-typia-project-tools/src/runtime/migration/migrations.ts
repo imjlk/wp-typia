@@ -200,18 +200,21 @@ export function runMigrationCommand(
         );
       }
       return releaseProjectVersion(cwd, command.flags.migrationVersion, {
+        strict: command.flags.strict,
         renderLine,
       });
     case 'verify':
       return verifyProjectMigrations(cwd, {
         all: command.flags.all,
         deprecations: command.flags.deprecations,
+        strict: command.flags.strict,
         fromMigrationVersion: command.flags.fromMigrationVersion,
         renderLine,
       });
     case 'doctor':
       return doctorProjectMigrations(cwd, {
         all: command.flags.all,
+        strict: command.flags.strict,
         fromMigrationVersion: command.flags.fromMigrationVersion,
         renderLine,
       });
@@ -934,7 +937,7 @@ export function scaffoldAllProjectMigrations(
 export function releaseProjectVersion(
   projectDir: string,
   migrationVersion: string,
-  { renderLine = console.log as RenderLine }: CommandRenderOptions = {},
+  { renderLine = console.log as RenderLine, strict = false }: CommandRenderOptions & { strict?: boolean } = {},
 ) {
   assertMigrationVersionLabel(migrationVersion, 'migration version');
   const current = loadMigrationProject(projectDir);
@@ -976,6 +979,7 @@ export function releaseProjectVersion(
   try {
     doctorProjectMigrations(projectDir, {
       all: true,
+      strict,
       renderLine: (line) => doctorLines.push(line),
     });
   } catch {
@@ -993,9 +997,10 @@ export function releaseProjectVersion(
     const packageManager = detectPackageManagerId(projectDir);
     renderLine(
       `Release ${migrationVersion} needs review before it ships. ` +
+        (strict ? 'Review saved values and fix the failed fixture checks. ' : '') +
         'In each rule listed above, accept or remove the suggested renames and transforms, delete the TODO MIGRATION comments, and empty `unresolved`. ' +
         `Then run \`${formatRunScript(packageManager, 'migration:scaffold')} -- --all\` to regenerate the registry, followed by ` +
-        `\`${formatRunScript(packageManager, 'migration:doctor')}\` and \`${formatRunScript(packageManager, 'migration:verify')}\`.`,
+        `\`${formatRunScript(packageManager, 'migration:doctor')}${strict ? ' -- --strict' : ''}\` and \`${formatRunScript(packageManager, 'migration:verify')}${strict ? ' -- --strict' : ''}\`.`,
     );
     throw new Error(`Migration release ${migrationVersion} needs review.`);
   }

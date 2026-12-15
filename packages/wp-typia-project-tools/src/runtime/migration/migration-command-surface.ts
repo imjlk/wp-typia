@@ -17,6 +17,7 @@ export type DiffLikeOptions = {
 export type VerifyOptions = {
   all?: boolean;
   deprecations?: boolean;
+  strict?: boolean;
   fromMigrationVersion?: string;
   renderLine?: RenderLine;
 };
@@ -56,12 +57,12 @@ export function formatMigrationHelpText(): string {
   wp-typia migrate wizard
   wp-typia migrate diff --from-migration-version <label> [--to-migration-version current] [--format text|json]
   wp-typia migrate scaffold (--from-migration-version <label>|--all) [--to-migration-version current]
-  wp-typia migrate release --migration-version <label>
+  wp-typia migrate release --migration-version <label> [--strict]
   wp-typia migrate upgrade-rules (--from-migration-version <label>|--all) [--format text|json]
   wp-typia migrate preview-reuse (--from-migration-version <label>|--all) --apply [--format text|json]
   wp-typia migrate preview-reuse (--from-migration-version <label>|--all) [--to-migration-version <label>] [--format text|json]
-  wp-typia migrate verify [--from-migration-version <label>|--all] [--deprecations]
-  wp-typia migrate doctor [--from-migration-version <label>|--all] [--format text|json]
+  wp-typia migrate verify [--from-migration-version <label>|--all] [--deprecations] [--strict]
+  wp-typia migrate doctor [--from-migration-version <label>|--all] [--strict] [--format text|json]
   wp-typia migrate fixtures [--from-migration-version <label>|--all] [--to-migration-version current] [--force]
   wp-typia migrate fuzz [--from-migration-version <label>|--all] [--iterations <n>] [--seed <n>]
 
@@ -77,6 +78,7 @@ Notes:
   --all runs across every configured legacy migration version and every configured block target.
   \`migrate release\` snapshots a new version, scaffolds an edge from every older version, then runs doctor and verify.
   It stops before creating a version if all saved block definitions are unchanged.
+  With \`--strict\`, doctor, verify and release require expected values and explicit reasons for intentional removals in the fixture's approvedDrops.
   \`migrate release\` keeps existing rules and fixtures, and fails while a rule still needs review.
   \`migrate upgrade-rules\` previews a patch for older rules, JSON imports and fixture assertions without writing files.
   \`migrate preview-reuse\` compares earlier decisions with synced files without executing rules. Pass a future target label to preview before release.
@@ -129,6 +131,15 @@ export function parseMigrationArgs(argv: string[]): ParsedMigrationArgs {
     }
     if (arg === '--all') {
       parsed.flags.all = true;
+      continue;
+    }
+    if (arg === '--strict') {
+      if (!['doctor', 'verify', 'release'].includes(parsed.command)) {
+        throw new Error(
+          '--strict is only supported by migrate doctor, verify and release.',
+        );
+      }
+      parsed.flags.strict = true;
       continue;
     }
     if (arg === '--deprecations') {
