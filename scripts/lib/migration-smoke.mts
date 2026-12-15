@@ -213,11 +213,16 @@ export function editPublishedBlock(cwd: string): void {
   }
 }
 
-export function assertPublishedFixtures(document: unknown): void {
+export function assertPublishedFixtures(
+  document: unknown,
+): asserts document is Record<string, unknown> {
   assert.ok(
     isRecord(document) && Array.isArray(document.cases),
     'Expected fixture cases',
   );
+  assert.equal(document.fromVersion, 'v1');
+  assert.equal(document.toVersion, 'v2');
+  assert.equal(document.approvedDrops, undefined, 'A removal needs review');
   const cases: unknown[] = document.cases;
   function check(name: string) {
     const item = cases.find((entry) => isRecord(entry) && entry.name === name);
@@ -268,12 +273,15 @@ export function reviewPublishedRule(source: string): string {
 }
 
 /** Exercise an expected failure without swallowing an install or compiler error. */
-function expectScriptFailure(
+export function expectMigrationFailure(
   cwd: string,
-  args: string[],
+  script: 'migration:release' | 'migration:verify',
+  flags: string[],
   expected: RegExp,
 ): string {
-  const result = spawnSync(getNpmCommand(), ['run', ...args], {
+  // Agent shells default to JSON, which escapes the quoted values we check.
+  const args = ['run', script, '--', ...flags, '--format', 'text'];
+  const result = spawnSync(getNpmCommand(), args, {
     cwd,
     encoding: 'utf8',
     maxBuffer: 4 * 1024 * 1024,
@@ -290,18 +298,10 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   const runScript = (...args: string[]) =>
     run(getNpmCommand(), ['run', ...args], { cwd });
   editPublishedBlock(cwd);
-  const release = (version: string) =>
-    [
-      'migration:release',
-      '--',
-      '--migration-version',
-      version,
-      '--format',
-      'text',
-    ];
-  const review = expectScriptFailure(
+  const review = expectMigrationFailure(
     cwd,
-    release('v2'),
+    'migration:release',
+    ['--migration-version', 'v2'],
     /Migration release v2 needs review/,
   );
   assert.match(review, /WARN Value loss .*className/u);
@@ -310,10 +310,25 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   const rule = path.join(root, 'rules', slug, 'v1-to-v2.ts');
   const fixture = path.join(root, 'fixtures', slug, 'v1-to-v2.json');
   const reviewed = reviewPublishedRule(fs.readFileSync(rule, 'utf8'));
-  assertPublishedFixtures(readJson(fixture));
+  const generated: unknown = readJson(fixture);
+  assertPublishedFixtures(generated);
   fs.writeFileSync(rule, reviewed);
   runScript('migration:scaffold', '--', '--all');
-  runScript('migration:doctor');
+  expectMigrationFailure(
+    cwd,
+    'migration:verify',
+    ['--strict'],
+    /FAIL Saved values .*approvedDrops\["className"\]/u,
+  );
+  assert.deepEqual(readJson(fixture), generated);
+  const approved = {
+    ...generated,
+    approvedDrops: {
+      className: 'This demo retires its legacy CSS class field.',
+    },
+  };
+  fs.writeFileSync(fixture, JSON.stringify(approved, null, '\t') + '\n');
+  runScript('migration:doctor', '--', '--strict');
 
   // Prove verify checks values, even when a constant string passes the new type.
   const broken = reviewed.replace(
@@ -323,20 +338,27 @@ export function exercisePublishedMigration(cwd: string, slug: string): void {
   assert.notEqual(broken, reviewed);
   try {
     fs.writeFileSync(rule, broken);
-    expectScriptFailure(
+    expectMigrationFailure(
       cwd,
-      ['migration:verify'],
+      'migration:verify',
+      ['--strict'],
       /case transform:schemaVersion->schemaVersion has schemaVersion = "dropped", expected/u,
     );
   } finally {
     fs.writeFileSync(rule, reviewed);
   }
 
-  runScript('migration:verify', '--', '--deprecations');
+  runScript('migration:verify', '--', '--strict', '--deprecations');
   runScript('migration:fuzz', '--', '--iterations', '25', '--seed', '1');
   const config = path.join(root, 'config.ts');
   const previous = fs.readFileSync(config, 'utf8');
-  expectScriptFailure(cwd, release('v3'), /No migration changes since v2/u);
+  expectMigrationFailure(
+    cwd,
+    'migration:release',
+    ['--migration-version', 'v3'],
+    /No migration changes since v2/u,
+  );
+  assert.deepEqual(readJson(fixture), approved);
   assert.equal(fs.readFileSync(config, 'utf8'), previous);
   assert.equal(fs.existsSync(path.join(root, 'versions/v3')), false);
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);

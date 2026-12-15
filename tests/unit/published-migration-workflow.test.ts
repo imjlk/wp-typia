@@ -7,6 +7,7 @@ import {
   assertMigrationPins,
   assertPublishedFixtures,
   editPublishedBlock,
+  expectMigrationFailure,
   reviewPublishedRule,
   smokePublishedMigration,
 } from '../../scripts/lib/migration-smoke.mjs';
@@ -140,6 +141,32 @@ test('the published scenario edits all three sources without renaming CSS proper
   }
 });
 
+test('the smoke reads quoted diagnostics when a migration script defaults to JSON', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-smoke-format-'));
+  try {
+    fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({
+      private: true,
+      scripts: { 'migration:verify': 'node verify.mjs' },
+    }));
+    fs.writeFileSync(path.join(cwd, 'verify.mjs'), [
+      'const flags = process.argv.slice(2);',
+      'const message = \'schemaVersion = "dropped", expected "2"\';',
+      "if (!flags.includes('--strict')) throw new Error('Expected strict mode');",
+      "const text = flags.includes('--format') && flags[flags.indexOf('--format') + 1] === 'text';",
+      'console.error(text ? message : JSON.stringify({ message }));',
+      'process.exitCode = 1;',
+    ].join('\n'));
+    expectMigrationFailure(
+      cwd,
+      'migration:verify',
+      ['--strict'],
+      /schemaVersion = "dropped", expected "2"/u,
+    );
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('the smoke checks both renames and rejects the old placeholder and a constant result', () => {
   const cases = [
     { name: 'default', input: {}, expected: { size: 3 } },
@@ -147,9 +174,17 @@ test('the smoke checks both renames and rejects the old placeholder and a consta
     { name: 'rename:isVisible->show', input: { isVisible: false }, expected: { show: false } },
     { name: 'transform:schemaVersion->schemaVersion', input: { schemaVersion: 7 }, expected: { schemaVersion: '7' } },
   ];
-  expect(() => assertPublishedFixtures({ cases })).not.toThrow();
+  const fixture = { fromVersion: 'v1', toVersion: 'v2', cases };
+  expect(() => assertPublishedFixtures(fixture)).not.toThrow();
+  for (const change of [
+    { fromVersion: 'v0' },
+    { toVersion: 'v3' },
+    { approvedDrops: { className: 'Unreviewed removal' } },
+  ]) {
+    expect(() => assertPublishedFixtures({ ...fixture, ...change })).toThrow();
+  }
   for (const missing of cases) {
-    expect(() => assertPublishedFixtures({ cases: cases.filter((item) => item !== missing) })).toThrow();
+    expect(() => assertPublishedFixtures({ ...fixture, cases: cases.filter((item) => item !== missing) })).toThrow();
   }
   for (const invalid of [
     { input: { schemaVersion: 'legacy:schemaVersion' } },
@@ -158,6 +193,7 @@ test('the smoke checks both renames and rejects the old placeholder and a consta
     { expected: undefined },
   ]) {
     expect(() => assertPublishedFixtures({
+      ...fixture,
       cases: [...cases.slice(0, 3), { ...cases[3], ...invalid }],
     })).toThrow();
   }
