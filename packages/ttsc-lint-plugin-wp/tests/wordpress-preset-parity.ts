@@ -7,7 +7,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 import type { ESLint } from 'eslint';
 
-import { renderReactProperties } from '../scripts/upstream-react.js';
+import { renderReactTables } from '../scripts/upstream-react.js';
 import { renderJsdocTypes } from '../scripts/upstream-jsdoc.js';
 import { renderAccessibilityData } from '../scripts/upstream-accessibility.js';
 import {
@@ -85,10 +85,8 @@ function prepareReference(consumerRoot: string, fixtureRoot: string) {
       path.join(import.meta.dirname, '../rules/react_properties_data.go'),
       'utf8',
     ),
-    renderReactProperties(
-      path.join(root, 'node_modules/@wordpress/eslint-plugin'),
-    ),
-    'Regenerate the React property table from the reference installation.',
+    renderReactTables(path.join(root, 'node_modules/@wordpress/eslint-plugin')),
+    'Regenerate the React property and deprecation tables from the reference installation.',
   );
   const { ESLint: Reference } = resolve('eslint') as typeof import('eslint');
   const wp = resolve('@wordpress/eslint-plugin') as {
@@ -111,7 +109,7 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
     kind === 'contributor' &&
     target &&
     (source === 'array-callback-return' || source === 'import/no-duplicates' ||
-      source === 'react/no-unknown-property' || source === 'react/require-render-return' ||
+      source === 'react/no-deprecated' || source === 'react/no-unknown-property' || source === 'react/require-render-return' ||
       /^(?:react-hooks|jsx-a11y|jsdoc)\//u.test(source))
   ) {
     ports.set(source, target);
@@ -121,9 +119,9 @@ for (const { source, target, kind } of compatibilityManifest.compatibility) {
 async function verifyCoverage(reference: ESLint) {
   const preset = compatibilityManifest.compiledPresets.recommended;
   for (const [file, enabled, native, remaining] of [
-    ['src/edit.tsx', 132, 125, 6],
-    ['src/view.js', 144, 131, 12],
-    ['src/view.test.jsx', 142, 129, 12],
+    ['src/edit.tsx', 132, 126, 5],
+    ['src/view.js', 144, 132, 11],
+    ['src/view.test.jsx', 142, 130, 11],
   ] as const) {
     const { rules } = (await reference.calculateConfigForFile(file)) as {
       rules: Record<string, [number, ...unknown[]]>;
@@ -204,6 +202,8 @@ export async function verifyEcosystem(
       config,
       JSON.stringify({ compilerOptions, include: ['src/**/*'] }),
     );
+    const referenceLocations: string[] = [];
+    const contributorLocations: string[] = [];
     const seen = new Set<string>();
     const expected: string[] = [];
     for (const file of fs.readdirSync(path.join(root, 'src'))) {
@@ -219,6 +219,11 @@ export async function verifyEcosystem(
         const target = ports.get(message.ruleId);
         if (!target) continue;
         seen.add(message.ruleId);
+        if (message.ruleId === 'react/no-deprecated') {
+          referenceLocations.push(
+            [file, message.line, message.column, message.message].join(':'),
+          );
+        }
         let detail = message.message;
         if (message.ruleId === 'import/no-duplicates') {
           // ESLint prints the resolved file path. The contributor reports the
@@ -263,9 +268,12 @@ export async function verifyEcosystem(
     const actual: string[] = [];
     const targets = new Set(ports.values());
     for (const match of output.matchAll(
-      /^src\/([^:]+):(\d+):\d+ - (error|warning) TS\d+: \[([^\]]+)\] (.*)$/gmu,
+      /^src\/([^:]+):(\d+):(\d+) - (error|warning) TS\d+: \[([^\]]+)\] (.*)$/gmu,
     )) {
-      const [, file, line, level, target, message] = match;
+      const [, file, line, column, level, target, message] = match;
+      if (target === 'wordpress/no-deprecated') {
+        contributorLocations.push([file, line, column, message].join(':'));
+      }
       if (file && target && targets.has(target)) {
         actual.push(
           key(
@@ -279,6 +287,7 @@ export async function verifyEcosystem(
       }
     }
     const matched = compareDiagnostics(expected, actual);
+    assert.deepEqual(contributorLocations.sort(), referenceLocations.sort());
     verifyPropertyFixes(root, ttscBinary, env, compilerOptions);
     console.log(
       'Matched',

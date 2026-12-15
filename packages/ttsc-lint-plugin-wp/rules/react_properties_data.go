@@ -277,6 +277,40 @@ var reactPropertyCase = map[string]string{
 	"webkitdirectory":       "webkitDirectory",
 }
 
+var reactDeprecations = map[string]string{
+	"Perf.getMeasurementsSummaryMap":      "15.0.0, use Perf.getWasted instead",
+	"Perf.printDOM":                       "15.0.0, use Perf.printOperations instead",
+	"React.DOM":                           "15.6.0, use the npm module react-dom-factories instead",
+	"React.PropTypes":                     "15.5.0, use the npm module prop-types instead",
+	"React.PropTypes.component":           "0.12.0, use React.PropTypes.element instead",
+	"React.PropTypes.renderable":          "0.12.0, use React.PropTypes.node instead",
+	"React.addons.LinkedStateMixin":       "15.0.0",
+	"React.addons.TestUtils":              "15.5.0, use ReactDOM.TestUtils instead",
+	"React.addons.classSet":               "0.13.0, use the npm module classnames instead",
+	"React.addons.cloneWithProps":         "0.13.0, use React.cloneElement instead",
+	"React.createClass":                   "15.5.0, use the npm module create-react-class instead",
+	"React.findDOMNode":                   "0.14.0, use ReactDOM.findDOMNode instead",
+	"React.isValidClass":                  "0.12.0",
+	"React.isValidComponent":              "0.12.0, use React.isValidElement instead",
+	"React.render":                        "0.14.0, use ReactDOM.render instead",
+	"React.renderComponent":               "0.12.0, use React.render instead",
+	"React.renderComponentToStaticMarkup": "0.12.0, use React.renderToStaticMarkup instead",
+	"React.renderComponentToString":       "0.12.0, use React.renderToString instead",
+	"React.renderToStaticMarkup":          "0.14.0, use ReactDOMServer.renderToStaticMarkup instead",
+	"React.renderToString":                "0.14.0, use ReactDOMServer.renderToString instead",
+	"React.unmountComponentAtNode":        "0.14.0, use ReactDOM.unmountComponentAtNode instead",
+	"ReactDOM.hydrate":                    "18.0.0, use hydrateRoot instead, see https://reactjs.org/link/switch-to-createroot",
+	"ReactDOM.render":                     "18.0.0, use createRoot instead, see https://reactjs.org/link/switch-to-createroot",
+	"ReactDOM.unmountComponentAtNode":     "18.0.0, use root.unmount instead, see https://reactjs.org/link/switch-to-createroot",
+	"ReactDOMServer.renderToNodeStream":   "18.0.0, use renderToPipeableStream instead, see https://reactjs.org/docs/react-dom-server.html#rendertonodestream",
+	"ReactPerf.getMeasurementsSummaryMap": "15.0.0, use ReactPerf.getWasted instead",
+	"ReactPerf.printDOM":                  "15.0.0, use ReactPerf.printOperations instead",
+	"componentWillMount":                  "16.9.0, use UNSAFE_componentWillMount instead, see https://reactjs.org/docs/react-component.html#unsafe_componentwillmount. Use https://github.com/reactjs/react-codemod#rename-unsafe-lifecycles to automatically update your components.",
+	"componentWillReceiveProps":           "16.9.0, use UNSAFE_componentWillReceiveProps instead, see https://reactjs.org/docs/react-component.html#unsafe_componentwillreceiveprops. Use https://github.com/reactjs/react-codemod#rename-unsafe-lifecycles to automatically update your components.",
+	"componentWillUpdate":                 "16.9.0, use UNSAFE_componentWillUpdate instead, see https://reactjs.org/docs/react-component.html#unsafe_componentwillupdate. Use https://github.com/reactjs/react-codemod#rename-unsafe-lifecycles to automatically update your components.",
+	"this.transferPropsTo":                "0.12.0, use spread operator ({...}) instead",
+}
+
 var reactARIA = reactNameTable(`
 aria-atomic aria-braillelabel aria-brailleroledescription aria-busy aria-controls
 aria-current aria-describedby aria-description aria-details aria-disabled

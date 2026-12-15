@@ -68,8 +68,9 @@ CLI 0.32.0 and project-tools 0.33.0 selected `^0.7.0`. The next minor
 versions select `^0.8.0`. Existing lockfiles stay on the installed version
 until you update the dependency. The wider `configs.wpScriptsRecommended`
 preset now checks `useSelect` and `useSuspenseSelect`, JSX interaction and
-ARIA properties, React DOM property spelling, missing returns in class
-render methods, and 24 more JSDoc rules. In JavaScript, add types to existing
+ARIA properties, React DOM property spelling, deprecated React APIs such as
+`ReactDOM.render`, missing returns in class render methods and 24 more
+JSDoc rules. In JavaScript, add types to existing
 `@param` and `@return` tags. The TypeScript override disables these two
 type checks for `.ts` and `.tsx` files. Check custom React pragmas and
 the React version when reviewing new JSX diagnostics. New errors can fail

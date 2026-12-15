@@ -231,30 +231,41 @@ Local overrides and dependency versions can change these numbers.
 
 | File                | Enabled in ESLint | Native checks | Formatting | Remaining |
 | ------------------- | ----------------: | ------------: | ---------: | --------: |
-| `src/edit.tsx`      |               132 |           125 |          1 |         6 |
-| `src/view.js`       |               144 |           131 |          1 |        12 |
-| `src/view.test.jsx` |               142 |           129 |          1 |        12 |
+| `src/edit.tsx`      |               132 |           126 |          1 |         5 |
+| `src/view.js`       |               144 |           132 |          1 |        11 |
+| `src/view.test.jsx` |               142 |           130 |          1 |        11 |
 
 The table covers the plugin preset alone. WordPress Scripts can select a
 different plugin version and add unit test rules. For example, in the
 Scripts 35.0.0 default config with plugin 26.0.0, `src/edit.tsx` enabled 124
-rules. The contributor covers 117 of those rule IDs. Formatting accounts
-for one and six remain. On `src/view.test.jsx`, the matching optional runner
+rules. The contributor covers 118 of those rule IDs. Formatting accounts
+for one and five remain. On `src/view.test.jsx`, the matching optional runner
 covered 11 more rules with Scripts 35.0.0 or eight more with Scripts 37.3.0.
 
 These counts measure active rule IDs. Eight native rules in each example
 use the upstream severity with different options. For `src/edit.tsx`,
-keep these six checks in ESLint if your project relies on them.
+keep these five checks in ESLint if your project relies on them.
 
 - `@typescript-eslint/no-shadow` and `@typescript-eslint/no-unused-vars`
 - `import/no-extraneous-dependencies`
-- `react/jsx-uses-react`, `react/jsx-uses-vars` and `react/no-deprecated`
+- `react/jsx-uses-react` and `react/jsx-uses-vars`
 
 The WordPress preset checks HTML and SVG property names in JSX. For example,
 use `className` in `save.tsx` and keep `data-wp-interactive` as written.
 It also checks that a React class component's `render` method returns a value.
-Both checks use the default React syntax and the React 19 property list.
-Keep the original rules for projects with custom pragmas or older React targets.
+When updating an older plugin, `wordpress/no-deprecated` checks for legacy
+React APIs and lifecycle methods. For example, it flags `ReactDOM.render`
+and the named import below, even though the local name is `mount`.
+
+```js
+import { render as mount } from 'react-dom';
+```
+
+Review the call site before switching to `createRoot`. A similarly named
+import from `@wordpress/element` is outside this check. The three React
+rules target the default React syntax and the pinned React 19 preset.
+Keep ESLint for custom pragmas, older React targets or component classes
+identified only through JSDoc.
 
 In JavaScript and JSX, the recommended preset checks each documented
 `@param` and `@return` for a type. For example, when a block label comes

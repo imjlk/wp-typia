@@ -31,7 +31,7 @@ func reactClassName(expr *shimast.Node) string {
 	return identifierText(expr)
 }
 
-func ownsReactRender(owner *shimast.Node) bool {
+func isReactComponentOwner(owner *shimast.Node) bool {
 	if owner == nil {
 		return false
 	}
@@ -66,7 +66,7 @@ func ownsReactRender(owner *shimast.Node) bool {
 func (requireRenderReturn) Check(ctx *rule.Context, node *shimast.Node) {
 	name := node.Name()
 	literal, _ := stringLiteralText(name)
-	if (identifierText(name) != "render" && literal != "render") || !ownsReactRender(node.Parent) {
+	if (identifierText(name) != "render" && literal != "render") || !isReactComponentOwner(node.Parent) {
 		return
 	}
 	fn := node

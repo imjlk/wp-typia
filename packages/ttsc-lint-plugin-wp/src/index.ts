@@ -58,6 +58,7 @@ declare module '@ttsc/lint' {
     'wordpress/jsdoc-valid-types'?: TtscLintRuleSetting;
     'wordpress/jsx-no-comment-textnodes'?: TtscLintRuleSetting;
     'wordpress/no-base-control-with-label-without-id'?: TtscLintRuleSetting;
+    'wordpress/no-deprecated'?: TtscLintRuleSetting;
     'wordpress/no-dom-globals-in-constructor'?: TtscLintRuleSetting;
     'wordpress/no-dom-globals-in-module-scope'?: TtscLintRuleSetting;
     'wordpress/no-dom-globals-in-react-cc-render'?: TtscLintRuleSetting;

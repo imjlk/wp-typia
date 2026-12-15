@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from '@typescript/typescript6';
 
-// Read only literal attribute tables. Keep React's DOM/SVG spelling and
-// tag restrictions pinned to the same version used by the parity tests.
-export function renderReactProperties(upstream: string) {
+// Keep React property names, tag restrictions and deprecations pinned to
+// the same reference installation used by the parity tests.
+export function renderReactTables(upstream: string) {
   const require = createRequire(path.resolve(upstream, 'package.json'));
   const manifest = require.resolve('eslint-plugin-react/package.json');
   const root = path.dirname(manifest);
@@ -101,7 +101,57 @@ export function renderReactProperties(upstream: string) {
       (key) => [key.toLowerCase(), key] as const,
     )),
     '',
+    table('reactDeprecations', deprecations(root)),
+    '',
     namesTable('reactARIA', strings(tables.get('ARIA_PROPERTIES'))),
     '',
   ].join('\n');
+}
+
+// The reference uses only literals, string concatenation and the default
+// React pragma to specify version gates, replacements and explanation URLs.
+// Read those values as syntax, without invoking the lint rule in the plugin.
+function deprecations(root: string) {
+  const file = path.join(root, 'lib/rules/no-deprecated.js');
+  const source = ts.createSourceFile(
+    file,
+    fs.readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+  );
+  const rows = new Map<string, string>();
+  function value(node: ts.Expression): string {
+    if (ts.isStringLiteral(node)) return node.text;
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      return value(node.left) + value(node.right);
+    }
+    assert.ok(ts.isTemplateExpression(node));
+    return node.head.text + node.templateSpans.map((span) => {
+      assert.equal(span.expression.getText(source), 'pragma');
+      return 'React' + span.literal.text;
+    }).join('');
+  }
+  for (const fn of source.statements) {
+    if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'getDeprecated') continue;
+    for (const statement of fn.body?.statements ?? []) {
+      if (!ts.isExpressionStatement(statement)) continue;
+      const assignment = statement.expression;
+      assert.ok(ts.isBinaryExpression(assignment));
+      assert.equal(assignment.operatorToken.kind, ts.SyntaxKind.EqualsToken);
+      const { left, right } = assignment;
+      assert.ok(
+        ts.isPropertyAccessExpression(left) || ts.isElementAccessExpression(left),
+      );
+      assert.equal(left.expression.getText(source), 'deprecated');
+      const name = ts.isElementAccessExpression(left)
+        ? value(left.argumentExpression)
+        : left.name.text;
+      assert.ok(ts.isArrayLiteralExpression(right));
+      const [version, replacement, reference] = right.elements.map(value);
+      assert.ok(version);
+      rows.set(name, version + (replacement ? ', use ' + replacement + ' instead' : '') +
+        (reference ? ', see ' + reference : ''));
+    }
+  }
+  assert.equal(rows.size, 31);
+  return rows;
 }

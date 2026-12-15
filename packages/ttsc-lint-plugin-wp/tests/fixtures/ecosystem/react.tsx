@@ -39,3 +39,21 @@ export function TypedProperties(props: Record<string, unknown>) {
     </>
   );
 }
+
+declare const ReactDOM: { render: (child: unknown, node: unknown) => void };
+export function mountLegacyEditor(child: unknown, node: unknown) {
+  ReactDOM.render(child, node);
+}
+
+export class OldInspector extends React.Component {
+  componentWillMount() {}
+  componentWillReceiveProps() {}
+  componentWillUpdate() {}
+  render() { return null; }
+}
+
+export class NewInspector extends React.Component {
+  componentDidMount() {}
+  componentDidUpdate() {}
+  render() { return null; }
+}

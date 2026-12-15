@@ -82,18 +82,19 @@ describe('@wp-typia/ttsc-lint-plugin-wp contracts', () => {
     ).toHaveLength(36);
     expect(
       compatibilityManifest.compiledPresets.recommended.supportedRules,
-    ).toHaveLength(145);
+    ).toHaveLength(146);
     expect(
       compatibilityManifest.compiledPresets.recommended.partialRules,
     ).toEqual([
       'array-callback-return',
       'import/no-duplicates',
+      'react/no-deprecated',
       'react/no-unknown-property',
       'react/require-render-return',
     ]);
     expect(
       compatibilityManifest.compiledPresets.recommended.unsupportedRules,
-    ).toHaveLength(52);
+    ).toHaveLength(51);
     expect(
       compatibilityManifest.compiledPresets.recommended.optionDowngrades,
     ).toHaveLength(10);
