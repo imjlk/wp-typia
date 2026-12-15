@@ -103,6 +103,61 @@ describe('wp-typia migrate doctor', () => {
     expect(output).toContain('Verified v1 -> v3');
   }, 120_000);
 
+  test('a declared transform keeps removed inputs with an independent output check', () => {
+    const cwd = path.join(tempRoot, 'strict-transform-sources');
+    createRemovalProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    const legacy = path.join(root, 'versions/v1/typia.manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(legacy, 'utf8'));
+    manifest.attributes.suffix = manifest.attributes.title;
+    writeJson(legacy, manifest);
+    const lines: string[] = [];
+    const renderLine = (line: string) => lines.push(line);
+    const options = { all: true, strict: true, renderLine };
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const rule = path.join(root, 'rules/v1-to-v3.ts');
+    const fixture = path.join(root, 'fixtures/v1-to-v3.json');
+    const initial = JSON.parse(fs.readFileSync(fixture, 'utf8'));
+    const source = fs.readFileSync(rule, 'utf8');
+    fs.writeFileSync(rule, source.replace(
+      /export const transforms: TransformMap = \{[\s\S]*?\};/u,
+      "export const transforms: TransformMap = { content: (value, input) => String(input.title) + ': ' + String(value) + String(input.suffix) };",
+    ));
+    const transformSources = { content: ['title', 'suffix'] };
+    const example = {
+      name: 'default',
+      input: { content: 'Hello', title: 'Saved', suffix: '!' },
+      expected: { content: 'Saved: Hello!' },
+    };
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    const reviewed = { ...initial, transformSources, cases: [example] };
+    writeJson(fixture, reviewed);
+    for (const strict of [false, true]) {
+      lines.length = 0;
+      doctorProjectMigrations(cwd, { ...options, strict });
+      expect(lines.join('\n')).not.toContain('WARN Value loss');
+    }
+    expect(runCli('node', [entryPath, 'migrate', 'verify', '--strict', '--all'], { cwd }))
+      .toContain('Verified v1 -> v3');
+    for (const patch of [
+      { transformSources: { absent: ['title'] } },
+      { transformSources: { content: [] } },
+      { transformSources: { content: ['title', 'title'] } },
+      { transformSources: { content: ['missing'] } },
+      { transformSources: true },
+      { approvedDrops: { title: 'Stale' } },
+      { cases: [{ ...example, input: { content: 'Hello', title: 'Saved' } }] },
+      { cases: [{ ...example, expected: undefined }] },
+    ]) {
+      writeJson(fixture, { ...reviewed, ...patch });
+      expect(() => doctorProjectMigrations(cwd, options)).toThrow('Migration doctor failed');
+    }
+    writeJson(fixture, reviewed);
+    fs.writeFileSync(rule, source);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine });
+    expect(() => doctorProjectMigrations(cwd, options)).toThrow('Migration doctor failed');
+  }, 120_000);
+
   test('strict doctor checks saved inputs and their expectations even when the case still exists', () => {
     const cwd = path.join(tempRoot, 'strict-expectation');
     createVersionedMigrationProject(cwd);

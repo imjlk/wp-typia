@@ -555,6 +555,32 @@ Keep the existing cases and version labels.
 }
 ```
 
+For a parent rename such as `settings: 'options'`, the check follows each
+child. If `settings.text` survives but `options.badge` disappears, only
+`options.badge` needs a decision.
+
+A transform can combine multiple old values through its second argument.
+Declare those removed sources in the same fixture and check the result.
+For instance, a `fullName` transform that combines two names can use this
+fragment alongside the fixture's version labels and remaining cases.
+
+```json
+{
+  "transformSources": { "fullName": ["firstName", "lastName"] },
+  "cases": [
+    {
+      "name": "combined name",
+      "input": { "firstName": "Ada", "lastName": "Lovelace" },
+      "expected": { "fullName": "Ada Lovelace" }
+    }
+  ]
+}
+```
+
+Doctor checks the active transform key and the declared input and output
+paths without executing the rule. Verification runs the transform. A
+declaration alone cannot suppress a warning.
+
 Each approval needs an exact removed path and a non-empty reason.
 A stale path, wildcard or incorrect version fails strict checks. Other blocks
 and later versions require their own review. The warning stays visible even

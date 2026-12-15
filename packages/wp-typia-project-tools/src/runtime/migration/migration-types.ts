@@ -223,6 +223,8 @@ export interface MigrationFixtureCase {
 export interface MigrationFixtureDocument {
   /** Removed legacy paths the author approved for this edge, each with a reason. */
   approvedDrops?: Record<string, string>;
+  /** Destination transform keys and the removed inputs they explicitly preserve. */
+  transformSources?: Record<string, string[]>;
   cases: MigrationFixtureCase[];
   fromVersion: string;
   toVersion: string;

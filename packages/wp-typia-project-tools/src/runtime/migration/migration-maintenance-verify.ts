@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import {
   ROOT_PHP_MIGRATION_REGISTRY,
 } from './migration-constants.js';
-import { removedValues, reviewSavedValues } from './migration-value-review.js';
+import {
+  inspectDroppedValues,
+  reviewSavedValues,
+} from './migration-value-review.js';
 import { verifyDeprecations } from './migration-verify-deprecations.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { initialSnapshotAdvice } from './migration-snapshot-guard.js';
@@ -66,6 +69,7 @@ import {
 } from '../workspace/workspace-project.js';
 import type { VerifyOptions } from './migration-command-surface.js';
 import type {
+  ManifestDocument,
   MigrationFixtureDocument,
   MigrationProjectState,
 } from './migration-types.js';
@@ -647,16 +651,24 @@ export function doctorProjectMigrations(
           formatMigrationRiskSummary(createMigrationRiskSummary(diff)),
         );
 
-        const droppedPaths = removedValues(diff, block, metadata);
+        const { droppedPaths, problems } = inspectDroppedValues(
+          diff,
+          readJson<ManifestDocument>(
+            getSnapshotManifestPath(projectDir, block, version),
+          ),
+          block,
+          metadata,
+          fixtureDocument,
+        );
         if (strict) {
-          const problems = reviewSavedValues(
+          problems.push(...reviewSavedValues(
             fixtureDocument,
             diff,
             block,
             metadata,
             droppedPaths,
             scalarInputs,
-          );
+          ));
           recordCheck(
             problems.length ? 'fail' : 'pass',
             `Saved values ${fixtureLabel}`,
@@ -664,6 +676,10 @@ export function doctorProjectMigrations(
               ? problems.join(' ')
               : `Reviewed ${droppedPaths.length} intentional removal(s)`,
           );
+        } else {
+          for (const problem of problems) {
+            renderLine(`NOTE Transform sources ${fixtureLabel}: ${problem}`);
+          }
         }
         if (droppedPaths.length > 0) {
           renderLine(

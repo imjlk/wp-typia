@@ -1,7 +1,12 @@
 import { isPlainObject } from '../shared/object-utils.js';
 import { checksPath } from './migration-fixture-assertions.js';
-import { getAttributeByCurrentPath } from './migration-manifest.js';
+import {
+  flattenManifestLeafAttributes,
+  getAttributeByCurrentPath,
+} from './migration-manifest.js';
+import { getValueAtPath } from './migration-utils.js';
 import type {
+  ManifestDocument,
   MigrationDiff,
   MigrationFixtureDocument,
   ResolvedMigrationBlockTarget,
@@ -10,29 +15,128 @@ import type {
 
 type Decisions = Pick<RuleMetadata, 'renameMap' | 'transforms'>;
 
-/** Diffing assumes automatic renames were kept. Check the actual rule as well. */
-export function removedValues(
+function containsPath(parent: string, path: string) {
+  return path === parent || path.startsWith(parent + '.') || path.startsWith(parent + '[].');
+}
+
+/**
+ * Follow the destination tree as the generated resolver does. A more
+ * specific child entry overrides an inherited source. Only a destination
+ * leaf can keep a source value when the two object shapes differ.
+ */
+function missingPaths(
   diff: MigrationDiff,
+  legacy: ManifestDocument,
   block: ResolvedMigrationBlockTarget,
   decisions: Decisions,
+  claimed: ReadonlySet<string>,
 ) {
   const removed = new Set(
     diff.summary.autoItems.filter((item) => item.kind === 'drop').map(
       (item) => item.path,
     ),
   );
+  // Diffing assumes automatic renames were kept. Check the active rule.
   for (const candidate of diff.summary.renameCandidates) {
     if (candidate.autoApply) removed.add(candidate.legacyPath);
   }
-  for (const { currentPath, legacyPath } of decisions.renameMap) {
-    if (getAttributeByCurrentPath(
-      block.currentManifest.attributes ?? {},
-      currentPath,
-    )?.ts) {
-      removed.delete(legacyPath);
+  const mappings = [...decisions.renameMap].sort(
+    (a, b) => b.currentPath.length - a.currentPath.length,
+  );
+  const mapped = new Set<string>();
+  for (const { currentPath } of flattenManifestLeafAttributes(
+    block.currentManifest.attributes ?? {},
+  )) {
+    const entry = mappings.find((candidate) =>
+      containsPath(candidate.currentPath, currentPath),
+    );
+    if (!entry) continue;
+    mapped.add(entry.legacyPath + currentPath.slice(entry.currentPath.length));
+  }
+
+  const legacyLeaves = flattenManifestLeafAttributes(legacy.attributes ?? {});
+  const missing = new Set<string>();
+  for (const root of removed) {
+    const leaves = legacyLeaves.filter((leaf) =>
+      containsPath(root, leaf.currentPath),
+    );
+    const partial = leaves.some((leaf) => claimed.has(leaf.currentPath)) ||
+      mappings.some(({ legacyPath }) =>
+        containsPath(root, legacyPath) || containsPath(legacyPath, root),
+      );
+    if (!partial || !leaves.length) {
+      missing.add(root);
+      continue;
+    }
+    for (const { currentPath } of leaves) {
+      if (!mapped.has(currentPath)) missing.add(currentPath);
     }
   }
-  return [...removed];
+  return missing;
+}
+
+/**
+ * A transform can use its second argument to combine several old values.
+ * Checking the declaration and a saved example avoids guessing from the
+ * function's source or executing arbitrary rule code during doctor.
+ */
+export function inspectDroppedValues(
+  diff: MigrationDiff,
+  legacy: ManifestDocument,
+  block: ResolvedMigrationBlockTarget,
+  decisions: Decisions,
+  fixture: MigrationFixtureDocument,
+) {
+  const problems: string[] = [];
+  const sources = fixture.transformSources;
+  const claimed = new Set<string>();
+  if (isPlainObject(sources)) {
+    for (const paths of Object.values(sources)) {
+      if (!Array.isArray(paths)) continue;
+      for (const key of paths) {
+        if (typeof key === 'string') claimed.add(key);
+      }
+    }
+  }
+  const missing = missingPaths(diff, legacy, block, decisions, claimed);
+  if (sources !== undefined && !isPlainObject(sources)) {
+    problems.push(
+      'transformSources must map transform targets to arrays of removed paths.',
+    );
+  } else {
+    for (const [target, paths] of Object.entries(sources ?? {})) {
+      const destination = getAttributeByCurrentPath(
+        block.currentManifest.attributes ?? {},
+        target,
+      );
+      if (!decisions.transforms.includes(target) || !destination?.ts ||
+          ['object', 'union'].includes(destination.ts.kind)) {
+        problems.push(
+          `Expected an active leaf transform for transformSources[${JSON.stringify(target)}].`,
+        );
+        continue;
+      }
+      if (!Array.isArray(paths) || !paths.length || new Set(paths).size !== paths.length ||
+          paths.some((key) => typeof key !== 'string' || !missing.has(key))) {
+        problems.push(
+          `List exact, distinct removed input paths for transformSources[${JSON.stringify(target)}].`,
+        );
+        continue;
+      }
+      const checked = fixture.cases.some(({ input, expected }) =>
+        isPlainObject(input) && paths.every((key) => getValueAtPath(input, key) !== undefined) &&
+        checksPath(expected, target),
+      );
+      if (!checked) {
+        problems.push(
+          `Include ${paths.join(', ')} in input and check expected[${JSON.stringify(target)}] in the same case.`,
+        );
+        continue;
+      }
+      for (const key of paths) missing.delete(key);
+    }
+  }
+  return { droppedPaths: [...missing], problems };
 }
 
 /**
@@ -74,7 +178,7 @@ export function reviewSavedValues(
   for (const key of dropped) {
     if (!approved.has(key)) {
       problems.push(
-        `Map ${JSON.stringify(key)} in renameMap to preserve it. For an intentional removal, record the reason in approvedDrops[${JSON.stringify(key)}].`,
+        `Map ${JSON.stringify(key)} in renameMap or declare its transform in transformSources to preserve it. For an intentional removal, record the reason in approvedDrops[${JSON.stringify(key)}].`,
       );
     }
   }

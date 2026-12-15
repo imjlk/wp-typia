@@ -6,6 +6,7 @@ import {
   createManifestAttribute,
   createMigrationTempRoot,
   createNestedRenameProject,
+  createNestedDropProject,
   createRemovalProject,
   createTypeCoercionProject,
   createUnionProject,
@@ -19,6 +20,7 @@ import {
   createDistinctFixtureValue,
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
+import { inspectDroppedValues } from '../src/runtime/migration/migration-value-review.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -319,6 +321,56 @@ describe('migration value safety', () => {
         10,
       ),
     ).toBeUndefined();
+  });
+
+  test('a mapped parent preserves only the descendants present in the destination', () => {
+    const cwd = path.join(tempRoot, 'moved-objects');
+    createNestedDropProject(cwd);
+    const state = loadMigrationProject(cwd);
+    const block = state.blocks[0];
+    const oldFile = path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json');
+    const original = readJson(oldFile);
+    const old = original.attributes.settings;
+    const current = block.currentManifest.attributes!.settings;
+    const check = (renameMap: Record<string, string>) => {
+      const diff = createMigrationDiff(state, block, 'v1', 'v3');
+      return inspectDroppedValues(
+        diff, readJson(oldFile), block,
+        {
+          transforms: [],
+          renameMap: Object.entries(renameMap).map(([currentPath, legacyPath]) => ({
+            currentPath, legacyPath,
+          })),
+        },
+        { cases: [], fromVersion: 'v1', toVersion: 'v3' },
+      ).droppedPaths;
+    };
+    writeJson(oldFile, { ...original, attributes: { options: old } });
+    expect(check({ settings: 'options' })).toEqual(['options.legacyFlag']);
+    const combined = inspectDroppedValues(
+      createMigrationDiff(state, block, 'v1', 'v3'), readJson(oldFile), block,
+      { transforms: ['settings.label'], renameMap: [] },
+      {
+        fromVersion: 'v1', toVersion: 'v3',
+        transformSources: { 'settings.label': ['options.label'] },
+        cases: [{
+          name: 'combined',
+          input: { options: { label: 'Buy', legacyFlag: true } },
+          expected: { settings: { label: 'Buy now' } },
+        }],
+      },
+    );
+    expect(combined).toEqual({ droppedPaths: ['options.legacyFlag'], problems: [] });
+    expect(check({ settings: 'options', 'settings.label': 'options.label' }))
+      .toEqual(['options.legacyFlag']);
+    expect(check({ settings: 'options', 'settings.label': 'other' }).sort())
+      .toEqual(['options.label', 'options.legacyFlag']);
+    const nested = (name: string, item: ManifestAttribute) => ({
+      ...old, ts: { ...old.ts, properties: { [name]: item } },
+    });
+    block.currentManifest.attributes = { settings: nested('right', current) };
+    writeJson(oldFile, { ...original, attributes: { settings: nested('left', old) } });
+    expect(check({ 'settings.right': 'settings.left' })).toEqual(['settings.left.legacyFlag']);
   });
 
   test(
