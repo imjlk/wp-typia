@@ -85,3 +85,20 @@ const current = createReactClass({
 const modern = React.createElement('p');
 const newRoot = { render: () => {} };
 newRoot.render();
+
+// Preserve these groups to exercise the native parser's extra AST nodes.
+// prettier-ignore
+export const grouped = ((createReactClass))(({
+  componentWillMount() {},
+  render() {},
+}));
+// prettier-ignore
+export const groupedArgument = createReactClass(({
+  componentWillUpdate() {},
+  render() {},
+}));
+// prettier-ignore
+export const unrelated = other(({
+  componentWillMount() {},
+  render() {},
+}));

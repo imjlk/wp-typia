@@ -57,3 +57,17 @@ export class NewInspector extends React.Component {
   componentDidUpdate() {}
   render() { return null; }
 }
+
+// Grouped superclasses and namespaces still identify the same component.
+export class GroupedInspector extends ((React.Component)) {
+  componentWillMount() {}
+  render() {}
+}
+export class GroupedReact extends (React).PureComponent {
+  componentWillReceiveProps() {}
+  render() {}
+}
+export class GroupedOther extends (Other.Component) {
+  componentWillMount() {}
+  render() {}
+}
