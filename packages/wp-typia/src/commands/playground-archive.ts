@@ -151,16 +151,25 @@ export async function writePreviewBundle(
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
   const file = archive.file.slice(0, -4) + '.' + id + '.blueprint.zip';
   const output = path.join(cwd, file);
+  // A failed write must leave the final name available for a retry. Link
+  // the completed file on the same volume so an existing file always wins.
+  const staging = await fs.mkdtemp(path.join(cwd, '.wp-typia-preview-'));
+  const candidate = path.join(staging, 'bundle');
   try {
-    await fs.writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
-    const info = await fs.lstat(output);
-    if (!info.isFile() || info.size !== bytes.length || !(await fs.readFile(output)).equals(bytes)) {
-      invalidPreview(
-        'A different file already exists at ' + file + '. Move it before trying again.',
-      );
+    await fs.writeFile(candidate, bytes, { flag: 'wx', mode: 0o600 });
+    try {
+      await fs.link(candidate, output);
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+      const info = await fs.lstat(output);
+      if (!info.isFile() || info.size !== bytes.length || !(await fs.readFile(output)).equals(bytes)) {
+        invalidPreview(
+          'A different file already exists at ' + file + '. Move it before trying again.',
+        );
+      }
     }
+  } finally {
+    await fs.rm(staging, { force: true, recursive: true });
   }
   return file;
 }

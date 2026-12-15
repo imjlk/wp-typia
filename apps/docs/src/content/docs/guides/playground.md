@@ -104,7 +104,9 @@ npm run preview:share
 ```
 
 The script rebuilds the plugin and creates a [Playground Blueprint bundle](https://developer.wordpress.org/playground/blueprints/bundles/).
-Older scaffolds can run `npm run plugin-zip` followed by `npx wp-typia playground`.
+On older scaffolds, run `npm run plugin-zip` followed by
+`npx wp-typia@0.33.0 playground`. The version selects a CLI that supports
+previews even if the project depends on an older release.
 Send the printed `*.blueprint.zip` file to the reviewer. They can run the printed
 local command in that folder and open the indicated editor path on the local
 site. Only open bundles from trusted authors. They run PHP and JavaScript.
@@ -115,7 +117,7 @@ If it finds exactly one, WordPress starts a new post with that block's defaults.
 For a workspace, pick a block by name after packaging.
 
 ```sh
-npx wp-typia playground --block studio/promo-banner
+npx wp-typia@0.33.0 playground --block studio/promo-banner
 ```
 
 Without a selection, a workspace with multiple blocks opens an empty post.
@@ -131,7 +133,7 @@ For a small plugin ZIP (up to 64 KiB), you can include the whole ZIP in a
 see the command output. Use a file if your messaging app truncates long URLs.
 
 ```sh
-npx wp-typia playground --embed
+npx wp-typia@0.33.0 playground --embed
 ```
 
 If you already host the bundle, supply its public HTTPS URL. The host must
@@ -139,7 +141,7 @@ allow cross-origin requests from Playground. Avoid private or signed URLs.
 The CLI formats the link without downloading or validating the remote files.
 
 ```sh
-npx wp-typia playground --blueprint-url https://example.org/banner.blueprint.zip
+npx wp-typia@0.33.0 playground --blueprint-url https://example.org/banner.blueprint.zip
 ```
 
 For an existing hosted **plugin** ZIP, use `--plugin-url` and optionally

@@ -1,6 +1,8 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, spyOn, test } from 'bun:test';
+import fs from 'node:fs/promises';
 import {
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -87,6 +89,29 @@ test('the packaged CLI shares a repeatable bundle with only the packaged ZIP and
   writeFileSync(file, 'mine');
   expect(invoke('node').status).toBe(1);
   expect(readFileSync(file, 'utf8')).toBe('mine');
+});
+
+test('partial writes leave no bundle and concurrent retries publish just one complete file', async () => {
+  const { dir } = await plugin();
+  const initial = readdirSync(dir).sort();
+  const write = spyOn(fs, 'writeFile').mockImplementationOnce(async (file) => {
+    if (typeof file !== 'string') throw new Error('Expected a path');
+    writeFileSync(file, 'partial');
+    throw new Error('Disk full');
+  });
+  try {
+    await expect(createPlaygroundPreview(dir, {})).rejects.toThrow('Disk full');
+  } finally {
+    write.mockRestore();
+  }
+  expect(readdirSync(dir).sort()).toEqual(initial);
+  const [first, second] = await Promise.all([
+    createPlaygroundPreview(dir, {}), createPlaygroundPreview(dir, {}),
+  ]);
+  if (first.mode !== 'bundle' || second.mode !== 'bundle') throw new Error('Expected bundles');
+  expect(second.bundle).toBe(first.bundle);
+  expect(readdirSync(dir).sort()).toEqual([...initial, first.bundle].sort());
+  expect(readFileSync(path.join(dir, first.bundle)).subarray(0, 2).toString()).toBe('PK');
 });
 
 test('only explicit embedding puts the entire plugin in a link and warns the recipient', async () => {
