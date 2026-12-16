@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  assertAlignmentUpgrade,
   assertMigrationPins,
   assertPublishedFixtures,
   editPublishedBlock,
@@ -293,6 +294,37 @@ test('the smoke requires the generated number conversion and a resolved rule', (
   }
   expect(() => reviewPublishedRule(source.replace('stringFromNumber', 'numberFromString'))).toThrow();
   expect(() => reviewPublishedRule(source + '\n// TODO MIGRATION: schemaVersion')).toThrow();
+});
+
+test('an alignment preview preserves existing cases and checks the two distinct saved results', () => {
+  const original = { input: { alignment: 'left' }, expected: { alignment: 'left' } };
+  for (const [fromVersion, chosen, other] of [
+    ['v1', 'center', 'right'],
+    ['v2', 'right', 'center'],
+  ]) {
+    const before = {
+      fromVersion,
+      toVersion: 'v3',
+      cases: [original],
+      approvedDrops: { className: 'Reviewed on this edge.' },
+    };
+    const saved = { input: { alignment: 'justify' }, expected: { alignment: chosen } };
+    const after = { ...before, cases: [original, saved] };
+    expect(() => assertAlignmentUpgrade(fromVersion, before, after)).not.toThrow();
+    for (const invalid of [
+      before,
+      { ...after, cases: [saved] },
+      { ...after, approvedDrops: {} },
+      { ...after, cases: [original, saved, saved] },
+      { ...after, cases: [original, { input: saved.input }] },
+      ...['left', other].map((alignment) => ({
+        ...after,
+        cases: [original, { ...saved, expected: { alignment } }],
+      })),
+    ]) {
+      expect(() => assertAlignmentUpgrade(fromVersion, before, invalid)).toThrow();
+    }
+  }
 });
 
 test('Node can load the typed smoke without installing workspace dependencies', () => {

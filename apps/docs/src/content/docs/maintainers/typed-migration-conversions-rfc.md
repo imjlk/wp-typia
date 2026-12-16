@@ -125,10 +125,11 @@ runs the pinned scripts offline. No publishing credentials are needed.
    `className`. Substitute a constant `"dropped"`, assert verification fails,
    restore the rule and confirm a no-change v3 release leaves no snapshot.
 2. Remove `justify` from the allowed alignments. Check that both v1 → v3
-   and v2 → v3 stop at an unfilled table. Choose `justify → left` and
-   verify that the preview adds just this assertion on each edge. Save
-   the reviewed cases, then run strict verification, fuzz, the WordPress
-   lint probe, `check:code` and a production build.
+   and v2 → v3 stop at an unfilled table. Choose `center` for v1 and
+   `right` for v2 so that a fallback to `left` fails on either edge. Verify
+   that the preview adds only that assertion to each fixture and preserves
+   existing approvals. Save the reviewed cases, then run strict verification,
+   fuzz, the WordPress lint probe, `check:code` and a production build.
 
 The [editor test](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
 adds a separate check with a PHP-rendered block. Both old versions store

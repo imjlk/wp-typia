@@ -375,6 +375,37 @@ export function narrowAlignment(cwd: string): void {
   fs.writeFileSync(types, after);
 }
 
+/** The preview may only append the missing saved value for this edge. */
+export function assertAlignmentUpgrade(
+  version: string,
+  before: unknown,
+  after: unknown,
+): void {
+  assert.ok(isRecord(before) && isRecord(after) && Array.isArray(after.cases));
+  assert.equal(before.fromVersion, version);
+  assert.equal(before.toVersion, 'v3');
+  const remaining: unknown[] = [];
+  const additions: unknown[] = [];
+  for (const item of after.cases as unknown[]) {
+    if (isRecord(item) && isRecord(item.input) && item.input.alignment === 'justify') {
+      assert.ok(isRecord(item.expected), 'Check saved justify');
+      additions.push(item.expected.alignment);
+    } else {
+      remaining.push(item);
+    }
+  }
+  assert.deepEqual(
+    { ...after, cases: remaining },
+    before,
+    'Keep earlier cases and approvals',
+  );
+  assert.deepEqual(
+    additions,
+    [version === 'v1' ? 'center' : 'right'],
+    version + ' saved justify',
+  );
+}
+
 /** A narrower enum needs an explicit decision on both direct edges. */
 export function exerciseReviewedAlignment(cwd: string, slug: string): void {
   narrowAlignment(cwd);
@@ -397,10 +428,9 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
     const original = fs.readFileSync(rule, 'utf8');
     assert.match(original, /kind: 'valueMap'/u);
     assert.match(original, /justify: null,/u);
-    fs.writeFileSync(
-      rule,
-      original.replace('justify: null,', "justify: 'left',"),
-    );
+    // Both results differ from the default and from each other.
+    const decision = version === 'v1' ? "justify: 'center'," : "justify: 'right',";
+    fs.writeFileSync(rule, original.replace('justify: null,', decision));
     const file = path.join(cwd, fixture);
     const data = readJson(file);
     assert.ok(isRecord(data) && data.approvedDrops === undefined);
@@ -415,7 +445,7 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
       data.approvedDrops = { className: 'The v3 block no longer uses custom classes.' };
       fs.writeFileSync(file, JSON.stringify(data, null, '\t') + '\n');
     }
-    return { fixture, file, before: fs.readFileSync(file, 'utf8') };
+    return { version, fixture, file, before: fs.readFileSync(file, 'utf8') };
   });
   const npm = getNpmCommand();
   run(npm, ['run', 'migration:scaffold', '--', '--all'], { cwd });
@@ -455,7 +485,7 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
   const patches: unknown = response.data.report.patches;
   assert.ok(Array.isArray(patches));
   assert.equal(patches.length, edges.length);
-  for (const { fixture, file, before: original } of edges) {
+  for (const { version, fixture, file, before: original } of edges) {
     assert.equal(fs.readFileSync(file, 'utf8'), original);
     const change: unknown = patches.find(
       (item: unknown) => isRecord(item) && item.file === fixture,
@@ -465,15 +495,7 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
       cwd,
       input: change.patch,
     });
-    const data = readJson(file);
-    assert.ok(isRecord(data) && Array.isArray(data.cases));
-    for (const saved of ['left', 'right', 'center', 'justify']) {
-      const expected = saved === 'justify' ? 'left' : saved;
-      assert.ok(data.cases.some((item: unknown) =>
-        isRecord(item) && isRecord(item.input) && item.input.alignment === saved &&
-        isRecord(item.expected) && item.expected.alignment === expected,
-      ), fixture + ' must check saved ' + saved);
-    }
+    assertAlignmentUpgrade(version, JSON.parse(original), readJson(file));
   }
   run(npm, ['run', 'migration:verify', '--', '--strict', '--deprecations'], {
     cwd,
