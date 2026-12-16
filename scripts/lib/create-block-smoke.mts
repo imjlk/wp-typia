@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -68,6 +68,17 @@ export function smokeCreateBlockTemplate(
   assert.match(read('src/edit.tsx'), /'notices'/u);
   assert.match(read('typed-notice.php'), /wp_typia_smoke_space_typed_notice/u);
   assert.match(read('.gitignore'), /node_modules/u);
+  assert.equal(manifest.wpTypiaTemplate, 'create-block-template');
+  assert.deepEqual(manifest.files, [
+    'build/!(migrations)',
+    'build/migrations/!(versions)',
+    'typed-notice.php',
+  ]);
+  assert.equal(read('CLAUDE.md'), '@AGENTS.md\n');
+  assert.match(read('AGENTS.md'), /npx wp-typia doctor/u);
+  // The packed install points wp-typia dependencies at file: tarballs, but
+  // doctor validates the declared version ranges users actually receive.
+  const declaredManifest = read('package.json');
   install(cwd);
   checkSvgSelectors(cwd);
   for (const script of ['format', 'build', 'migration:doctor']) {
@@ -97,4 +108,27 @@ export function smokeCreateBlockTemplate(
     },
   );
   assert.equal(JSON.parse(preview).data.block, metadata.name);
+
+  // Doctor applies the create-block template contract instead of reporting
+  // CLI scaffold files the template never generates.
+  // Environment rows depend on the runner, so only project rows must pass.
+  const installedManifestText = read('package.json');
+  fs.writeFileSync(path.join(cwd, 'package.json'), declaredManifest);
+  const doctorRun = spawnSync(
+    process.execPath,
+    [bin, 'doctor', '--format', 'json'],
+    { cwd, env, encoding: 'utf8' },
+  );
+  fs.writeFileSync(path.join(cwd, 'package.json'), installedManifestText);
+  const doctor = JSON.parse(doctorRun.stdout) as {
+    checks: { label: string; scope?: string; status: string }[];
+  };
+  const projectChecks = doctor.checks.filter(
+    (check) => check.scope === 'workspace',
+  );
+  assert.ok(projectChecks.length > 0);
+  assert.deepEqual(
+    projectChecks.filter((check) => check.status !== 'pass'),
+    [],
+  );
 }

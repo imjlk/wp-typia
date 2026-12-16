@@ -493,6 +493,13 @@ checks `scripts/block-config.ts`, the installed dependencies and the generated
 files for each `src/<slug>/` block. It leaves the plugin's own registration
 and build conventions to the project's checks.
 
+For a plugin created with `@wordpress/create-block --template wp-typia`,
+doctor checks the template's sync scripts, its `src/` entry files and its
+generated artifacts. The template build regenerates metadata with
+`npm run sync` before `wp-scripts build`, so doctor does not require the
+`sync -- --check` build gate or the aggregate `check` script of
+`wp-typia create` scaffolds.
+
 Use [`--probe-lint` in a trusted project](../guides/wordpress-lint.md#test-the-installed-rules)
 to verify the installed compiler actually reports WordPress lint problems.
 It creates a temporary TSX example under `src`, runs the local compiler

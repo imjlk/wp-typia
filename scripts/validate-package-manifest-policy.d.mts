@@ -11,6 +11,8 @@ export declare const ENGINE_BASELINE: Readonly<{
 
 export declare const PACKAGE_MANAGER_BASELINE: string;
 
+export declare const ROOT_ONLY_ENGINE_FIELDS: readonly string[];
+
 export declare const UNUSED_DEV_DEPENDENCIES: Readonly<
 	Record<string, readonly string[]>
 >;

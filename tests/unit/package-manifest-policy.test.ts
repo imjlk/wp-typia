@@ -52,7 +52,6 @@ function createManifestRepo() {
   writeJson(path.join(repoRoot, 'packages/wp-typia-api-client/package.json'), {
     dependencies: {},
     engines: {
-      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -62,7 +61,6 @@ function createManifestRepo() {
   writeJson(path.join(repoRoot, 'packages/wp-typia-block-types/package.json'), {
     dependencies: {},
     engines: {
-      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -88,7 +86,6 @@ function createManifestRepo() {
         '@wp-typia/api-client': '^0.4.3',
       },
       engines: {
-        bun: '>=1.4.5',
         node: '>=24.0.0',
         npm: '>=10.0.0',
       },
@@ -101,7 +98,6 @@ function createManifestRepo() {
       '@wp-typia/api-client': 'workspace:*',
     },
     engines: {
-      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -125,7 +121,6 @@ function createManifestRepo() {
         react: '^19.2.0',
       },
       engines: {
-        bun: '>=1.4.5',
         node: '>=24.0.0',
         npm: '>=10.0.0',
       },
@@ -143,7 +138,6 @@ function createManifestRepo() {
       '@wp-typia/project-tools': '0.16.6',
     },
     engines: {
-      bun: '>=1.4.5',
       node: '>=24.0.0',
       npm: '>=10.0.0',
     },
@@ -228,6 +222,29 @@ describe('validatePackageManifestPolicy', () => {
 		);
 		expect(result.errors).toContain(
 			'@wp-typia/project-tools should not keep unused devDependencies.react-devtools-core.',
+		);
+	});
+
+	test('requires Bun only at the private repository root', () => {
+		const repoRoot = createManifestRepo();
+		const rootPackageJsonPath = path.join(repoRoot, 'package.json');
+		const rootPackageJson = JSON.parse(fs.readFileSync(rootPackageJsonPath, 'utf8'));
+		delete rootPackageJson.engines.bun;
+		writeJson(rootPackageJsonPath, rootPackageJson);
+
+		const cliPackageJsonPath = path.join(repoRoot, 'packages/wp-typia/package.json');
+		const cliPackageJson = JSON.parse(fs.readFileSync(cliPackageJsonPath, 'utf8'));
+		cliPackageJson.engines.bun = '>=1.4.5';
+		writeJson(cliPackageJsonPath, cliPackageJson);
+
+		const result = validatePackageManifestPolicy(repoRoot);
+
+		expect(result.valid).toBe(false);
+		expect(result.errors).toContain(
+			'package.json must declare engines.bun=">=1.4.5", found null.',
+		);
+		expect(result.errors).toContain(
+			'packages/wp-typia/package.json must not declare engines.bun; published packages run on Node.js and only the repository root requires Bun.',
 		);
 	});
 

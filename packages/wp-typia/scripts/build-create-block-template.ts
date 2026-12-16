@@ -1,11 +1,15 @@
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { renderProjectAgentGuidance } from '../../wp-typia-project-tools/src/runtime/templates/scaffold-documents.js';
 import { applyWordPressToolOverrides } from '../../wp-typia-project-tools/src/runtime/templates/wordpress-tool-overrides.js';
 import { packageRoot } from './runtime-build-dependencies';
+import type { CreateBlockTemplate } from '../src/create-block.cjs';
 
 interface SharedTemplate {
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
+  scripts: Record<string, string>;
 }
 
 async function version(directory: string): Promise<string> {
@@ -54,6 +58,10 @@ export async function buildCreateBlockTemplate(outdir: string) {
       BLOCK_DEPENDENCIES: JSON.stringify(specs(template.dependencies)),
       BLOCK_DEV_DEPENDENCIES: JSON.stringify(specs(dev)),
       BLOCK_TOOL_OVERRIDES: JSON.stringify(manifest.overrides),
+      BLOCK_FORMAT_SCRIPTS: JSON.stringify({
+        'check:format': template.scripts['check:format'],
+        format: template.scripts.format,
+      }),
     },
   });
   const source = await fs.readFile(
@@ -72,10 +80,12 @@ export async function buildCreateBlockTemplate(outdir: string) {
     recursive: true,
   });
   for (const file of [
+    '.prettierignore',
     '{{slugKebabCase}}.php',
     'lint.config.mts',
     'lint.wp-tests.mts',
     'lint.wp-typescript.mts',
+    'prettier.config.mjs',
     'scripts/apply-ttsc-lint-compat.mjs',
     'scripts/sync-types-to-block-json.ts',
     'scripts/sync-project.ts',
@@ -87,4 +97,25 @@ export async function buildCreateBlockTemplate(outdir: string) {
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.copyFile(path.join(shared, file + '.mustache'), destination);
   }
+
+  // create-block cannot run scaffold code after it writes files, so render
+  // the CLI scaffold's agent guidance from the template scripts at build time.
+  const { defaultValues } = createRequire(import.meta.url)(
+    path.join(outdir, 'create-block.cjs'),
+  ) as CreateBlockTemplate;
+  const guidance = renderProjectAgentGuidance({
+    // wp-typia is a local devDependency of the generated project.
+    doctorCommand: 'npx wp-typia doctor',
+    packageManager: 'npm',
+    scripts: defaultValues.customScripts,
+    templateId: 'basic',
+  });
+  await fs.writeFile(
+    path.join(target, 'plugin', 'AGENTS.md.mustache'),
+    guidance.agents,
+  );
+  await fs.writeFile(
+    path.join(target, 'plugin', 'CLAUDE.md.mustache'),
+    guidance.claude,
+  );
 }

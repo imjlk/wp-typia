@@ -1,5 +1,21 @@
+/** Options for {@link pluginArchive}. */
+export interface PluginArchiveOptions {
+  /**
+   * Ship the project-root `typia-migration-registry.php`.
+   *
+   * Single-block and compound scaffolds copy that registry into `build/`, and
+   * no PHP entrypoint loads the root copy, so their archives leave it out to
+   * avoid a duplicate. Query-loop and workspace scaffolds do not copy it, so
+   * they keep the root file.
+   */
+  rootMigrationRegistry?: boolean;
+}
+
 /** Share the PHP and generated asset allowlist with workspace release:zip. */
-export function pluginArchive(packageName: string) {
+export function pluginArchive(
+  packageName: string,
+  { rootMigrationRegistry = true }: PluginArchiveOptions = {},
+) {
   const slug = packageName.split('/').pop() ?? packageName;
   const zipRoot = slug !== packageName && /^[a-z0-9][a-z0-9._-]*$/iu.test(slug)
     ? ` --root-folder=${slug}`
@@ -16,7 +32,7 @@ export function pluginArchive(packageName: string) {
     'public/**',
     `${slug}.php`,
     'uninstall.php',
-    'typia-migration-registry.php',
+    ...(rootMigrationRegistry ? ['typia-migration-registry.php'] : []),
     'block.json',
     'changelog.*',
     'license.*',
