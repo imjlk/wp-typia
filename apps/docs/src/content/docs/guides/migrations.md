@@ -364,7 +364,8 @@ Review the numbers, then repeat with `--apply`. It fills only literal
 `null` entries in the current table. The command preserves comments, type
 annotations and completed entries. A changed field contract, a conflicting
 fixture, a different mapping or a transform override calls for manual
-review. Loss approvals stay on their original edge. An earlier mapping
+review. Check that `fromVersion` and `toVersion` match each fixture's
+filename. A mismatched fixture blocks reuse for the affected rule. Loss approvals stay on their original edge. An earlier mapping
 cannot authorize another loss.
 
 Run `migrate upgrade-rules --all` to review expectations for the new edge.

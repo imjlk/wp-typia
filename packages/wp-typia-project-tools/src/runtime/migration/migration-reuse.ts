@@ -333,7 +333,17 @@ function checkRecordedMaps(
     if (!fs.existsSync(file)) continue;
     checkRuleFile(state.projectDir, file);
     const fixture = readJson<MigrationFixtureDocument>(file);
-    if (!Array.isArray(fixture.cases)) throw new Error('Review the fixture cases for ' + version);
+    const relative = path.relative(state.projectDir, file);
+    if (fixture?.fromVersion !== fromVersion || fixture.toVersion !== version) {
+      throw new Error(
+        `Check fixture versions in ${relative}. Expected ${fromVersion} to ${version}.`,
+      );
+    }
+    if (!Array.isArray(fixture.cases) || fixture.cases.some((item) =>
+      !isPlainObject(item) || !isPlainObject(item.input) ||
+      (item.expected !== undefined && !isPlainObject(item.expected)))) {
+      throw new Error('Review the fixture cases in ' + relative);
+    }
     for (const decision of candidates) {
       const table = examples.find((item) => item.target === decision.target);
       if (!table) continue;

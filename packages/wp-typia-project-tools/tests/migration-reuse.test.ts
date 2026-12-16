@@ -499,7 +499,9 @@ test('previews each saved member and fills only null slots of a matching direct 
   fs.writeFileSync(target, direct);
   const fixture = path.join(root, 'fixtures/v1-to-v3.json');
   writeJson(fixture, {
-    cases: [{ name: 'saved' }],
+    fromVersion: 'v1',
+    toVersion: 'v3',
+    cases: [{ name: 'saved', input: { iconSize: 'small' } }],
     approvedDrops: { old: 'current edge' },
   });
   const fixtureBefore = fs.readFileSync(fixture, 'utf8');
@@ -645,6 +647,33 @@ test('never reuses a table against a saved expectation on either edge', () => {
     expect(result.reason).toContain('published size');
     expect(result.values).toBeUndefined();
     expect(snapshot(cwd)).toEqual(before);
+    fs.unlinkSync(fixture);
+  }
+});
+
+test('does not reuse a map when either fixture belongs to a different edge', () => {
+  const { cwd, target, direct, root } = valueMapProject('wrong-edge');
+  fs.writeFileSync(target, direct);
+  for (const version of ['v2', 'v3']) {
+    const fixture = path.join(root, 'fixtures', 'v1-to-' + version + '.json');
+    writeJson(fixture, {
+      fromVersion: version === 'v2' ? 'v0' : 'v1',
+      toVersion: 'v2',
+      cases: [
+        {
+          name: 'saved',
+          input: { iconSize: 'large' },
+          expected: { iconSize: 28 },
+        },
+      ],
+    });
+    const before = snapshot(cwd);
+    for (const flags of [[], ['--apply']]) {
+      const result = preview(cwd, '--all', ...flags).previews[0];
+      expect(result.notes.join(' ')).toContain('Check fixture versions');
+      expect(result.decisions).toEqual([]);
+      expect(snapshot(cwd)).toEqual(before);
+    }
     fs.unlinkSync(fixture);
   }
 });
