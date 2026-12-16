@@ -47,6 +47,7 @@ export const ruleNames = [
   'jsdoc-ts-no-empty-object-type',
   'jsdoc-valid-types',
   'jsx-no-comment-textnodes',
+  'migration-conversions',
   'no-base-control-with-label-without-id',
   'no-deprecated',
   'no-dom-globals-in-constructor',

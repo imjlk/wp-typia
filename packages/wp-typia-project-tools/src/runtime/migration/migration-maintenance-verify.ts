@@ -22,7 +22,9 @@ import {
 } from './migration-fixtures.js';
 import {
   collectGeneratedMigrationEntries,
+  getConversionChecksPath,
   getConversionRuntimePath,
+  renderConversionChecks,
   renderConversionRuntimeFile,
   usesConversionRuntime,
 } from './migration-generated-artifacts.js';
@@ -454,6 +456,10 @@ export function doctorProjectMigrations(
       );
     }
     if (usesConversionRuntime(generatedEntries)) {
+      expectedGeneratedFiles.set(
+        getConversionChecksPath(state),
+        renderConversionChecks(state, generatedEntries),
+      );
       expectedGeneratedFiles.set(
         getConversionRuntimePath(state),
         renderConversionRuntimeFile(),

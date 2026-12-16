@@ -36,6 +36,32 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Check conversions with CLI 0.34 and the WordPress lint contributor 0.9
+
+CLI 0.34 and `@wp-typia/project-tools` 0.35 add saved-value checks for
+declarative migrations. A rule can still type-check while returning the
+new default for an old value. Strict verification can now stop for a
+missing expectation or loss decision. New managed lint configs enable
+`wordpress/migration-conversions` with `@wp-typia/ttsc-lint-plugin-wp` 0.9.
+The standalone WordPress presets keep their existing rules.
+
+1. Commit your project, including snapshots, rules, fixtures and lockfile.
+   After the release, preview `npx wp-typia@0.34 init`. Review managed
+   lint updates before `init --apply` and `npm install`. For a custom
+   config, add the [migration rule](apps/docs/src/content/docs/guides/wordpress-lint.md#check-migration-conversions)
+   yourself. Keep the CLI version in `migration:*` scripts aligned.
+2. In a migration project with saved versions, run
+   `npx wp-typia@0.34 migrate scaffold --all` to refresh generated files,
+   including `conversion-checks.json` for projects with conversions.
+   Preview `npx wp-typia@0.34 migrate upgrade-rules --all --format text`.
+   Inspect the expected values against saved posts before applying any
+   [fixture patch](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures).
+   Resolve missing map entries and record intentional loss on each edge.
+3. Run `npm run check:code`, `npx wp-typia@0.34 migrate doctor --all --strict`
+   and `npx wp-typia@0.34 migrate verify --all --strict`. If a custom rule
+   changed unexpectedly, restore the affected files from your commit,
+   review the diff and reapply only the changes you intend.
+
 ### Refresh WordPress build dependencies in CLI 0.33.1
 
 New npm plugins from `@wordpress/create-block --template wp-typia` now

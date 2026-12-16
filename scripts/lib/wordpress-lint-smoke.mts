@@ -81,7 +81,7 @@ export function smokeWordPressLint(
   cwd: string,
   textDomain: string,
   env: NodeJS.ProcessEnv = process.env,
-): void {
+): string {
   const dir = fs.mkdtempSync(path.join(cwd, 'src', 'wp-lint-smoke-'));
   try {
     const domain = JSON.stringify(textDomain);
@@ -150,6 +150,7 @@ export function smokeWordPressLint(
     console.log(
       `Verified WordPress lint for ${textDomain}, including selectors, JSDoc, accessible controls, links, callbacks, imports and file overrides.`,
     );
+    return stripVTControlCharacters(output);
   } finally {
     fs.rmSync(dir, { force: true, recursive: true });
   }

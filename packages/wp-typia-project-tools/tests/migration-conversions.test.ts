@@ -558,6 +558,29 @@ export const conversions: ConversionMap = {
         ),
       ).toBe(true);
 
+      const checks = path.join(
+        projectDir,
+        'src/migrations/generated/conversion-checks.json',
+      );
+      const data = fs.readFileSync(checks, 'utf8');
+      expect(readJson(checks)).toEqual({
+        format: 1,
+        rules: {
+          'v1-to-v2.ts': {
+            count: { kind: 'numberFromString', safety: 'safe' },
+            iconSize: {
+              kind: 'valueMap',
+              requiredMembers: ['small', 'medium', 'large'],
+              safety: 'mapping',
+            },
+          },
+        },
+      });
+      fs.writeFileSync(checks, data.replace('safe', 'lossy'));
+      expect(doctorReport(projectDir).report).toContain(
+        'FAIL Generated src/migrations/generated/conversion-checks.json',
+      );
+      fs.writeFileSync(checks, data);
       // Before the table is filled, doctor, verify and fuzz all fail.
       const pending = doctorReport(projectDir);
       expect(pending.failed).toBe(true);

@@ -57,6 +57,7 @@ declare module '@ttsc/lint' {
     'wordpress/jsdoc-ts-no-empty-object-type'?: TtscLintRuleSetting;
     'wordpress/jsdoc-valid-types'?: TtscLintRuleSetting;
     'wordpress/jsx-no-comment-textnodes'?: TtscLintRuleSetting;
+    'wordpress/migration-conversions'?: TtscLintRuleSetting;
     'wordpress/no-base-control-with-label-without-id'?: TtscLintRuleSetting;
     'wordpress/no-deprecated'?: TtscLintRuleSetting;
     'wordpress/no-dom-globals-in-constructor'?: TtscLintRuleSetting;

@@ -548,7 +548,8 @@ then declares `conversions`, and the runtime is generated into
 
 - Lossy conversions are only suggested as comments: `firstItem` (array to
   scalar), `truncate` (shorter `maxLength`), `clamp` (narrower minimum or
-  maximum), and string to number without a numeric pattern. To use one,
+  maximum), and conversions that can discard values under the two contracts,
+  such as changing an unrestricted string to a number. To use one,
   uncomment it, resolve the review item, and record why losing saved values is
   acceptable in the edge fixture:
 
@@ -566,6 +567,12 @@ A hand-written transform with the same key replaces its conversion. Include
 an input and an expected value for that transform too. See the
 [Typed Migration Conversions RFC](../maintainers/typed-migration-conversions-rfc.md)
 for the design.
+
+In new projects, `npm run check:code` also flags unfinished maps and missing
+reasons while you edit a rule. The [ttsc migration check](./wordpress-lint.md#check-migration-conversions)
+uses `src/migrations/generated/conversion-checks.json`. Regenerate this file
+with `npm run migration:scaffold -- --all` after changing a mapping or a
+source path. Keep running strict doctor and verify to check saved values.
 
 ### Ask about the saved values
 

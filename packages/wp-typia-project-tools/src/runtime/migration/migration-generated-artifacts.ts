@@ -54,14 +54,20 @@ export function collectGeneratedMigrationEntries(
       getSnapshotManifestPath(state.projectDir, entry.block, entry.fromVersion),
     );
 
+    const activeConversions = readActiveConversions(
+      entry,
+      legacyManifest,
+      block.currentManifest,
+    );
     return {
+      activeConversions,
       diff,
       entry,
       fuzzPlan: createMigrationFuzzPlan(
         legacyManifest,
         block.currentManifest,
         diff,
-        readActiveConversions(entry, legacyManifest, block.currentManifest),
+        activeConversions,
       ),
       riskSummary: createMigrationRiskSummary(diff),
     };
@@ -118,6 +124,39 @@ export function getConversionRuntimePath(state: MigrationProjectState): string {
   return path.join(state.paths.generatedDir, 'conversions.ts');
 }
 
+/** Data for the optional wordpress/migration-conversions project rule. */
+export function getConversionChecksPath(state: MigrationProjectState): string {
+  return path.join(state.paths.generatedDir, 'conversion-checks.json');
+}
+
+/**
+ * Share the CLI's classification without executing the rule in the linter
+ * or baking in answers from the fixture. Retain empty edges so the linter
+ * can distinguish a new edit from an inactive historical rule.
+ */
+export function renderConversionChecks(
+  state: MigrationProjectState,
+  entries: GeneratedMigrationEntry[],
+): string {
+  const rules = Object.fromEntries(
+    entries.map(({ activeConversions, diff, entry }) => {
+      const name = path.relative(state.paths.rulesDir, entry.rulePath)
+        .split(path.sep).join('/');
+      const plans = [...(diff.summary.conversions ?? []), ...(activeConversions ?? [])];
+      return [
+        name,
+        Object.fromEntries(
+          plans.map(({ currentPath, kind, requiredMembers, safety }) => [
+            currentPath,
+            { kind, requiredMembers: requiredMembers?.map(String), safety },
+          ]),
+        ),
+      ];
+    }),
+  );
+  return `${JSON.stringify({ format: 1, rules }, null, 2)}\n`;
+}
+
 /** Source of the generated conversion runtime module. */
 export function renderConversionRuntimeFile(): string {
   return fs.readFileSync(
@@ -164,6 +203,11 @@ export function regenerateGeneratedArtifacts(projectDir: string): void {
   }
   if (usesConversionRuntime(generatedEntries)) {
     fs.mkdirSync(state.paths.generatedDir, { recursive: true });
+    fs.writeFileSync(
+      getConversionChecksPath(state),
+      renderConversionChecks(state, generatedEntries),
+      'utf8',
+    );
     fs.writeFileSync(
       getConversionRuntimePath(state),
       renderConversionRuntimeFile(),

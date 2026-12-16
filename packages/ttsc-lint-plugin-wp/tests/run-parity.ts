@@ -239,6 +239,7 @@ verifyBehaviorDowngradesRemainRequired(fixtureRoot, ttscBinary, ttscEnv);
 verifyRunnerAndCompilerCoverage(fixtureRoot, ttscBinary, ttscEnv);
 await verifyRuleOptions(consumerRoot, ttscBinary, ttscEnv);
 verifyProjectScopes(consumerRoot, ttscBinary, ttscEnv);
+verifyMigrationConversions(consumerRoot, ttscBinary, ttscEnv);
 await verifyEcosystem(consumerRoot, ttscBinary, ttscEnv);
 console.log(
   `Matched ${actual.length} diagnostics and autofixes against @wordpress/eslint-plugin ${UPSTREAM_VERSION} from a packed, unpatched ttsc ${TTSC_CONSUMER_VERSION} registry install.`,
@@ -654,6 +655,123 @@ async function verifyRuleOptions(
     }).lintText(source, { filePath: file });
     run('fix');
     assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), fixed.output);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** Test the wp-typia extension separately from upstream ESLint parity. */
+function verifyMigrationConversions(
+  consumerRoot: string,
+  ttscBinary: string,
+  env: NodeJS.ProcessEnv,
+): void {
+  const root = fs.mkdtempSync(path.join(consumerRoot, 'migration-'));
+  const write = (file: string, source: string) => {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, source);
+  };
+  const check = (errors: number) => {
+    const result = spawnSync(
+      ttscBinary,
+      ['--pretty', 'false', '--noEmit', '--project', 'tsconfig.json'],
+      { cwd: root, encoding: 'utf8', env, timeout: TTSC_PROCESS_TIMEOUT_MS },
+    );
+    assert.ifError(result.error);
+    const output = stripVTControlCharacters(result.stdout + result.stderr);
+    assert.equal(result.status, errors ? 2 : 0, output);
+    assert.equal(
+      output.split('[wordpress/migration-conversions]').length - 1,
+      errors,
+      output,
+    );
+    return output;
+  };
+  try {
+    write(
+      'tsconfig.json',
+      JSON.stringify({
+        compilerOptions: {
+          module: 'ESNext',
+          target: 'ES2022',
+          types: [],
+          skipLibCheck: true,
+          plugins: [{ transform: '@ttsc/lint' }],
+        },
+        include: ['src/**/*.ts'],
+      }),
+    );
+    write('lint.config.mjs', `import wordpress from '@wp-typia/ttsc-lint-plugin-wp';
+export default { plugins: { wordpress }, rules: { 'wordpress/migration-conversions': 'error' } };
+`);
+    const rule = 'src/migrations/rules/card/v1-to-v3.ts';
+    const fixture = 'src/migrations/fixtures/card/v1-to-v3.json';
+    const checks = 'src/migrations/generated/conversion-checks.json';
+    const broken = `export const transforms = { title: () => 'replacement' };
+export const conversions = ({
+  size: { kind: 'valueMap', map: { large: null } satisfies Record<'large', number | null> },
+  'settings.count': { kind: 'numberFromString' },
+  title: { kind: 'truncate' },
+}) as const;
+`;
+    write('src/unrelated.ts', broken);
+    write(rule, broken);
+    assert.match(check(1), /Fill conversions\["size"\]\.map\["large"\]/u);
+    write('src/migrations/rules/card/v1-to-v2.ts', broken);
+    write(
+      checks,
+      JSON.stringify({
+        format: 1,
+        rules: {
+          'card/v1-to-v3.ts': {
+            size: {
+              kind: 'valueMap',
+              safety: 'mapping',
+              requiredMembers: ['large', 'small'],
+            },
+            'settings.count': { kind: 'numberFromString', safety: 'lossy' },
+            title: { kind: 'truncate', safety: 'lossy' },
+          },
+        },
+      }),
+    );
+    const approve = (toVersion: string, reason: string) =>
+      write(
+        fixture,
+        JSON.stringify({
+          fromVersion: 'v1',
+          toVersion,
+          approvedLossy: { 'settings.count': reason },
+        }),
+      );
+    approve('v2', 'Earlier decision');
+    const output = check(3);
+    assert.ok(
+      output.includes(rule + ':3 Fill conversions["size"].map["large"]'),
+      output,
+    );
+    assert.ok(
+      output.includes('Missing saved value in conversions["size"].map["small"]'),
+      output,
+    );
+    assert.ok(
+      output.includes('approvedLossy["settings.count"] in ' + fixture),
+      output,
+    );
+    write(
+      rule,
+      broken.replace('large: null', 'large: 28, small: 14').replace(
+        "Record<'large',",
+        "Record<'large' | 'small',",
+      ),
+    );
+    approve('v3', '  ');
+    check(1);
+    approve('v3', 'Accept leading zero normalization on this edge.');
+    check(0);
+    write(checks, '{}');
+    assert.ok(check(1).includes('wp-typia migrate scaffold --all'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
