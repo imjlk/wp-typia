@@ -1,3 +1,4 @@
+import { stringFormatExample } from '../shared/string-format-examples.js';
 import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   DiffOutcome,
@@ -438,12 +439,18 @@ function sampleScalar(attribute: ManifestAttribute): JsonPrimitive[] {
     case 'boolean':
       return [true, false];
     case 'string': {
-      const { maxLength, minLength } = attribute.typia.constraints;
+      const { format, maxLength, minLength } = attribute.typia.constraints;
+      if (format) {
+        const sample = stringFormatExample(format);
+        return sample && acceptsManifestValue(attribute, sample)
+          ? [sample]
+          : [];
+      }
       const length = isNumber(minLength) ? Math.max(minLength, 1) : 1;
-      const value = 'x'.repeat(
-        isNumber(maxLength) ? Math.min(length, maxLength) : length,
+      const size = isNumber(maxLength) ? Math.min(length, maxLength) : length;
+      return [...new Set(['x'.repeat(size), 'y'.repeat(size), ''])].filter(
+        (value) => acceptsManifestValue(attribute, value),
       );
-      return acceptsManifestValue(attribute, value) ? [value] : [];
     }
     default:
       return [];
@@ -481,10 +488,13 @@ function rawConversionSamples(
     case 'stringFromNumber':
       return sampleNumbers(legacy);
     case 'wrapArray':
-      return current.ts.items ? sampleScalar(current.ts.items) : [];
+      return sampleScalar(legacy);
     case 'firstItem': {
-      const values = sampleScalar(current);
-      return values.length > 0 ? [[], [values[0]!], values] : [[]];
+      const values = sampleScalar(legacy.ts.items ?? current);
+      if (!values.length) return [[]];
+      // Exercise an actual discarded tail, including arrays with maxItems 2.
+      const first = values[0]!;
+      return [[], [first], values, [first, values[1] ?? first]];
     }
     case 'truncate': {
       const maxLength = current.typia.constraints.maxLength ?? 0;

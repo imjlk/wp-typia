@@ -399,22 +399,21 @@ not compared. Scaffolded fixtures expect the defaults of added attributes, and
 their rename cases save a value that differs from the default and expect it
 under the new name.
 
-For a type change at the same path, the generator samples the old type
-and checks the result of the suggested conversion when it can do so safely.
-For example, changing `schemaVersion` from a number with default `1` to a
-string with default `"1"` can produce this case.
+From CLI 0.34, a declarative conversion gets its own cases. For example,
+changing `schemaVersion` from a number with default `1` to an unrestricted
+string with default `"1"` can produce this case and a second case for `0`.
 
 ```json
 {
-  "name": "transform:schemaVersion->schemaVersion",
-  "input": { "schemaVersion": 2 },
-  "expected": { "schemaVersion": "2" }
+  "name": "conversion:schemaVersion->schemaVersion",
+  "input": { "schemaVersion": 42 },
+  "expected": { "schemaVersion": "42" }
 }
 ```
 
 Returning `"1"` for every post now fails this case even though it is a string.
-If your rule intentionally produces `"v2"`, edit the expectation to match that
-decision. Add a real input and its expected output for ambiguous renames,
+If you want `"v42"`, write a transform for that key and test the intended
+result. Add a real input and its expected output for ambiguous renames,
 array items, union branches and constraints that prevent a safe sample.
 For an existing project, [preview missing assertions](#upgrade-older-rules-and-fixtures)
 before changing any saved tests.
@@ -554,14 +553,15 @@ Manual work is still required for:
 - removals: a removed attribute is dropped, and `migrate diff` lists it under
   "Values dropped on migration". Map it in `renameMap` or a transform to keep
   its value
-- primitive type changes
-- stricter enums or format constraints
+- type changes without an automatic conversion
+- enum values the new type rejects, lossy operations or stricter formats
 - semantic transforms
 - discriminator changes or branch removals in discriminated unions
 
 Scaffolded rules expose:
 
 - `renameMap`: `currentField -> legacy.path`
+- `conversions` for declarative type or constraint changes when applicable
 - `transforms`: field-level semantic overrides
 - `unresolved`: issues that must be resolved before `verify`
 - `migrate()`: the generated edge implementation used by deprecated entries and batch migration
@@ -577,7 +577,7 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - unresolved `TODO MIGRATION:` markers and entries left in a rule's `unresolved`
 - rules written before the manifest import was typed, which fail type checking
 - deprecated / generated registry drift
-- fixture coverage for default, rename, transform, and supported union-branch cases
+- fixture coverage for defaults, renames, active conversions, transforms and supported union branches
 
 The generated TypeScript files are compared without regard to formatting, so
 running `npm run format` or another formatter that only rewraps them does not
@@ -744,8 +744,9 @@ In 0.30.1, a type-change fixture can use a string placeholder for a field
 that used to be a number. A transform that always returns the same string
 can pass even if it discards every saved value.
 
-Use CLI 0.31.0 for the typed conversion checks. Commit your files and
-lockfile first. Update the CLI version in your `migration:*` scripts.
+CLI 0.31 added typed samples for transform suggestions. Use 0.34 or later
+for declarative conversions. Commit your files and lockfile first. Update
+the CLI version in your `migration:*` scripts.
 Compare your runtime dependencies,
 `src/migrations/helpers.ts` and `webpack.config.js` with a fresh scaffold, and
 install the updated dependencies. Keep the original snapshots and any custom
@@ -769,7 +770,7 @@ import, follow the manual review notice and parse the JSON with
 
 For example, the [type-change fixture](https://github.com/imjlk/wp-typia-examples/blob/main/migration-type/src/migrations/fixtures/migration-type/v1-to-v2.json)
 checks that a saved number `2` becomes the string `"2"`. In an older project,
-look for a new `transform:schemaVersion->schemaVersion:expected` case alongside
+look for a `transform:schemaVersion->schemaVersion:expected` case alongside
 the old one. If your rule formats that value differently, adjust the expected
 string to match your intended result when you review the patch.
 
@@ -777,8 +778,8 @@ Look for `NOTE Fixture assertions` in the doctor report. A case can have
 the right name and pass verification while checking only an unrelated
 field. For example, checking `"alignment": "left"` alone lets a conversion
 that always returns `"dropped"` pass. The diagnostic names the fixture,
-the input and the missing target. It is advisory. Missing required cases
-still fail the separate coverage check.
+the input and the missing target. This is advisory by default and fails
+strict checks. Missing required cases still fail the separate coverage check.
 
 New fixtures include a representative example for each active declarative
 conversion and a zero, false or empty value when the saved type permits it.

@@ -792,6 +792,44 @@ describe('conversion expectations', () => {
     expect(conversionCoverage(text, before, after, { renameMap, transforms: ['flags'] }, {})).toEqual([]);
   });
 
+  test('wraps empty text independently of a nonempty default and samples actual formats', () => {
+    const label = manifestAttribute('string', { defaultValue: 'caption' });
+    const labels = manifestAttribute('array');
+    labels.ts.items = label;
+    const cases = () => conversionCoverage(
+      "export const conversions = { labels: { kind: 'wrapArray' } };",
+      { attributes: { labels: label }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { labels }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, { labels: 'caption' },
+    )[0]!.cases;
+    expect(cases()).toContainEqual(expect.objectContaining({
+      input: { labels: '' }, expected: { labels: [''] },
+    }));
+    label.typia.constraints.format = 'email';
+    label.wp.defaultValue = label.typia.defaultValue = 'admin@example.org';
+    expect(cases().map(({ input }) => input.labels)).toEqual(['example@example.com']);
+  });
+
+  test('checks the first saved item against a different last item in a fixed-length array', () => {
+    const label = manifestAttribute('string');
+    const labels = manifestAttribute('array');
+    labels.ts.items = label;
+    labels.typia.constraints.minItems = 2;
+    labels.typia.constraints.maxItems = 2;
+    const [coverage] = conversionCoverage(
+      "export const conversions = { label: { kind: 'firstItem' } };",
+      { attributes: { label: labels }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { label }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    expect(coverage!.cases).toHaveLength(1);
+    const example = coverage!.cases[0]!;
+    const input = example.input.label as string[];
+    expect(input).toHaveLength(2);
+    expect(input[0]).not.toEqual(input[1]);
+    expect(example.expected).toEqual({ label: input[0] });
+  });
+
   test('covers pass-through members of nested partial maps and respects custom assertions', () => {
     const parent = manifestAttribute('object', { required: false });
     const child = iconSizeV1();
