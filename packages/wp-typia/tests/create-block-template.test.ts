@@ -18,6 +18,21 @@ const view = {
 };
 
 describe('wp-typia as an external create-block template', () => {
+  test('applies the npm tool fixes before create-block installs dependencies', () => {
+    const selector = defaults.npmDevDependencies.find((spec) =>
+      spec.startsWith('@wordpress/scripts@'),
+    );
+    expect(selector).toBe('@wordpress/scripts@^35.0.0');
+    expect(defaults.customPackageJSON).toMatchObject({
+      overrides: {
+        '@wordpress/scripts@^35.0.0': { 'markdownlint-cli': '0.50.1' },
+        sockjs: { 'websocket-driver@^0.7.4': '^0.8.3' },
+        'npm-packlist@3.0.0': { 'glob@^7.1.6': '^14.0.6' },
+        svgo: { 'css-what@^6.1.0': '^8.1.0' },
+      },
+    });
+  });
+
   test('loads both template trees relative to the installed CLI', () => {
     const root = path.join(packageRoot, 'dist/create-block');
     expect(template.pluginTemplatesPath).toBe(path.join(root, 'plugin'));

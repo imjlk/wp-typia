@@ -2,6 +2,7 @@ const path: typeof import('node:path') = require('node:path');
 
 declare const BLOCK_DEPENDENCIES: string[];
 declare const BLOCK_DEV_DEPENDENCIES: string[];
+declare const BLOCK_TOOL_OVERRIDES: Record<string, Record<string, string>>;
 
 interface View {
   namespace: string;
@@ -38,6 +39,7 @@ const template = {
     customPackageJSON: {
       engines: { node: '>=24.0.0' },
       files: ['build', '*.php', 'README.md'],
+      overrides: BLOCK_TOOL_OVERRIDES,
     },
     customScripts: {
       postinstall: 'node scripts/apply-ttsc-lint-compat.mjs',

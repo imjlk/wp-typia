@@ -36,6 +36,39 @@ A breaking change then requires a major version.
 
 ## Recent upgrade checkpoints
 
+### Refresh WordPress build dependencies in CLI 0.33.1
+
+New npm plugins from `@wordpress/create-block --template wp-typia` now
+use the same dependency overrides as `wp-typia create`. Both generators
+select patched dependencies for SVG processing and plugin ZIPs. This
+changes the build tools. Saved blocks and migration snapshots stay intact.
+
+Updating the CLI alone leaves an existing project's `package.json` and
+lockfile unchanged. For an npm project using `@wordpress/scripts` 35,
+create a reference plugin in a separate directory with Node.js 24 or later.
+
+```bash
+npx --yes wp-typia@0.33.1 create reference-block --template basic --package-manager npm --no-install --yes
+```
+
+Compare the two `overrides` sections. Merge the relevant entries into
+your plugin, keeping any project-specific settings. Match the selector
+for `@wordpress/scripts` to your declared range. The `npm-packlist@3.0.0`
+override targets the synchronous API used by `wp-scripts plugin-zip`.
+Skip that override if another tool calls its asynchronous API, which
+expects the old `glob` callback interface.
+
+Run `npm install` and `npm ls glob` in the existing plugin. If npm still
+marks `glob@7.2.3` under `npm-packlist@3.0.0` as invalid, check your
+version 3 `package-lock.json` into source control before proceeding.
+Remove only the `node_modules/npm-packlist/node_modules/glob` entry
+from `packages` if it matches that version. Run
+`npm install --package-lock-only`, review the diff, then run
+`npm install` and `npm ls glob` again.
+
+Run `npm audit`, `npm run build` and `npm run plugin-zip`. Check that
+the ZIP includes the plugin PHP file and the built block assets.
+
 ### Connect an agent or share a preview with CLI 0.33.0
 
 The CLI now reserves `playground` as a command. If you used `wp-typia playground`

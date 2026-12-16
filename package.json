@@ -199,6 +199,10 @@
     "copy-webpack-plugin@10.2.4": {
       "serialize-javascript": "^7.1.4"
     },
+    "css-select": {
+      "css-what@^6.1.0": "^8.1.0",
+      "css-what@^7.0.0": "^8.1.0"
+    },
     "jest-config": {
       "glob@^13.0.6": "^14.0.6"
     },
@@ -208,12 +212,19 @@
     "micromark-extension-math": {
       "katex@^0.16.0": "^0.18.2"
     },
+    "npm-packlist@3.0.0": {
+      "glob@^7.1.6": "^14.0.6"
+    },
     "rimraf": {
       "glob@^10.3.7": "^14.0.6"
     },
     "sockjs": {
       "uuid@^8.3.2": "11.1.1",
       "websocket-driver@^0.7.4": "^0.8.3"
+    },
+    "svgo": {
+      "css-what@^6.1.0": "^8.1.0",
+      "css-what@^7.0.0": "^8.1.0"
     },
     "test-exclude": {
       "glob@^10.4.1": "^14.0.6",

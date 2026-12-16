@@ -27,6 +27,22 @@ Why the split exists:
   same PR should update the runtime definition, any scaffold assertions, and
   this document together
 
+## WordPress build dependencies
+
+Keep the dependency selectors in the root `package.json` and
+`packages/wp-typia-project-tools/src/runtime/templates/wordpress-tool-overrides.ts`
+in sync. First-party templates use the package manager's native override
+field. The CLI build embeds the npm settings in the external Create Block
+template's `customPackageJSON` so they take effect on the first install.
+The repository's TypeDoc override stays local to the documentation build.
+
+When updating `@wordpress/scripts`, check the dependency ranges again.
+Version 35 uses the synchronous `npm-packlist` API for `plugin-zip`.
+The scoped `glob` override relies on that API. The published-install smoke
+compares both generated npm manifests, runs a CSS selector through the
+installed SVG optimizer, and opens the generated plugin ZIP in the
+Playground command.
+
 ## Node runtime signaling
 
 First-party scaffolds declare `engines.node >=24.0.0` in generated

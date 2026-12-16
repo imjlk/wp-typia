@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { applyWordPressToolOverrides } from '../../wp-typia-project-tools/src/runtime/templates/wordpress-tool-overrides.js';
 import { packageRoot } from './runtime-build-dependencies';
 
 interface SharedTemplate {
@@ -32,6 +33,10 @@ export async function buildCreateBlockTemplate(outdir: string) {
   }
   dev['wp-typia'] = await version('wp-typia');
 
+  // Create Block installs from customPackageJSON before any scaffold script runs.
+  const manifest = { devDependencies: dev, overrides: {} };
+  applyWordPressToolOverrides(manifest, 'npm');
+
   const specs = (deps: Record<string, string>) =>
     Object.entries(deps).map(([name, range]) => {
       if (range.includes('{{') || range.startsWith('workspace:')) {
@@ -48,6 +53,7 @@ export async function buildCreateBlockTemplate(outdir: string) {
     define: {
       BLOCK_DEPENDENCIES: JSON.stringify(specs(template.dependencies)),
       BLOCK_DEV_DEPENDENCIES: JSON.stringify(specs(dev)),
+      BLOCK_TOOL_OVERRIDES: JSON.stringify(manifest.overrides),
     },
   });
   const source = await fs.readFile(

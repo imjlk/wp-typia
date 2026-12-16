@@ -791,6 +791,8 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"src/manifest-document.ts",
 		"src/manifest-defaults-document.ts",
 	]);
+	// Capture the generated policy before replacing workspace dependencies with tarballs.
+	const basicOverrides = readJson(path.join(basicDir, "package.json")).overrides;
 	phaseTimer.measureSync("install and typecheck basic scaffold", () => {
 		installGeneratedProject(basicDir, tarballs);
 		checkGeneratedProjectCode(basicDir, ttscCacheDir);
@@ -800,6 +802,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		smokeCreateBlockTemplate(
 			defaultCliDir,
 			packedManifests.get("wp-typia").version,
+			basicOverrides,
 			(directory) => installGeneratedProject(directory, tarballs),
 			createTtscSmokeEnv(ttscCacheDir),
 		);

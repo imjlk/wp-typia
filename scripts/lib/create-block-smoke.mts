@@ -1,14 +1,39 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { getNpmCommand } from '../publish-package-utils.mjs';
 import { smokeWordPressLint } from './wordpress-lint-smoke.mts';
+
+/** Verify that the SVG optimizer bundled with the installed scripts still matches CSS selectors. */
+function checkSvgSelectors(cwd: string) {
+  const project = createRequire(path.join(cwd, 'package.json'));
+  const scripts = createRequire(
+    project.resolve('@wordpress/scripts/package.json'),
+  );
+  const loader = createRequire(scripts.resolve('@svgr/webpack'));
+  const plugin = createRequire(loader.resolve('@svgr/plugin-svgo'));
+  const { optimize } = plugin('svgo');
+  const svg = '<svg><g><path class="mark" fill="red"/><path fill="blue"/></g></svg>';
+  const result = optimize(svg, {
+    plugins: [
+      {
+        name: 'removeAttributesBySelector',
+        params: { selector: 'g > path.mark', attributes: 'fill' },
+      },
+    ],
+  });
+  assert.match(result.data, /class="mark"/u);
+  assert.doesNotMatch(result.data, /fill="red"/u);
+  assert.match(result.data, /fill="blue"/u);
+}
 
 /** Ask the official generator to consume the installed tarball via require(). */
 export function smokeCreateBlockTemplate(
   cliDir: string,
   version: string,
+  basicOverrides: Record<string, unknown>,
   install: (directory: string) => void,
   env: NodeJS.ProcessEnv,
 ) {
@@ -38,10 +63,13 @@ export function smokeCreateBlockTemplate(
   const read = (file: string) => fs.readFileSync(path.join(cwd, file), 'utf8');
   const manifest = JSON.parse(read('package.json'));
   assert.equal(manifest.devDependencies['wp-typia'], version);
+  assert.ok(basicOverrides.sockjs);
+  assert.deepEqual(manifest.overrides, basicOverrides);
   assert.match(read('src/edit.tsx'), /'notices'/u);
   assert.match(read('typed-notice.php'), /wp_typia_smoke_space_typed_notice/u);
   assert.match(read('.gitignore'), /node_modules/u);
   install(cwd);
+  checkSvgSelectors(cwd);
   for (const script of ['format', 'build', 'migration:doctor']) {
     execFileSync(npm, ['run', script], { cwd, env, stdio: 'inherit' });
   }
@@ -55,4 +83,18 @@ export function smokeCreateBlockTemplate(
   assert.equal(fs.existsSync(path.join(cwd, 'build/migrations')), false);
   assert.match(read('src/migrations/versions/v1/save.tsx'), /isVisible/u);
   assert.ok(read('build/index.js').length > 0);
+
+  // plugin-zip reads the files patterns through npm-packlist's synchronous API.
+  execFileSync(npm, ['run', 'plugin-zip'], { cwd, env, stdio: 'inherit' });
+  const bin = path.join(cliDir, 'node_modules/wp-typia/bin/wp-typia.js');
+  const preview = execFileSync(
+    process.execPath,
+    [bin, 'playground', '--format', 'json'],
+    {
+      cwd,
+      env,
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(JSON.parse(preview).data.block, metadata.name);
 }

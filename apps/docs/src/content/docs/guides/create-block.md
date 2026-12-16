@@ -57,6 +57,12 @@ the CLI as a development dependency. Its first build captures
 If you used `--no-wp-scripts`, run `npm install` and `npm run build` before
 making any edits.
 
+From template version 0.33.1, Create Block writes the same npm `overrides`
+as a new basic plugin from `wp-typia create`. This includes fixes for the
+development server, SVG optimizer and ZIP packager. For an older plugin,
+[compare its build dependencies with a fresh manifest](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#refresh-wordpress-build-dependencies-in-cli-0331)
+before updating the lockfile.
+
 1. Run `npm run plugin-zip` after the default setup. Install the ZIP on a test
    site. Insert **Typed Notice**, write a message, choose a wide width and turn
    off **Show on site**. Save the draft.
