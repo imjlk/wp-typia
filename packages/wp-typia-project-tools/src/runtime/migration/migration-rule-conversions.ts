@@ -1,15 +1,18 @@
+import ts from '@typescript/typescript6';
+import { getPropertyNameText } from '../shared/ts-property-names.js';
 import { isPlainObject } from '../shared/object-utils.js';
 import {
   acceptsManifestValue,
+  classifyConversion,
+  getConversionAttribute,
   isMigrationConversionKind,
 } from './migration-diff-conversion.js';
-import { getAttributeByCurrentPath } from './migration-manifest.js';
-import { stripComments } from './migration-project-layout-paths.js';
+import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   JsonValue,
-  ManifestAttribute,
   ManifestDocument,
   MigrationConversionKind,
+  MigrationConversionPlan,
   MigrationDiff,
   MigrationFixtureDocument,
   ResolvedMigrationBlockTarget,
@@ -27,201 +30,69 @@ export interface RuleConversions {
   error?: string;
 }
 
-const CONVERSIONS_EXPORT = /export\s+const\s+conversions\b[^=]*=\s*/u;
-
-/** Whether a rule source declares `export const conversions`. */
-export function declaresConversions(source: string): boolean {
-  return CONVERSIONS_EXPORT.test(stripComments(source));
-}
-
-class LiteralParser {
-  index = 0;
-
-  constructor(private readonly source: string) {}
-
-  fail(message: string): never {
-    throw new Error(`${message} at offset ${this.index}`);
+function readLiteral(node: ts.Expression): JsonValue {
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node)) return readLiteral(node.expression);
+  if (ts.isStringLiteral(node)) return node.text;
+  if (ts.isNumericLiteral(node)) return Number(node.text);
+  if (ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) {
+    return -Number(node.operand.text);
   }
-
-  skipSpace() {
-    while (/\s/u.test(this.source[this.index] ?? '')) this.index += 1;
-  }
-
-  peek() {
-    this.skipSpace();
-    return this.source[this.index] ?? '';
-  }
-
-  expect(character: string) {
-    if (this.peek() !== character) this.fail(`Expected ${character}`);
-    this.index += 1;
-  }
-
-  readString(): string {
-    const quote = this.source[this.index];
-    let value = '';
-    this.index += 1;
-    while (this.index < this.source.length) {
-      const character = this.source[this.index]!;
-      this.index += 1;
-      if (character === quote) return value;
-      if (character === '\\') {
-        value += this.readEscape();
-        continue;
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (ts.isArrayLiteralExpression(node)) return node.elements.map(readLiteral);
+  if (ts.isObjectLiteralExpression(node)) {
+    const fields = new Map<string, JsonValue>();
+    for (const field of node.properties) {
+      if (!ts.isPropertyAssignment(field)) {
+        throw new Error('Use plain property assignments');
       }
-      value += character;
-    }
-    return this.fail('Unterminated string');
-  }
-
-  /** Decodes one escape, including the \uXXXX that the renderer emits. */
-  readEscape(): string {
-    const escaped = this.source[this.index] ?? '';
-    this.index += 1;
-    const simple: Record<string, string> = {
-      b: '\b',
-      f: '\f',
-      n: '\n',
-      r: '\r',
-      t: '\t',
-      v: '\v',
-      '0': '\0',
-    };
-    if (escaped === 'u') {
-      if (this.source[this.index] === '{') {
-        const end = this.source.indexOf('}', this.index);
-        if (end < 0) return this.fail('Unterminated unicode escape');
-        const code = Number.parseInt(
-          this.source.slice(this.index + 1, end),
-          16,
+      const key = getPropertyNameText(field.name);
+      if (key === null || key === '__proto__' || fields.has(key)) {
+        throw new Error(
+          `Unsupported or duplicate property ${field.name.getText()}`,
         );
-        this.index = end + 1;
-        return String.fromCodePoint(code);
       }
-      const hex = this.source.slice(this.index, this.index + 4);
-      this.index += 4;
-      return String.fromCharCode(Number.parseInt(hex, 16));
+      fields.set(key, readLiteral(field.initializer));
     }
-    if (escaped === 'x') {
-      const hex = this.source.slice(this.index, this.index + 2);
-      this.index += 2;
-      return String.fromCharCode(Number.parseInt(hex, 16));
-    }
-    return simple[escaped] ?? escaped;
+    return Object.fromEntries(fields);
   }
-
-  readWord(): string {
-    const match = /^[A-Za-z_$][\w$]*/u.exec(this.source.slice(this.index));
-    if (!match) this.fail('Expected a name');
-    this.index += match[0].length;
-    return match[0];
-  }
-
-  /** Skips `satisfies T` or `as T` up to the next top-level separator. */
-  skipTypeSuffix() {
-    for (;;) {
-      this.skipSpace();
-      const rest = this.source.slice(this.index);
-      const keyword = /^(satisfies|as)\b/u.exec(rest);
-      if (!keyword) return;
-      this.index += keyword[0].length;
-      let depth = 0;
-      while (this.index < this.source.length) {
-        const character = this.source[this.index]!;
-        if ('<([{'.includes(character)) depth += 1;
-        if ('>)]}'.includes(character)) {
-          if (depth === 0) break;
-          depth -= 1;
-        }
-        if (depth === 0 && (character === ',' || character === ';')) break;
-        if (character === "'" || character === '"') {
-          this.readString();
-          continue;
-        }
-        this.index += 1;
-      }
-    }
-  }
-
-  readValue(): JsonValue {
-    const character = this.peek();
-    let value: JsonValue;
-    if (character === '{') {
-      value = this.readObject();
-    } else if (character === '[') {
-      this.index += 1;
-      const items: JsonValue[] = [];
-      while (this.peek() !== ']') {
-        items.push(this.readValue());
-        if (this.peek() === ',') this.index += 1;
-        else break;
-      }
-      this.expect(']');
-      value = items;
-    } else if (character === "'" || character === '"') {
-      value = this.readString();
-    } else {
-      const match = /^-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/iu.exec(
-        this.source.slice(this.index),
-      );
-      if (match) {
-        this.index += match[0].length;
-        value = Number(match[0]);
-      } else {
-        const word = this.readWord();
-        if (word === 'true' || word === 'false') value = word === 'true';
-        else if (word === 'null') value = null;
-        else this.fail(`Use plain data instead of ${word}`);
-      }
-    }
-    this.skipTypeSuffix();
-    return value;
-  }
-
-  readObject(): Record<string, JsonValue> {
-    this.expect('{');
-    const result: Record<string, JsonValue> = {};
-    while (this.peek() !== '}') {
-      const character = this.peek();
-      let key: string;
-      if (character === "'" || character === '"') key = this.readString();
-      else if (/[0-9]/u.test(character)) key = String(this.readValue());
-      else key = this.readWord();
-      this.expect(':');
-      result[key] = this.readValue();
-      if (this.peek() === ',') this.index += 1;
-      else break;
-    }
-    this.expect('}');
-    return result;
-  }
+  throw new Error(`Use plain data instead of ${node.getText()}`);
 }
 
-/**
- * Reads the `conversions` export of a rule without running it. The value
- * must be a data literal: strings, numbers, booleans, null, objects and
- * arrays, optionally followed by `satisfies` or `as` type annotations.
- *
- * @param source Rule file source.
- */
+/** Inspect the entire initializer without importing or executing rule code. */
 export function readRuleConversions(source: string): RuleConversions | null {
-  const stripped = stripComments(source);
-  const match = CONVERSIONS_EXPORT.exec(stripped);
-  if (!match) return null;
-  const parser = new LiteralParser(stripped);
-  parser.index = match.index + match[0].length;
+  if (!source.includes('conversions')) return null;
+  const file = ts.createSourceFile(
+    'rule.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  ) as
+    ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] };
+  const declarations = file.statements.filter(ts.isVariableStatement)
+    .filter((statement) => statement.modifiers?.some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    ))
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .filter(({ name }) => ts.isIdentifier(name) && name.text === 'conversions');
+  if (!declarations.length) return null;
   try {
-    const value = parser.readValue();
-    if (!isPlainObject(value)) {
-      return { entries: {}, error: 'conversions must be an object literal' };
+    const declaration = declarations[0]!;
+    if (file.parseDiagnostics?.length || declarations.length !== 1 ||
+      !(declaration.parent.flags & ts.NodeFlags.Const) || !declaration.initializer) {
+      throw new Error(
+        'Expected one valid export const conversions declaration',
+      );
     }
+    const value = readLiteral(declaration.initializer);
+    if (!isPlainObject(value)) throw new Error('Expected an object literal');
     const entries: Record<string, RuleConversionEntry> = {};
     for (const [path, entry] of Object.entries(value)) {
       if (!isPlainObject(entry) || typeof entry.kind !== 'string') {
-        return {
-          entries: {},
-          error: `conversions[${JSON.stringify(path)}] needs a kind`,
-        };
+        throw new Error(`conversions[${JSON.stringify(path)}] needs a kind`);
       }
       entries[path] = {
         kind: entry.kind,
@@ -237,39 +108,54 @@ export function readRuleConversions(source: string): RuleConversions | null {
   }
 }
 
+export function declaresConversions(source: string): boolean {
+  return readRuleConversions(source) !== null;
+}
+
 export interface RuleConversionReport {
-  /** Missing or unused approvedLossy reasons. `--strict` fails on these. */
+  /** Missing or unused approvedLossy reasons. Strict checks fail on these. */
   approvals: string[];
-  /** Conversions that would migrate saved values incorrectly. */
   problems: string[];
 }
 
-const LOSSY_KINDS = new Set(['clamp', 'firstItem', 'truncate']);
-
-function describeKindMismatch(
-  kind: MigrationConversionKind,
-  legacy: ManifestAttribute | null,
-  current: ManifestAttribute,
-): string | null {
-  const currentKind = current.ts.kind;
-  switch (kind) {
-    case 'numberFromString':
-    case 'clamp':
-      return currentKind === 'number' ? null : 'needs a number attribute';
-    case 'stringFromNumber':
-      return currentKind === 'string' ? null : 'needs a string attribute';
-    case 'truncate':
-      return currentKind === 'string' &&
-        typeof current.typia.constraints.maxLength === 'number'
-        ? null
-        : 'needs a string attribute with MaxLength';
-    case 'wrapArray':
-      return currentKind === 'array' ? null : 'needs an array attribute';
-    case 'firstItem':
-      return legacy?.ts.kind === 'array' ? null : 'needs a legacy array value';
-    default:
-      return null;
+/** Match resolveTracked: a child rename overrides a parent rename. */
+export function conversionSourcePath(
+  path: string,
+  renames: RuleMetadata['renameMap'],
+): string {
+  let prefix = path;
+  while (prefix) {
+    const match = renames.find(({ currentPath }) => currentPath === prefix);
+    if (match) return match.legacyPath + path.slice(prefix.length);
+    const separator = prefix.lastIndexOf('.');
+    if (separator < 0) break;
+    prefix = prefix.slice(0, separator);
   }
+  return path;
+}
+
+export function resolveConversionPlan(
+  currentPath: string,
+  legacyManifest: ManifestDocument,
+  currentManifest: ManifestDocument,
+  metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'>,
+  requestedKind?: string,
+): MigrationConversionPlan | null {
+  if (metadata.transforms.includes(currentPath)) return null;
+  const legacyPath = conversionSourcePath(currentPath, metadata.renameMap);
+  const legacy = getConversionAttribute(
+    legacyManifest.attributes ?? {},
+    legacyPath,
+  );
+  const current = getConversionAttribute(
+    currentManifest.attributes ?? {},
+    currentPath,
+  );
+  if (!legacy || !current) return null;
+  if (!requestedKind && legacy.ts.kind === current.ts.kind &&
+    !hasStricterConstraints(legacy, current)) return null;
+  const plan = classifyConversion(legacy, current, requestedKind);
+  return plan ? { ...plan, currentPath, legacyPath } : null;
 }
 
 /**
@@ -306,12 +192,23 @@ export function inspectRuleConversions({
   const currentAttributes = block.currentManifest.attributes ?? {};
   const legacyAttributes = legacyManifest.attributes ?? {};
 
-  for (const plan of diff.summary.conversions ?? []) {
-    // A lossy suggestion stays in `unresolved` until the author decides.
-    if (plan.safety === 'lossy') continue;
-    if (transforms.has(plan.currentPath) || entries[plan.currentPath]) continue;
-    problems.push(
-      `Add conversions[${JSON.stringify(plan.currentPath)}] (${plan.kind}) or a transform for it.`,
+  const paths = new Set([
+    ...(diff.summary.conversions ?? []).map((item) => item.currentPath),
+    ...metadata.renameMap.map((item) => item.currentPath),
+  ]);
+  for (const path of paths) {
+    if (transforms.has(path) || Object.prototype.hasOwnProperty.call(entries, path)) continue;
+    const plan = resolveConversionPlan(
+      path,
+      legacyManifest,
+      block.currentManifest,
+      metadata,
+    );
+    if (!plan) continue;
+    // Preserve the non-strict upgrade path for older reviewed rules.
+    const diagnostics = plan.safety === 'lossy' ? approvals : problems;
+    diagnostics.push(
+      `Add conversions[${JSON.stringify(path)}] (${plan.kind}) or a transform for it.`,
     );
   }
 
@@ -331,33 +228,40 @@ export function inspectRuleConversions({
       );
       continue;
     }
-    const current = getAttributeByCurrentPath(currentAttributes, path);
-    if (!current) {
-      problems.push(`${label} is not an attribute of the current schema.`);
-      continue;
-    }
     if (transforms.has(path)) continue;
-    const legacyPath =
-      metadata.renameMap.find((item) => item.currentPath === path)
-        ?.legacyPath ?? path;
-    const legacy = getAttributeByCurrentPath(legacyAttributes, legacyPath);
-    const mismatch = describeKindMismatch(entry.kind, legacy, current);
-    if (mismatch) {
-      problems.push(`${label} (${entry.kind}) ${mismatch}.`);
+    const current = getConversionAttribute(currentAttributes, path);
+    const legacyPath = conversionSourcePath(path, metadata.renameMap);
+    if (!current || !getConversionAttribute(legacyAttributes, legacyPath)) {
+      problems.push(
+        `${label} needs a saved and current object path. For array items or union branches use a transform with an expected-value fixture.`,
+      );
       continue;
     }
-    // Lossiness depends on the matching plan: numberFromString is lossy
-    // without a numeric pattern or when the new number has constraints.
-    const plan = (diff.summary.conversions ?? []).find(
-      (candidate) => candidate.currentPath === path,
+    const plan = resolveConversionPlan(
+      path,
+      legacyManifest,
+      block.currentManifest,
+      metadata,
+      entry.kind,
     );
-    const lossy = plan ? plan.safety === 'lossy' : LOSSY_KINDS.has(entry.kind);
-    if (lossy) {
+    if (!plan || plan.kind !== entry.kind) {
+      const suggestion = plan
+        ? `use ${plan.kind} or a transform`
+        : 'use a transform';
+      problems.push(
+        `${label} (${entry.kind}) cannot convert ${JSON.stringify(legacyPath)} to ${JSON.stringify(path)}. Please ${suggestion}.`,
+      );
+      continue;
+    }
+    if (plan.safety === 'lossy') {
       lossyPaths.add(path);
       const reason = approved[path];
       if (typeof reason !== 'string' || !reason.trim()) {
         approvals.push(
-          `Record why ${entry.kind} may lose saved ${JSON.stringify(legacyPath)} values in approvedLossy[${JSON.stringify(path)}], or write a transform.`,
+          `Record why ${entry.kind} may lose saved ${JSON.stringify(legacyPath)} values in approvedLossy[${JSON.stringify(path)}], or write a transform.` +
+            (entry.kind === 'numberFromString'
+              ? ' Integers outside the safe range require a custom transform with an expected-value fixture.'
+              : ''),
         );
       }
     }
@@ -366,10 +270,7 @@ export function inspectRuleConversions({
       problems.push(`${label} needs a map object.`);
       continue;
     }
-    const members = (legacy?.wp.enum ?? []).filter(
-      (member): member is string | number =>
-        typeof member === 'string' || typeof member === 'number',
-    );
+    const members = plan.legacyMembers ?? [];
     for (const member of members) {
       if (
         !Object.prototype.hasOwnProperty.call(entry.map, String(member)) &&

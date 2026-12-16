@@ -1,8 +1,31 @@
+import ts from '@typescript/typescript6';
+
 /**
  * Compares generated TypeScript migration artifacts without regard to
  * formatting, so a project formatter such as `ttsc format` can rewrap a
  * generated file without making `migrate doctor` report it as out of sync.
  */
+
+// A slash can start either division or a regex. Use the TypeScript parser
+// to identify literals, including character classes and escaped slashes.
+function literalEnds(source: string): Map<number, number> {
+  const ends = new Map<number, number>();
+  if (!source.includes('/')) return ends;
+  const file = ts.createSourceFile(
+    'generated.ts',
+    source,
+    ts.ScriptTarget.Latest,
+  );
+  function visit(node: ts.Node) {
+    if (ts.isRegularExpressionLiteral(node)) {
+      ends.set(node.getStart(file), node.end);
+    } else {
+      ts.forEachChild(node, visit);
+    }
+  }
+  visit(file);
+  return ends;
+}
 
 const WHITESPACE = /\s/u;
 const IDENTIFIER_CHAR = /[\p{L}\p{N}_$\\]/u;
@@ -34,6 +57,7 @@ const LINE_BREAK_SENSITIVE_TOKENS = new Set([
 export function normalizeGeneratedTypeScript(source: string): string {
   const input = source.replace(/^\uFEFF/u, '').replace(/\r\n?/gu, '\n');
   const tokens: string[] = [];
+  const literals = literalEnds(input);
   let separated = false;
   let lineBreak = false;
   let index = 0;
@@ -79,6 +103,13 @@ export function normalizeGeneratedTypeScript(source: string): string {
   while (index < input.length) {
     const char = input[index] as string;
     const next = input[index + 1];
+
+    const literalEnd = literals.get(index);
+    if (literalEnd !== undefined) {
+      push(input.slice(index, literalEnd));
+      index = literalEnd;
+      continue;
+    }
 
     if (WHITESPACE.test(char)) {
       separated = true;

@@ -443,7 +443,8 @@ function renderConversionLines(
             : quoteTypeScriptString(member);
         lines.push(`      | ${literal}`);
       }
-      lines.push(`      ${valueType} | null`);
+      lines[lines.length - 1] += ',';
+      lines.push(`      ${valueType}`);
       lines.push('    >,');
     }
     lines.push('  },');

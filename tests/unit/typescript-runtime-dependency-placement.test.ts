@@ -46,7 +46,13 @@ describe('typescript-runtime-policy', () => {
 			'src/runtime/cli/cli-init-lint-signatures.ts',
 		);
 		expect(importFiles).toContain(
+			'src/runtime/migration/migration-generated-format.ts',
+		);
+		expect(importFiles).toContain(
 			'src/runtime/migration/migration-reuse-source.ts',
+		);
+		expect(importFiles).toContain(
+			'src/runtime/migration/migration-rule-conversions.ts',
 		);
 	});
 

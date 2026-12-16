@@ -438,9 +438,13 @@ looks for a declarative conversion before asking for a transform. The rule
 then declares `conversions`, and the runtime is generated into
 `src/migrations/generated/conversions.ts`.
 
-- Safe conversions are written for you: numeric-pattern strings to numbers
-  (`numberFromString`), numbers to strings (`stringFromNumber`), and a scalar
-  to an array of the same kind (`wrapArray`).
+- The scaffold can generate `numberFromString`, `stringFromNumber` and
+  `wrapArray` automatically when the contracts allow it. For example,
+  `^(0|[1-9][0-9]{0,14})$` is a reversible format for an unrestricted
+  number. Review broader patterns such as `^[0-9]+$` before enabling the
+  conversion. An identifier such as `"007"` becomes `7`, an empty string can
+  fall back to the default, and large integers can lose precision. Keep the
+  field as text if the original spelling matters.
 - Enum changes whose members the new type rejects get a `valueMap`. Fill every
   `null`. For `iconSize` changing from `'small' | 'medium' | 'large'` to a
   number from 12 to 48:
@@ -450,18 +454,31 @@ then declares `conversions`, and the runtime is generated into
     iconSize: {
       kind: 'valueMap',
       map: {
-        small: 16,
-        medium: 24,
-        large: 32,
+        small: 14,
+        medium: 20,
+        large: 28,
       } satisfies Record<'small' | 'medium' | 'large', number | null>,
     },
   };
   ```
 
   `satisfies` makes a missing or unknown member a compile error.
-  `migration:doctor` fails while a `null` is left, a legacy member is missing,
-  or a mapped value does not satisfy the new type. `migration:verify` migrates
-  every legacy member, and `migration:fuzz` migrates every legacy member too.
+  `migration:doctor` checks for unfilled entries, missing required members
+  and values the new type rejects. Both `migration:verify` and
+  `migration:fuzz` exercise the legacy members. A default size of `20`
+  still passes the new type. To check that a large notice keeps its size,
+  add a case like this to the edge fixture's `cases` array. Keep any other
+  required fields from a real saved notice.
+
+  ```json
+  {
+    "name": "saved large notice",
+    "input": { "content": "Saved", "iconSize": "large" },
+    "expected": { "iconSize": 28 }
+  }
+  ```
+
+  Run `npm run migration:verify -- --strict` and check each distinct mapping.
 
 - Lossy conversions are only suggested as comments: `firstItem` (array to
   scalar), `truncate` (shorter `maxLength`), `clamp` (narrower minimum or
@@ -479,10 +496,9 @@ then declares `conversions`, and the runtime is generated into
 
   `migration:doctor --strict` fails when a lossy conversion has no reason.
 
-A converted value that the new type rejects falls back to the default, and
-verify and fuzz fail instead of hiding it. A hand-written transform with the
-same key replaces its conversion. See the
-[Typed Migration Conversions RFC](/maintainers/typed-migration-conversions-rfc/)
+A hand-written transform with the same key replaces its conversion. Include
+an input and an expected value for that transform too. See the
+[Typed Migration Conversions RFC](../maintainers/typed-migration-conversions-rfc.md)
 for the design.
 
 ### Ask about the saved values

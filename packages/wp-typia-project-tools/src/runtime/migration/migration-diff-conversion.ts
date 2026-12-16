@@ -1,4 +1,3 @@
-import { getAttributeByCurrentPath } from './migration-manifest.js';
 import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   DiffOutcome,
@@ -138,28 +137,18 @@ function isNumber(value: unknown): value is number {
 }
 
 /**
- * Patterns that only match numeric text, written as typia emits them or as
- * authors commonly write them. Probing a pattern with a few samples cannot
- * prove this: `^[0-9]+(?:px)?$` accepts "12" and rejects "abc", but also
- * accepts "12px".
+ * Recognize a small, provably reversible subset of integer patterns. A
+ * digit-only regex can still accept empty text, leading zeroes and integers
+ * that round in JavaScript. Fifteen decimal digits always fit a safe integer.
  */
-const NUMERIC_PATTERNS = new Set([
-  '^\\d+$',
-  '^[0-9]+$',
-  '^\\d*$',
-  '^[0-9]*$',
-  '^-?\\d+$',
-  '^-?[0-9]+$',
-  '^[+-]?\\d+$',
-  '^[+-]?[0-9]+$',
-  '^\\d+(\\.\\d+)?$',
-  '^[0-9]+(\\.[0-9]+)?$',
-  '^-?\\d+(\\.\\d+)?$',
-  '^-?[0-9]+(\\.[0-9]+)?$',
-]);
-
-function isNumericPattern(pattern: string | null | undefined): boolean {
-  return typeof pattern === 'string' && NUMERIC_PATTERNS.has(pattern);
+function isCanonicalIntegerPattern(pattern: string | null | undefined): boolean {
+  if (!pattern) return false;
+  const digits = pattern.replace(/\\d/gu, '[0-9]');
+  if (digits === '^[0-9]$') return true;
+  const match = /^\^\((?:\?:)?0\|\[1-9\]\[0-9\]\{0,(\d{1,2})\}\)\$$/u.exec(
+    digits,
+  );
+  return !!match && Number(match[1]) <= 14;
 }
 
 /** Whether a number attribute restricts which numbers it accepts. */
@@ -231,6 +220,7 @@ function plan(
 export function classifyConversion(
   legacy: ManifestAttribute,
   current: ManifestAttribute,
+  requestedKind?: string,
 ): ConversionClassification | null {
   const legacyKind = legacy.ts.kind;
   const currentKind = current.ts.kind;
@@ -247,22 +237,21 @@ export function classifyConversion(
     const requiredMembers = legacyEnum.filter(
       (member) => !acceptsManifestValue(current, member),
     );
-    if (requiredMembers.length === 0) return null;
+    if (requiredMembers.length === 0 && requestedKind !== 'valueMap') return null;
     return plan(
       'valueMap',
-      `map ${requiredMembers.map((member) => JSON.stringify(member)).join(', ')} to ${currentKind}`,
+      requiredMembers.length
+        ? `map ${requiredMembers.map((member) => JSON.stringify(member)).join(', ')} to ${currentKind}`
+        : 'apply the explicit map and preserve other saved members',
       { legacyMembers: legacyEnum, requiredMembers },
     );
   }
 
   if (legacyKind === 'string' && currentKind === 'number') {
-    // Free text can hold values that are not numbers, which would fall back
-    // to the default. Only a known numeric pattern makes the conversion safe,
-    // and only when the new number accepts every number.
-    if (!isNumericPattern(legacy.typia.constraints.pattern)) {
+    if (!isCanonicalIntegerPattern(legacy.typia.constraints.pattern)) {
       return plan(
         'numberFromString',
-        'saved text that is not a number falls back to the default',
+        'saved text may be empty or change spelling. For integers outside the safe range use a custom transform with an expected-value fixture',
         { safety: 'lossy' },
       );
     }
@@ -295,6 +284,7 @@ export function classifyConversion(
     SCALAR_KINDS.has(legacyKind) &&
     currentKind === 'array' &&
     current.ts.items?.ts.kind === legacyKind &&
+    !current.wp.enum?.length &&
     current.typia.constraints.maxItems !== 0
   ) {
     // The legacy value must fit the item type, and a one-item array must fit
@@ -353,6 +343,26 @@ export function classifyConversion(
   return null;
 }
 
+/**
+ * Only object keys describe the same path in a manifest and in saved JSON.
+ * Branch names and array items need discriminator or index information.
+ */
+export function getConversionAttribute(
+  attributes: Record<string, ManifestAttribute>,
+  path: string,
+): ManifestAttribute | null {
+  let fields: Record<string, ManifestAttribute> | null = attributes;
+  let attribute: ManifestAttribute | null = null;
+  for (const key of path.split('.')) {
+    if (!fields || !key || key.includes('[]') ||
+      ['constructor', 'prototype', '__proto__'].includes(key) ||
+      !Object.prototype.hasOwnProperty.call(fields, key)) return null;
+    attribute = fields[key] ?? null;
+    fields = attribute?.ts.kind === 'object' ? (attribute.ts.properties ?? null) : null;
+  }
+  return attribute;
+}
+
 interface CreateConversionPlansOptions {
   manualItems: DiffOutcome[];
   newAttributes: Record<string, ManifestAttribute>;
@@ -387,8 +397,8 @@ export function createConversionPlans({
       renameCandidates.find(
         (candidate) => candidate.autoApply && candidate.currentPath === item.path,
       )?.legacyPath ?? item.path;
-    const legacy = getAttributeByCurrentPath(oldAttributes, legacyPath);
-    const current = getAttributeByCurrentPath(newAttributes, item.path);
+    const legacy = getConversionAttribute(oldAttributes, legacyPath);
+    const current = getConversionAttribute(newAttributes, item.path);
     if (
       !legacy ||
       !current ||
