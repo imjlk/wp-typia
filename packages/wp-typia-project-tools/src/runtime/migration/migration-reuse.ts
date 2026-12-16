@@ -5,6 +5,7 @@ import { isPlainObject } from '../shared/object-utils.js';
 import {
   acceptsManifestValue,
   classifyConversion,
+  INTEGER_BOUNDS,
 } from './migration-diff-conversion.js';
 import {
   readRuleConversions,
@@ -173,6 +174,15 @@ function compareTable(
     return review('The new rule needs its own valueMap declaration.');
   }
   if (!old.map) return review('Fill the earlier value map before reusing it.');
+  for (const field of [legacy, current]) {
+    const { format, typeTag } = field.typia.constraints;
+    if ((format && format !== 'uuid') ||
+      (typeTag && typeTag !== 'double' && !INTEGER_BOUNDS.has(typeTag))) {
+      return review(
+        'Check this format or numeric type with the project validator.',
+      );
+    }
+  }
   const members = plan.legacyMembers ?? [];
   const keys = new Set(members.map(String));
   const required = new Set(plan.requiredMembers?.map(String) ?? []);
@@ -187,6 +197,13 @@ function compareTable(
     const mapped = Object.prototype.hasOwnProperty.call(old.map, key)
       ? old.map[key]
       : member;
+    // Reprinting an unsafe integer literal could write a different decision.
+    if ([member, mapped].some((value) =>
+      typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value))) {
+      return review(
+        'Check the saved integer and its mapped value for precision loss.',
+      );
+    }
     if ((typeof mapped !== 'string' && typeof mapped !== 'number' && typeof mapped !== 'boolean') ||
       !acceptsManifestValue(legacy, member) || !acceptsManifestValue(current, mapped)) {
       return review(

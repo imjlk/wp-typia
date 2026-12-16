@@ -602,6 +602,42 @@ test('refuses conflicting destinations, invalid earlier maps, overrides and chan
   expect(fs.readFileSync(target, 'utf8')).toBe(direct);
 });
 
+test('leaves out-of-range values, unsafe integers and unchecked formats for review', () => {
+  const { cwd, root, target, previous, old, direct } = valueMapProject('unverified-values');
+  for (const [label, literal] of [
+    ['int32', '2147483648'],
+    ['uint64', '9007199254740993'],
+    ['number', '9007199254740993'],
+    ['email', "'not an address'"],
+  ] as const) {
+    const email = label === 'email';
+    const field = createManifestAttribute(email ? 'string' : 'number');
+    if (email) field.typia.constraints.format = 'email';
+    else if (label !== 'number') field.typia.constraints.typeTag = label;
+    for (const folder of [cwd, path.join(root, 'versions/v2')]) {
+      const file = path.join(folder, 'typia.manifest.json');
+      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+      manifest.attributes.iconSize = field;
+      writeJson(file, manifest);
+      const metadata = path.join(folder, 'block.json');
+      const block = JSON.parse(fs.readFileSync(metadata, 'utf8'));
+      block.attributes.iconSize.type = field.ts.kind;
+      writeJson(metadata, block);
+    }
+    const typed = (text: string) => email
+      ? text.replace('small: 14', "small: 'a@example.org'")
+        .replace('medium: 20', "medium: 'b@example.org'")
+        .replace('number', 'string')
+      : text;
+    fs.writeFileSync(previous, typed(old.replace('large: 28', 'large: ' + literal)));
+    fs.writeFileSync(target, typed(direct));
+    const before = snapshot(cwd);
+    const result = preview(cwd, '--all', '--apply').previews[0];
+    expect(result.decisions[0].status).toBe('review');
+    expect(snapshot(cwd)).toEqual(before);
+  }
+});
+
 test('keeps earlier loss approvals on the original version', () => {
   const { cwd, previous, target, root, old, direct } = valueMapProject('lossy');
   const file = path.join(root, 'versions/v1/typia.manifest.json');

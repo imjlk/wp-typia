@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { INTEGER_BOUNDS } from './migration-diff-conversion.js';
 import {
   conversionCoverage,
   type ConversionCoverage,
@@ -338,14 +339,6 @@ function isArrayItemPath(attributePath: string): boolean {
   return attributePath.includes('[]');
 }
 
-// Bounds of the integer type tags, kept within safe integers.
-const TYPE_TAG_BOUNDS: Record<string, [number, number]> = {
-  int32: [-2147483648, 2147483647],
-  int64: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
-  uint32: [0, 4294967295],
-  uint64: [0, Number.MAX_SAFE_INTEGER],
-};
-
 /**
  * Picks a value the attribute accepts that differs from `currentValue`, or
  * `undefined` when its constraints make that unsafe to guess.
@@ -369,7 +362,7 @@ export function createDistinctFixtureValue(
     case 'number': {
       const tagBounds =
         typeof constraints.typeTag === 'string'
-          ? TYPE_TAG_BOUNDS[constraints.typeTag]
+          ? INTEGER_BOUNDS.get(constraints.typeTag)
           : undefined;
       const minimum = Math.max(
         typeof constraints.minimum === 'number'
@@ -506,7 +499,7 @@ function acceptsScalar(
       value.length <= (c.maxLength ?? Infinity);
   }
   if (typeof value === 'number') {
-    const bounds = c.typeTag && TYPE_TAG_BOUNDS[c.typeTag];
+    const bounds = c.typeTag && INTEGER_BOUNDS.get(c.typeTag);
     return Number.isFinite(value) &&
       (!bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1])) &&
       value >= (c.minimum ?? -Infinity) && value <= (c.maximum ?? Infinity) &&

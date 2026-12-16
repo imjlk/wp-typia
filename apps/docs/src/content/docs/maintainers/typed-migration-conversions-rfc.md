@@ -213,7 +213,9 @@ entry in `cases` distinguishes the intended size from the new default.
 2. **Reuse reviewed maps.** [`preview-reuse`](../guides/migrations.md#reuse-a-reviewed-value-map)
    checks the same block, source snapshot, effective paths, kind and
    destination contract. It checks each member and flags conflicts with
-   recorded expectations. Applying a candidate fills literal `null` slots
+   recorded expectations. Check integer limits against the saved and current
+   fields. Leave unsafe integers and formats the static checker cannot
+   validate for manual review. Applying a candidate fills literal `null` slots
    in the new rule. It leaves approvals on their original edge. A second
    preview shows no further changes.
 3. **Add ttsc diagnostics.** A ttsc lint rule can surface the same

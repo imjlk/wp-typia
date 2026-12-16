@@ -26,7 +26,13 @@ export const MIGRATION_CONVERSION_SAFETY: Record<
 
 const UUID_FORMAT =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const INTEGER_TYPE_TAGS = new Set(['int32', 'uint32', 'int64', 'uint64']);
+// Keep saved JSON integers within both the tag and JavaScript's exact range.
+export const INTEGER_BOUNDS: ReadonlyMap<string, readonly [number, number]> = new Map([
+  ['int32', [-2147483648, 2147483647]],
+  ['uint32', [0, 4294967295]],
+  ['int64', [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]],
+  ['uint64', [0, Number.MAX_SAFE_INTEGER]],
+] as const);
 const SCALAR_KINDS = new Set(['string', 'number', 'boolean']);
 
 export function isMigrationConversionKind(
@@ -105,15 +111,8 @@ export function acceptsManifestValue(
         const ratio = value / constraints.multipleOf;
         if (Math.abs(ratio - Math.round(ratio)) > 1e-9) return false;
       }
-      if (constraints.typeTag && INTEGER_TYPE_TAGS.has(constraints.typeTag)) {
-        if (!Number.isInteger(value)) return false;
-        if (constraints.typeTag.startsWith('u') && value < 0) return false;
-        // The migration helper only accepts uint32 values in range.
-        if (constraints.typeTag === 'uint32' && value > 4294967295) {
-          return false;
-        }
-      }
-      return true;
+      const bounds = constraints.typeTag && INTEGER_BOUNDS.get(constraints.typeTag);
+      return !bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1]);
     }
     case 'boolean':
       return typeof value === 'boolean';
@@ -164,7 +163,7 @@ function hasNumberRestrictions(attribute: ManifestAttribute): boolean {
       c.exclusiveMaximum,
       c.multipleOf,
     ].some(isNumber) ||
-    Boolean(c.typeTag && INTEGER_TYPE_TAGS.has(c.typeTag))
+    Boolean(c.typeTag && INTEGER_BOUNDS.has(c.typeTag))
   );
 }
 
@@ -418,7 +417,7 @@ export function createConversionPlans({
 
 function sampleNumbers(attribute: ManifestAttribute): number[] {
   const { maximum, minimum, typeTag } = attribute.typia.constraints;
-  const integer = Boolean(typeTag && INTEGER_TYPE_TAGS.has(typeTag));
+  const integer = Boolean(typeTag && INTEGER_BOUNDS.has(typeTag));
   const low = isNumber(minimum) ? minimum : 0;
   const high = isNumber(maximum) ? maximum : low + 100;
   const middle = integer ? Math.round((low + high) / 2) : (low + high) / 2;

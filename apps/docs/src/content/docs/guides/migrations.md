@@ -371,6 +371,11 @@ filename. A mismatched fixture blocks reuse for the affected rule. Loss
 approvals stay on their original edge. An earlier mapping cannot authorize
 another loss.
 
+Check numeric limits before applying a table. For example, `2147483648`
+falls outside `int32`. Integers beyond JavaScript's safe range and formats
+the preview cannot validate, such as email, stay in `REVIEW`. Check those
+decisions with the project validator and a saved fixture.
+
 Run `migrate upgrade-rules --all` to review expectations for the new edge.
 The `preview-reuse` JSON report includes `kind: "conversions"` and `values`
 for proposed or applied table entries. After applying the same decisions,
