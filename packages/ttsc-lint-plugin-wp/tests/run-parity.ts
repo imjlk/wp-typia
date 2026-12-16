@@ -718,6 +718,39 @@ export const conversions = ({
     write('src/unrelated.ts', broken);
     write(rule, broken);
     assert.match(check(1), /Fill conversions\["size"\]\.map\["large"\]/u);
+    // Older single-block projects have no index or block directory. Only
+    // the three always-lossy kinds can be identified without a manifest.
+    const legacyFixture = 'src/migrations/fixtures/v1-to-v2.json';
+    write('src/migrations/rules/v1-to-v2.ts', `export const conversions = {
+  size: { kind: 'clamp' },
+  title: { kind: 'truncate' },
+  icon: { kind: 'firstItem' },
+};
+`);
+    const legacy = check(4);
+    for (const key of ['size', 'title', 'icon']) {
+      assert.ok(
+        legacy.includes(`approvedLossy["${key}"] in ${legacyFixture}`),
+        legacy,
+      );
+    }
+    write(
+      legacyFixture,
+      JSON.stringify({
+        fromVersion: 'v1',
+        toVersion: 'v2',
+        approvedLossy: {
+          size: true,
+          title: 'Short preview',
+          icon: 'Only one visible icon',
+        },
+      }),
+    );
+    const partial = check(2);
+    assert.ok(
+      partial.includes('approvedLossy["size"] in ' + legacyFixture),
+      partial,
+    );
     write('src/migrations/rules/card/v1-to-v2.ts', broken);
     write(
       checks,
