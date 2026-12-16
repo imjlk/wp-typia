@@ -212,7 +212,10 @@ export async function collectScaffoldAnswers({
   }
 
   if (!promptText) {
-    throw new Error('Interactive answers require a promptText callback.');
+    throw createCliDiagnosticCodeError(
+      CLI_DIAGNOSTIC_CODES.MISSING_ARGUMENT,
+      'Interactive prompts are unavailable in this non-interactive run. Pass --yes to accept the default answers, or rerun `wp-typia create` in an interactive terminal.',
+    );
   }
 
   const identifiers = resolveScaffoldIdentifiers({

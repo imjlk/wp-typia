@@ -609,4 +609,49 @@ test('doctor fails when generated deprecated files drift from discovered edges',
 		}),
 	).toThrow(/Migration doctor failed/);
 });
+	test('doctor accepts generated TypeScript that a formatter only rewrapped', () => {
+		const projectDir = path.join(tempRoot, 'doctor-formatted-generated-project');
+		createVersionedMigrationProject(projectDir);
+
+		runCli('node', [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'], {
+			cwd: projectDir,
+		});
+
+		const generatedDir = path.join(projectDir, 'src', 'migrations', 'generated');
+		const registryPath = fs.existsSync(path.join(generatedDir, 'registry.ts'))
+			? path.join(generatedDir, 'registry.ts')
+			: path.join(
+					generatedDir,
+					fs.readdirSync(generatedDir).find((entry) =>
+						fs.existsSync(path.join(generatedDir, entry, 'registry.ts')),
+					) ?? '',
+					'registry.ts',
+				);
+		const original = fs.readFileSync(registryPath, 'utf8');
+		// Simulate a formatter: break after every `{` and `[`, and drop trailing commas.
+		const rewrapped = original
+			.replace(/([\[{])\s*\n?/gu, '$1\n')
+			.replace(/,(\s*[\]}])/gu, '$1');
+		fs.writeFileSync(registryPath, rewrapped, 'utf8');
+		expect(rewrapped).not.toBe(original);
+
+		const output = runCli(
+			'node',
+			[entryPath, 'migrate', 'doctor', '--all', '--strict', '--format', 'text'],
+			{ cwd: projectDir },
+		);
+		expect(output).toContain('PASS Generated ');
+		expect(output).not.toContain('FAIL Generated');
+
+		fs.writeFileSync(
+			registryPath,
+			rewrapped.replace(/currentMigrationVersion:/u, "currentMigrationVersion: 'v"),
+			'utf8',
+		);
+		expect(() =>
+			runCli('node', [entryPath, 'migrate', 'doctor', '--all', '--format', 'text'], {
+				cwd: projectDir,
+			}),
+		).toThrow(/Migration doctor failed/);
+	});
 });
