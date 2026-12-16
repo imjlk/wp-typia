@@ -1,5 +1,12 @@
 # wp-typia
 
+## 0.33.1 — 2026-12-16
+
+### Patch changes
+
+- [5cdf6305](https://github.com/imjlk/wp-typia/commit/5cdf63054669c5b5ada34f98d2607cc8509f6d2f) Apply the same dependency overrides to new plugins created with `@wordpress/create-block --template wp-typia` and `wp-typia create`. Use patched CSS selector parsing and file matching in the WordPress SVG and plugin ZIP tools. Existing projects keep their manifests and lockfiles. — Thanks @imjlk!
+- Updated dependencies: project-tools (npm)@0.34.1
+
 ## 0.33.0 — 2026-12-15
 
 ### Minor changes
