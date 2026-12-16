@@ -282,14 +282,29 @@ console.log(
   );
   if (fuzzesConversions) {
     imports.push(
-      `import { assertNoConversionFailures } from ${quoteTypeScriptString(getConversionRuntimeImport(state, block))};`,
+      'import {',
+      '  assertNoConversionFailures,',
+      '  checkRuleConversions,',
+      `} from ${quoteTypeScriptString(getConversionRuntimeImport(state, block))};`,
     );
   }
   const conversionPlanType = fuzzesConversions
     ? '\n\t\tconversionSamples?: Array<{ legacyPath: string; values: JsonValue[] }>;'
     : '';
   const conversionSweep = fuzzesConversions
-    ? `\t// Migrate every saved value of each declarative conversion once.
+    ? `\tconst problems = checkRuleConversions(
+\t\tedge.rule,
+\t\tedge.legacyManifest,
+\t\tfixtureCases.find((item) => item.name === 'default')?.input ?? {},
+\t\t(migrated) => isValidationSuccess(validators.validate(migrated)),
+\t);
+\tif (problems.length > 0) {
+\t\tthrow new Error(
+\t\t\t'Conversions failed for ' + edge.fromMigrationVersion + ': ' +
+\t\t\t\tproblems.join(' '),
+\t\t);
+\t}
+\t// Sweep legacy samples before the seeded iterations.
 \tfor (const sample of edge.plan.conversionSamples ?? []) {
 \t\tfor (const value of sample.values) {
 \t\t\tconst sweepInput = cloneJsonValue(

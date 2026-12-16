@@ -1,105 +1,205 @@
 ---
 title: 'Typed Migration Conversions RFC'
-description: 'Declarative conversions for type changes between block migration versions.'
+description: 'How to preserve saved attribute values across block versions and verify the result of a conversion.'
 ---
 
-Type changes between block versions should need at most a declarative mapping
-or an approval, not a hand-written transform. This page records the design of
-declarative migration conversions and what is implemented.
+A post saved with `iconSize: 'large'` should reopen with the size the author
+chose for `large`. If that size is `28`, the new default of `20` is a
+migration bug even when both numbers pass the new validator.
 
 ## Status
 
-- Status: implemented
-- Scope: `wp-typia migrate` rules, doctor, verify and fuzz
-- Public behavior impact: rules that declare `conversions` gain a generated
-  `src/migrations/generated/conversions.ts`; other projects are unchanged
-- Release impact: minor for `@wp-typia/project-tools` and `wp-typia`
+[PR #1326](https://github.com/imjlk/wp-typia/pull/1326) implemented seven
+declarative conversions. The [migration guide](../guides/migrations.md#convert-changed-types-with-declarative-conversions)
+covers the current workflow. The review below uses
+[main at 25c8750a](https://github.com/imjlk/wp-typia/tree/25c8750accaaeda775f57ccd99848a9428ea1b96).
+
+**Implementation status.** The rule syntax stays the same. The first
+follow-up covers the [release checks](#release-checks) in the pull request
+test suite. Automatic numeric parsing is limited to canonical, bounded
+integer patterns. Fixture upgrades, release smoke coverage, reuse and lint
+feedback are proposed below.
 
 ## Problem
 
-When an attribute changes type between versions, for example `iconSize` from
-`'small' | 'medium' | 'large'` to a number from 12 to 48, the scaffold marked
-the change for manual review and suggested a commented transform. The author
-wrote the conversion by hand, and nothing checked that every saved value was
-covered.
+A Notice Callout block used to store `'small' | 'medium' | 'large'`. Its new
+`types.ts` accepts integer sizes from 12 to 48. The two manifests can tell
+that the old values need conversion. Only the block author can decide how
+many pixels each name meant.
+
+That decision belongs to one block and one source and destination version.
+[WordPress tries each deprecation against the original saved content](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-deprecation/).
+A v3 block needs direct v1 → v3 and v2 → v3 rules. A v1 → v2 decision can
+inform the first rule, but WordPress will not run it as an intermediate step.
 
 ## Classes
 
-| Class                        | Change                                                                                                                                          | Author work                                                                       | Checks                                                                                                                                                    |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Automatic safe conversion | numeric-pattern string to number (`numberFromString`), number to string (`stringFromNumber`), scalar to an array of the same kind (`wrapArray`) | none; the scaffold writes the entry                                               | a converted value the current type rejects fails verify and fuzz                                                                                          |
-| 2. Declarative value map     | enum to a scalar that rejects some members (`valueMap`)                                                                                         | fill each `null` in `conversions[path].map`                                       | missing members, unfilled `null`, values the current type rejects and keys that are not members fail doctor and verify; fuzz migrates every legacy member |
-| 3. Lossy conversion          | array to scalar (`firstItem`), shorter `maxLength` (`truncate`), narrower min/max (`clamp`), string without a numeric pattern to number         | uncomment the suggestion and record a reason in the fixture `approvedLossy[path]` | `migration:doctor --strict` fails without the reason; otherwise it prints a `NOTE`                                                                        |
+The current scaffold uses three classes for changes it recognizes.
 
-A string without a numeric pattern can hold text that is not a number, which
-falls back to the default, so it is treated as lossy.
+| Class     | Examples                                                                                                 | What the author sees                                           |
+| --------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Automatic | `stringFromNumber`, `numberFromString` for recognized numeric patterns, `wrapArray` for compatible items | An active entry when the planner considers the conversion safe |
+| Mapping   | `valueMap` for a string or number enum                                                                   | A table with `null` for each member the new type rejects       |
+| Lossy     | `firstItem`, `truncate`, `clamp`, free text to number                                                    | A commented suggestion and a review item                       |
+
+The scaffold writes `src/migrations/generated/conversions.ts` when a diff
+proposes conversions or a rule declares them. Samples come from the legacy
+manifest because the snapshots omit the old `types.ts`.
 
 ## Mapping syntax
 
-Scaffolding v2 for the `iconSize` change writes this into the rule:
+The author fills the generated table in the edge rule. A completed example
+for `v1-to-v2.ts` looks like this.
 
 ```ts
 export const conversions: ConversionMap = {
   iconSize: {
     kind: 'valueMap',
     map: {
-      small: null,
-      medium: null,
-      large: null,
+      small: 14,
+      medium: 20,
+      large: 28,
     } satisfies Record<'small' | 'medium' | 'large', number | null>,
   },
 };
 ```
 
-`satisfies Record<'small' | 'medium' | 'large', number | null>` makes a missing
-or unknown member a compile error. Doctor fails until every `null` is filled
-and every value satisfies the current type. The rule then combines the
-conversions with hand-written transforms:
-
-```ts
-const activeTransforms: TransformMap = {
-  ...createConversionTransforms(conversions, currentAttributes),
-  ...transforms,
-};
-```
-
-A transform with the same key replaces its conversion.
+`satisfies` checks the keys. Doctor can check the entries against both
+manifests without executing the rule. Members the new type already accepts
+can pass through unchanged. A hand-written entry in `transforms` for the
+same destination takes precedence over the conversion.
 
 ## Lossy approval
 
-A lossy conversion is only suggested, as a comment such as
-`// title: { kind: 'truncate' },`, and the change stays in manual review. After
-the author enables it, the edge fixture records why losing values is acceptable:
+To opt into a proposed truncation, the author enables the entry in the rule,
+resolves its review item and records a reason in the edge fixture.
 
 ```json
 {
   "approvedLossy": {
-    "title": "Titles longer than 10 characters are shortened in v2."
+    "title": "The card displays only the first 10 characters. The full title remains in the linked post."
   }
 }
 ```
 
-This mirrors `approvedDrops`. Unused `approvedLossy` entries are reported.
+`approvedLossy` covers conversion of a retained field. `approvedDrops` covers
+removal of a saved field. Both decisions are local to the edge.
+
+## Release checks
+
+Run these cases against a generated Notice Callout project with a default
+size of `20`. The middle column records the review results. The last column
+defines the regression tests.
+
+| Reproduction                                                                                                                | Observed result                                                                                        | Required result                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Replace the generated `iconSize` assignment with `20` and keep the completed table above.                                   | Strict doctor, verify and fuzz pass with the generated default fixture.                                | Verify rejects `large → 20` and reports the expected `28`.                         |
+| Replace `valueMap` with `numberFromString` for the same enum.                                                               | Both `small` and `large` become the default `20` and strict checks pass.                               | Doctor flags the incompatible operation and identifies the legacy members at risk. |
+| Clear the TODO and `unresolved` for a shorter `title` without enabling `truncate` or supplying a transform.                 | Strict checks pass and overlong text can become the empty default.                                     | The unresolved decision remains visible and blocks strict verification.            |
+| Convert `"9007199254740993"` under `^[0-9]+$` or `""` under `^[0-9]*$`.                                                     | The planner marks both safe. One rounds to `9007199254740992` and the other falls back to the default. | Both source domains require review.                                                |
+| Change `settings.count` from number to string and add required `settings.unit` with no default. Reverse the property order. | One order loses the review item, the other loses the conversion.                                       | Both orders produce the same conversion and review item.                           |
+| Add `extra-small` and `extra-large` to the enum.                                                                            | The multiline `Record` lacks a comma between type arguments. `ttsc` reports `TS1005`.                  | Short and multiline tables compile and reject missing keys.                        |
+| Insert a literal space after `^` in the generated numeric regular expression.                                               | Doctor treats the edit as formatting. Saved `"42"` becomes the default `3`.                            | Doctor detects the changed expression and accepts a formatter-only rewrite.        |
+
+### Run the checks before publishing
+
+`migration-conversions.test.ts` and `migration-generated-format.test.ts`
+now run in the [migration execution shard](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/run-project-tools-test-shard.ts#L43-L53)
+and the matching project-tools package script. At the reviewed revision the
+full project-tools coverage job runs on push. The pull request shard skipped
+both files before this change.
+
+The [published CLI smoke](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/lib/migration-smoke.mts#L298-L365)
+expects `schemaVersion: number → string` to stop for a manual transform.
+Running it locally with the 0.34.0 candidate completed v2 with three fixture
+cases and no assertion for `schemaVersion`. The smoke failed at its first
+expected interruption.
+
+Exercise the same workflow with locally packed candidate packages and
+again with the published CLI. Expect automatic `42 → "42"`, keep the strict
+`className` drop check, and prove a constant `"dropped"` fails verification.
+Use a separate incomplete `iconSize` table to exercise stopping for review,
+editing the rule and resuming. Keep the no-change v3 check in the workflow.
 
 ## Design decisions
 
-- The mapping lives in the rule file next to `renameMap`. Doctor reads it with
-  a static parser and never runs rule code.
-- The runtime is generated into `src/migrations/generated/conversions.ts`, so
-  it does not depend on the installed `@wp-typia/block-runtime` version. It is
-  written only when a rule declares `conversions`.
-- Verify migrates every legacy member of each value map. Fuzz sweeps samples
-  built from the legacy manifest metadata: every legacy member for value maps
-  and boundary values for truncate and clamp.
-- Snapshots do not contain the legacy `types.ts`, so `typia.random<Legacy>` is
-  not available. Samples come from the legacy manifest that typia generated.
+### Resolve the operation that will run
+
+1. Collect every changed, added and removed path before classifying any of
+   them. Include required children, even when a sibling converts automatically.
+2. Resolve the legacy source through `renameMap` and the destination through
+   the current manifest. Determine the active operation using the same
+   precedence as the generated rule. An overriding transform needs its own
+   input and expected result.
+3. Check the selected kind against **both** contracts. A recommendation
+   for a path cannot authorize a different operation on that path. Keep
+   lossy decisions pending until a valid conversion and reason or a tested
+   custom transform covers the change.
+4. Share these decisions across doctor, fixture generation, verify and fuzz.
+   Report the block, versions, source and destination paths, kind, reason
+   and next action in text and JSON. Preserve literal contents when comparing
+   generated TypeScript. If static inspection cannot read the entire
+   declaration, request review without executing user code.
+
+### Limit automatic conversions to values we can preserve
+
+- Allow number to string when the destination accepts every rendered legacy
+  number. Allow wrapping when every item fits and a one-item array is valid.
+- Begin string to number with a deliberately small set of canonical, bounded
+  integer formats. For example, `^(0|[1-9][0-9]{0,14})$` fits an unrestricted
+  number. Check safe integer range and exact string round-trip at runtime.
+  Empty input, leading zeroes, unbounded digits and decimals need an author
+  decision when the source contract permits them.
+- Distinguish an absent optional field from a present value. Preserve `0`,
+  `false` and `""` when valid. An unexpected fallback for a present value
+  fails verification even if the default passes validation. An intentional
+  fallback needs a reviewed example of the value it replaces.
+
+### Check the saved value independently
+
+Store the reviewed outcome in the existing edge fixture. For example, this
+entry in `cases` distinguishes the intended size from the new default.
+
+```json
+{
+  "name": "saved large notice",
+  "input": { "content": "Saved", "iconSize": "large" },
+  "expected": { "iconSize": 28 }
+}
+```
+
+- Scaffold a non-default legacy input and its expected output for each
+  automatic conversion. Include zero or another valid falsy value where
+  possible. For a finite enum, cover every member, including pass-through
+  members. Change one field per case to avoid a Cartesian product.
+- For a completed map, propose missing cases in the read-only
+  [`upgrade-rules` diff](../guides/migrations.md#upgrade-older-rules-and-fixtures).
+  Let the author review the first expectations. Preserve existing cases,
+  approvals and custom code. Report conflicts when a later edit disagrees
+  with a saved expectation. Never use the output of `migrate` as its own
+  expected result.
+- Doctor checks coverage statically. Verify runs the actual rule and compares
+  the destination value with the committed expectation. Fuzz covers enum
+  members and valid legacy boundaries before seeded iterations. Include
+  one value beyond each tightened limit when the legacy type allows it.
+- Exercise saved v1 and v2 posts in the v3 WordPress editor. Open, save and
+  reopen each post, then check the values and block validity. CLI checks
+  alone cannot prove which deprecation the editor will select.
 
 ## Follow-ups
 
-- Declare conversions with JSDoc or typia tags in `types.ts`.
-- A ttsc lint rule for unfilled or unapproved conversions.
-- Union narrowing and default fallback conversions.
-- Array item paths.
-- Reuse conversions in previews.
-- Automatic fixture cases for each value-map member.
-- Boolean and string conversions.
+1. **Stabilize the current release.** Cover the release checks above in the
+   generated-project tests, including `ttsc check --noEmit`. Preserve the
+   existing rule and fixture formats. Provide a preview for old projects
+   before requiring new conversion assertions in strict mode.
+2. **Reuse reviewed maps.** Extend [`preview-reuse`](../guides/migrations.md#preview-earlier-decisions)
+   with candidates for the same block, source snapshot, effective paths,
+   kind and unchanged destination contract. Recheck every member. Show
+   conflicts for review, preserve current edits and leave approvals on their
+   original edge. A second preview after applying a candidate should show
+   no further changes.
+3. **Add ttsc diagnostics.** A ttsc lint rule can surface the same
+   diagnostics once the CLI decisions are stable. Keep version-specific
+   mappings in the rule. Defer `types.ts` tags, union narrowing, array
+   item paths and boolean coercions until there are saved-post examples
+   with agreed outcomes.

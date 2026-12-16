@@ -126,3 +126,13 @@ describe('generated migration artifact comparison keeps meaning-changing layout'
     ).toBe(true);
   });
 });
+
+test('saved value regressions preserve spaces inside regular expressions', () => {
+  const original = 'const numeric = /^[0-9]+$/u;\n';
+  expect(
+    generatedArtifactMatches('conversions.ts', 'const numeric=/^[0-9]+$/u;\n', original),
+  ).toBe(true);
+  expect(
+    generatedArtifactMatches('conversions.ts', 'const numeric = /^ [0-9]+$/u;\n', original),
+  ).toBe(false);
+});

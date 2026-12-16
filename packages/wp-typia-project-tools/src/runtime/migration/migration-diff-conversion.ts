@@ -138,28 +138,18 @@ function isNumber(value: unknown): value is number {
 }
 
 /**
- * Patterns that only match numeric text, written as typia emits them or as
- * authors commonly write them. Probing a pattern with a few samples cannot
- * prove this: `^[0-9]+(?:px)?$` accepts "12" and rejects "abc", but also
- * accepts "12px".
+ * Recognize a small, provably reversible subset of integer patterns. A
+ * digit-only regex can still accept empty text, leading zeroes and integers
+ * that round in JavaScript. Fifteen decimal digits always fit a safe integer.
  */
-const NUMERIC_PATTERNS = new Set([
-  '^\\d+$',
-  '^[0-9]+$',
-  '^\\d*$',
-  '^[0-9]*$',
-  '^-?\\d+$',
-  '^-?[0-9]+$',
-  '^[+-]?\\d+$',
-  '^[+-]?[0-9]+$',
-  '^\\d+(\\.\\d+)?$',
-  '^[0-9]+(\\.[0-9]+)?$',
-  '^-?\\d+(\\.\\d+)?$',
-  '^-?[0-9]+(\\.[0-9]+)?$',
-]);
-
-function isNumericPattern(pattern: string | null | undefined): boolean {
-  return typeof pattern === 'string' && NUMERIC_PATTERNS.has(pattern);
+function isCanonicalIntegerPattern(pattern: string | null | undefined): boolean {
+  if (!pattern) return false;
+  const digits = pattern.replace(/\\d/gu, '[0-9]');
+  if (digits === '^[0-9]$') return true;
+  const match = /^\^\((?:\?:)?0\|\[1-9\]\[0-9\]\{0,(\d{1,2})\}\)\$$/u.exec(
+    digits,
+  );
+  return !!match && Number(match[1]) <= 14;
 }
 
 /** Whether a number attribute restricts which numbers it accepts. */
@@ -256,13 +246,10 @@ export function classifyConversion(
   }
 
   if (legacyKind === 'string' && currentKind === 'number') {
-    // Free text can hold values that are not numbers, which would fall back
-    // to the default. Only a known numeric pattern makes the conversion safe,
-    // and only when the new number accepts every number.
-    if (!isNumericPattern(legacy.typia.constraints.pattern)) {
+    if (!isCanonicalIntegerPattern(legacy.typia.constraints.pattern)) {
       return plan(
         'numberFromString',
-        'saved text that is not a number falls back to the default',
+        'saved text may be empty, lose precision or change spelling as a number',
         { safety: 'lossy' },
       );
     }
@@ -295,6 +282,7 @@ export function classifyConversion(
     SCALAR_KINDS.has(legacyKind) &&
     currentKind === 'array' &&
     current.ts.items?.ts.kind === legacyKind &&
+    !current.wp.enum?.length &&
     current.typia.constraints.maxItems !== 0
   ) {
     // The legacy value must fit the item type, and a one-item array must fit

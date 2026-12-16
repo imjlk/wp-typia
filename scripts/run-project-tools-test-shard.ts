@@ -43,6 +43,8 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
   'migration-execution': [
     'migration-scaffold-diff.test.ts',
     'migration-doctor.test.ts',
+    'migration-conversions.test.ts',
+    'migration-generated-format.test.ts',
     'migration-fixtures-fuzz.test.ts',
     'migration-manifest-defaults.test.ts',
     'migration-rule-metadata.test.ts',

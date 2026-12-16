@@ -7,7 +7,7 @@ type Scalar = string | number | boolean;
 /**
  * A declarative conversion for one destination attribute path.
  *
- * - `numberFromString`, `stringFromNumber` and `wrapArray` are safe.
+ * - `numberFromString`, `stringFromNumber` and `wrapArray` depend on both contracts.
  * - `valueMap` maps saved values to new values. Fill every `null`.
  * - `truncate`, `clamp` and `firstItem` lose data. Record the reason in
  *   the edge fixture's `approvedLossy`.
@@ -91,6 +91,25 @@ function readLegacyEnum(manifest: LegacyManifest, path: string): unknown[] {
   return Array.isArray(values) ? values : [];
 }
 
+function getValueAtPath(output: unknown, path: string): unknown {
+  let value = output;
+  for (const key of path.split('.')) {
+    if (!value || typeof value !== 'object' || !hasOwn(value, key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+function sourcePathOf(path: string, renames: Record<string, string>): string {
+  const parts = path.split('.');
+  while (parts.length > 0) {
+    const prefix = parts.join('.');
+    if (hasOwn(renames, prefix)) return renames[prefix] + path.slice(prefix.length);
+    parts.pop();
+  }
+  return path;
+}
+
 function setValueAtPath(
   input: Record<string, unknown>,
   path: string,
@@ -99,7 +118,7 @@ function setValueAtPath(
   const segments = path.split('.');
   let target = input;
   for (const segment of segments.slice(0, -1)) {
-    const next = target[segment];
+    const next = hasOwn(target, segment) ? target[segment] : undefined;
     if (typeof next !== 'object' || next === null || Array.isArray(next)) {
       target[segment] = {};
     }
@@ -220,7 +239,12 @@ function convert(
         return { ok: true, value: undefined };
       }
       if (typeof value === 'string' && NUMERIC_STRING.test(value.trim())) {
-        return { ok: true, value: Number(value.trim()) };
+        const number = Number(value);
+        if (!Number.isFinite(number) ||
+          (Number.isInteger(number) && !Number.isSafeInteger(number))) {
+          return { ok: false, reason: 'numeric text exceeds the safe range' };
+        }
+        return { ok: true, value: number };
       }
       // Text that is not a number keeps no value: the default applies. The
       // rule only uses this conversion for numeric text or with approvedLossy.
@@ -373,7 +397,7 @@ export function checkRuleConversions(
         problems.push('Fill conversions.' + path + '.map.' + key + '.');
       }
     }
-    const legacyPath = rule.renameMap?.[path] ?? path;
+    const legacyPath = sourcePathOf(path, rule.renameMap ?? {});
     for (const member of readLegacyEnum(legacyManifest, legacyPath)) {
       const input = setValueAtPath(
         JSON.parse(JSON.stringify(baseInput)) as Record<string, unknown>,
@@ -382,9 +406,18 @@ export function checkRuleConversions(
       );
       const migrated = rule.migrate(input);
       const recorded = takeConversionFailures();
+      const expected = hasOwn(spec.map, String(member))
+        ? spec.map[String(member)]
+        : member;
+      const actual = getValueAtPath(migrated, path);
       if (recorded.length > 0) {
         problems.push(
           'Saved ' + legacyPath + ' ' + JSON.stringify(member) + ': ' + recorded.join('; '),
+        );
+      } else if (actual !== expected) {
+        problems.push(
+          'Saved ' + legacyPath + ' ' + JSON.stringify(member) + ' has ' + path +
+            ' = ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected) + '.',
         );
       } else if (!isValid(migrated)) {
         problems.push(

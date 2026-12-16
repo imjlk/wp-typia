@@ -173,7 +173,7 @@ function createNoticeCalloutProject(
     defaultValue: '3',
     required: false,
   });
-  numericCount.typia.constraints.pattern = '^[0-9]+$';
+  numericCount.typia.constraints.pattern = '^(0|[1-9][0-9]{0,14})$';
   const legacyAttributes: Record<string, unknown> = {
     content: manifestAttribute('string', { defaultValue: '' }),
     count: numericCount,
@@ -291,7 +291,7 @@ describe('declarative migration conversions', () => {
     });
 
     const numericText = manifestAttribute('string');
-    numericText.typia.constraints.pattern = '^[0-9]+$';
+    numericText.typia.constraints.pattern = '^(0|[1-9][0-9]{0,14})$';
     const number = manifestAttribute('number');
     expect(classifyConversion(numericText, number)).toMatchObject({
       kind: 'numberFromString',
@@ -387,6 +387,32 @@ export const conversions: ConversionMap = {
         "export const conversions = { size: { kind: 'valueMap', map: SIZES } };",
       )?.error,
     ).toContain('Use plain data instead of SIZES');
+  });
+
+  test('rejects partial literals and duplicate keys without invoking rule code', () => {
+    for (const expression of [
+      '{} && getTable()',
+      "{ size: { kind: 'clamp', kind: 'truncate' } }",
+      '{ ...spread }',
+      "{ size: { kind: 'valueMap', map: {} satisfies MapType || fallback } }",
+    ]) {
+      const declaration = 'export const conversions = ' + expression + ';';
+      expect(readRuleConversions(declaration)?.error).toContain('plain data');
+    }
+    expect(readRuleConversions("const hint = 'export const conversions = {}';")).toBeNull();
+  });
+
+  test('unsafe integer values cannot round silently in generated rules', () => {
+    const transform = createConversionTransforms(
+      { count: { kind: 'numberFromString' } },
+      { count: manifestAttribute('number') },
+    ).count!;
+    takeConversionFailures();
+    expect(transform('0', {})).toBe(0);
+    expect(transform('999999999999999', {})).toBe(999999999999999);
+    expect(takeConversionFailures()).toEqual([]);
+    expect(transform('9007199254740993', {})).toBeUndefined();
+    expect(takeConversionFailures()).toContain('count: numeric text exceeds the safe range');
   });
 
   test('the runtime converts, validates and reports failures loudly', () => {
@@ -656,4 +682,152 @@ export const conversions: ConversionMap = {
     },
     { timeout: 120_000 },
   );
+});
+
+describe('saved value regressions', () => {
+  function makeProject(label: string, lossyTitle = false) {
+    const dir = path.join(tempRoot, label);
+    createNoticeCalloutProject(dir, { lossyTitle });
+    const legacy = path.join(dir, 'src/migrations/versions/v1/typia.manifest.json');
+    const snapshot = readJson(legacy);
+    // Isolate the case under review from the numeric-pattern decision.
+    snapshot.attributes.count = readJson(
+      path.join(dir, 'typia.manifest.json'),
+    ).attributes.count;
+    writeJson(legacy, snapshot);
+    return dir;
+  }
+
+  function scaffold(dir: string) {
+    scaffoldProjectMigrations(dir, {
+      fromMigrationVersion: 'v1',
+      renderLine: () => {},
+    });
+  }
+
+  function editRule(dir: string, change: (source: string) => string) {
+    const file = rulePathOf(dir);
+    const source = fs.readFileSync(file, 'utf8');
+    const next = change(source);
+    expect(next).not.toBe(source);
+    fs.writeFileSync(file, next);
+    scaffold(dir);
+  }
+
+  test('verifies the result of the table even if the default is valid', () => {
+    const dir = makeProject('constant-result');
+    scaffold(dir);
+    fillIconSizeMap(dir);
+    const verify = () =>
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'verify', '--all', '--format', 'text'],
+        { cwd: dir, stdio: 'pipe' },
+      );
+    expect(verify()).toContain('Verified v1 -> v2');
+    editRule(dir, (source) =>
+      source.replace(
+        /    iconSize: resolveMigrationAttribute\([\s\S]*?    \),/u,
+        '    iconSize: 20,',
+      ),
+    );
+    expect(verify).toThrow(/iconSize/u);
+    expect(() => runCli(
+      'node',
+      [entryPath, 'migrate', 'fuzz', '--all', '--iterations', '1', '--format', 'text'],
+      { cwd: dir, stdio: 'pipe' },
+    )).toThrow(/iconSize/u);
+  }, { timeout: 120_000 });
+
+  test('checks the selected kind against the enum source', () => {
+    const dir = makeProject('wrong-kind');
+    scaffold(dir);
+    editRule(dir, (source) =>
+      source.replace(
+        /export const conversions: ConversionMap = \{[\s\S]*?\n\};/u,
+        [
+          'export const conversions: ConversionMap = {',
+          "  iconSize: { kind: 'numberFromString' },",
+          '};',
+        ].join('\n'),
+      ),
+    );
+    const result = doctorReport(dir);
+    expect(result.failed).toBe(true);
+    expect(result.report).toMatch(/FAIL .*iconSize/u);
+  });
+
+  test('requires a decision after someone deletes the review markers', () => {
+    const dir = makeProject('missing-lossy', true);
+    scaffold(dir);
+    fillIconSizeMap(dir);
+    editRule(dir, (source) =>
+      source
+        .replace(
+          /export const unresolved = \[[\s\S]*?\] as const;/u,
+          'export const unresolved = [] as const;',
+        )
+        .replace(/^\s*\/\/ TODO MIGRATION.*\n/gmu, ''),
+    );
+    const result = doctorReport(dir);
+    expect(result.failed).toBe(true);
+    expect(result.report).toMatch(/FAIL .*title/u);
+    const lenient = doctorReport(dir, false);
+    expect(lenient.failed).toBe(false);
+    expect(lenient.report).toMatch(/NOTE Lossy conversion .*title/u);
+  });
+
+  test.each([
+    ['^[0-9]+$', '9007199254740993'],
+    ['^[0-9]*$', ''],
+    ['^(0|[1-9][0-9]{0,15})$', '9007199254740993'],
+    ['^[0-9]{3}$', '007'],
+  ])('requires review when %s admits %j', (pattern, example) => {
+    const legacy = manifestAttribute('string');
+    legacy.typia.constraints.pattern = pattern;
+    expect(new RegExp(pattern).test(example)).toBe(true);
+    const plan = classifyConversion(legacy, manifestAttribute('number'));
+    expect(plan?.safety).not.toBe('safe');
+  });
+
+  test('keeps every nested decision in both declaration orders', () => {
+    const plans = ['first', 'last'].map((order) => {
+      const dir = makeProject('nested-' + order);
+      const count = manifestAttribute('string');
+      const unit = manifestAttribute('string');
+      for (const version of ['v1', 'v2']) {
+        const file = path.join(dir, 'src/migrations/versions', version, 'typia.manifest.json');
+        const snapshot = readJson(file);
+        const settings = manifestAttribute('object');
+        settings.ts.properties = version === 'v1'
+          ? { count: manifestAttribute('number') }
+          : order === 'first' ? { count, unit } : { unit, count };
+        snapshot.attributes.settings = settings;
+        writeJson(file, snapshot);
+        if (version === 'v2') writeJson(path.join(dir, 'typia.manifest.json'), snapshot);
+      }
+      const { summary } = createMigrationDiff(loadMigrationProject(dir), 'v1', 'v2');
+      return {
+        converted: summary.conversions?.map((item) => item.currentPath)
+          .filter((key) => key.startsWith('settings.')) ?? [],
+        pending: summary.manualItems.map((item) => item.path)
+          .filter((key) => key.startsWith('settings.')),
+      };
+    });
+    const expected = { converted: ['settings.count'], pending: ['settings.unit'] };
+    expect(plans).toEqual([expected, expected]);
+  });
+
+  test('compiles the multiline Record for a long enum with ttsc', () => {
+    const dir = makeProject('long-enum');
+    const file = path.join(dir, 'src/migrations/versions/v1/typia.manifest.json');
+    const snapshot = readJson(file);
+    snapshot.attributes.iconSize.wp.enum = [
+      'extra-small', 'small', 'medium', 'large', 'extra-large',
+    ];
+    writeJson(file, snapshot);
+    scaffold(dir);
+    expect(fs.readFileSync(rulePathOf(dir), 'utf8')).toContain('satisfies Record<');
+    typecheckMigrationProject(dir);
+  }, { timeout: 120_000 });
 });

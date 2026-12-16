@@ -242,6 +242,10 @@ export function createMigrationDiff(
     (candidate) => candidate.autoApply,
   );
 
+  // An object comparison reports only its first manual child. List every
+  // manual child so each one can get its own conversion or stay in review.
+  expandNestedManualOutcomes(manualItems, oldAttributes, newAttributes);
+
   for (const candidate of activeRenameCandidates) {
     removeOutcomeByPath(autoItems, candidate.legacyPath, 'drop');
     removeOutcomeByPath(autoItems, candidate.currentPath, 'add-default');
@@ -259,10 +263,6 @@ export function createMigrationDiff(
       status: 'auto',
     });
   }
-
-  // An object comparison reports only its first manual child. List every
-  // manual child so each one can get its own conversion or stay in review.
-  expandNestedManualOutcomes(manualItems, oldAttributes, newAttributes);
 
   // Type and constraint changes with a declarative conversion need a value
   // table or an approval instead of a hand-written transform.
@@ -394,8 +394,19 @@ function collectManualNestedOutcomes(
   const outcomes: DiffOutcome[] = [];
   for (const [key, nextProperty] of Object.entries(newProperties)) {
     const previousProperty = oldProperties[key];
-    if (!previousProperty) continue;
     const path = attributePath + '.' + key;
+    if (!previousProperty) {
+      if (nextProperty.ts.required && !hasManifestDefault(nextProperty)) {
+        outcomes.push(
+          manualOutcome(
+            path,
+            'object-change',
+            'required field has no default in current schema',
+          ),
+        );
+      }
+      continue;
+    }
     if (
       previousProperty.ts.kind === 'object' &&
       nextProperty.ts.kind === 'object'
