@@ -98,3 +98,31 @@ describe('generated migration artifact comparison', () => {
     ).toBe(false);
   });
 });
+
+describe('generated migration artifact comparison keeps meaning-changing layout', () => {
+  test('keeps a line break after return, where it ends the statement', () => {
+    expect(
+      generatedArtifactMatches(
+        'deprecated.ts',
+        'function f() {\n  return\n    selectLegacyVersion(a) === 0;\n}\n',
+        'function f() {\n  return selectLegacyVersion(a) === 0;\n}\n',
+      ),
+    ).toBe(false);
+    expect(
+      generatedArtifactMatches(
+        'deprecated.ts',
+        'function f() {\n  return (selectLegacyVersion(a) === 0);\n}\n',
+        'function f() {\n  return (selectLegacyVersion(a) === 0);\n}\n',
+      ),
+    ).toBe(true);
+  });
+
+  test('keeps array holes distinct from trailing commas', () => {
+    expect(
+      generatedArtifactMatches('index.ts', 'const a = [,];\n', 'const a = [];\n'),
+    ).toBe(false);
+    expect(
+      generatedArtifactMatches('index.ts', 'const a = [1,];\n', 'const a = [1];\n'),
+    ).toBe(true);
+  });
+});
