@@ -3,11 +3,13 @@ import { isPlainObject } from '../shared/object-utils.js';
 import {
   acceptsManifestValue,
   createConversionSamples,
+  sampleConversionScalars,
 } from './migration-diff-conversion.js';
 import {
   defaultValueForManifestAttribute,
   fixtureInputForManifestAttribute,
   getAttributeByCurrentPath,
+  isOmittableManifestAttribute,
 } from './migration-manifest.js';
 import {
   activeConversionPlans,
@@ -33,6 +35,7 @@ export interface ConversionCoverage {
   source: string;
   target: string;
   cases: MigrationFixtureCase[];
+  expectedFor: (value: unknown) => JsonValue | undefined;
 }
 
 // Produce expectations from the saved contract and literal decisions only.
@@ -78,12 +81,34 @@ function expectedValue(
   }
 }
 
+// A synthesized optional parent must satisfy its saved contract too.
+// Leave a manual review gap when a required sibling cannot be sampled.
+function completeObject(attribute: ManifestAttribute, value: unknown): boolean {
+  if (!isPlainObject(value) || !attribute.ts.properties) return false;
+  for (const [name, child] of Object.entries(attribute.ts.properties)) {
+    const item = value[name];
+    if (item === undefined && isOmittableManifestAttribute(child)) continue;
+    if (child.ts.kind === 'object') {
+      if (!completeObject(child, item)) return false;
+    } else if (child.ts.kind === 'union') {
+      return false;
+    } else if (!acceptsManifestValue(child, item)) {
+      const replacement = sampleConversionScalars(child).find((sample) =>
+        acceptsManifestValue(child, sample),
+      );
+      if (replacement === undefined) return false;
+      value[name] = replacement;
+    }
+  }
+  return true;
+}
+
 function savedInput(
   base: JsonObject,
   legacy: ManifestDocument,
   source: string,
   value: JsonValue,
-): JsonObject {
+): JsonObject | undefined {
   const input = cloneJsonValue(base) as JsonObject;
   // A missing optional parent may have required siblings when supplied.
   const segments = source.split('.');
@@ -94,9 +119,20 @@ function savedInput(
       legacy.attributes ?? {},
       parent,
     );
-    if (attribute) setValueAtPath(input, parent, fixtureInputForManifestAttribute(attribute));
+    if (attribute) {
+      setValueAtPath(
+        input,
+        parent,
+        cloneJsonValue(fixtureInputForManifestAttribute(attribute)),
+      );
+    }
   }
-  return setValueAtPath(input, source, value);
+  setValueAtPath(input, source, value);
+  const root = segments[0]!;
+  if (segments.length > 1 && !completeObject(legacy.attributes![root]!, input[root])) {
+    return undefined;
+  }
+  return input;
 }
 
 function sampleValues(
@@ -144,17 +180,21 @@ export function conversionCoverage(
     const cases: MigrationFixtureCase[] = [];
     const candidates = sampleValues(plan, before, after);
     const fallback = defaultValueForManifestAttribute(after);
+    const expectedFor = (value: unknown) => {
+      if (!acceptsManifestValue(before, value)) return undefined;
+      const result = expectedValue(plan, spec, after, value as JsonValue);
+      return result !== undefined && acceptsManifestValue(after, result) ? result : undefined;
+    };
     const choices: Array<{ value: JsonValue; result: JsonValue }> = [];
+    const addCase = (value: JsonValue, result: JsonValue, suffix = '') => {
+      const input = savedInput(base, legacy, source, value);
+      if (input) cases.push({ expected: { [target]: result }, input, name: name + suffix });
+    };
     for (const value of candidates) {
-      if (!acceptsManifestValue(before, value)) continue;
-      const result = expectedValue(plan, spec, after, value);
-      if (result === undefined || !acceptsManifestValue(after, result)) continue;
+      const result = expectedFor(value);
+      if (result === undefined) continue;
       if (plan.kind === 'valueMap') {
-        cases.push({
-          expected: { [target]: result },
-          input: savedInput(base, legacy, source, value),
-          name: `${name}:${JSON.stringify(value)}`,
-        });
+        addCase(value, result, ':' + JSON.stringify(value));
       } else {
         choices.push({ value, result });
       }
@@ -169,21 +209,13 @@ export function conversionCoverage(
         value === 0 || value === '0' || value === false || value === '',
       );
       if (primary) {
-        cases.push({
-          expected: { [target]: primary.result },
-          input: savedInput(base, legacy, source, primary.value),
-          name,
-        });
+        addCase(primary.value, primary.result);
         if (falsy && !isDeepStrictEqual(primary.value, falsy.value)) {
-          cases.push({
-            expected: { [target]: falsy.result },
-            input: savedInput(base, legacy, source, falsy.value),
-            name: name + ':falsy',
-          });
+          addCase(falsy.value, falsy.result, ':falsy');
         }
       }
     }
-    return { cases, source, target };
+    return { cases, source, target, expectedFor };
   });
 }
 
@@ -207,7 +239,7 @@ export function inspectConversionCoverage(
   const names = new Set(existing.map((item) => item.name));
   const additions: MigrationFixtureCase[] = [];
   const review: string[] = [];
-  for (const { cases, source, target } of coverage) {
+  for (const { cases, source, target, expectedFor } of coverage) {
     const observations = existing.flatMap(({ input, expected, name }) => {
       if (!isPlainObject(input)) return [];
       const value = getValueAtPath(input, source);
@@ -221,22 +253,19 @@ export function inspectConversionCoverage(
         `Add a saved input.${source} and check expected[${JSON.stringify(target)}] in the same case`,
       );
     }
+    // A previously reviewed input can fall outside the new sample set, for
+    // example after a clamp boundary moves. Compare it before proposing cases.
+    for (const { actual, name, value } of observations) {
+      const expected = expectedFor(value);
+      if (expected !== undefined && !isDeepStrictEqual(actual, expected)) {
+        review.push(
+          `${name}: saved ${source} = ${JSON.stringify(value)} expects ${target} = ${JSON.stringify(actual)}, but the conversion specifies ${JSON.stringify(expected)}. Review both values`,
+        );
+      }
+    }
     for (const example of cases) {
       const saved = getValueAtPath(example.input, source);
-      const expected = example.expected![target];
-      const matches = observations.filter(({ value }) =>
-        isDeepStrictEqual(value, saved),
-      );
-      if (matches.length) {
-        for (const match of matches) {
-          if (!isDeepStrictEqual(match.actual, expected)) {
-            review.push(
-              `${match.name}: saved ${source} = ${JSON.stringify(saved)} expects ${target} = ${JSON.stringify(match.actual)}, but the conversion specifies ${JSON.stringify(expected)}. Review both values`,
-            );
-          }
-        }
-        continue;
-      }
+      if (observations.some(({ value }) => isDeepStrictEqual(value, saved))) continue;
       const name = names.has(example.name)
         ? example.name + ':expected'
         : example.name;

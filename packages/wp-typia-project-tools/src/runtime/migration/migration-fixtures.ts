@@ -83,7 +83,13 @@ export function ensureEdgeFixtureFile(
   const baseline = fixtureDocument.cases[0];
   if (baseline?.expected) {
     for (const key of reviewed.keys()) delete baseline.expected[key];
-    for (const { target } of conversions) delete baseline.expected[target];
+    // A conversion handles a supplied value. A missing optional source
+    // still needs the independently generated assertion for a new default.
+    for (const { target, source } of conversions) {
+      if (getValueAtPath(baseline.input, source) !== undefined) {
+        delete baseline.expected[target];
+      }
+    }
     if (!Object.keys(baseline.expected).length) delete baseline.expected;
   }
   fixtureDocument.cases.push(...reviewed.values());
@@ -152,12 +158,13 @@ export function readFixtureDecisions(
   const current = block.currentManifest.attributes ?? {};
   const auto = new Set(diff.summary.renameCandidates
     .filter((item) => item.autoApply).map((item) => item.currentPath));
+  const converted = new Set(conversions.map(({ target }) => target));
   const directKey = (name: string) =>
     /^[a-zA-Z_$][a-zA-Z0-9_$]*$/u.test(name) &&
     !['__proto__', 'prototype', 'constructor'].includes(name);
   for (const { key: target, value: source, needsReview } of entries) {
     if (needsReview || auto.has(target) || !directKey(target) || !directKey(source) ||
-      rule.transforms.has(target) || source in current || target in legacy ||
+      rule.transforms.has(target) || converted.has(target) || source in current || target in legacy ||
       entries.some((item) => item.key !== target && item.value === source)) continue;
     const from = legacy[source];
     const to = current[target];

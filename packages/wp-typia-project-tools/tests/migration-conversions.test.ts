@@ -27,6 +27,7 @@ import {
   conversionCoverage,
   inspectConversionCoverage,
 } from '../src/runtime/migration/migration-conversion-fixtures.js';
+import { ensureEdgeFixtureFile } from '../src/runtime/migration/migration-fixtures.js';
 import { createMigrationDiff } from '../src/runtime/migration/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -792,6 +793,106 @@ describe('conversion expectations', () => {
     expect(conversionCoverage(text, before, after, { renameMap, transforms: ['flags'] }, {})).toEqual([]);
   });
 
+  test('preserves the added default when an optional renamed conversion source is absent', () => {
+    const dir = path.join(tempRoot, 'optional-renamed-count');
+    createNoticeCalloutProject(dir);
+    const snapshot = path.join(dir, 'src/migrations/versions/v1');
+    const legacy = readJson(path.join(snapshot, 'typia.manifest.json'));
+    const field = manifestAttribute('string', { required: false });
+    field.typia.constraints.pattern = '^[0-9]$';
+    legacy.attributes = { content: legacy.attributes.content, total: field, iconSize: iconSizeV2() };
+    writeJson(path.join(snapshot, 'typia.manifest.json'), legacy);
+    writeJson(path.join(snapshot, 'block.json'), {
+      name: BLOCK_NAME,
+      attributes: {
+        content: { type: 'string' },
+        total: { type: 'string' },
+        iconSize: { type: 'number' },
+      },
+    });
+    const state = loadMigrationProject(dir);
+    const block = state.blocks[0]!;
+    const diff = createMigrationDiff(state, block, 'v1', 'v2');
+    writeFile(rulePathOf(dir), `export const fromVersion = 'v1';
+export const toVersion = 'v2';
+export const renameMap = { count: 'total' };
+export const transforms = {};
+export const conversions = { count: { kind: 'numberFromString' } };
+export const unresolved = [] as const;
+`);
+    ensureEdgeFixtureFile(dir, block, 'v1', 'v2', diff, { force: true });
+    const fixture = readJson(fixturePathOf(dir));
+    expect(fixture.cases[0].input.total).toBeUndefined();
+    expect(fixture.cases[0].expected?.count).toBe(3);
+    expect(fixture.cases).toContainEqual(expect.objectContaining({
+      input: expect.objectContaining({ total: '7' }), expected: { count: 7 },
+    }));
+    delete fixture.cases[0].expected;
+    writeJson(fixturePathOf(dir), fixture);
+    const preview = previewUpgrades(dir);
+    expect(preview).toContain('default:expected');
+    expect(preview).toContain('"count": 3');
+    expect(readJson(fixturePathOf(dir))).toEqual(fixture);
+  }, { timeout: 30_000 });
+
+  test('flags saved values outside the new clamp samples and covers an allowed zero', () => {
+    const before = manifestAttribute('number');
+    const after = manifestAttribute('number', { defaultValue: 1 });
+    after.typia.constraints.maximum = 120;
+    const coverage = conversionCoverage(
+      "export const conversions = { x: { kind: 'clamp' } };",
+      { attributes: { x: before }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { x: after }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    const existing = [{ name: 'saved 101', input: { x: 101 }, expected: { x: 100 } }];
+    const plan = inspectConversionCoverage(existing, coverage);
+    expect(plan.review.join(' ')).toContain('expects x = 100, but the conversion specifies 101');
+    expect(plan.additions.map(({ input }) => input.x)).toEqual([121, 0]);
+    expect(inspectConversionCoverage([...existing, ...plan.additions], coverage).review).toEqual(plan.review);
+    expect(existing[0]!.expected).toEqual({ x: 100 });
+  });
+
+  test('keeps required siblings valid in an absent optional conversion parent', () => {
+    const parent = manifestAttribute('object', { required: false });
+    const label = manifestAttribute('string');
+    label.typia.constraints.minLength = 3;
+    parent.ts.properties = { label, size: manifestAttribute('number') };
+    const next = manifestAttribute('object', { required: false });
+    next.ts.properties = { label, size: manifestAttribute('string') };
+    const samples = () => conversionCoverage(
+      "export const conversions = { 'settings.size': { kind: 'stringFromNumber' } };",
+      { attributes: { settings: parent }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { settings: next }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    const cases = samples()[0]!.cases;
+    expect(cases).toHaveLength(2);
+    for (const { input } of cases) {
+      expect(input.settings).toMatchObject({ label: expect.stringMatching(/^.{3,}$/u) });
+    }
+    label.typia.constraints.pattern = '^abc$';
+    const unknown = samples();
+    expect(unknown[0]!.cases).toHaveLength(0);
+    expect(inspectConversionCoverage([], unknown).review.join(' ')).toContain('saved input.settings.size');
+  });
+
+  test('builds a non-default first item for a fixed three-item boolean array', () => {
+    const list = manifestAttribute('array');
+    list.ts.items = manifestAttribute('boolean');
+    list.typia.constraints.minItems = list.typia.constraints.maxItems = 3;
+    const coverage = conversionCoverage(
+      "export const conversions = { flag: { kind: 'firstItem' } };",
+      { attributes: { flag: list }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { flag: manifestAttribute('boolean', { defaultValue: true }) }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    expect(coverage[0]!.cases).toContainEqual(expect.objectContaining({
+      input: { flag: [false, true, true] },
+      expected: { flag: false },
+    }));
+  });
+
   test('wraps empty text independently of a nonempty default and samples actual formats', () => {
     const label = manifestAttribute('string', { defaultValue: 'caption' });
     const labels = manifestAttribute('array');
@@ -811,7 +912,7 @@ describe('conversion expectations', () => {
   });
 
   test('checks the first saved item against a different last item in a fixed-length array', () => {
-    const label = manifestAttribute('string');
+    const label = manifestAttribute('string', { defaultValue: 'x' });
     const labels = manifestAttribute('array');
     labels.ts.items = label;
     labels.typia.constraints.minItems = 2;
@@ -827,6 +928,7 @@ describe('conversion expectations', () => {
     const input = example.input.label as string[];
     expect(input).toHaveLength(2);
     expect(input[0]).not.toEqual(input[1]);
+    expect(input[0]).not.toBe('x');
     expect(example.expected).toEqual({ label: input[0] });
   });
 

@@ -77,17 +77,17 @@ to exercise the generated callbacks and catch unapproved removals and missing
 expectations. [Edit, save and reopen an old draft](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)
 in WordPress to check the saved HTML.
 
-| Change                                       | What `wp-typia` does                                         |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| Added attribute with a default               | Fills in the default                                         |
-| Removed attribute                            | Warns about loss. Strict mode requires a decision            |
-| Rename with the same type and a similar name | Applies it automatically. Check the diff                     |
-| Less certain rename                          | Suggests an entry for `renameMap`                            |
-| Number to unrestricted string (0.34+)        | Generates `stringFromNumber` and a saved-value test          |
-| Enum member removed (0.34+)                  | Generates a `valueMap`. You choose the replacement           |
-| Shorter text limit (0.34+)                   | Can suggest `truncate`. Review the loss or write a transform |
-| Type change with valid markup                | Migrates when a saved scalar identifies one old version      |
-| Inner blocks                                 | Your rule's `migrateInnerBlocks()` changes them              |
+| Change                                          | What `wp-typia` does                                         |
+| ----------------------------------------------- | ------------------------------------------------------------ |
+| Added attribute with a default                  | Fills in the default                                         |
+| Removed attribute                               | Warns about loss. Strict mode requires a decision            |
+| Rename with the same type and a similar name    | Applies it automatically. Check the diff                     |
+| Less certain rename                             | Suggests an entry for `renameMap`                            |
+| Number to plain string at the same path (0.34+) | Generates `stringFromNumber` and a saved-value test          |
+| Enum member removed (0.34+)                     | Generates a `valueMap`. You choose the replacement           |
+| Shorter text limit (0.34+)                      | Can suggest `truncate`. Review the loss or write a transform |
+| Type change with valid markup                   | Migrates when a saved scalar identifies one old version      |
+| Inner blocks                                    | Your rule's `migrateInnerBlocks()` changes them              |
 
 For an [enum conversion](https://imjlk.github.io/wp-typia/guides/migrations/#convert-changed-types-with-declarative-conversions),
 suppose a saved `"large"` icon should be `28` pixels. Both `28` and the

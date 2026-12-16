@@ -427,7 +427,7 @@ function sampleNumbers(attribute: ManifestAttribute): number[] {
   );
 }
 
-function sampleScalar(attribute: ManifestAttribute): JsonPrimitive[] {
+export function sampleConversionScalars(attribute: ManifestAttribute): JsonPrimitive[] {
   const enumValues = (attribute.wp.enum ?? []).filter(
     (member): member is JsonPrimitive =>
       member === null || typeof member !== 'object',
@@ -488,13 +488,23 @@ function rawConversionSamples(
     case 'stringFromNumber':
       return sampleNumbers(legacy);
     case 'wrapArray':
-      return sampleScalar(legacy);
+      return sampleConversionScalars(legacy);
     case 'firstItem': {
-      const values = sampleScalar(legacy.ts.items ?? current);
+      const values = sampleConversionScalars(legacy.ts.items ?? current);
       if (!values.length) return [[]];
-      // Exercise an actual discarded tail, including arrays with maxItems 2.
-      const first = values[0]!;
-      return [[], [first], values, [first, values[1] ?? first]];
+      // Exercise both a distinct first value and a discarded tail. Never
+      // allocate an unbounded fixture from a manifest's array constraints.
+      const heads = values.slice(0, 2);
+      const samples = [[], ...heads.map((item) => [item])];
+      const length = Math.max(2, legacy.typia.constraints.minItems ?? 0);
+      if (Number.isSafeInteger(length) && length <= 1024 &&
+        length <= (legacy.typia.constraints.maxItems ?? Infinity)) {
+        for (const [index, head] of heads.entries()) {
+          const tail = heads[1 - index] ?? head;
+          samples.push([head, ...Array<JsonPrimitive>(length - 1).fill(tail)]);
+        }
+      }
+      return samples;
     }
     case 'truncate': {
       const maxLength = current.typia.constraints.maxLength ?? 0;
@@ -510,6 +520,7 @@ function rawConversionSamples(
     case 'clamp': {
       const { maximum, minimum } = current.typia.constraints;
       return [
+        0,
         ...(isNumber(minimum) ? [minimum - 1, minimum] : []),
         ...(isNumber(maximum) ? [maximum, maximum + 1] : []),
       ];

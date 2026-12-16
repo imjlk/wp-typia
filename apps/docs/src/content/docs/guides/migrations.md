@@ -781,14 +781,19 @@ that always returns `"dropped"` pass. The diagnostic names the fixture,
 the input and the missing target. This is advisory by default and fails
 strict checks. Missing required cases still fail the separate coverage check.
 
-New fixtures include a representative example for each active declarative
-conversion and a zero, false or empty value when the saved type permits it.
+The generator looks for a representative input and tries to include a
+valid zero, `false` or empty string. Check the cases against real posts,
+especially when an optional parent has required fields or an array has a
+fixed length. If the CLI cannot construct a valid example, add a saved
+input and its expected result by hand.
 For example, the conversion from a saved number to a string tests
 `42 → "42"` and `0 → "0"` when both numbers are allowed. A completed
 `valueMap` gets one example for each saved member. The preview can add these
 examples to an older fixture or to one created before the table was filled.
-It preserves existing assertions, approvals and custom cases, and flags
-conflicts for review. An ordinary doctor run reports gaps. Strict checks
+It preserves existing assertions, approvals and custom cases. It compares
+reviewed inputs with the conversion even when new samples differ. For
+example, raising the maximum from 100 to 120 means a saved `101` should
+now stay `101`. An old expectation of `100` needs review. An ordinary doctor run reports gaps. Strict checks
 require the missing assertions.
 
 The CLI checks generated defaults, automatic renames and conversions with
