@@ -46,6 +46,55 @@ test('PR and scheduled E2E build and require migration blocks before testing', (
   }
 });
 
+test('wp-env retries with missing images only on hosted Linux and preserves the startup result', () => {
+  const start = path.resolve(import.meta.dir, '../../scripts/start-wp-env-for-ci.sh');
+  function run(environment: string, first: number, second: number) {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-env-retry-'));
+    tempDirs.push(cwd);
+    const stub = (name: string, source: string) => fs.writeFileSync(
+      path.join(cwd, name),
+      '#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >>calls\n' + source + '\n',
+      { mode: 0o755 },
+    );
+    stub('bun', `if [ -f started ]; then exit ${second}; fi\n: > started\nexit ${first}`);
+    stub('sleep', 'exit 0');
+    stub('timeout', 'shift; exec "$@"');
+    stub('docker', [
+      'case "$*" in',
+      '  "image inspect wordpress:cli") exit 0 ;;',
+      '  "image inspect "*) exit 1 ;;',
+      '  "image pull --quiet mirror.gcr.io/library/wordpress:latest") exit 1 ;;',
+      '  *) exit 0 ;;',
+      'esac',
+    ].join('\n'));
+    // Restrict PATH to these stubs. This test never contacts a Docker daemon.
+    const result = Bun.spawnSync(['/bin/bash', start, '--update'], {
+      cwd,
+      env: { PATH: cwd, RUNNER_ENVIRONMENT: environment, RUNNER_OS: 'Linux' },
+    });
+    const calls = fs.readFileSync(path.join(cwd, 'calls'), 'utf8').trim().split('\n');
+    return { status: result.exitCode, calls };
+  }
+
+  const startCall = 'bun run examples:wp-env:start:test --update';
+  expect(run('github-hosted', 0, 2)).toEqual({ status: 0, calls: [startCall] });
+  const other = run('self-hosted', 1, 9);
+  expect(other.status).toBe(9);
+  expect(other.calls).toEqual([startCall, 'sleep 15', startCall]);
+
+  const retry = run('github-hosted', 1, 0);
+  expect(retry.status).toBe(0);
+  expect(retry.calls.filter((line) => line.startsWith('bun '))).toEqual([startCall, startCall]);
+  expect(retry.calls.filter((line) => line.startsWith('docker image pull'))).toEqual([
+    'docker image pull --quiet mirror.gcr.io/library/mariadb:lts',
+    'docker image pull --quiet mirror.gcr.io/library/wordpress:latest',
+  ]);
+  expect(retry.calls.filter((line) => line.startsWith('docker image tag'))).toEqual([
+    'docker image tag mirror.gcr.io/library/mariadb:lts mariadb:lts',
+  ]);
+  expect(run('github-hosted', 1, 7).status).toBe(7);
+}, 30_000);
+
 test('scheduled WordPress E2E and shared unit tests use the same build independently', () => {
   const source = fs.readFileSync(
     path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'), 'utf8',
