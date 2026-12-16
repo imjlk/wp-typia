@@ -76,6 +76,9 @@ export function smokeCreateBlockTemplate(
   ]);
   assert.equal(read('CLAUDE.md'), '@AGENTS.md\n');
   assert.match(read('AGENTS.md'), /npx wp-typia doctor/u);
+  // The packed install points wp-typia dependencies at file: tarballs, but
+  // doctor validates the declared version ranges users actually receive.
+  const declaredManifest = read('package.json');
   install(cwd);
   checkSvgSelectors(cwd);
   for (const script of ['format', 'build', 'migration:doctor']) {
@@ -109,11 +112,14 @@ export function smokeCreateBlockTemplate(
   // Doctor applies the create-block template contract instead of reporting
   // CLI scaffold files the template never generates.
   // Environment rows depend on the runner, so only project rows must pass.
+  const installedManifestText = read('package.json');
+  fs.writeFileSync(path.join(cwd, 'package.json'), declaredManifest);
   const doctorRun = spawnSync(
     process.execPath,
     [bin, 'doctor', '--format', 'json'],
     { cwd, env, encoding: 'utf8' },
   );
+  fs.writeFileSync(path.join(cwd, 'package.json'), installedManifestText);
   const doctor = JSON.parse(doctorRun.stdout) as {
     checks: { label: string; scope?: string; status: string }[];
   };
