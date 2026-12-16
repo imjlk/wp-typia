@@ -219,7 +219,7 @@ function compareTable(
         : member;
     if (next === null) {
       values[key] = mapped;
-    } else if (next !== mapped) {
+    } else if (!Object.is(next, mapped)) {
       return review(
         `The new rule has a different decision for ${JSON.stringify(member)}.`,
       );
@@ -483,6 +483,15 @@ function previewRule(
         delete item.values;
       }
     }
+    for (const decision of preview.decisions) {
+      for (const [key, value] of Object.entries(decision.values ?? {})) {
+        if (Object.is(value, -0)) {
+          preview.notes.push(
+            `Keep -0 for ${decision.target}[${JSON.stringify(key)}]. JSON output may show 0.`,
+          );
+        }
+      }
+    }
     const update = updates && direct
       ? planRuleUpdate(state, block, preview, direct)
       : undefined;
@@ -555,7 +564,12 @@ export function previewMigrationReuse(
       renderLine(
         `  ${item.status.toUpperCase()} ${item.kind}[${JSON.stringify(item.target)}] (line ${item.line}): ${item.reason}`,
       );
-      if (item.values) renderLine(`    Fill map entries ${JSON.stringify(item.values)}`);
+      if (item.values) {
+        const pairs = Object.entries(item.values).map(([key, value]) =>
+          JSON.stringify(key) + ':' + (Object.is(value, -0) ? '-0' : JSON.stringify(value)),
+        );
+        renderLine(`    Fill map entries {${pairs.join(',')}}`);
+      }
       if (item.entry) renderLine(`    ${item.entry},`);
     }
     for (const note of preview.notes) renderLine(`  NOTE ${note}`);

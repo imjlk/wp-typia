@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
+import { getOptionalNodeErrorCode } from '../shared/fs-async.js';
+import { renderTypeScriptValue } from '../shared/ts-string-literals.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { renderMigrationRuleFile } from './migration-render-diff-rule.js';
 import {
@@ -106,9 +107,7 @@ export function planRuleUpdate(
       edits.push({
         start,
         end: start + 4,
-        value: typeof value === 'string'
-          ? quoteTypeScriptString(value)
-          : String(value),
+        value: renderTypeScriptValue(value),
       });
     }
   }
@@ -149,39 +148,90 @@ export function planRuleUpdate(
   return { file, before: direct.text, after: text, entries };
 }
 
-export function writeRuleUpdates(root: string, updates: RuleUpdate[]) {
-  const seen = new Set<string>();
-  for (const { file, before } of updates) {
-    checkRuleFile(root, file);
-    if (seen.has(file) || fs.readFileSync(file, 'utf8') !== before) {
+// Reserve every target before publishing the first change. Linking the staged
+// file also tests support for an exclusive install before moving any rule.
+function reserveRule(root: string, { file, after }: RuleUpdate): string {
+  const stat = checkRuleFile(root, file);
+  const lock = file + '.wp-typia-reuse.lock';
+  const temp = file + '.' + randomUUID() + '.tmp';
+  const fd = fs.openSync(temp, 'wx', stat.mode & 0o777);
+  try {
+    try {
+      fs.writeFileSync(fd, after);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.linkSync(temp, lock);
+  } catch (error) {
+    const code = getOptionalNodeErrorCode(error);
+    if (code === 'EEXIST') {
       throw new Error(
-        'Rule changed or selected twice. Preview again: ' + path.relative(root, file),
+        'Rule already in use. Check ' + path.relative(root, lock),
+        { cause: error },
       );
     }
-    seen.add(file);
+    if (code === 'ENOTSUP' || code === 'EPERM' || code === 'EOPNOTSUPP') {
+      throw new Error(
+        'Cannot reserve ' + path.relative(root, file) + '. Check write access and hard link support, or copy the preview by hand.',
+        { cause: error },
+      );
+    }
+    throw error;
+  } finally {
+    fs.unlinkSync(temp);
   }
-  for (const { file, before, after, entries } of updates) {
-    const temp = file + '.' + randomUUID() + '.tmp';
-    const stat = checkRuleFile(root, file);
-    const fd = fs.openSync(temp, 'wx', stat.mode & 0o777);
+  return lock;
+}
+
+// Editors do not share the CLI lock. Validate the file we actually moved,
+// then install the new rule only if no other writer has reclaimed its name.
+function publishRule(root: string, { file, before, after }: RuleUpdate, lock: string) {
+  const original = file + '.' + randomUUID() + '.original';
+  const changed = 'Rule changed. Preview again: ' + path.relative(root, file);
+  const retained = changed + '. Review the original at ' + path.relative(root, original);
+  checkRuleFile(root, file);
+  fs.renameSync(file, original);
+  try {
+    checkRuleFile(root, original);
+    if (fs.readFileSync(original, 'utf8') !== before) throw new Error(changed);
+    fs.linkSync(lock, file);
+  } catch (error) {
     try {
-      try {
-        fs.writeFileSync(fd, after);
-      } finally {
-        fs.closeSync(fd);
-      }
+      // Restoration must also leave a competing save alone.
+      fs.linkSync(original, file);
+    } catch {
+      throw new Error(retained, { cause: error });
+    }
+    fs.unlinkSync(original);
+    throw error;
+  }
+  if (fs.readFileSync(original, 'utf8') !== before || fs.readFileSync(file, 'utf8') !== after) {
+    throw new Error(retained);
+  }
+  fs.unlinkSync(original);
+}
+
+export function writeRuleUpdates(root: string, updates: RuleUpdate[]) {
+  const locks = new Map<string, string>();
+  try {
+    for (const update of updates) {
+      const { file, before } = update;
+      if (locks.has(file)) throw new Error('Rule selected twice: ' + path.relative(root, file));
+      locks.set(file, reserveRule(root, update));
       if (fs.readFileSync(file, 'utf8') !== before) {
         throw new Error(
           'Rule changed. Preview again: ' + path.relative(root, file),
         );
       }
-      fs.renameSync(temp, file);
-    } finally {
-      fs.rmSync(temp, { force: true });
     }
-    for (const item of entries) {
-      item.status = 'applied';
-      item.reason = 'Copied into the current direct rule. Verify the saved values.';
+    for (const update of updates) {
+      publishRule(root, update, locks.get(update.file)!);
+      for (const item of update.entries) {
+        item.status = 'applied';
+        item.reason = 'Copied into the current direct rule. Verify the saved values.';
+      }
     }
+  } finally {
+    for (const lock of locks.values()) fs.unlinkSync(lock);
   }
 }

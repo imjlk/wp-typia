@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -747,6 +747,89 @@ test('does not reuse a map when either fixture belongs to a different edge', () 
   }
 });
 
+test('preserves a reviewed negative zero and distinguishes a filled positive zero', () => {
+  const { cwd, root, previous, old, target, direct } = valueMapProject(
+    'signed-zero',
+  );
+  for (const folder of [cwd, path.join(root, 'versions/v2')]) {
+    const file = path.join(folder, 'typia.manifest.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.attributes.iconSize.typia.constraints.minimum = 0;
+    writeJson(file, data);
+  }
+  fs.writeFileSync(previous, old.replace('large: 28', 'large: -0'));
+  fs.writeFileSync(target, direct);
+  const lines: string[] = [];
+  const { flags } = parseMigrationArgs(['preview-reuse', '--all']);
+  const planned = previewMigrationReuse(cwd, flags, (line) => lines.push(line));
+  expect(lines.join(' ')).toContain('"large":-0');
+  expect(planned.previews[0].notes.join(' ')).toContain('Keep -0');
+  const applied = preview(cwd, '--all', '--apply').previews[0];
+  expect(applied.decisions[0].values?.large).toBe(-0);
+  expect(fs.readFileSync(target, 'utf8')).toContain('large: -0');
+  expect(preview(cwd, '--all').previews[0].decisions[0].status).toBe('existing');
+
+  fs.writeFileSync(target, direct.replace('large: null', 'large: 0'));
+  const before = snapshot(cwd);
+  expect(preview(cwd, '--all', '--apply').previews[0].decisions[0].status).toBe(
+    'review',
+  );
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('an existing apply lock protects both the current file and the other writer', () => {
+  const { cwd, target, direct } = valueMapProject('already-locked');
+  fs.writeFileSync(target, direct);
+  fs.writeFileSync(target + '.wp-typia-reuse.lock', 'another writer');
+  const before = snapshot(cwd);
+  expect(() => preview(cwd, '--all', '--apply')).toThrow(/already in use/u);
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('does not move a rule on a filesystem that cannot reserve it', () => {
+  const { cwd, target, direct } = valueMapProject('no-hard-links');
+  fs.writeFileSync(target, direct);
+  const before = snapshot(cwd);
+  const link = spyOn(fs, 'linkSync').mockImplementation(() => {
+    throw Object.assign(new Error('unsupported'), { code: 'ENOTSUP' });
+  });
+  try {
+    expect(() => preview(cwd, '--all', '--apply')).toThrow('hard link support');
+  } finally {
+    link.mockRestore();
+  }
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test.each(['before', 'after'])(
+  'keeps a competing save %s reserving a rule during apply',
+  (when) => {
+    const { cwd, target, direct } = valueMapProject('concurrent-' + when);
+    fs.writeFileSync(target, direct);
+    const edited = direct.replace('large: null', 'large: 32');
+    const rename = fs.renameSync.bind(fs);
+    const writer = spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      const replacing = from === target || to === target;
+      if (replacing && when === 'before') fs.writeFileSync(target, edited);
+      rename(from, to);
+      if (replacing && when === 'after') fs.writeFileSync(target, edited);
+    });
+    try {
+      expect(() => preview(cwd, '--all', '--apply')).toThrow(/Rule changed/u);
+    } finally {
+      writer.mockRestore();
+    }
+    expect(fs.readFileSync(target, 'utf8')).toBe(edited);
+    expect(fs.existsSync(target + '.wp-typia-reuse.lock')).toBe(false);
+    const dir = path.dirname(target);
+    const saved = fs.readdirSync(dir).filter((file) =>
+      file.endsWith('.original'),
+    );
+    expect(saved).toHaveLength(when === 'after' ? 1 : 0);
+    if (when === 'after') expect(fs.readFileSync(path.join(dir, saved[0]), 'utf8')).toBe(direct);
+  },
+);
+
 test('copies string literals as data, including empty strings and quotes', () => {
   const { cwd, target, previous, old, direct, root } = valueMapProject('strings');
   const converted = (source: string) => source.replace('number | null', 'string | null')
@@ -812,6 +895,12 @@ test('keeps distinct reviewed answers for the same member on both direct edges i
       values: { medium: 20, large },
     });
   }
+  const held = path.join(root, 'rules/v2-to-v4.ts.wp-typia-reuse.lock');
+  fs.writeFileSync(held, 'in use');
+  const locked = snapshot(cwd);
+  expect(() => preview(cwd, '--all', '--apply')).toThrow('already in use');
+  expect(snapshot(cwd)).toEqual(locked);
+  fs.unlinkSync(held);
   preview(cwd, '--all', '--apply');
   const after = snapshot(cwd);
   for (const [from, size] of choices) {

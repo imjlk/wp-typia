@@ -343,6 +343,14 @@ existing entries alone. An explicit future version is preview-only. The command
 never creates a missing rule, executes project code or changes a fixture.
 Look for review notes on missing or unsupported rules.
 
+Save your edits before applying. The CLI reserves the selected files
+with temporary `.wp-typia-reuse.lock` files. On a filesystem without hard
+links, use the read-only preview and copy the decisions by hand. If another
+editor saves during apply, check the diff and any `.original` path in the
+error. Previously updated rules can remain changed. After an interrupted
+apply, confirm that no writer is active, recover a missing rule from its
+original and review any remaining locks before removing them.
+
 ### Reuse a reviewed value map
 
 Map reuse requires CLI 0.34 or later. Check the version pinned in your
