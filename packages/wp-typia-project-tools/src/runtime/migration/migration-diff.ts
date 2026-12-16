@@ -260,6 +260,10 @@ export function createMigrationDiff(
     });
   }
 
+  // An object comparison reports only its first manual child. List every
+  // manual child so each one can get its own conversion or stay in review.
+  expandNestedManualOutcomes(manualItems, oldAttributes, newAttributes);
+
   // Type and constraint changes with a declarative conversion need a value
   // table or an approval instead of a hand-written transform.
   const conversions = createConversionPlans({
@@ -351,6 +355,69 @@ function removeOutcomeByPath(items: DiffOutcome[], pathLabel: string, kind: stri
   if (index >= 0) {
     items.splice(index, 1);
   }
+}
+
+/**
+ * Replaces a manual outcome reported for one nested child with the manual
+ * outcomes of every child, when an object has more than one.
+ */
+function expandNestedManualOutcomes(
+  manualItems: DiffOutcome[],
+  oldAttributes: Record<string, ManifestAttribute>,
+  newAttributes: Record<string, ManifestAttribute>,
+): void {
+  for (let index = 0; index < manualItems.length; index += 1) {
+    const item = manualItems[index]!;
+    const root = item.path.split('.')[0]!;
+    const oldRoot = oldAttributes[root];
+    const newRoot = newAttributes[root];
+    if (!oldRoot || !newRoot || oldRoot.ts.kind !== 'object') continue;
+    if (newRoot.ts.kind !== 'object') continue;
+    const nested = collectManualNestedOutcomes(oldRoot, newRoot, root);
+    if (nested.length < 2 || !nested.some((entry) => entry.path === item.path)) {
+      continue;
+    }
+    const present = new Set(manualItems.map((entry) => entry.path));
+    const additions = nested.filter((entry) => !present.has(entry.path));
+    manualItems.splice(index + 1, 0, ...additions);
+    index += additions.length;
+  }
+}
+
+function collectManualNestedOutcomes(
+  oldAttribute: ManifestAttribute,
+  newAttribute: ManifestAttribute,
+  attributePath: string,
+): DiffOutcome[] {
+  const oldProperties = oldAttribute.ts.properties ?? {};
+  const newProperties = newAttribute.ts.properties ?? {};
+  const outcomes: DiffOutcome[] = [];
+  for (const [key, nextProperty] of Object.entries(newProperties)) {
+    const previousProperty = oldProperties[key];
+    if (!previousProperty) continue;
+    const path = attributePath + '.' + key;
+    if (
+      previousProperty.ts.kind === 'object' &&
+      nextProperty.ts.kind === 'object'
+    ) {
+      const children = collectManualNestedOutcomes(
+        previousProperty,
+        nextProperty,
+        path,
+      );
+      if (children.length > 0) {
+        outcomes.push(...children);
+        continue;
+      }
+    }
+    const nested = compareManifestAttribute(
+      previousProperty,
+      nextProperty,
+      path,
+    );
+    if (nested.status === 'manual') outcomes.push(nested);
+  }
+  return outcomes;
 }
 
 function removeOutcomesByPath(items: DiffOutcome[], pathLabel: string): void {

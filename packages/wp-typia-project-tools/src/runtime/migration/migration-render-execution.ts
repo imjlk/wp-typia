@@ -276,8 +276,9 @@ console.log(
   ];
   const edgeDefinitions: string[] = [];
   // Projects without declarative conversions keep the same generated file.
-  const fuzzesConversions = entries.some(
-    ({ fuzzPlan }) => (fuzzPlan.conversionSamples?.length ?? 0) > 0,
+  // Declared conversions can record failures even when no samples exist.
+  const fuzzesConversions = entries.some(({ entry }) =>
+    ruleDeclaresConversions(entry.rulePath),
   );
   if (fuzzesConversions) {
     imports.push(

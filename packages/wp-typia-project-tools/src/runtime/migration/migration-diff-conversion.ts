@@ -24,6 +24,8 @@ export const MIGRATION_CONVERSION_SAFETY: Record<
   wrapArray: 'safe',
 };
 
+const UUID_FORMAT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const INTEGER_TYPE_TAGS = new Set(['int32', 'uint32', 'int64', 'uint64']);
 const SCALAR_KINDS = new Set(['string', 'number', 'boolean']);
 
@@ -69,12 +71,15 @@ export function acceptsManifestValue(
       }
       if (constraints.pattern) {
         try {
-          return new RegExp(constraints.pattern, 'u').test(value);
+          if (!new RegExp(constraints.pattern, 'u').test(value)) {
+            return false;
+          }
         } catch {
           return false;
         }
       }
-      return true;
+      // The migration helper rejects other uuid text and uses the default.
+      return constraints.format !== 'uuid' || UUID_FORMAT.test(value);
     }
     case 'number': {
       if (typeof value !== 'number' || !Number.isFinite(value)) return false;
@@ -103,6 +108,10 @@ export function acceptsManifestValue(
       if (constraints.typeTag && INTEGER_TYPE_TAGS.has(constraints.typeTag)) {
         if (!Number.isInteger(value)) return false;
         if (constraints.typeTag.startsWith('u') && value < 0) return false;
+        // The migration helper only accepts uint32 values in range.
+        if (constraints.typeTag === 'uint32' && value > 4294967295) {
+          return false;
+        }
       }
       return true;
     }
@@ -128,17 +137,62 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/**
+ * Patterns that only match numeric text, written as typia emits them or as
+ * authors commonly write them. Probing a pattern with a few samples cannot
+ * prove this: `^[0-9]+(?:px)?$` accepts "12" and rejects "abc", but also
+ * accepts "12px".
+ */
+const NUMERIC_PATTERNS = new Set([
+  '^\\d+$',
+  '^[0-9]+$',
+  '^\\d*$',
+  '^[0-9]*$',
+  '^-?\\d+$',
+  '^-?[0-9]+$',
+  '^[+-]?\\d+$',
+  '^[+-]?[0-9]+$',
+  '^\\d+(\\.\\d+)?$',
+  '^[0-9]+(\\.[0-9]+)?$',
+  '^-?\\d+(\\.\\d+)?$',
+  '^-?[0-9]+(\\.[0-9]+)?$',
+]);
+
 function isNumericPattern(pattern: string | null | undefined): boolean {
-  if (!pattern) return false;
-  try {
-    const regex = new RegExp(pattern, 'u');
-    return (
-      regex.test('12') &&
-      ['', 'abc', '1a', ' '].every((sample) => !regex.test(sample))
-    );
-  } catch {
-    return false;
-  }
+  return typeof pattern === 'string' && NUMERIC_PATTERNS.has(pattern);
+}
+
+/** Whether a number attribute restricts which numbers it accepts. */
+function hasNumberRestrictions(attribute: ManifestAttribute): boolean {
+  const c = attribute.typia.constraints;
+  return (
+    Boolean(attribute.wp.enum?.length) ||
+    [
+      c.minimum,
+      c.maximum,
+      c.exclusiveMinimum,
+      c.exclusiveMaximum,
+      c.multipleOf,
+    ].some(isNumber) ||
+    Boolean(c.typeTag && INTEGER_TYPE_TAGS.has(c.typeTag))
+  );
+}
+
+/** Whether two scalar attributes accept the same values, ignoring defaults. */
+function sameScalarConstraints(
+  legacy: ManifestAttribute,
+  item: ManifestAttribute,
+): boolean {
+  const strip = (attribute: ManifestAttribute) => {
+    const { defaultValue: _ignored, ...constraints } = attribute.typia
+      .constraints as Record<string, unknown>;
+    return JSON.stringify({
+      constraints,
+      enum: attribute.wp.enum ?? null,
+      kind: attribute.ts.kind,
+    });
+  };
+  return strip(legacy) === strip(item);
 }
 
 function withConstraints(
@@ -203,14 +257,22 @@ export function classifyConversion(
 
   if (legacyKind === 'string' && currentKind === 'number') {
     // Free text can hold values that are not numbers, which would fall back
-    // to the default. Only a numeric pattern makes the conversion safe.
-    return isNumericPattern(legacy.typia.constraints.pattern)
-      ? plan('numberFromString', 'numeric strings become numbers')
-      : plan(
+    // to the default. Only a known numeric pattern makes the conversion safe,
+    // and only when the new number accepts every number.
+    if (!isNumericPattern(legacy.typia.constraints.pattern)) {
+      return plan(
+        'numberFromString',
+        'saved text that is not a number falls back to the default',
+        { safety: 'lossy' },
+      );
+    }
+    return hasNumberRestrictions(current)
+      ? plan(
           'numberFromString',
-          'saved text that is not a number falls back to the default',
+          'numeric strings outside the new number constraints fall back to the default',
           { safety: 'lossy' },
-        );
+        )
+      : plan('numberFromString', 'numeric strings become numbers');
   }
   if (
     legacyKind === 'number' &&
@@ -219,7 +281,15 @@ export function classifyConversion(
     !current.typia.constraints.pattern &&
     !current.typia.constraints.format
   ) {
-    return plan('stringFromNumber', 'numbers become strings');
+    // Saved numbers can stringify to text the new length limits reject.
+    const { maxLength, minLength } = current.typia.constraints;
+    return isNumber(maxLength) || isNumber(minLength)
+      ? plan(
+          'stringFromNumber',
+          'numbers whose text breaks the new length limits fall back to the default',
+          { safety: 'lossy' },
+        )
+      : plan('stringFromNumber', 'numbers become strings');
   }
   if (
     SCALAR_KINDS.has(legacyKind) &&
@@ -227,7 +297,20 @@ export function classifyConversion(
     current.ts.items?.ts.kind === legacyKind &&
     current.typia.constraints.maxItems !== 0
   ) {
-    return plan('wrapArray', 'a single value becomes a one-item array');
+    // The legacy value must fit the item type, and a one-item array must fit
+    // the array length limits.
+    const { maxItems, minItems } = current.typia.constraints;
+    const keepsEveryValue =
+      !(isNumber(minItems) && minItems > 1) &&
+      !(isNumber(maxItems) && maxItems < 1) &&
+      sameScalarConstraints(legacy, current.ts.items);
+    return keepsEveryValue
+      ? plan('wrapArray', 'a single value becomes a one-item array')
+      : plan(
+          'wrapArray',
+          'saved values the new array rejects fall back to the default',
+          { safety: 'lossy' },
+        );
   }
   if (
     legacyKind === 'array' &&
@@ -395,7 +478,14 @@ function rawConversionSamples(
     }
     case 'truncate': {
       const maxLength = current.typia.constraints.maxLength ?? 0;
-      return ['', 'x'.repeat(maxLength), 'x'.repeat(maxLength + 5)];
+      const legacyMax = legacy.typia.constraints.maxLength;
+      // Include the longest saved text that needs truncation, even when the
+      // legacy limit is only one character above the new one.
+      const overLimit =
+        isNumber(legacyMax) && legacyMax > maxLength
+          ? legacyMax
+          : maxLength + 5;
+      return ['', 'x'.repeat(maxLength), 'x'.repeat(overLimit)];
     }
     case 'clamp': {
       const { maximum, minimum } = current.typia.constraints;

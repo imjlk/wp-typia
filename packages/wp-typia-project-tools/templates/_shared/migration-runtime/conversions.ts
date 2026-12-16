@@ -46,8 +46,19 @@ type ConversionResult =
   | { ok: false; reason: string };
 
 const INTEGER_TYPE_TAGS = new Set(['int32', 'uint32', 'int64', 'uint64']);
+const UUID_FORMAT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const NUMERIC_STRING = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/iu;
 const failures: string[] = [];
+// Editor migrations never drain the list, so keep only the latest failures.
+const MAX_RECORDED_FAILURES = 100;
+
+function recordFailure(message: string) {
+  failures.push(message);
+  if (failures.length > MAX_RECORDED_FAILURES) {
+    failures.shift();
+  }
+}
 
 function hasOwn(record: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key);
@@ -127,12 +138,15 @@ export function acceptsValue(
       }
       if (constraints.pattern) {
         try {
-          return new RegExp(constraints.pattern, 'u').test(value);
+          if (!new RegExp(constraints.pattern, 'u').test(value)) {
+            return false;
+          }
         } catch {
           return false;
         }
       }
-      return true;
+      // The migration helper rejects other uuid text and uses the default.
+      return constraints.format !== 'uuid' || UUID_FORMAT.test(value);
     }
     case 'number': {
       if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -162,6 +176,10 @@ export function acceptsValue(
           return false;
         }
         if (constraints.typeTag.startsWith('u') && value < 0) {
+          return false;
+        }
+        // The migration helper only accepts uint32 values in range.
+        if (constraints.typeTag === 'uint32' && value > 4294967295) {
           return false;
         }
       }
@@ -282,19 +300,19 @@ export function createConversionTransforms(
       }
       const attribute = getAttribute(attributes, path);
       if (!attribute) {
-        failures.push(path + ': not in the current manifest');
+        recordFailure(path + ': not in the current manifest');
         return undefined;
       }
       const result = convert(spec, legacyValue, attribute);
       if (!result.ok) {
-        failures.push(path + ': ' + result.reason);
+        recordFailure(path + ': ' + result.reason);
         return undefined;
       }
       if (result.value === undefined) {
         return undefined;
       }
       if (!acceptsValue(attribute, result.value)) {
-        failures.push(
+        recordFailure(
           path +
             ': ' +
             JSON.stringify(result.value) +

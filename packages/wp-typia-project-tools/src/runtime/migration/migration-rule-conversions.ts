@@ -66,14 +66,48 @@ class LiteralParser {
       this.index += 1;
       if (character === quote) return value;
       if (character === '\\') {
-        const escaped = this.source[this.index] ?? '';
-        this.index += 1;
-        value += escaped === 'n' ? '\n' : escaped;
+        value += this.readEscape();
         continue;
       }
       value += character;
     }
     return this.fail('Unterminated string');
+  }
+
+  /** Decodes one escape, including the \uXXXX that the renderer emits. */
+  readEscape(): string {
+    const escaped = this.source[this.index] ?? '';
+    this.index += 1;
+    const simple: Record<string, string> = {
+      b: '\b',
+      f: '\f',
+      n: '\n',
+      r: '\r',
+      t: '\t',
+      v: '\v',
+      '0': '\0',
+    };
+    if (escaped === 'u') {
+      if (this.source[this.index] === '{') {
+        const end = this.source.indexOf('}', this.index);
+        if (end < 0) return this.fail('Unterminated unicode escape');
+        const code = Number.parseInt(
+          this.source.slice(this.index + 1, end),
+          16,
+        );
+        this.index = end + 1;
+        return String.fromCodePoint(code);
+      }
+      const hex = this.source.slice(this.index, this.index + 4);
+      this.index += 4;
+      return String.fromCharCode(Number.parseInt(hex, 16));
+    }
+    if (escaped === 'x') {
+      const hex = this.source.slice(this.index, this.index + 2);
+      this.index += 2;
+      return String.fromCharCode(Number.parseInt(hex, 16));
+    }
+    return simple[escaped] ?? escaped;
   }
 
   readWord(): string {
@@ -312,7 +346,13 @@ export function inspectRuleConversions({
       problems.push(`${label} (${entry.kind}) ${mismatch}.`);
       continue;
     }
-    if (LOSSY_KINDS.has(entry.kind)) {
+    // Lossiness depends on the matching plan: numberFromString is lossy
+    // without a numeric pattern or when the new number has constraints.
+    const plan = (diff.summary.conversions ?? []).find(
+      (candidate) => candidate.currentPath === path,
+    );
+    const lossy = plan ? plan.safety === 'lossy' : LOSSY_KINDS.has(entry.kind);
+    if (lossy) {
       lossyPaths.add(path);
       const reason = approved[path];
       if (typeof reason !== 'string' || !reason.trim()) {

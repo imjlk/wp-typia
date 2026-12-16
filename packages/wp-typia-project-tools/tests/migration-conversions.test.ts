@@ -354,7 +354,7 @@ describe('declarative migration conversions', () => {
         stringWithMaxLength(40),
         stringWithMaxLength(10),
       ),
-    ).toEqual(['', 'x'.repeat(10), 'x'.repeat(15)]);
+    ).toEqual(['', 'x'.repeat(10), 'x'.repeat(40)]);
   });
 
   test('reads conversions as data without running the rule', () => {

@@ -431,7 +431,21 @@ function renderConversionLines(
       )
       .join(' | ');
     const closing = `    } satisfies Record<${memberType}, ${valueType}>,`;
-    lines.push(closing.length <= 80 ? closing : '    },');
+    if (closing.length <= 80) {
+      lines.push(closing);
+    } else {
+      // Keep the compile-time key check when the clause is too long.
+      lines.push('    } satisfies Record<');
+      for (const member of members) {
+        const literal =
+          typeof member === 'number'
+            ? String(member)
+            : quoteTypeScriptString(member);
+        lines.push(`      | ${literal}`);
+      }
+      lines.push(`      ${valueType} | null`);
+      lines.push('    >,');
+    }
     lines.push('  },');
   }
   lines.push('};');
