@@ -42,6 +42,8 @@ npm run build
 
 CLI 0.33.0 이상으로 만든 프로젝트에서는 `npm run migration:verify -- --deprecations --strict`로 생성된 마이그레이션 함수까지 실행합니다. 삭제에 동의한 기록이나 테스트 기대값이 빠졌으면 검사가 중단됩니다. [값을 삭제하기 전에 확인할 내용](https://imjlk.github.io/wp-typia/guides/migrations/#require-a-decision-for-every-removed-value)을 검토하세요. 실제 HTML은 WordPress에서 예전 글의 본문을 수정하고 저장한 뒤 다시 열어 확인하세요.
 
+CLI 0.34부터는 숫자를 제약 없는 문자열로 바꾸면 변환 규칙과 기대값을 함께 생성합니다. 아이콘 크기 `"large"`를 몇 픽셀로 옮길지는 블록 개발자가 정합니다. 예전 글에서 `"large"`가 28픽셀이었다면 `"large" → 28`을 테스트에 남기세요. 그래야 타입 검사를 통과하는 기본값 `20`으로 크기가 바뀌어도 알아낼 수 있습니다. [변환표와 테스트 예시](https://imjlk.github.io/wp-typia/guides/migrations/#convert-changed-types-with-declarative-conversions)를 참고하고 `migration:*` 스크립트에 고정된 CLI 버전도 확인하세요.
+
 0.31.0부터는 이름과 마크업이 같아도 블록 주석에 저장한 숫자, 문자열, 불리언의 타입으로 이전 버전 하나를 구분할 수 있으면 에디터가 해당 규칙을 실행합니다. 예를 들어 v1의 숫자 `7`을 v2에서 문자열 `"7"`로 바꾸는 경우입니다. 기본값이 생략됐거나 같은 타입을 쓰는 이전 버전이 여럿이면 타입만으로는 판단하지 않습니다. [마이그레이션 튜토리얼](https://imjlk.github.io/wp-typia/tutorials/migration-tutorial/)과 [자주 묻는 질문](https://imjlk.github.io/wp-typia/guides/migration-faq/)에서 확인하세요.
 
 ## 명세에서 배너 블록 만들기

@@ -18,8 +18,13 @@ import {
   renderPhpMigrationRegistryFile,
   renderVerifyFile,
 } from './migration-render.js';
+import {
+  decisionMetadata,
+  readRuleDecisions,
+} from './migration-reuse-source.js';
 import { createMigrationRiskSummary } from './migration-risk.js';
 import {
+  activeConversionPlans,
   declaresConversions,
   readRuleConversions,
 } from './migration-rule-conversions.js';
@@ -56,17 +61,39 @@ export function collectGeneratedMigrationEntries(
         legacyManifest,
         block.currentManifest,
         diff,
-        readActiveConversionPaths(entry.rulePath),
+        readActiveConversions(entry, legacyManifest, block.currentManifest),
       ),
       riskSummary: createMigrationRiskSummary(diff),
     };
   });
 }
 
-function readActiveConversionPaths(rulePath: string): Set<string> {
-  if (!fs.existsSync(rulePath)) return new Set();
-  const conversions = readRuleConversions(fs.readFileSync(rulePath, 'utf8'));
-  return new Set(Object.keys(conversions?.entries ?? {}));
+function readActiveConversions(
+  entry: GeneratedMigrationEntry['entry'],
+  legacy: ManifestDocument,
+  current: ManifestDocument,
+) {
+  if (!fs.existsSync(entry.rulePath)) return [];
+  const text = fs.readFileSync(entry.rulePath, 'utf8');
+  const conversions = readRuleConversions(text);
+  if (!conversions || conversions.error) return [];
+  try {
+    const rule = readRuleDecisions(
+      entry.rulePath,
+      entry.fromVersion,
+      entry.toVersion,
+      text,
+    );
+    return activeConversionPlans(
+      conversions,
+      legacy,
+      current,
+      decisionMetadata(rule),
+    );
+  } catch {
+    // Doctor reports dynamic maps. Never sample a guessed source for them.
+    return [];
+  }
 }
 
 /**

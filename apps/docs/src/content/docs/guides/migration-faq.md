@@ -31,7 +31,7 @@ containing `"schemaVersion":7` can select the old rule. A comment containing
 check no evidence, even if the old default was a number. The same is true
 when two older versions could have stored the value.
 
-Review the transform, regenerate with `npm run migration:scaffold -- --all`
+Review the conversion or transform, regenerate with `npm run migration:scaffold -- --all`
 and test a saved post from each version. Use the dashboard dry run to review
 ambiguous content before any batch migration.
 
@@ -92,11 +92,24 @@ parent rule, then run `npx wp-typia migrate scaffold --all`. The Node
 verifier checks attributes. Exercise nested content in the editor, save it
 and reopen it to catch lost children or a transform applied twice.
 
+## Why did an icon revert to its default even though the new type is valid?
+
+An enum such as `'small' | 'medium' | 'large'` can become a number. Both
+the default `20` and the intended size `28` can pass the new validator.
+From CLI 0.34, fill the [value map](./migrations.md#convert-changed-types-with-declarative-conversions)
+and use `wp-typia migrate upgrade-rules --all --format text` to preview
+the missing cases. Check that the case with `"iconSize": "large"` expects
+`"iconSize": 28`. Apply the reviewed changes and run strict verification.
+
+If the editor still shows `20`, inspect the saved block comment. An omitted
+default or a change between two string enums alone cannot select a unique
+deprecation when the HTML still validates. Check that the saved attributes
+[identify the right version](./migrations.md#deprecated-gutenberg-entries).
+
 ## Why did release stop for review?
 
 Inspect the generated rule, resolve each `TODO MIGRATION` and update the
-unresolved list. Map values you need to retain with `renameMap` or
-`transforms`. Add a fixture with a non-default legacy value and check the
+unresolved list. Check `renameMap`, `conversions` and `transforms`. Add a fixture with a non-default legacy value and check the
 output in `expected`. A new snapshot may already exist. Continue with the
 checks below once you have reviewed the rule.
 

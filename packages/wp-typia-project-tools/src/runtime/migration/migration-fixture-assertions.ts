@@ -1,3 +1,7 @@
+import {
+  inspectConversionCoverage,
+  type ConversionCoverage,
+} from './migration-conversion-fixtures.js';
 import { isPlainObject } from '../shared/object-utils.js';
 import { getSnapshotManifestPath } from './migration-project.js';
 import { getValueAtPath, readJson } from './migration-utils.js';
@@ -80,6 +84,7 @@ export function inspectFixtureAssertions(
   diff: MigrationDiff,
   ruleInputs: ReadonlyMap<string, RuleInput> = new Map(),
   reviewed: ReadonlyMap<string, MigrationFixtureCase> = new Map(),
+  conversions: ConversionCoverage[] = [],
 ) {
   const cases = new Map(existing.map((entry) => [entry.name, entry]));
   const renames = new Map(
@@ -87,9 +92,15 @@ export function inspectFixtureAssertions(
       .filter((candidate) => candidate.autoApply)
       .map(({ currentPath, legacyPath }) => [currentPath, legacyPath]),
   );
-  const additions: MigrationFixtureCase[] = [];
-  const review: string[] = [];
+  const { additions, review } = inspectConversionCoverage(
+    existing,
+    conversions,
+  );
+  const converted = new Map(
+    conversions.map(({ target, source }) => [target, source]),
+  );
   const pending = new Map(ruleInputs);
+  for (const target of converted.keys()) pending.delete(target);
   const base = generated.find((item) => item.name === 'default');
   function findGap(name: string, target: string, source: string, kind: string) {
     const isDefault = name === 'default';
@@ -101,12 +112,12 @@ export function inspectFixtureAssertions(
       (!reviewed.has(target) || !base ||
         getValueAtPath(input, source) !== getValueAtPath(base.input, source)) &&
       (isDefault
-        ? getValueAtPath(input, target) === undefined
+        ? getValueAtPath(input, source) === undefined && getValueAtPath(input, target) === undefined
         : typeof getValueAtPath(input, source) === kind),
     );
     if (covered) return;
     const input = isDefault
-      ? `omit ${target} from input`
+      ? `omit ${source} from input`
       : `use a legacy ${kind} at input.${source}`;
     return `${name}: ${input} and check expected[${JSON.stringify(target)}] in the same case`;
   }
@@ -114,9 +125,12 @@ export function inspectFixtureAssertions(
     if (!example.expected) continue;
     const missing = new Map<string, string>();
     for (const target of Object.keys(example.expected)) {
-      const source = renames.get(target) ?? target;
+      const conversionSource = converted.get(target);
+      if (conversionSource && (example.name !== 'default' ||
+        getValueAtPath(example.input, conversionSource) !== undefined)) continue;
+      const source = conversionSource ?? renames.get(target) ?? target;
       const kind = typeof getValueAtPath(example.input, source);
-      const decision = ruleInputs.get(target);
+      const decision = conversionSource ? undefined : ruleInputs.get(target);
       // Do not propose a generated default or a guess about another source
       // when the author chose a specific legacy value for this field.
       if (decision && (example.name === 'default' || decision.source !== source || decision.kind !== kind)) {

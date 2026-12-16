@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import ts from '@typescript/typescript6';
+import type { RuleMetadata } from './migration-types.js';
 import { MIGRATION_TODO_PREFIX } from './migration-constants.js';
 
 export interface RuleEntry {
@@ -194,5 +195,18 @@ export function readRuleDecisions(
     unresolved: !unresolved || !ts.isArrayLiteralExpression(unresolved) ||
       unresolved.elements.length !== 0 || text.includes(MIGRATION_TODO_PREFIX),
     innerBlocks: innerBlocks || declarations.has('migrateInnerBlocks'),
+  };
+}
+
+/** Literal source paths and override keys used by generated rules. */
+export function decisionMetadata(
+  rule: RuleDecisions,
+): Pick<RuleMetadata, 'renameMap' | 'transforms'> {
+  return {
+    renameMap: Array.from(rule.renameMap.values(), ({ key, value }) => ({
+      currentPath: key,
+      legacyPath: value,
+    })),
+    transforms: [...rule.transforms.keys()],
   };
 }

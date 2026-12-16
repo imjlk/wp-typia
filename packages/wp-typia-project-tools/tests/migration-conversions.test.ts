@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -22,6 +23,11 @@ import {
   inspectRuleConversions,
   readRuleConversions,
 } from '../src/runtime/migration/migration-rule-conversions.js';
+import {
+  conversionCoverage,
+  inspectConversionCoverage,
+} from '../src/runtime/migration/migration-conversion-fixtures.js';
+import { ensureEdgeFixtureFile } from '../src/runtime/migration/migration-fixtures.js';
 import { createMigrationDiff } from '../src/runtime/migration/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -270,7 +276,25 @@ function doctorReport(projectDir: string, strict = true) {
   return { failed, report: lines.join('\n') };
 }
 
-/** The only edit the author makes: fill the value table. */
+function previewUpgrades(projectDir: string) {
+  return runCli(
+    'node',
+    [entryPath, 'migrate', 'upgrade-rules', '--all', '--format', 'text'],
+    {
+      cwd: projectDir,
+    },
+  );
+}
+
+function acceptReviewedCases(projectDir: string) {
+  const before = fs.readFileSync(fixturePathOf(projectDir), 'utf8');
+  const patch = previewUpgrades(projectDir);
+  expect(fs.readFileSync(fixturePathOf(projectDir), 'utf8')).toBe(before);
+  execFileSync('git', ['apply', '-'], { cwd: projectDir, input: patch });
+  expect(previewUpgrades(projectDir)).toContain('No legacy changes');
+}
+
+/** Fill the value table without editing the generated migration function. */
 function fillIconSizeMap(
   projectDir: string,
   values: Record<string, string> = { large: '28', medium: '20', small: '14' },
@@ -545,6 +569,11 @@ export const conversions: ConversionMap = {
         [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
         { cwd: projectDir },
       );
+      const uncovered = doctorReport(projectDir);
+      expect(uncovered.failed).toBe(true);
+      expect(uncovered.report).toContain('Preview 3 additional expected-value case(s)');
+      expect(doctorReport(projectDir, false).failed).toBe(false);
+      acceptReviewedCases(projectDir);
       const ready = doctorReport(projectDir);
       expect(ready.report).toContain('PASS Conversions v1');
       expect(ready.report.split('\n').filter((l) => l.includes('FAIL'))).toEqual([]);
@@ -690,7 +719,10 @@ export const conversions: ConversionMap = {
         title: 'Titles longer than 10 characters are shortened in v2.',
       };
       writeJson(fixturePathOf(projectDir), fixture);
+      acceptReviewedCases(projectDir);
       const approved = doctorReport(projectDir);
+      expect(approved.failed).toBe(false);
+      expect(readJson(fixturePathOf(projectDir)).approvedLossy).toEqual(fixture.approvedLossy);
       expect(approved.report).toContain('PASS Conversions v1');
 
       const fuzz = runCli(
@@ -702,6 +734,228 @@ export const conversions: ConversionMap = {
     },
     { timeout: 120_000 },
   );
+});
+
+describe('conversion expectations', () => {
+  test('freezes numeric examples, map members and the unchanged default independently', () => {
+    const dir = path.join(tempRoot, 'freeze-expectations');
+    createNoticeCalloutProject(dir);
+    const scaffold = () => scaffoldProjectMigrations(dir, {
+      fromMigrationVersion: 'v1',
+      renderLine: () => {},
+    });
+    scaffold();
+    const before = readJson(fixturePathOf(dir));
+    expect(before.cases).toContainEqual(expect.objectContaining({
+      input: expect.objectContaining({ count: '42' }), expected: { count: 42 },
+    }));
+    expect(before.cases).toContainEqual(expect.objectContaining({
+      input: expect.objectContaining({ count: '0' }), expected: { count: 0 },
+    }));
+    const original = before.cases[0];
+    before.cases = [original, {
+      name: 'my snapshot', input: { content: 'Saved', iconSize: 'small' },
+      expected: { iconSize: 14 },
+    }];
+    writeJson(fixturePathOf(dir), before);
+    fillIconSizeMap(dir);
+    scaffold();
+    expect(readJson(fixturePathOf(dir))).toEqual(before);
+    acceptReviewedCases(dir);
+    const frozen = readJson(fixturePathOf(dir));
+    expect(frozen.cases).toHaveLength(6);
+    expect(frozen.cases.slice(0, 2)).toEqual(before.cases);
+    expect(frozen.cases).toContainEqual(expect.objectContaining({
+      input: expect.objectContaining({ iconSize: 'medium' }), expected: { iconSize: 20 },
+    }));
+    const file = rulePathOf(dir);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('large: 28', 'large: 24'));
+    scaffold();
+    const changed = previewUpgrades(dir);
+    expect(changed).toContain('expects iconSize = 28, but the conversion specifies 24');
+    expect(changed).not.toContain('+++ b/');
+    expect(doctorReport(dir).failed).toBe(true);
+    expect(readJson(fixturePathOf(dir))).toEqual(frozen);
+  }, { timeout: 120_000 });
+
+  test('uses the renamed source, preserves false, and skips transform overrides', () => {
+    const flag = manifestAttribute('boolean', { required: false });
+    const flags = manifestAttribute('array');
+    flags.ts.items = flag;
+    const before = { attributes: { enabled: flag }, manifestVersion: 2, sourceType: 'Old' };
+    const after = { attributes: { flags }, manifestVersion: 2, sourceType: 'New' };
+    const renameMap = [{ currentPath: 'flags', legacyPath: 'enabled' }];
+    const text = "export const conversions = { flags: { kind: 'wrapArray' } };";
+    const report = conversionCoverage(text, before, after, { renameMap, transforms: [] }, {});
+    expect(report[0]?.cases).toContainEqual(expect.objectContaining({
+      input: { enabled: false }, expected: { flags: [false] },
+    }));
+    expect(conversionCoverage(text, before, after, { renameMap, transforms: ['flags'] }, {})).toEqual([]);
+  });
+
+  test('preserves the added default when an optional renamed conversion source is absent', () => {
+    const dir = path.join(tempRoot, 'optional-renamed-count');
+    createNoticeCalloutProject(dir);
+    const snapshot = path.join(dir, 'src/migrations/versions/v1');
+    const legacy = readJson(path.join(snapshot, 'typia.manifest.json'));
+    const field = manifestAttribute('string', { required: false });
+    field.typia.constraints.pattern = '^[0-9]$';
+    legacy.attributes = { content: legacy.attributes.content, total: field, iconSize: iconSizeV2() };
+    writeJson(path.join(snapshot, 'typia.manifest.json'), legacy);
+    writeJson(path.join(snapshot, 'block.json'), {
+      name: BLOCK_NAME,
+      attributes: {
+        content: { type: 'string' },
+        total: { type: 'string' },
+        iconSize: { type: 'number' },
+      },
+    });
+    const state = loadMigrationProject(dir);
+    const block = state.blocks[0]!;
+    const diff = createMigrationDiff(state, block, 'v1', 'v2');
+    writeFile(rulePathOf(dir), `export const fromVersion = 'v1';
+export const toVersion = 'v2';
+export const renameMap = { count: 'total' };
+export const transforms = {};
+export const conversions = { count: { kind: 'numberFromString' } };
+export const unresolved = [] as const;
+`);
+    ensureEdgeFixtureFile(dir, block, 'v1', 'v2', diff, { force: true });
+    const fixture = readJson(fixturePathOf(dir));
+    expect(fixture.cases[0].input.total).toBeUndefined();
+    expect(fixture.cases[0].expected?.count).toBe(3);
+    expect(fixture.cases).toContainEqual(expect.objectContaining({
+      input: expect.objectContaining({ total: '7' }), expected: { count: 7 },
+    }));
+    delete fixture.cases[0].expected;
+    writeJson(fixturePathOf(dir), fixture);
+    const preview = previewUpgrades(dir);
+    expect(preview).toContain('default:expected');
+    expect(preview).toContain('"count": 3');
+    expect(readJson(fixturePathOf(dir))).toEqual(fixture);
+  }, { timeout: 30_000 });
+
+  test('flags saved values outside the new clamp samples and covers an allowed zero', () => {
+    const before = manifestAttribute('number');
+    const after = manifestAttribute('number', { defaultValue: 1 });
+    after.typia.constraints.maximum = 120;
+    const coverage = conversionCoverage(
+      "export const conversions = { x: { kind: 'clamp' } };",
+      { attributes: { x: before }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { x: after }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    const existing = [{ name: 'saved 101', input: { x: 101 }, expected: { x: 100 } }];
+    const plan = inspectConversionCoverage(existing, coverage);
+    expect(plan.review.join(' ')).toContain('expects x = 100, but the conversion specifies 101');
+    expect(plan.additions.map(({ input }) => input.x)).toEqual([121, 0]);
+    expect(inspectConversionCoverage([...existing, ...plan.additions], coverage).review).toEqual(plan.review);
+    expect(existing[0]!.expected).toEqual({ x: 100 });
+  });
+
+  test('keeps required siblings valid in an absent optional conversion parent', () => {
+    const parent = manifestAttribute('object', { required: false });
+    const label = manifestAttribute('string');
+    label.typia.constraints.minLength = 3;
+    parent.ts.properties = { label, size: manifestAttribute('number') };
+    const next = manifestAttribute('object', { required: false });
+    next.ts.properties = { label, size: manifestAttribute('string') };
+    const samples = () => conversionCoverage(
+      "export const conversions = { 'settings.size': { kind: 'stringFromNumber' } };",
+      { attributes: { settings: parent }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { settings: next }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    const cases = samples()[0]!.cases;
+    expect(cases).toHaveLength(2);
+    for (const { input } of cases) {
+      expect(input.settings).toMatchObject({ label: expect.stringMatching(/^.{3,}$/u) });
+    }
+    label.typia.constraints.pattern = '^abc$';
+    const unknown = samples();
+    expect(unknown[0]!.cases).toHaveLength(0);
+    expect(inspectConversionCoverage([], unknown).review.join(' ')).toContain('saved input.settings.size');
+  });
+
+  test('builds a non-default first item for a fixed three-item boolean array', () => {
+    const list = manifestAttribute('array');
+    list.ts.items = manifestAttribute('boolean');
+    list.typia.constraints.minItems = list.typia.constraints.maxItems = 3;
+    const coverage = conversionCoverage(
+      "export const conversions = { flag: { kind: 'firstItem' } };",
+      { attributes: { flag: list }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { flag: manifestAttribute('boolean', { defaultValue: true }) }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    expect(coverage[0]!.cases).toContainEqual(expect.objectContaining({
+      input: { flag: [false, true, true] },
+      expected: { flag: false },
+    }));
+  });
+
+  test('wraps empty text independently of a nonempty default and samples actual formats', () => {
+    const label = manifestAttribute('string', { defaultValue: 'caption' });
+    const labels = manifestAttribute('array');
+    labels.ts.items = label;
+    const cases = () => conversionCoverage(
+      "export const conversions = { labels: { kind: 'wrapArray' } };",
+      { attributes: { labels: label }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { labels }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, { labels: 'caption' },
+    )[0]!.cases;
+    expect(cases()).toContainEqual(expect.objectContaining({
+      input: { labels: '' }, expected: { labels: [''] },
+    }));
+    label.typia.constraints.format = 'email';
+    label.wp.defaultValue = label.typia.defaultValue = 'admin@example.org';
+    expect(cases().map(({ input }) => input.labels)).toEqual(['example@example.com']);
+  });
+
+  test('checks the first saved item against a different last item in a fixed-length array', () => {
+    const label = manifestAttribute('string', { defaultValue: 'x' });
+    const labels = manifestAttribute('array');
+    labels.ts.items = label;
+    labels.typia.constraints.minItems = 2;
+    labels.typia.constraints.maxItems = 2;
+    const [coverage] = conversionCoverage(
+      "export const conversions = { label: { kind: 'firstItem' } };",
+      { attributes: { label: labels }, manifestVersion: 2, sourceType: 'Old' },
+      { attributes: { label }, manifestVersion: 2, sourceType: 'New' },
+      { renameMap: [], transforms: [] }, {},
+    );
+    expect(coverage!.cases).toHaveLength(1);
+    const example = coverage!.cases[0]!;
+    const input = example.input.label as string[];
+    expect(input).toHaveLength(2);
+    expect(input[0]).not.toEqual(input[1]);
+    expect(input[0]).not.toBe('x');
+    expect(example.expected).toEqual({ label: input[0] });
+  });
+
+  test('covers pass-through members of nested partial maps and respects custom assertions', () => {
+    const parent = manifestAttribute('object', { required: false });
+    const child = iconSizeV1();
+    parent.ts.properties = { child };
+    const narrowed = iconSizeV1();
+    narrowed.wp.enum = ['medium', 'large'];
+    const next = manifestAttribute('object', { required: false });
+    next.ts.properties = { child: narrowed };
+    const text = "export const conversions = { 'options.child': { kind: 'valueMap', map: { small: 'medium' } } };";
+    const metadata = { renameMap: [{ currentPath: 'options', legacyPath: 'settings' }], transforms: [] };
+    const base = { manifestVersion: 2, sourceType: 'Notice' };
+    const report = conversionCoverage(
+      text,
+      { ...base, attributes: { settings: parent } },
+      { ...base, attributes: { options: next } },
+      metadata, {},
+    );
+    expect(report[0]?.cases.map((item) => item.expected?.['options.child'])).toEqual([
+      'medium', 'medium', 'large',
+    ]);
+    const custom = [{ name: 'old', input: { settings: { child: 'large' } },
+      expected: { options: { child: 'large' } } }];
+    expect(inspectConversionCoverage(custom, report).additions).toHaveLength(2);
+  });
 });
 
 describe('saved value regressions', () => {

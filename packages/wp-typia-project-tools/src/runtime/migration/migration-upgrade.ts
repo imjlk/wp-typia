@@ -214,7 +214,7 @@ export function previewMigrationUpgrades(
         target,
         diff,
       );
-      const { reviewed, metadata } = readFixtureDecisions(
+      const { reviewed, metadata, conversions } = readFixtureDecisions(
         projectDir,
         block,
         generated,
@@ -226,6 +226,7 @@ export function previewMigrationUpgrades(
         diff,
         readRuleAssertionSources(projectDir, block, version, metadata),
         reviewed,
+        conversions,
       );
       for (const gap of gaps) {
         review.push(

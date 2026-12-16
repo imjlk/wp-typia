@@ -1,3 +1,4 @@
+import { stringFormatExample } from '../shared/string-format-examples.js';
 import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   DiffOutcome,
@@ -426,7 +427,7 @@ function sampleNumbers(attribute: ManifestAttribute): number[] {
   );
 }
 
-function sampleScalar(attribute: ManifestAttribute): JsonPrimitive[] {
+export function sampleConversionScalars(attribute: ManifestAttribute): JsonPrimitive[] {
   const enumValues = (attribute.wp.enum ?? []).filter(
     (member): member is JsonPrimitive =>
       member === null || typeof member !== 'object',
@@ -438,12 +439,18 @@ function sampleScalar(attribute: ManifestAttribute): JsonPrimitive[] {
     case 'boolean':
       return [true, false];
     case 'string': {
-      const { maxLength, minLength } = attribute.typia.constraints;
+      const { format, maxLength, minLength } = attribute.typia.constraints;
+      if (format) {
+        const sample = stringFormatExample(format);
+        return sample && acceptsManifestValue(attribute, sample)
+          ? [sample]
+          : [];
+      }
       const length = isNumber(minLength) ? Math.max(minLength, 1) : 1;
-      const value = 'x'.repeat(
-        isNumber(maxLength) ? Math.min(length, maxLength) : length,
+      const size = isNumber(maxLength) ? Math.min(length, maxLength) : length;
+      return [...new Set(['x'.repeat(size), 'y'.repeat(size), ''])].filter(
+        (value) => acceptsManifestValue(attribute, value),
       );
-      return acceptsManifestValue(attribute, value) ? [value] : [];
     }
     default:
       return [];
@@ -481,10 +488,23 @@ function rawConversionSamples(
     case 'stringFromNumber':
       return sampleNumbers(legacy);
     case 'wrapArray':
-      return current.ts.items ? sampleScalar(current.ts.items) : [];
+      return sampleConversionScalars(legacy);
     case 'firstItem': {
-      const values = sampleScalar(current);
-      return values.length > 0 ? [[], [values[0]!], values] : [[]];
+      const values = sampleConversionScalars(legacy.ts.items ?? current);
+      if (!values.length) return [[]];
+      // Exercise both a distinct first value and a discarded tail. Never
+      // allocate an unbounded fixture from a manifest's array constraints.
+      const heads = values.slice(0, 2);
+      const samples = [[], ...heads.map((item) => [item])];
+      const length = Math.max(2, legacy.typia.constraints.minItems ?? 0);
+      if (Number.isSafeInteger(length) && length <= 1024 &&
+        length <= (legacy.typia.constraints.maxItems ?? Infinity)) {
+        for (const [index, head] of heads.entries()) {
+          const tail = heads[1 - index] ?? head;
+          samples.push([head, ...Array<JsonPrimitive>(length - 1).fill(tail)]);
+        }
+      }
+      return samples;
     }
     case 'truncate': {
       const maxLength = current.typia.constraints.maxLength ?? 0;
@@ -500,6 +520,7 @@ function rawConversionSamples(
     case 'clamp': {
       const { maximum, minimum } = current.typia.constraints;
       return [
+        0,
         ...(isNumber(minimum) ? [minimum - 1, minimum] : []),
         ...(isNumber(maximum) ? [maximum, maximum + 1] : []),
       ];

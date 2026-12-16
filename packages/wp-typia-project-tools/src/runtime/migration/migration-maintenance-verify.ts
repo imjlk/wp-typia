@@ -636,7 +636,7 @@ export function doctorProjectMigrations(
         const missingCases = expectedFixture.cases
           .map((fixtureCase) => fixtureCase.name)
           .filter((name) => !actualCaseNames.has(name));
-        const { reviewed, metadata } = readFixtureDecisions(
+        const { reviewed, metadata, conversions } = readFixtureDecisions(
           projectDir,
           block,
           expectedFixture,
@@ -655,13 +655,14 @@ export function doctorProjectMigrations(
           diff,
           scalarInputs,
           reviewed,
+          conversions,
         );
         const fixtureLabel = path.relative(projectDir, fixturePath);
         const gaps = [...review];
         if (additions.length > 0) {
-          const targets = additions.flatMap(({ expected }) =>
+          const targets = [...new Set(additions.flatMap(({ expected }) =>
             Object.keys(expected ?? {}),
-          );
+          ))];
           gaps.push(
             `Preview ${additions.length} additional expected-value case(s) for ${targets.join(', ')} with \`${preview}\``,
           );

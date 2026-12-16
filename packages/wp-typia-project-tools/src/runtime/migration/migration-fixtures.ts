@@ -1,7 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { readRuleDecisions } from './migration-reuse-source.js';
+import {
+  conversionCoverage,
+  type ConversionCoverage,
+} from './migration-conversion-fixtures.js';
+import {
+  decisionMetadata,
+  readRuleDecisions,
+} from './migration-reuse-source.js';
 import { stringFormatExample } from '../shared/string-format-examples.js';
 import {
   getProjectPaths,
@@ -66,7 +73,7 @@ export function ensureEdgeFixtureFile(
     diff,
   );
 
-  const { reviewed } = readFixtureDecisions(
+  const { reviewed, conversions } = readFixtureDecisions(
     projectDir,
     block,
     fixtureDocument,
@@ -76,9 +83,19 @@ export function ensureEdgeFixtureFile(
   const baseline = fixtureDocument.cases[0];
   if (baseline?.expected) {
     for (const key of reviewed.keys()) delete baseline.expected[key];
+    // A conversion handles a supplied value. A missing optional source
+    // still needs the independently generated assertion for a new default.
+    for (const { target, source } of conversions) {
+      if (getValueAtPath(baseline.input, source) !== undefined) {
+        delete baseline.expected[target];
+      }
+    }
     if (!Object.keys(baseline.expected).length) delete baseline.expected;
   }
   fixtureDocument.cases.push(...reviewed.values());
+  for (const conversion of conversions) {
+    fixtureDocument.cases.push(...conversion.cases);
+  }
 
   fs.writeFileSync(
     fixturePath,
@@ -101,6 +118,7 @@ export function readFixtureDecisions(
   requireStatic = false,
 ) {
   const reviewed = new Map<string, MigrationFixtureCase>();
+  const conversions: ConversionCoverage[] = [];
   const metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'> = {
     renameMap: [],
     transforms: [],
@@ -113,7 +131,7 @@ export function readFixtureDecisions(
     toVersion,
   );
   const base = generated.cases.find((item) => item.name === 'default');
-  if (!fs.existsSync(file)) return { reviewed, metadata };
+  if (!fs.existsSync(file)) return { reviewed, metadata, conversions };
   let rule;
   try {
     rule = readRuleDecisions(file, fromVersion, toVersion);
@@ -124,27 +142,29 @@ export function readFixtureDecisions(
       );
     }
     // Dynamic maps, helpers and legacy declarations require manual review.
-    return { reviewed, metadata: readRuleMetadata(file) };
+    return { reviewed, metadata: readRuleMetadata(file), conversions };
   }
   const entries = [...rule.renameMap.values()];
-  metadata.renameMap = entries.map(({ key, value }) => ({
-    currentPath: key,
-    legacyPath: value,
-  }));
-  metadata.transforms = [...rule.transforms.keys()];
-  if (!base || rule.unresolved || !entries.length) return { reviewed, metadata };
-  const legacy = readJson<ManifestDocument>(
+  Object.assign(metadata, decisionMetadata(rule));
+  if (!base) return { reviewed, metadata, conversions };
+  const manifest = readJson<ManifestDocument>(
     getSnapshotManifestPath(projectDir, block, fromVersion),
-  ).attributes ?? {};
+  );
+  conversions.push(...conversionCoverage(
+    rule.text, manifest, block.currentManifest, metadata, base.input,
+  ));
+  if (rule.unresolved || !entries.length) return { reviewed, metadata, conversions };
+  const legacy = manifest.attributes ?? {};
   const current = block.currentManifest.attributes ?? {};
   const auto = new Set(diff.summary.renameCandidates
     .filter((item) => item.autoApply).map((item) => item.currentPath));
+  const converted = new Set(conversions.map(({ target }) => target));
   const directKey = (name: string) =>
     /^[a-zA-Z_$][a-zA-Z0-9_$]*$/u.test(name) &&
     !['__proto__', 'prototype', 'constructor'].includes(name);
   for (const { key: target, value: source, needsReview } of entries) {
     if (needsReview || auto.has(target) || !directKey(target) || !directKey(source) ||
-      rule.transforms.has(target) || source in current || target in legacy ||
+      rule.transforms.has(target) || converted.has(target) || source in current || target in legacy ||
       entries.some((item) => item.key !== target && item.value === source)) continue;
     const from = legacy[source];
     const to = current[target];
@@ -167,7 +187,7 @@ export function readFixtureDecisions(
       expected: { [target]: sample },
     });
   }
-  return { reviewed, metadata };
+  return { reviewed, metadata, conversions };
 }
 
 export function createEdgeFixtureDocument(

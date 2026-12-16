@@ -399,22 +399,21 @@ not compared. Scaffolded fixtures expect the defaults of added attributes, and
 their rename cases save a value that differs from the default and expect it
 under the new name.
 
-For a type change at the same path, the generator samples the old type
-and checks the result of the suggested conversion when it can do so safely.
-For example, changing `schemaVersion` from a number with default `1` to a
-string with default `"1"` can produce this case.
+From CLI 0.34, a declarative conversion gets its own cases. For example,
+changing `schemaVersion` from a number with default `1` to an unrestricted
+string with default `"1"` can produce this case and a second case for `0`.
 
 ```json
 {
-  "name": "transform:schemaVersion->schemaVersion",
-  "input": { "schemaVersion": 2 },
-  "expected": { "schemaVersion": "2" }
+  "name": "conversion:schemaVersion->schemaVersion",
+  "input": { "schemaVersion": 42 },
+  "expected": { "schemaVersion": "42" }
 }
 ```
 
 Returning `"1"` for every post now fails this case even though it is a string.
-If your rule intentionally produces `"v2"`, edit the expectation to match that
-decision. Add a real input and its expected output for ambiguous renames,
+If you want `"v42"`, write a transform for that key and test the intended
+result. Add a real input and its expected output for ambiguous renames,
 array items, union branches and constraints that prevent a safe sample.
 For an existing project, [preview missing assertions](#upgrade-older-rules-and-fixtures)
 before changing any saved tests.
@@ -465,10 +464,15 @@ then declares `conversions`, and the runtime is generated into
   `satisfies` makes a missing or unknown member a compile error.
   `migration:doctor` checks for unfilled entries, missing required members
   and values the new type rejects. Both `migration:verify` and
-  `migration:fuzz` exercise the legacy members. A default size of `20`
-  still passes the new type. To check that a large notice keeps its size,
-  add a case like this to the edge fixture's `cases` array. Keep any other
-  required fields from a real saved notice.
+  `migration:fuzz` exercise the legacy members and compare the migrated
+  sizes with the table. After filling the table, run `npm run migration:scaffold -- --all`
+  to refresh generated files. Then [preview the missing cases](#upgrade-older-rules-and-fixtures)
+  with `wp-typia migrate upgrade-rules --all --format text`. The preview
+  includes members that keep their old values.
+
+  A default size of `20` still passes the new type. Review the proposed
+  case for `large` against an actual saved notice. You can also add a case
+  by hand. Keep any other required fields from your notice.
 
   ```json
   {
@@ -478,7 +482,8 @@ then declares `conversions`, and the runtime is generated into
   }
   ```
 
-  Run `npm run migration:verify -- --strict` and check each distinct mapping.
+  Apply the reviewed expectations, then run `npm run migration:verify -- --strict`.
+  A later edit that maps `large` to `20` will conflict with the saved case.
 
 - Lossy conversions are only suggested as comments: `firstItem` (array to
   scalar), `truncate` (shorter `maxLength`), `clamp` (narrower minimum or
@@ -548,14 +553,15 @@ Manual work is still required for:
 - removals: a removed attribute is dropped, and `migrate diff` lists it under
   "Values dropped on migration". Map it in `renameMap` or a transform to keep
   its value
-- primitive type changes
-- stricter enums or format constraints
+- type changes without an automatic conversion
+- enum values the new type rejects, lossy operations or stricter formats
 - semantic transforms
 - discriminator changes or branch removals in discriminated unions
 
 Scaffolded rules expose:
 
 - `renameMap`: `currentField -> legacy.path`
+- `conversions` for declarative type or constraint changes when applicable
 - `transforms`: field-level semantic overrides
 - `unresolved`: issues that must be resolved before `verify`
 - `migrate()`: the generated edge implementation used by deprecated entries and batch migration
@@ -571,7 +577,7 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - unresolved `TODO MIGRATION:` markers and entries left in a rule's `unresolved`
 - rules written before the manifest import was typed, which fail type checking
 - deprecated / generated registry drift
-- fixture coverage for default, rename, transform, and supported union-branch cases
+- fixture coverage for defaults, renames, active conversions, transforms and supported union branches
 
 The generated TypeScript files are compared without regard to formatting, so
 running `npm run format` or another formatter that only rewraps them does not
@@ -738,8 +744,9 @@ In 0.30.1, a type-change fixture can use a string placeholder for a field
 that used to be a number. A transform that always returns the same string
 can pass even if it discards every saved value.
 
-Use CLI 0.31.0 for the typed conversion checks. Commit your files and
-lockfile first. Update the CLI version in your `migration:*` scripts.
+CLI 0.31 added typed samples for transform suggestions. Use 0.34 or later
+for declarative conversions. Commit your files and lockfile first. Update
+the CLI version in your `migration:*` scripts.
 Compare your runtime dependencies,
 `src/migrations/helpers.ts` and `webpack.config.js` with a fresh scaffold, and
 install the updated dependencies. Keep the original snapshots and any custom
@@ -763,7 +770,7 @@ import, follow the manual review notice and parse the JSON with
 
 For example, the [type-change fixture](https://github.com/imjlk/wp-typia-examples/blob/main/migration-type/src/migrations/fixtures/migration-type/v1-to-v2.json)
 checks that a saved number `2` becomes the string `"2"`. In an older project,
-look for a new `transform:schemaVersion->schemaVersion:expected` case alongside
+look for a `transform:schemaVersion->schemaVersion:expected` case alongside
 the old one. If your rule formats that value differently, adjust the expected
 string to match your intended result when you review the patch.
 
@@ -771,8 +778,23 @@ Look for `NOTE Fixture assertions` in the doctor report. A case can have
 the right name and pass verification while checking only an unrelated
 field. For example, checking `"alignment": "left"` alone lets a conversion
 that always returns `"dropped"` pass. The diagnostic names the fixture,
-the input and the missing target. It is advisory. Missing required cases
-still fail the separate coverage check.
+the input and the missing target. This is advisory by default and fails
+strict checks. Missing required cases still fail the separate coverage check.
+
+The generator looks for a representative input and tries to include a
+valid zero, `false` or empty string. Check the cases against real posts,
+especially when an optional parent has required fields or an array has a
+fixed length. If the CLI cannot construct a valid example, add a saved
+input and its expected result by hand.
+For example, the conversion from a saved number to a string tests
+`42 → "42"` and `0 → "0"` when both numbers are allowed. A completed
+`valueMap` gets one example for each saved member. The preview can add these
+examples to an older fixture or to one created before the table was filled.
+It preserves existing assertions, approvals and custom cases. It compares
+reviewed inputs with the conversion even when new samples differ. For
+example, raising the maximum from 100 to 120 means a saved `101` should
+now stay `101`. An old expectation of `100` needs review. An ordinary doctor run reports gaps. Strict checks
+require the missing assertions.
 
 The CLI checks generated defaults, automatic renames and conversions with
 a known expected value. It also checks scalar renames and transforms you

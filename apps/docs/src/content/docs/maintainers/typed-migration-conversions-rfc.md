@@ -17,8 +17,9 @@ covers the current workflow. The review below uses
 **Implementation status.** The rule syntax stays the same. The first
 follow-up covers the [release checks](#release-checks) in the pull request
 test suite. Automatic numeric parsing is limited to canonical, bounded
-integer patterns. Fixture upgrades, release smoke coverage, reuse and lint
-feedback are proposed below.
+integer patterns. New fixtures and the read-only upgrade preview cover the
+active conversions. Release smoke coverage, reuse and lint feedback are
+proposed below.
 
 ## Problem
 
@@ -168,11 +169,11 @@ entry in `cases` distinguishes the intended size from the new default.
 }
 ```
 
-- Scaffold a non-default legacy input and its expected output for each
-  automatic conversion. Include zero or another valid falsy value where
+- The scaffold selects a non-default input and expected output for each
+  automatic conversion. It includes zero or another valid falsy value where
   possible. For a finite enum, cover every member, including pass-through
   members. Change one field per case to avoid a Cartesian product.
-- For a completed map, propose missing cases in the read-only
+- For a completed map, the CLI proposes missing cases in the read-only
   [`upgrade-rules` diff](../guides/migrations.md#upgrade-older-rules-and-fixtures).
   Let the author review the first expectations. Preserve existing cases,
   approvals and custom code. Report conflicts when a later edit disagrees

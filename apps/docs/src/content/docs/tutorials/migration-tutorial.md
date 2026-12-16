@@ -185,10 +185,17 @@ The rename is right, so accept it:
 2. Delete the `TODO MIGRATION` comment.
 3. Empty `unresolved`: `export const unresolved = [] as const;`
 
-Other changes leave other work. A type change such as `number` to `string`
-comes with a suggested body in `transforms`, commented out: review it and
-uncomment it. To drop an attribute on purpose, leave it out of `renameMap`;
-the release only warns about it.
+Check your pinned CLI version when the type also changes. From 0.34,
+changing a number to an unrestricted string at the same path generates
+`stringFromNumber` and a fixture that checks the resulting text. With
+earlier versions, review the suggested transform.
+
+If you also accept a rename manually, check the rule for the new key.
+Scaffolding preserves your edits. Add the conversion and a saved-value
+expectation if either is missing. When an enum loses a member, decide what should
+replace it in the [conversion table](../guides/migrations.md#convert-changed-types-with-declarative-conversions).
+To remove a field intentionally, record the reason in the fixture's
+`approvedDrops` for strict verification.
 
 Then regenerate `src/migrations/generated/` from the edited rule:
 
@@ -291,16 +298,17 @@ migration.
 
 ## What wp-typia handles for you
 
-| Change                                       | What happens                                                     |
-| -------------------------------------------- | ---------------------------------------------------------------- |
-| Added attribute with a default               | Filled in automatically                                          |
-| Removed attribute                            | Dropped; the release warns that its saved values are lost        |
-| Rename with the same type and a similar name | Applied automatically; check it in the diff                      |
-| Rename the diff is less sure of              | Suggested; you accept it in `renameMap`                          |
-| Type change, such as `number` to `string`    | Transform suggested; you review it in `transforms`               |
-| Stricter enum or format                      | Listed in `unresolved`; you write the transform                  |
-| Type change with valid markup                | Migrates when a stored scalar distinguishes a single old version |
-| Inner blocks                                 | Changed by your rule's `migrateInnerBlocks()`                    |
+| Change                                          | What happens                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------------- |
+| Added attribute with a default                  | Filled in automatically                                          |
+| Removed attribute                               | Warns about loss. Strict mode requires a decision                |
+| Rename with the same type and a similar name    | Applies it automatically. Check the diff                         |
+| Less certain rename                             | Suggests an entry for `renameMap`                                |
+| Number to plain string at the same path (0.34+) | Generates `stringFromNumber` and a saved-value test              |
+| Enum member removed (0.34+)                     | Generates a `valueMap`. You choose the replacement               |
+| Shorter text limit (0.34+)                      | Can suggest `truncate`. Review the loss or write a transform     |
+| Type change with valid markup                   | Migrates when a stored scalar distinguishes a single old version |
+| Inner blocks                                    | Changed by your rule's `migrateInnerBlocks()`                    |
 
 ## Next steps
 

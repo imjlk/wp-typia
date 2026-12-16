@@ -159,6 +159,28 @@ export function resolveConversionPlan(
 }
 
 /**
+ * Recompute plans for the literal rule after any user edits. Diff suggestions
+ * alone cannot identify which source or operation the rule will use.
+ */
+export function activeConversionPlans(
+  conversions: RuleConversions | null,
+  legacy: ManifestDocument,
+  current: ManifestDocument,
+  metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'>,
+): MigrationConversionPlan[] {
+  return Object.entries(conversions?.entries ?? {}).flatMap(([path, spec]) => {
+    const plan = resolveConversionPlan(
+      path,
+      legacy,
+      current,
+      metadata,
+      spec.kind,
+    );
+    return plan && plan.kind === spec.kind ? [plan] : [];
+  });
+}
+
+/**
  * Checks the `conversions` of one migration edge against both manifests and
  * the edge fixture.
  *
