@@ -161,3 +161,27 @@ existing rules and fixtures. `migrate fixtures --force` overwrites the
 selected fixtures.
 
 See the [step-by-step tutorial](../tutorials/migration-tutorial.md) for the full release flow.
+
+## Why did a migrated block keep the old `schemaVersion`?
+
+`schemaVersion` is an ordinary block attribute that the starter templates add.
+It is not the migration version label (`v1`, `v2`), and the migration runtime
+does not update it.
+
+A migration copies a value that the legacy block supplies. When a post was
+saved with the old default, or WordPress filled that default in while parsing
+the legacy block, the migration receives the old value, such as `1`, and keeps
+it. The new default, such as `2`, applies only when the migration receives no
+value for the attribute.
+
+If migrated blocks must carry the new version number, set it in the rule's
+`transforms`:
+
+```ts
+export const transforms: TransformMap = {
+  schemaVersion: () => 2,
+};
+```
+
+Assert the result in the edge fixture. If your code reads `schemaVersion` to
+detect old content, do not rely on it changing by itself.

@@ -160,4 +160,70 @@ describe('wp-typia create command bridge', () => {
 		expect(payload.optionalLines?.some((line) => line === 'write package.json')).toBe(true);
 		expect(fs.existsSync(targetDir)).toBe(false);
 	});
+	test('non-interactive create without --yes asks for --yes instead of a prompt callback', async () => {
+		const targetDir = path.join(tempRoot, 'demo-non-interactive-no-yes');
+
+		const error = await executeCreateCommand({
+			cwd: tempRoot,
+			emitOutput: false,
+			flags: {
+				'no-install': true,
+				'package-manager': 'npm',
+				template: 'basic',
+			},
+			interactive: false,
+			projectDir: 'demo-non-interactive-no-yes',
+		}).catch((error) => error);
+
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).message).toContain(
+			'Pass --yes to accept the default answers',
+		);
+		expect((error as Error).message).not.toContain('promptText callback');
+		expect((error as { code?: string }).code).toBe('missing-argument');
+		expect(fs.existsSync(targetDir)).toBe(false);
+	});
+
+	test('interactive create prompts for scaffold answers and uses the answers', async () => {
+		const prompts: string[] = [];
+		const prompt = {
+			close() {},
+			select<T extends string>(
+				_message: string,
+				options: Array<{ value: T }>,
+				defaultValue = 1,
+			) {
+				const fallback = options[Math.max(0, defaultValue - 1)] ?? options[0];
+				return Promise.resolve(fallback.value);
+			},
+			text(message: string, defaultValue: string) {
+				prompts.push(message);
+				return Promise.resolve(
+					message === 'Block title' ? 'Prompted Title' : defaultValue,
+				);
+			},
+		};
+
+		const payload = await executeCreateCommand({
+			cwd: tempRoot,
+			emitOutput: false,
+			flags: {
+				'no-install': true,
+				'package-manager': 'npm',
+				template: 'basic',
+			},
+			interactive: true,
+			projectDir: 'demo-interactive-prompts',
+			prompt,
+		});
+
+		expect(prompts).toContain('Namespace');
+		expect(prompts).toContain('Block title');
+		expect(payload.title).toContain('Prompted Title');
+		expect(
+			fs.existsSync(
+				path.join(tempRoot, 'demo-interactive-prompts', 'package.json'),
+			),
+		).toBe(true);
+	});
 });

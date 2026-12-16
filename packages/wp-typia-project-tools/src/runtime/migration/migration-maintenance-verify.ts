@@ -55,6 +55,7 @@ import {
   createMigrationRiskSummary,
   formatMigrationRiskSummary,
 } from './migration-risk.js';
+import { generatedArtifactMatches } from './migration-generated-format.js';
 import { collectLegacyOnlyAttributeNames } from './migration-render-generated.js';
 import { inspectBlockSupports } from './migration-supports.js';
 import {
@@ -463,7 +464,11 @@ export function doctorProjectMigrations(
     for (const [filePath, expectedSource] of expectedGeneratedFiles) {
       const inSync =
         fs.existsSync(filePath) &&
-        fs.readFileSync(filePath, 'utf8') === expectedSource;
+        generatedArtifactMatches(
+          filePath,
+          fs.readFileSync(filePath, 'utf8'),
+          expectedSource,
+        );
       recordCheck(
         inSync ? 'pass' : 'fail',
         `Generated ${path.relative(projectDir, filePath)}`,
