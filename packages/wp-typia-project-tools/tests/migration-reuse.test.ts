@@ -701,3 +701,59 @@ test('copies string literals as data, including empty strings and quotes', () =>
   expect(updated).toContain("/* chosen below */ 'a\\'b'");
   expect(preview(cwd, '--all').previews[0].decisions[0].status).toBe('existing');
 });
+
+test('keeps distinct reviewed answers for the same member on both direct edges into v4', () => {
+  const { cwd, root, old, direct } = valueMapProject('separate-edges');
+  addLegacyVersion(cwd, 'v4', 'v3');
+  const config = path.join(root, 'config.ts');
+  fs.writeFileSync(
+    config,
+    fs.readFileSync(config, 'utf8').replace('currentMigrationVersion: "v3"', 'currentMigrationVersion: "v4"'),
+  );
+  fs.cpSync(path.join(root, 'versions/v1'), path.join(root, 'versions/v2'), {
+    recursive: true,
+  });
+
+  // An even older v1 to v2 rule mapped large to 28. Neither edge should use it.
+  const choices = [['v1', 24], ['v2', 32]] as const;
+  for (const [from, size] of choices) {
+    fs.writeFileSync(
+      path.join(root, 'rules', from + '-to-v3.ts'),
+      old.replace("'v2'", "'v3'").replace("'v1'", "'" + from + "'")
+        .replace('large: 28', 'large: ' + size),
+    );
+    fs.writeFileSync(
+      path.join(root, 'rules', from + '-to-v4.ts'),
+      direct.replace("'v3'", "'v4'").replace("'v1'", "'" + from + "'"),
+    );
+    writeJson(path.join(root, 'fixtures', from + '-to-v3.json'), {
+      fromVersion: from,
+      toVersion: 'v3',
+      cases: [{ name: 'saved', input: { iconSize: 'large' }, expected: { iconSize: size } }],
+    });
+  }
+  const before = snapshot(cwd);
+  const { previews } = preview(cwd, '--all');
+  expect(snapshot(cwd)).toEqual(before);
+  expect(previews).toHaveLength(2);
+  for (const [from, large] of choices) {
+    const rule = previews.find((item) => item.fromVersion === from);
+    expect(rule?.decisions[0]).toMatchObject({
+      status: 'candidate',
+      values: { medium: 20, large },
+    });
+  }
+  preview(cwd, '--all', '--apply');
+  const after = snapshot(cwd);
+  for (const [from, size] of choices) {
+    const file = path.join(root, 'rules', from + '-to-v4.ts');
+    expect(fs.readFileSync(file, 'utf8')).toContain('large: ' + size);
+  }
+  const previous = new Map(before.map(([name, text]) => [name, text] as const));
+  expect(after.filter(([name, text]) => text !== previous.get(name)).map(([name]) => name)).toEqual(
+    choices.map(([from]) => path.join('src', 'migrations', 'rules', from + '-to-v4.ts')),
+  );
+  expect(after).toHaveLength(before.length);
+  preview(cwd, '--all', '--apply');
+  expect(snapshot(cwd)).toEqual(after);
+});

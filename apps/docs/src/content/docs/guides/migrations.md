@@ -311,7 +311,8 @@ npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --format t
 ```
 
 The preview shows the earlier and current rule paths, the original line
-numbers and entries you can review. For example, you might see
+numbers and entries you can review. If the earlier rule used a custom
+transform for `schemaVersion`, you might see
 
 ```text
 EXISTING renameMap["show"] (line 22): Already in the new rule.
@@ -322,7 +323,7 @@ CANDIDATE transforms["schemaVersion"] (line 28): Same source and unchanged targe
 | Result      | What to do                                                                                                                 |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `CANDIDATE` | Compare the old decision with your intended result. Copy the entry into the matching map only if it still applies.         |
-| `AUTOMATIC` | The next scaffold can infer this rename. Check the generated rule after scaffolding.                                       |
+| `AUTOMATIC` | The next scaffold can infer this rename or conversion. Check the generated rule after scaffolding.                         |
 | `EXISTING`  | The current rule already contains this decision. Keep one copy.                                                            |
 | `REVIEW`    | Inspect the indicated field in the earlier file. The contract changed, a decision conflicts, or a transform needs context. |
 
@@ -336,8 +337,9 @@ npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --apply --
 git diff -- src/migrations/rules
 ```
 
-`APPLIED` means the entry was inserted into the current rule. `--all --apply` selects every eligible source. Running it again leaves existing
-entries alone. An explicit future version is preview-only. The command
+`APPLIED` means the command copied a decision into the current rule.
+`--all --apply` selects every eligible source. Running it again leaves
+existing entries alone. An explicit future version is preview-only. The command
 never creates a missing rule, executes project code or changes a fixture.
 Look for review notes on missing or unsupported rules.
 
@@ -365,13 +367,20 @@ Review the numbers, then repeat with `--apply`. It fills only literal
 annotations and completed entries. A changed field contract, a conflicting
 fixture, a different mapping or a transform override calls for manual
 review. Check that `fromVersion` and `toVersion` match each fixture's
-filename. A mismatched fixture blocks reuse for the affected rule. Loss approvals stay on their original edge. An earlier mapping
-cannot authorize another loss.
+filename. A mismatched fixture blocks reuse for the affected rule. Loss
+approvals stay on their original edge. An earlier mapping cannot authorize
+another loss.
 
 Run `migrate upgrade-rules --all` to review expectations for the new edge.
-The JSON report includes `kind: "conversions"` and `values` for proposed
-or applied table entries. After applying the same decisions, the next
-preview reports `EXISTING`.
+The `preview-reuse` JSON report includes `kind: "conversions"` and `values`
+for proposed or applied table entries. After applying the same decisions,
+the next preview reports `EXISTING`.
+
+When you release v4, `--all` checks v1 → v3 and v2 → v3 separately. If
+`large` meant 24 pixels in v1 and 32 in v2, each new direct rule keeps its
+own answer. Test a saved post from each version. If the old blocks stored
+identical attributes and markup, the editor may have no way to
+[identify which rule to use](./migration-faq.md#what-if-the-saved-html-is-still-valid).
 
 ### Reuse renames and transforms
 
