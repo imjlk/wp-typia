@@ -106,7 +106,7 @@ defines the regression tests.
 ### Run the checks before publishing
 
 `migration-conversions.test.ts` and `migration-generated-format.test.ts`
-now run in the [migration execution shard](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/run-project-tools-test-shard.ts#L43-L53)
+now run in the [migration execution shard](https://github.com/imjlk/wp-typia/blob/main/scripts/run-project-tools-test-shard.ts)
 and the matching project-tools package script. At the reviewed revision the
 full project-tools coverage job runs on push. The pull request shard skipped
 both files before this change.
@@ -129,6 +129,14 @@ runs the pinned scripts offline. No publishing credentials are needed.
    verify that the preview adds just this assertion on each edge. Save
    the reviewed cases, then run strict verification, fuzz, the WordPress
    lint probe, `check:code` and a production build.
+
+The [editor test](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
+adds a separate check with a PHP-rendered block. Both old versions store
+`justify`. The rule for v1 maps it to `center` and the rule for v2 maps
+it to `right`. The saved `isVisible` and `show` keys identify the correct
+version even when both return empty HTML. Check the selected value in the
+editor, the saved block comment and a second parse. A default of `left`
+or another version's mapping would still satisfy the type.
 
 ## Design decisions
 

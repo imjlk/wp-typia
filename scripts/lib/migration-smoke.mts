@@ -363,8 +363,8 @@ export function reviewPublishedMigration(cwd: string, slug: string): void {
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);
 }
 
-/** A narrower enum needs an explicit decision on both direct edges. */
-export function exerciseReviewedAlignment(cwd: string, slug: string): void {
+/** Keep only the three alignments the new block supports. */
+export function narrowAlignment(cwd: string): void {
   const types = path.join(cwd, 'src/types.ts');
   const before = fs.readFileSync(types, 'utf8');
   const after = before.replace(
@@ -373,7 +373,11 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
   ).replace('alignment?: TextAlignment', "alignment?: ('left' | 'center' | 'right')");
   assert.ok(after.includes("alignment?: ('left' | 'center' | 'right')"));
   fs.writeFileSync(types, after);
+}
 
+/** A narrower enum needs an explicit decision on both direct edges. */
+export function exerciseReviewedAlignment(cwd: string, slug: string): void {
+  narrowAlignment(cwd);
   const review = checkMigrationCommand(
     cwd,
     'migration:release',

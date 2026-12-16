@@ -9,7 +9,7 @@ import { test, expect, WordPressPage } from './fixtures/wordpress';
  * - `migration-fixture`: v2 renames `isVisible` to `show` and `schemaVersion`
  *   to `schemaRevision`.
  * - `migration-dynamic`: v3 reads both `isVisible` (v1) and `show` (v2)
- *   directly into `visible` without any saved HTML.
+ *   directly into `visible` and maps `justify` using the saved version.
  * - `migration-type`: v2 reads a numeric v1 attribute as a string, with
  *   identical names and save markup.
  * - `migration-compound`: v2 renames `showDividers` to `dividers`, and its rule
@@ -222,18 +222,19 @@ test.describe('generated block deprecations', () => {
 
   // Each draft goes straight into the v3 editor. All three versions have
   // a null save, so the stored key is the only evidence for isEligible.
-  for (const [version, key] of [
-    ['v1', 'isVisible'],
-    ['v2', 'show'],
-    ['v3', 'visible'],
+  // A valid fallback of "left" or the other edge's valid result must fail.
+  for (const [version, key, savedAlignment, alignment] of [
+    ['v1', 'isVisible', 'justify', 'center'],
+    ['v2', 'show', 'justify', 'right'],
+    ['v3', 'visible', 'center', 'center'],
   ] as const) {
     test(`a ${version} dynamic draft opens directly in v3 and stays hidden after saving`, async () => {
       const text = `Server text from ${version}`;
       const common = { content: text, lock: { move: true }, schemaVersion: 5 };
-      const attributes = JSON.stringify({ ...common, [key]: false });
+      const attributes = JSON.stringify({ ...common, [key]: false, alignment: savedAlignment });
       const content = `<!-- wp:${DYNAMIC_NAME} ${attributes} /-->`;
       const block = await openSavedContent(wpPage, content, DYNAMIC_NAME);
-      const expected = { ...common, visible: false };
+      const expected = { ...common, visible: false, alignment };
       expect(block.isValid).toBe(true);
       expect(block.attributes).toMatchObject(expected);
       expect(block.attributes).not.toHaveProperty('isVisible');
@@ -241,6 +242,8 @@ test.describe('generated block deprecations', () => {
 
       const { saved, block: reopened } = await saveAndReopen(wpPage, DYNAMIC_NAME);
       expect(saved).toContain('"visible":false');
+      expect(saved).toContain(`"alignment":"${alignment}"`);
+      expect(saved).not.toContain('"justify"');
       expect(saved).not.toContain('"isVisible"');
       expect(saved).not.toContain('"show"');
       expect(saved.trim()).toMatch(/\/-->$/);

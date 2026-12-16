@@ -16,8 +16,9 @@
  *   valid in v2 and only migrates through `isEligible`.
  *
  * `migration-dynamic` uses a PHP render file and saves only a block comment.
- * Its v3 schema renames `show` to `visible`. All three save functions return
- * null, so WordPress must select the right rule using only stored attributes.
+ * Its v3 schema renames `show` to `visible` and removes the `justify` option.
+ * All three save functions return null, so only the stored attributes can
+ * tell WordPress which value map to use.
  *
  * `migration-compound` is a compound block whose parent saves its items as
  * inner blocks. v2 renames `showDividers` to `dividers`, and the parent's rule
@@ -36,8 +37,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { typeChangeFixture } from './lib/migration-type-fixture.mts';
-import { buildPersistenceEditorFixture } from './lib/migration-smoke.mts';
+import { reviewDynamicAlignment, typeChangeFixture } from './lib/migration-type-fixture.mts';
+import { buildPersistenceEditorFixture, narrowAlignment } from './lib/migration-smoke.mts';
 
 import {
   getInstallCommand,
@@ -111,14 +112,11 @@ defined( 'ABSPATH' ) || exit;
     },
     renames: [['isVisible', 'show']],
     releaseV3(projectDir, runCli, rulesDir) {
+      narrowAlignment(projectDir);
       renameAttributes(projectDir, [['show', 'visible']]);
-      runCli(['migrate', 'release', '--migration-version', 'v3']);
-      for (const [version, from] of [['v1', 'isVisible'], ['v2', 'show']]) {
-        const file = path.join(rulesDir, `${version}-to-v3.ts`);
-        if (!fs.readFileSync(file, 'utf8').includes(`visible: '${from}',`)) {
-          throw new Error(`Expected ${file} to map ${from} directly to visible.`);
-        }
-      }
+      releaseFixture(projectDir, 'v3', 'Fill conversions["alignment"].map["justify"]');
+      reviewDynamicAlignment(projectDir, rulesDir);
+      runCli(['migrate', 'scaffold', '--all']);
     },
     ruleKey: 'migration-dynamic',
     slug: 'migration-dynamic',
@@ -175,6 +173,36 @@ function installFixture(projectDir) {
   run(installCommand, installArgs, { cwd: projectDir });
 }
 
+function releaseFixture(projectDir, version, expectedReview) {
+  const release = [
+    'migrate',
+    'release',
+    '--migration-version',
+    version,
+    '--format',
+    'text',
+  ];
+  if (expectedReview) {
+    try {
+      run(runtime, [entryPath, ...release], { cwd: projectDir, stdio: 'pipe' });
+      throw new Error(
+        `Expected migrate release ${version} to stop for ${expectedReview}.`,
+      );
+    } catch (error) {
+      const output = `${error.stdout}\n${error.stderr}`;
+      if (
+        error.status !== 1 ||
+        !output.includes(expectedReview) ||
+        !output.includes(`Migration release ${version} needs review.`)
+      ) {
+        throw error;
+      }
+    }
+  } else {
+    run(runtime, [entryPath, ...release], { cwd: projectDir });
+  }
+}
+
 function buildFixture({
   expectedReview,
   prepareV1,
@@ -225,33 +253,7 @@ function buildFixture({
   prepareV2?.(projectDir);
   renameAttributes(projectDir, renames);
 
-  const release = [
-    'migrate',
-    'release',
-    '--migration-version',
-    'v2',
-    '--format',
-    'text',
-  ];
-  if (expectedReview) {
-    try {
-      run(runtime, [entryPath, ...release], { cwd: projectDir, stdio: 'pipe' });
-      throw new Error(
-        `Expected migrate release to stop for ${expectedReview}.`,
-      );
-    } catch (error) {
-      const output = `${error.stdout}\n${error.stderr}`;
-      if (
-        error.status !== 1 ||
-        !output.includes(expectedReview) ||
-        !output.includes('Migration release v2 needs review.')
-      ) {
-        throw error;
-      }
-    }
-  } else {
-    runCli(release);
-  }
+  releaseFixture(projectDir, 'v2', expectedReview);
   if (!fs.existsSync(rulePath)) {
     throw new Error(`migrate release did not write ${rulePath}.`);
   }
@@ -288,8 +290,9 @@ function buildFixture({
     }
   }
   releaseV3?.(projectDir, runCli, path.dirname(rulePath));
-  runCli(['migrate', 'doctor', '--all']);
-  runCli(['migrate', 'verify', '--all', '--deprecations']);
+  const strict = releaseV3 ? ['--strict'] : [];
+  runCli(['migrate', 'doctor', '--all', ...strict]);
+  runCli(['migrate', 'verify', '--all', '--deprecations', ...strict]);
 
   runGeneratedProjectBuild(projectDir, packageManager);
   console.log(`Built the migration e2e fixture in ${projectDir}`);
