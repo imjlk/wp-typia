@@ -1,0 +1,659 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import {
+  cleanupMigrationTempRoot,
+  createManifestAttribute,
+  createMigrationTempRoot,
+  createProjectShell,
+  entryPath,
+  repoTtsxPath,
+  runCli,
+  typecheckMigrationProject,
+  writeFile,
+  writeJson,
+} from './helpers/migration-test-harness.js';
+import {
+  classifyConversion,
+  createConversionSamples,
+} from '../src/runtime/migration/migration-diff-conversion.js';
+import { readRuleConversions } from '../src/runtime/migration/migration-rule-conversions.js';
+import { createMigrationDiff } from '../src/runtime/migration/migration-diff.js';
+import { loadMigrationProject } from '../src/runtime/migration-project.js';
+import {
+  doctorProjectMigrations,
+  scaffoldProjectMigrations,
+} from '../src/runtime/migrations.js';
+import {
+  checkRuleConversions,
+  createConversionTransforms,
+  takeConversionFailures,
+} from '../templates/_shared/migration-runtime/conversions.js';
+
+type RuntimeManifestAttribute = Parameters<typeof classifyConversion>[0];
+
+function manifestAttribute(
+  ...args: Parameters<typeof createManifestAttribute>
+): RuntimeManifestAttribute {
+  return createManifestAttribute(...args) as RuntimeManifestAttribute;
+}
+
+const BLOCK_NAME = 'create-block/notice-callout';
+const tempRoot = createMigrationTempRoot('wp-typia-migration-conversions-');
+
+afterAll(() => {
+  cleanupMigrationTempRoot(tempRoot);
+});
+
+function readJson(filePath: string): Record<string, any> {
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function iconSizeV1() {
+  const attribute = manifestAttribute('string', {
+    defaultValue: 'medium',
+    required: false,
+  });
+  attribute.wp.enum = ['small', 'medium', 'large'];
+  return attribute;
+}
+
+function iconSizeV2() {
+  const attribute = manifestAttribute('number', {
+    defaultValue: 20,
+    required: false,
+  });
+  attribute.typia.constraints.minimum = 12;
+  attribute.typia.constraints.maximum = 48;
+  attribute.typia.constraints.typeTag = 'uint32';
+  return attribute;
+}
+
+function stringWithMaxLength(maxLength: number | null) {
+  const attribute = manifestAttribute('string', {
+    defaultValue: '',
+    required: false,
+  });
+  attribute.typia.constraints.maxLength = maxLength;
+  return attribute;
+}
+
+const VALIDATORS_SOURCE = `type Attributes = Record<string, unknown>;
+
+function isIconSize(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 12 &&
+      value <= 48)
+  );
+}
+
+function isTitle(value: unknown): boolean {
+  return (
+    value === undefined || (typeof value === 'string' && value.length <= 10)
+  );
+}
+
+export const validators = {
+  validate(input: unknown) {
+    const attributes = input as Attributes;
+    const success =
+      typeof attributes.content === 'string' &&
+      isIconSize(attributes.iconSize) &&
+      (attributes.count === undefined || typeof attributes.count === 'number') &&
+      isTitle(attributes.title);
+    return success
+      ? { success: true as const, data: attributes }
+      : {
+          success: false as const,
+          errors: [{ path: '$input', expected: 'NoticeCalloutAttributes' }],
+        };
+  },
+  random() {
+    return { content: 'Hello', count: 3, iconSize: 20, title: 'Hi' };
+  },
+};
+`;
+
+/**
+ * The Notice Callout block: v1 stored `iconSize` as 'small' | 'medium' |
+ * 'large', v2 stores pixels as a number from 12 to 48.
+ */
+function createNoticeCalloutProject(
+  projectDir: string,
+  { lossyTitle = false }: { lossyTitle?: boolean } = {},
+) {
+  createProjectShell(projectDir);
+  writeFile(
+    path.join(projectDir, 'src', 'types.ts'),
+    [
+      'export interface NoticeCalloutAttributes {',
+      '  content: string;',
+      '  count?: number;',
+      '  iconSize?: number;',
+      ...(lossyTitle ? ['  title?: string;'] : []),
+      '}',
+      '',
+    ].join('\n'),
+  );
+  writeFile(path.join(projectDir, 'src', 'validators.ts'), VALIDATORS_SOURCE);
+  writeFile(
+    path.join(projectDir, 'src', 'migrations', 'config.ts'),
+    [
+      'export const migrationConfig = {',
+      `  blockName: '${BLOCK_NAME}',`,
+      "  currentMigrationVersion: 'v2',",
+      "  supportedMigrationVersions: ['v1', 'v2'],",
+      "  snapshotDir: 'src/migrations/versions',",
+      '} as const;',
+      '',
+      'export default migrationConfig;',
+      '',
+    ].join('\n'),
+  );
+  fs.copyFileSync(
+    path.join(
+      __dirname,
+      '..',
+      'templates',
+      '_shared',
+      'migration-ui',
+      'common',
+      'src',
+      'migrations',
+      'helpers.ts',
+    ),
+    path.join(projectDir, 'src', 'migrations', 'helpers.ts'),
+  );
+
+  const numericCount = manifestAttribute('string', {
+    defaultValue: '3',
+    required: false,
+  });
+  numericCount.typia.constraints.pattern = '^[0-9]+$';
+  const legacyAttributes: Record<string, unknown> = {
+    content: manifestAttribute('string', { defaultValue: '' }),
+    count: numericCount,
+    iconSize: iconSizeV1(),
+    ...(lossyTitle ? { title: stringWithMaxLength(40) } : {}),
+  };
+  const currentAttributes: Record<string, unknown> = {
+    content: manifestAttribute('string', { defaultValue: '' }),
+    count: manifestAttribute('number', {
+      defaultValue: 3,
+      required: false,
+    }),
+    iconSize: iconSizeV2(),
+    ...(lossyTitle ? { title: stringWithMaxLength(10) } : {}),
+  };
+  const blockJson = (attributes: Record<string, unknown>) => ({
+    apiVersion: 3,
+    attributes: Object.fromEntries(
+      Object.entries(attributes).map(([key, attribute]) => [
+        key,
+        { type: (attribute as { ts: { kind: string } }).ts.kind },
+      ]),
+    ),
+    name: BLOCK_NAME,
+    title: 'Notice Callout',
+  });
+  const manifest = (attributes: Record<string, unknown>) => ({
+    attributes,
+    manifestVersion: 2,
+    sourceType: 'NoticeCalloutAttributes',
+  });
+
+  writeJson(path.join(projectDir, 'block.json'), blockJson(currentAttributes));
+  writeJson(
+    path.join(projectDir, 'typia.manifest.json'),
+    manifest(currentAttributes),
+  );
+  for (const [version, attributes] of [
+    ['v1', legacyAttributes],
+    ['v2', currentAttributes],
+  ] as const) {
+    const dir = path.join(projectDir, 'src', 'migrations', 'versions', version);
+    writeJson(path.join(dir, 'block.json'), blockJson(attributes));
+    writeJson(path.join(dir, 'typia.manifest.json'), manifest(attributes));
+    fs.copyFileSync(
+      path.join(projectDir, 'src', 'save.tsx'),
+      path.join(dir, 'save.tsx'),
+    );
+  }
+
+  const localBinDir = path.join(projectDir, 'node_modules', '.bin');
+  fs.mkdirSync(localBinDir, { recursive: true });
+  fs.symlinkSync(repoTtsxPath, path.join(localBinDir, 'ttsx'));
+}
+
+function rulePathOf(projectDir: string) {
+  return path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v2.ts');
+}
+
+function fixturePathOf(projectDir: string) {
+  return path.join(
+    projectDir,
+    'src',
+    'migrations',
+    'fixtures',
+    'v1-to-v2.json',
+  );
+}
+
+function doctorReport(projectDir: string, strict = true) {
+  const lines: string[] = [];
+  let failed = false;
+  try {
+    doctorProjectMigrations(projectDir, {
+      all: true,
+      renderLine: (line) => lines.push(line),
+      strict,
+    });
+  } catch {
+    failed = true;
+  }
+  return { failed, report: lines.join('\n') };
+}
+
+/** The only edit the author makes: fill the value table. */
+function fillIconSizeMap(
+  projectDir: string,
+  values: Record<string, string> = { large: '28', medium: '20', small: '14' },
+) {
+  const rulePath = rulePathOf(projectDir);
+  let source = fs.readFileSync(rulePath, 'utf8');
+  for (const [member, value] of Object.entries(values)) {
+    source = source.replace(`      ${member}: null,`, `      ${member}: ${value},`);
+  }
+  fs.writeFileSync(rulePath, source);
+}
+
+describe('declarative migration conversions', () => {
+  test('classifies safe, mapped and lossy type changes', () => {
+    expect(classifyConversion(iconSizeV1(), iconSizeV2())).toMatchObject({
+      kind: 'valueMap',
+      requiredMembers: ['small', 'medium', 'large'],
+      safety: 'mapping',
+    });
+
+    const widened = manifestAttribute('string');
+    widened.wp.enum = ['small', 'medium', 'large', 'huge'];
+    expect(classifyConversion(iconSizeV1(), widened)).toBeNull();
+
+    const narrowed = manifestAttribute('string');
+    narrowed.wp.enum = ['small', 'large'];
+    expect(classifyConversion(iconSizeV1(), narrowed)).toMatchObject({
+      kind: 'valueMap',
+      requiredMembers: ['medium'],
+    });
+
+    const numericText = manifestAttribute('string');
+    numericText.typia.constraints.pattern = '^[0-9]+$';
+    const number = manifestAttribute('number');
+    expect(classifyConversion(numericText, number)).toMatchObject({
+      kind: 'numberFromString',
+      safety: 'safe',
+    });
+    expect(
+      classifyConversion(manifestAttribute('string'), number),
+    ).toMatchObject({ kind: 'numberFromString', safety: 'lossy' });
+    expect(
+      classifyConversion(number, manifestAttribute('string')),
+    ).toMatchObject({ kind: 'stringFromNumber', safety: 'safe' });
+
+    const list = manifestAttribute('array');
+    list.ts.items = manifestAttribute('string');
+    expect(
+      classifyConversion(manifestAttribute('string'), list),
+    ).toMatchObject({ kind: 'wrapArray', safety: 'safe' });
+    expect(
+      classifyConversion(list, manifestAttribute('string')),
+    ).toMatchObject({ kind: 'firstItem', safety: 'lossy' });
+
+    expect(
+      classifyConversion(stringWithMaxLength(40), stringWithMaxLength(10)),
+    ).toMatchObject({ kind: 'truncate', safety: 'lossy' });
+    const wide = manifestAttribute('number');
+    wide.typia.constraints.maximum = 100;
+    const narrow = manifestAttribute('number');
+    narrow.typia.constraints.maximum = 50;
+    expect(classifyConversion(wide, narrow)).toMatchObject({
+      kind: 'clamp',
+      safety: 'lossy',
+    });
+    expect(
+      classifyConversion(
+        manifestAttribute('boolean'),
+        manifestAttribute('number'),
+      ),
+    ).toBeNull();
+  });
+
+  test('fuzz samples exercise every legacy member and lossy edges', () => {
+    const plan = {
+      ...classifyConversion(iconSizeV1(), iconSizeV2())!,
+      currentPath: 'iconSize',
+      legacyPath: 'iconSize',
+    };
+    expect(createConversionSamples(plan, iconSizeV1(), iconSizeV2())).toEqual([
+      'small',
+      'medium',
+      'large',
+    ]);
+    const truncate = {
+      ...classifyConversion(stringWithMaxLength(40), stringWithMaxLength(10))!,
+      currentPath: 'title',
+      legacyPath: 'title',
+    };
+    expect(
+      createConversionSamples(
+        truncate,
+        stringWithMaxLength(40),
+        stringWithMaxLength(10),
+      ),
+    ).toEqual(['', 'x'.repeat(10), 'x'.repeat(15)]);
+  });
+
+  test('reads conversions as data without running the rule', () => {
+    expect(readRuleConversions('export const renameMap = {};')).toBeNull();
+    const parsed = readRuleConversions(`
+export const conversions: ConversionMap = {
+  // A comment with a } brace.
+  count: { kind: 'numberFromString' },
+  'settings.size': {
+    kind: 'valueMap',
+    map: {
+      small: 14,
+      "medium": 20.5,
+      large: null,
+    } satisfies Record<'small' | 'medium' | 'large', number | null>,
+  },
+};
+`);
+    expect(parsed).toEqual({
+      entries: {
+        count: { kind: 'numberFromString' },
+        'settings.size': {
+          kind: 'valueMap',
+          map: { large: null, medium: 20.5, small: 14 },
+        },
+      },
+    });
+    expect(
+      readRuleConversions(
+        "export const conversions = { size: { kind: 'valueMap', map: SIZES } };",
+      )?.error,
+    ).toContain('Use plain data instead of SIZES');
+  });
+
+  test('the runtime converts, validates and reports failures loudly', () => {
+    const attributes = { iconSize: iconSizeV2() as any };
+    const transforms = createConversionTransforms(
+      {
+        iconSize: {
+          kind: 'valueMap',
+          map: { large: 28, medium: 50, small: null },
+        },
+      },
+      attributes,
+    );
+    takeConversionFailures();
+    expect(transforms.iconSize!('large', {})).toBe(28);
+    expect(transforms.iconSize!(undefined, {})).toBeUndefined();
+    expect(takeConversionFailures()).toEqual([]);
+    expect(transforms.iconSize!('medium', {})).toBeUndefined();
+    expect(transforms.iconSize!('small', {})).toBeUndefined();
+    expect(transforms.iconSize!('huge', {})).toBeUndefined();
+    expect(takeConversionFailures()).toEqual([
+      'iconSize: 50 (from "medium") does not satisfy the current type',
+      'iconSize: map["small"] is not filled',
+      'iconSize: "huge" (from "huge") does not satisfy the current type',
+    ]);
+
+    const problems = checkRuleConversions(
+      {
+        conversions: {
+          iconSize: { kind: 'valueMap', map: { large: 28, small: null } },
+        },
+        migrate: (input) => ({
+          iconSize: transforms.iconSize!(input.iconSize, input),
+        }),
+      },
+      { attributes: { iconSize: iconSizeV1() } },
+      {},
+      () => true,
+    );
+    expect(problems).toContain('Fill conversions.iconSize.map.small.');
+    expect(problems.join(' ')).toContain('Saved iconSize "medium"');
+  });
+
+  test(
+    'iconSize string -> number migrates with a value table and no transform code',
+    () => {
+      const projectDir = path.join(tempRoot, 'notice-callout');
+      createNoticeCalloutProject(projectDir);
+
+      const diff = createMigrationDiff(
+        loadMigrationProject(projectDir),
+        'v1',
+        'v2',
+      );
+      expect(diff.summary.conversions).toEqual([
+        expect.objectContaining({
+          currentPath: 'count',
+          kind: 'numberFromString',
+          safety: 'safe',
+        }),
+        expect.objectContaining({
+          currentPath: 'iconSize',
+          kind: 'valueMap',
+          requiredMembers: ['small', 'medium', 'large'],
+          safety: 'mapping',
+        }),
+      ]);
+      expect(diff.summary.autoItems).toContainEqual(
+        expect.objectContaining({ kind: 'convert', path: 'count' }),
+      );
+      expect(diff.summary.transformSuggestions).toEqual([]);
+
+      scaffoldProjectMigrations(projectDir, {
+        fromMigrationVersion: 'v1',
+        renderLine: () => {},
+      });
+      const rule = fs.readFileSync(rulePathOf(projectDir), 'utf8');
+      expect(rule).toContain('export const transforms: TransformMap = {};');
+      expect(rule).toContain("count: { kind: 'numberFromString' },");
+      expect(rule).toContain(
+        "    } satisfies Record<'small' | 'medium' | 'large', number | null>,",
+      );
+      expect(rule).toContain('export const unresolved = [] as const;');
+      expect(rule).not.toContain('TODO');
+      expect(
+        fs.existsSync(
+          path.join(projectDir, 'src/migrations/generated/conversions.ts'),
+        ),
+      ).toBe(true);
+
+      // Before the table is filled, doctor, verify and fuzz all fail.
+      const pending = doctorReport(projectDir);
+      expect(pending.failed).toBe(true);
+      expect(pending.report).toContain('FAIL Conversions v1:');
+      expect(pending.report).toContain('Fill conversions["iconSize"].map["small"]');
+      expect(() =>
+        runCli('node', [entryPath, 'migrate', 'verify', '--all'], {
+          cwd: projectDir,
+        }),
+      ).toThrow();
+
+      // A value outside Minimum<12>/Maximum<48> is rejected.
+      fillIconSizeMap(projectDir, { large: '28', medium: '50', small: '14' });
+      const outOfRange = doctorReport(projectDir);
+      expect(outOfRange.failed).toBe(true);
+      expect(outOfRange.report).toContain(
+        'conversions["iconSize"].map["medium"] = 50 does not satisfy the current iconSize type',
+      );
+
+      fs.writeFileSync(
+        rulePathOf(projectDir),
+        fs
+          .readFileSync(rulePathOf(projectDir), 'utf8')
+          .replace('      medium: 50,', '      medium: 20,'),
+      );
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const ready = doctorReport(projectDir);
+      expect(ready.report).toContain('PASS Conversions v1');
+      expect(ready.report.split('\n').filter((l) => l.includes('FAIL'))).toEqual([]);
+      expect(ready.failed).toBe(false);
+
+      const fixture = readJson(fixturePathOf(projectDir));
+      fixture.cases.push({
+        expected: { count: 7, iconSize: 14 },
+        input: { content: 'Saved', count: '7', iconSize: 'small' },
+        name: 'saved small notice',
+      });
+      writeJson(fixturePathOf(projectDir), fixture);
+
+      const verify = runCli(
+        'node',
+        [
+          entryPath,
+          'migrate',
+          'verify',
+          '--all',
+          '--deprecations',
+          '--strict',
+        ],
+        { cwd: projectDir },
+      );
+      expect(verify).toContain('Verified v1 -> v2');
+      const fuzz = runCli(
+        'node',
+        [entryPath, 'migrate', 'fuzz', '--all', '--iterations', '10', '--seed', '7'],
+        { cwd: projectDir },
+      );
+      expect(fuzz).toContain('Migration fuzzing passed');
+      const fuzzSource = fs.readFileSync(
+        path.join(projectDir, 'src/migrations/generated/fuzz.ts'),
+        'utf8',
+      );
+      expect(fuzzSource).toContain("values: ['small', 'medium', 'large']");
+
+      // The rule and generated runtime pass the project type and format check.
+      typecheckMigrationProject(projectDir);
+
+      // A missing legacy member is reported.
+      fs.writeFileSync(
+        rulePathOf(projectDir),
+        fs
+          .readFileSync(rulePathOf(projectDir), 'utf8')
+          .replace('      large: 28,\n', ''),
+      );
+      const missing = doctorReport(projectDir, false);
+      expect(missing.failed).toBe(true);
+      expect(missing.report).toContain(
+        'conversions["iconSize"].map has no value for saved "large"',
+      );
+    },
+    { timeout: 180_000 },
+  );
+
+  test(
+    'a hand-written transform replaces its conversion',
+    () => {
+      const projectDir = path.join(tempRoot, 'notice-callout-transform');
+      createNoticeCalloutProject(projectDir);
+      scaffoldProjectMigrations(projectDir, {
+        fromMigrationVersion: 'v1',
+        renderLine: () => {},
+      });
+      fs.writeFileSync(
+        rulePathOf(projectDir),
+        fs
+          .readFileSync(rulePathOf(projectDir), 'utf8')
+          .replace(
+            'export const transforms: TransformMap = {};',
+            [
+              'export const transforms: TransformMap = {',
+              "  iconSize: (legacyValue) => (legacyValue === 'large' ? 32 : 16),",
+              '};',
+            ].join('\n'),
+          ),
+      );
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const { failed, report } = doctorReport(projectDir, false);
+      expect(report).toContain('PASS Conversions v1');
+      expect(report.split('\n').filter((l) => l.includes('FAIL'))).toEqual([]);
+      expect(failed).toBe(false);
+      const verify = runCli('node', [entryPath, 'migrate', 'verify', '--all'], {
+        cwd: projectDir,
+      });
+      expect(verify).toContain('Verified v1 -> v2');
+    },
+    { timeout: 120_000 },
+  );
+
+  test(
+    'lossy conversions need an approvedLossy reason under --strict',
+    () => {
+      const projectDir = path.join(tempRoot, 'notice-callout-lossy');
+      createNoticeCalloutProject(projectDir, { lossyTitle: true });
+      scaffoldProjectMigrations(projectDir, {
+        fromMigrationVersion: 'v1',
+        renderLine: () => {},
+      });
+      fillIconSizeMap(projectDir);
+      let rule = fs.readFileSync(rulePathOf(projectDir), 'utf8');
+      // The lossy conversion is only suggested, and the change stays in review.
+      expect(rule).toContain("  // title: { kind: 'truncate' },");
+      expect(rule).toMatch(/unresolved = \[[\s\S]*title: stricter-constraints/u);
+
+      // The author accepts it: uncomment it and resolve the review item.
+      rule = rule
+        .replace("  // title: { kind: 'truncate' },", "  title: { kind: 'truncate' },")
+        .replace(/export const unresolved = \[[\s\S]*?\] as const;/u, 'export const unresolved = [] as const;')
+        .replace(/^\s*\/\/ TODO MIGRATION.*\n/gmu, '')
+        .replace(/^\s*\/\/ title: \(legacyValue[\s\S]*?\/\/ \},\n/mu, '');
+      fs.writeFileSync(rulePathOf(projectDir), rule);
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+
+      const lenient = doctorReport(projectDir, false);
+      expect(lenient.report).toContain('NOTE Lossy conversion');
+      const strict = doctorReport(projectDir);
+      expect(strict.failed).toBe(true);
+      expect(strict.report).toContain(
+        'Record why truncate may lose saved "title" values in approvedLossy["title"]',
+      );
+
+      const fixture = readJson(fixturePathOf(projectDir));
+      fixture.approvedLossy = {
+        title: 'Titles longer than 10 characters are shortened in v2.',
+      };
+      writeJson(fixturePathOf(projectDir), fixture);
+      const approved = doctorReport(projectDir);
+      expect(approved.report).toContain('PASS Conversions v1');
+
+      const fuzz = runCli(
+        'node',
+        [entryPath, 'migrate', 'fuzz', '--all', '--iterations', '5', '--seed', '3'],
+        { cwd: projectDir },
+      );
+      expect(fuzz).toContain('Migration fuzzing passed');
+    },
+    { timeout: 120_000 },
+  );
+});

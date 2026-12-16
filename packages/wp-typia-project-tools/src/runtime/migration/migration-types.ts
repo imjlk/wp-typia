@@ -166,9 +166,42 @@ export interface TransformSuggestion {
   reason: string;
 }
 
+/**
+ * Declarative conversion kinds a rule can use instead of a transform.
+ *
+ * `safe` kinds are generated and applied without review, `mapping` kinds
+ * need the author to fill a value table, and `lossy` kinds need an
+ * `approvedLossy` reason in the edge fixture.
+ */
+export type MigrationConversionKind =
+  | 'clamp'
+  | 'firstItem'
+  | 'numberFromString'
+  | 'stringFromNumber'
+  | 'truncate'
+  | 'valueMap'
+  | 'wrapArray';
+
+export type MigrationConversionSafety = 'lossy' | 'mapping' | 'safe';
+
+/** A conversion the diff proposes for one changed attribute path. */
+export interface MigrationConversionPlan {
+  currentPath: string;
+  detail: string;
+  kind: MigrationConversionKind;
+  legacyPath: string;
+  /** Every saved value of a legacy enum, for `valueMap`. */
+  legacyMembers?: Array<string | number>;
+  /** Legacy enum values the current type rejects, so the map must cover them. */
+  requiredMembers?: Array<string | number>;
+  safety: MigrationConversionSafety;
+}
+
 export interface MigrationDiffSummary {
   auto: number;
   autoItems: DiffOutcome[];
+  /** Declarative conversions for type and constraint changes, when any. */
+  conversions?: MigrationConversionPlan[];
   manual: number;
   manualItems: DiffOutcome[];
   renameCandidates: RenameCandidate[];
@@ -187,9 +220,16 @@ export interface MigrationFuzzMapping {
   legacyPath: string;
 }
 
+export interface MigrationFuzzConversionSample {
+  legacyPath: string;
+  values: JsonValue[];
+}
+
 export interface MigrationFuzzPlan {
   blockedPaths: string[];
   compatibleMappings: MigrationFuzzMapping[];
+  /** Saved legacy values that exercise each declarative conversion. */
+  conversionSamples?: MigrationFuzzConversionSample[];
 }
 
 export interface GeneratedMigrationEntry {
@@ -223,6 +263,8 @@ export interface MigrationFixtureCase {
 export interface MigrationFixtureDocument {
   /** Removed legacy paths the author approved for this edge, each with a reason. */
   approvedDrops?: Record<string, string>;
+  /** Lossy conversions the author approved for this edge, each with a reason. */
+  approvedLossy?: Record<string, string>;
   /** Destination transform keys and the removed inputs they explicitly preserve. */
   transformSources?: Record<string, string[]>;
   cases: MigrationFixtureCase[];

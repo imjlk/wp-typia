@@ -1,0 +1,410 @@
+import { getAttributeByCurrentPath } from './migration-manifest.js';
+import { hasStricterConstraints } from './migration-diff-rename.js';
+import type {
+  DiffOutcome,
+  JsonPrimitive,
+  ManifestAttribute,
+  MigrationConversionKind,
+  MigrationConversionPlan,
+  MigrationConversionSafety,
+  RenameCandidate,
+} from './migration-types.js';
+
+/** Conversion kinds and how much review each one needs. */
+export const MIGRATION_CONVERSION_SAFETY: Record<
+  MigrationConversionKind,
+  MigrationConversionSafety
+> = {
+  clamp: 'lossy',
+  firstItem: 'lossy',
+  numberFromString: 'safe',
+  stringFromNumber: 'safe',
+  truncate: 'lossy',
+  valueMap: 'mapping',
+  wrapArray: 'safe',
+};
+
+const INTEGER_TYPE_TAGS = new Set(['int32', 'uint32', 'int64', 'uint64']);
+const SCALAR_KINDS = new Set(['string', 'number', 'boolean']);
+
+export function isMigrationConversionKind(
+  value: unknown,
+): value is MigrationConversionKind {
+  return (
+    typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(MIGRATION_CONVERSION_SAFETY, value)
+  );
+}
+
+/**
+ * Whether a value satisfies the manifest metadata of an attribute. This
+ * mirrors the generated conversion runtime, so doctor can check value maps
+ * without running rule code.
+ *
+ * @param attribute Manifest attribute.
+ * @param value Candidate value.
+ */
+export function acceptsManifestValue(
+  attribute: ManifestAttribute,
+  value: unknown,
+): boolean {
+  const constraints = attribute.typia.constraints;
+  const enumValues = attribute.wp.enum;
+  if (
+    enumValues &&
+    enumValues.length > 0 &&
+    !enumValues.includes(value as JsonPrimitive)
+  ) {
+    return false;
+  }
+  switch (attribute.ts.kind) {
+    case 'string': {
+      if (typeof value !== 'string') return false;
+      const length = Array.from(value).length;
+      if (isNumber(constraints.minLength) && length < constraints.minLength) {
+        return false;
+      }
+      if (isNumber(constraints.maxLength) && length > constraints.maxLength) {
+        return false;
+      }
+      if (constraints.pattern) {
+        try {
+          return new RegExp(constraints.pattern, 'u').test(value);
+        } catch {
+          return false;
+        }
+      }
+      return true;
+    }
+    case 'number': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+      if (isNumber(constraints.minimum) && value < constraints.minimum) {
+        return false;
+      }
+      if (isNumber(constraints.maximum) && value > constraints.maximum) {
+        return false;
+      }
+      if (
+        isNumber(constraints.exclusiveMinimum) &&
+        value <= constraints.exclusiveMinimum
+      ) {
+        return false;
+      }
+      if (
+        isNumber(constraints.exclusiveMaximum) &&
+        value >= constraints.exclusiveMaximum
+      ) {
+        return false;
+      }
+      if (isNumber(constraints.multipleOf) && constraints.multipleOf > 0) {
+        const ratio = value / constraints.multipleOf;
+        if (Math.abs(ratio - Math.round(ratio)) > 1e-9) return false;
+      }
+      if (constraints.typeTag && INTEGER_TYPE_TAGS.has(constraints.typeTag)) {
+        if (!Number.isInteger(value)) return false;
+        if (constraints.typeTag.startsWith('u') && value < 0) return false;
+      }
+      return true;
+    }
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'array': {
+      if (!Array.isArray(value)) return false;
+      if (isNumber(constraints.minItems) && value.length < constraints.minItems) {
+        return false;
+      }
+      if (isNumber(constraints.maxItems) && value.length > constraints.maxItems) {
+        return false;
+      }
+      const items = attribute.ts.items;
+      return !items || value.every((item) => acceptsManifestValue(items, item));
+    }
+    default:
+      return true;
+  }
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNumericPattern(pattern: string | null | undefined): boolean {
+  if (!pattern) return false;
+  try {
+    const regex = new RegExp(pattern, 'u');
+    return (
+      regex.test('12') &&
+      ['', 'abc', '1a', ' '].every((sample) => !regex.test(sample))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function withConstraints(
+  attribute: ManifestAttribute,
+  overrides: Partial<ManifestAttribute['typia']['constraints']>,
+): ManifestAttribute {
+  return {
+    ...attribute,
+    typia: {
+      ...attribute.typia,
+      constraints: { ...attribute.typia.constraints, ...overrides },
+    },
+  };
+}
+
+type ConversionClassification = Omit<
+  MigrationConversionPlan,
+  'currentPath' | 'legacyPath'
+>;
+
+function plan(
+  kind: MigrationConversionKind,
+  detail: string,
+  extra: Partial<ConversionClassification> = {},
+): ConversionClassification {
+  return { detail, kind, safety: MIGRATION_CONVERSION_SAFETY[kind], ...extra };
+}
+
+/**
+ * Picks a declarative conversion for a changed attribute, or `null` when the
+ * change still needs a hand-written transform.
+ *
+ * @param legacy Attribute in the older manifest.
+ * @param current Attribute in the newer manifest.
+ */
+export function classifyConversion(
+  legacy: ManifestAttribute,
+  current: ManifestAttribute,
+): ConversionClassification | null {
+  const legacyKind = legacy.ts.kind;
+  const currentKind = current.ts.kind;
+  const legacyEnum = (legacy.wp.enum ?? []).filter(
+    (member): member is string | number =>
+      typeof member === 'string' || typeof member === 'number',
+  );
+
+  if (
+    legacyEnum.length > 0 &&
+    legacyEnum.length === (legacy.wp.enum ?? []).length &&
+    SCALAR_KINDS.has(currentKind)
+  ) {
+    const requiredMembers = legacyEnum.filter(
+      (member) => !acceptsManifestValue(current, member),
+    );
+    if (requiredMembers.length === 0) return null;
+    return plan(
+      'valueMap',
+      `map ${requiredMembers.map((member) => JSON.stringify(member)).join(', ')} to ${currentKind}`,
+      { legacyMembers: legacyEnum, requiredMembers },
+    );
+  }
+
+  if (legacyKind === 'string' && currentKind === 'number') {
+    // Free text can hold values that are not numbers, which would fall back
+    // to the default. Only a numeric pattern makes the conversion safe.
+    return isNumericPattern(legacy.typia.constraints.pattern)
+      ? plan('numberFromString', 'numeric strings become numbers')
+      : plan(
+          'numberFromString',
+          'saved text that is not a number falls back to the default',
+          { safety: 'lossy' },
+        );
+  }
+  if (
+    legacyKind === 'number' &&
+    currentKind === 'string' &&
+    !current.wp.enum?.length &&
+    !current.typia.constraints.pattern &&
+    !current.typia.constraints.format
+  ) {
+    return plan('stringFromNumber', 'numbers become strings');
+  }
+  if (
+    SCALAR_KINDS.has(legacyKind) &&
+    currentKind === 'array' &&
+    current.ts.items?.ts.kind === legacyKind &&
+    current.typia.constraints.maxItems !== 0
+  ) {
+    return plan('wrapArray', 'a single value becomes a one-item array');
+  }
+  if (
+    legacyKind === 'array' &&
+    SCALAR_KINDS.has(currentKind) &&
+    legacy.ts.items?.ts.kind === currentKind
+  ) {
+    return plan('firstItem', 'keeps the first item and drops the rest');
+  }
+  if (legacyKind !== currentKind) return null;
+
+  const before = legacy.typia.constraints;
+  const after = current.typia.constraints;
+  if (
+    legacyKind === 'string' &&
+    isNumber(after.maxLength) &&
+    (!isNumber(before.maxLength) || after.maxLength < before.maxLength) &&
+    !hasStricterConstraints(
+      legacy,
+      withConstraints(current, { maxLength: before.maxLength ?? null }),
+    )
+  ) {
+    return plan('truncate', `cuts saved text to ${after.maxLength} characters`);
+  }
+  if (
+    legacyKind === 'number' &&
+    (isNumber(after.minimum) || isNumber(after.maximum)) &&
+    !hasStricterConstraints(
+      legacy,
+      withConstraints(current, {
+        maximum: before.maximum ?? null,
+        minimum: before.minimum ?? null,
+      }),
+    )
+  ) {
+    return plan(
+      'clamp',
+      `moves saved numbers into ${after.minimum ?? '-Infinity'}..${after.maximum ?? 'Infinity'}`,
+    );
+  }
+  return null;
+}
+
+interface CreateConversionPlansOptions {
+  manualItems: DiffOutcome[];
+  newAttributes: Record<string, ManifestAttribute>;
+  oldAttributes: Record<string, ManifestAttribute>;
+  renameCandidates: RenameCandidate[];
+}
+
+const CONVERTIBLE_DIFF_KINDS = new Set(['type-change', 'stricter-constraints']);
+
+/**
+ * Creates declarative conversions for manual type and constraint changes.
+ *
+ * @param options Diff items and both manifests.
+ */
+export function createConversionPlans({
+  manualItems,
+  newAttributes,
+  oldAttributes,
+  renameCandidates,
+}: CreateConversionPlansOptions): MigrationConversionPlan[] {
+  const plans: MigrationConversionPlan[] = [];
+  const seen = new Set<string>();
+  for (const item of manualItems) {
+    if (
+      !CONVERTIBLE_DIFF_KINDS.has(item.kind) ||
+      item.path.includes('[]') ||
+      seen.has(item.path)
+    ) {
+      continue;
+    }
+    const legacyPath =
+      renameCandidates.find(
+        (candidate) => candidate.autoApply && candidate.currentPath === item.path,
+      )?.legacyPath ?? item.path;
+    const legacy = getAttributeByCurrentPath(oldAttributes, legacyPath);
+    const current = getAttributeByCurrentPath(newAttributes, item.path);
+    if (
+      !legacy ||
+      !current ||
+      ['object', 'union'].includes(legacy.ts.kind) ||
+      ['object', 'union'].includes(current.ts.kind)
+    ) {
+      continue;
+    }
+    const classification = classifyConversion(legacy, current);
+    if (!classification) continue;
+    seen.add(item.path);
+    plans.push({ ...classification, currentPath: item.path, legacyPath });
+  }
+  return plans;
+}
+
+function sampleNumbers(attribute: ManifestAttribute): number[] {
+  const { maximum, minimum, typeTag } = attribute.typia.constraints;
+  const integer = Boolean(typeTag && INTEGER_TYPE_TAGS.has(typeTag));
+  const low = isNumber(minimum) ? minimum : 0;
+  const high = isNumber(maximum) ? maximum : low + 100;
+  const middle = integer ? Math.round((low + high) / 2) : (low + high) / 2;
+  return [...new Set([low, middle, high])].filter((value) =>
+    acceptsManifestValue(attribute, value),
+  );
+}
+
+function sampleScalar(attribute: ManifestAttribute): JsonPrimitive[] {
+  const enumValues = (attribute.wp.enum ?? []).filter(
+    (member): member is JsonPrimitive =>
+      member === null || typeof member !== 'object',
+  );
+  if (enumValues.length > 0) return enumValues;
+  switch (attribute.ts.kind) {
+    case 'number':
+      return sampleNumbers(attribute);
+    case 'boolean':
+      return [true, false];
+    case 'string': {
+      const { maxLength, minLength } = attribute.typia.constraints;
+      const length = isNumber(minLength) ? Math.max(minLength, 1) : 1;
+      const value = 'x'.repeat(
+        isNumber(maxLength) ? Math.min(length, maxLength) : length,
+      );
+      return acceptsManifestValue(attribute, value) ? [value] : [];
+    }
+    default:
+      return [];
+  }
+}
+
+/**
+ * Saved legacy values for fuzzing a conversion. Value maps use every legacy
+ * member, and lossy conversions include values the new type rejects.
+ *
+ * @param conversion Conversion plan.
+ * @param legacy Attribute in the older manifest.
+ * @param current Attribute in the newer manifest.
+ */
+export function createConversionSamples(
+  conversion: MigrationConversionPlan,
+  legacy: ManifestAttribute,
+  current: ManifestAttribute,
+): Array<JsonPrimitive | JsonPrimitive[]> {
+  return rawConversionSamples(conversion, legacy, current).filter((value) =>
+    acceptsManifestValue(legacy, value),
+  );
+}
+
+function rawConversionSamples(
+  conversion: MigrationConversionPlan,
+  legacy: ManifestAttribute,
+  current: ManifestAttribute,
+): Array<JsonPrimitive | JsonPrimitive[]> {
+  switch (conversion.kind) {
+    case 'valueMap':
+      return [...(conversion.legacyMembers ?? [])];
+    case 'numberFromString':
+      return sampleNumbers(current).map((value) => String(value));
+    case 'stringFromNumber':
+      return sampleNumbers(legacy);
+    case 'wrapArray':
+      return current.ts.items ? sampleScalar(current.ts.items) : [];
+    case 'firstItem': {
+      const values = sampleScalar(current);
+      return values.length > 0 ? [[], [values[0]!], values] : [[]];
+    }
+    case 'truncate': {
+      const maxLength = current.typia.constraints.maxLength ?? 0;
+      return ['', 'x'.repeat(maxLength), 'x'.repeat(maxLength + 5)];
+    }
+    case 'clamp': {
+      const { maximum, minimum } = current.typia.constraints;
+      return [
+        ...(isNumber(minimum) ? [minimum - 1, minimum] : []),
+        ...(isNumber(maximum) ? [maximum, maximum + 1] : []),
+      ];
+    }
+    default:
+      return [];
+  }
+}

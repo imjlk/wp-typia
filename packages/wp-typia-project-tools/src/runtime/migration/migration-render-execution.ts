@@ -1,3 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { declaresConversions } from './migration-rule-conversions.js';
+import { getGeneratedDirForBlock } from './migration-project-layout-paths.js';
+import { normalizeImportPath } from './migration-render-support.js';
 import type {
   GeneratedMigrationEntry,
   MigrationEntry,
@@ -32,8 +38,25 @@ console.log(
     `import { validators } from ${quoteTypeScriptString(entries[0]?.validatorImport ?? './validators')};`,
   ];
   const checks: string[] = [];
+  const conversionEdges = new Set(
+    entries.filter((entry) => ruleDeclaresConversions(entry.rulePath)),
+  );
+  if (conversionEdges.size > 0) {
+    imports.push(
+      'import {',
+      '  assertNoConversionFailures,',
+      '  checkRuleConversions,',
+      `} from ${quoteTypeScriptString(getConversionRuntimeImport(state, block))};`,
+    );
+  }
 
   entries.forEach((entry, index) => {
+    const usesConversions = conversionEdges.has(entry);
+    if (usesConversions) {
+      imports.push(
+        `import legacyManifest${index} from ${quoteTypeScriptString(entry.manifestImport)} with { type: 'json' };`,
+      );
+    }
     imports.push(
       `import fixture${index} from ${quoteTypeScriptString(entry.fixtureImport)} with { type: 'json' };`,
     );
@@ -56,10 +79,33 @@ console.log(
     checks.push(
       `  const cases${index} = Array.isArray(fixture${index}.cases) ? fixture${index}.cases : [];`,
     );
+    if (usesConversions) {
+      checks.push(
+        `  const conversionProblems${index} = checkRuleConversions(`,
+        `    rule${index},`,
+        `    legacyManifest${index},`,
+        `    cases${index}[0]?.input ?? {},`,
+        '    (migrated) => isValidationSuccess(validators.validate(migrated)),',
+        '  );',
+        `  if (conversionProblems${index}.length > 0) {`,
+        '    throw new Error(',
+        `      ${quoteTypeScriptString(`Conversions failed for ${entry.fromVersion} -> ${entry.toVersion}: `)} +`,
+        `        conversionProblems${index}.join(' '),`,
+        '    );',
+        '  }',
+      );
+    }
     checks.push(`  for (const fixtureCase of cases${index}) {`);
     checks.push(
       `    const migrated${index} = rule${index}.migrate(fixtureCase.input ?? {});`,
     );
+    if (usesConversions) {
+      checks.push(
+        '    assertNoConversionFailures(',
+        `      ${quoteTypeScriptString(`${entry.fromVersion} case `)} + String(fixtureCase.name ?? 'unknown'),`,
+        '    );',
+      );
+    }
     checks.push(
       `    const validation${index} = validators.validate(migrated${index});`,
     );
@@ -229,6 +275,63 @@ console.log(
     `import { validators } from ${quoteTypeScriptString(entries[0]?.entry.validatorImport ?? './validators')};`,
   ];
   const edgeDefinitions: string[] = [];
+  // Projects without declarative conversions keep the same generated file.
+  const fuzzesConversions = entries.some(
+    ({ fuzzPlan }) => (fuzzPlan.conversionSamples?.length ?? 0) > 0,
+  );
+  if (fuzzesConversions) {
+    imports.push(
+      `import { assertNoConversionFailures } from ${quoteTypeScriptString(getConversionRuntimeImport(state, block))};`,
+    );
+  }
+  const conversionPlanType = fuzzesConversions
+    ? '\n\t\tconversionSamples?: Array<{ legacyPath: string; values: JsonValue[] }>;'
+    : '';
+  const conversionSweep = fuzzesConversions
+    ? `\t// Migrate every saved value of each declarative conversion once.
+\tfor (const sample of edge.plan.conversionSamples ?? []) {
+\t\tfor (const value of sample.values) {
+\t\t\tconst sweepInput = cloneJsonValue(
+\t\t\t\tfixtureCases.find((fixtureCase) => fixtureCase.name === 'default')?.input ??
+\t\t\t\t\tcreateDefaultInput(edge.legacyManifest),
+\t\t\t);
+\t\t\tsetValueAtPath(sweepInput, sample.legacyPath, cloneJsonValue(value));
+\t\t\tconst migrated = edge.rule.migrate(sweepInput);
+\t\t\tconst label = 'conversion ' + sample.legacyPath + ' = ' + JSON.stringify(value);
+\t\t\tassertNoConversionFailures(label);
+\t\t\tassertValidMigration(
+\t\t\t\tedge,
+\t\t\t\tsweepInput,
+\t\t\t\tmigrated,
+\t\t\t\tvalidators.validate(migrated),
+\t\t\t\tbaseSeed,
+\t\t\t\tlabel,
+\t\t\t);
+\t\t}
+\t}
+`
+    : '';
+  const conversionIterationInput = fuzzesConversions
+    ? `
+\t\tfor (const [sampleIndex, sample] of (edge.plan.conversionSamples ?? []).entries()) {
+\t\t\tif (sample.values.length > 0) {
+\t\t\t\tconst value = sample.values[(iteration + sampleIndex) % sample.values.length];
+\t\t\t\tsetValueAtPath(legacyInput, sample.legacyPath, cloneJsonValue(value));
+\t\t\t}
+\t\t}`
+    : '';
+  const conversionFixtureAssert = fuzzesConversions
+    ? `
+\t\tassertNoConversionFailures(
+\t\t\t'fixture ' + String(fixtureCase.name ?? 'unknown'),
+\t\t);`
+    : '';
+  const conversionIterationAssert = fuzzesConversions
+    ? `
+\t\tassertNoConversionFailures(
+\t\t\t'seed ' + String(iterationSeed) + ', iteration ' + String(iteration),
+\t\t);`
+    : '';
 
   entries.forEach(({ entry, fuzzPlan }, index) => {
     imports.push(
@@ -292,7 +395,7 @@ type FuzzEdge = {
 \tlegacyManifest: ManifestDocument;
 \tplan: {
 \t\tblockedPaths: string[];
-\t\tcompatibleMappings: Array<{ currentPath: string; legacyPath: string }>;
+\t\tcompatibleMappings: Array<{ currentPath: string; legacyPath: string }>;${conversionPlanType}
 \t};
 \trule: {
 \t\tmigrate: (input: Record<string, unknown>) => unknown;
@@ -569,7 +672,7 @@ for (const [edgeIndex, edge] of edges.entries()) {
 \t\t? edge.fixture.cases
 \t\t: [];
 \tfor (const fixtureCase of fixtureCases) {
-\t\tconst migrated = edge.rule.migrate(fixtureCase.input ?? {});
+\t\tconst migrated = edge.rule.migrate(fixtureCase.input ?? {});${conversionFixtureAssert}
 \t\tconst validation = validators.validate(migrated);
 \t\tassertValidMigration(
 \t\t\tedge,
@@ -581,7 +684,7 @@ for (const [edgeIndex, edge] of edges.entries()) {
 \t\t);
 \t}
 
-\tfor (let iteration = 0; iteration < parsed.iterations; iteration += 1) {
+${conversionSweep}\tfor (let iteration = 0; iteration < parsed.iterations; iteration += 1) {
 \t\tconst iterationSeed = (baseSeed + edgeIndex * 100003 + iteration) >>> 0;
 \t\tconst currentSample = toRecord(
 \t\t\twithSeededRandom(iterationSeed, () => validators.random()),
@@ -594,8 +697,8 @@ for (const [edgeIndex, edge] of edges.entries()) {
 \t\t\tcloneJsonValue(baseFixture ?? createDefaultInput(edge.legacyManifest)),
 \t\t\tcurrentSample,
 \t\t\tedge.plan.compatibleMappings,
-\t\t);
-\t\tconst migrated = edge.rule.migrate(legacyInput);
+\t\t);${conversionIterationInput}
+\t\tconst migrated = edge.rule.migrate(legacyInput);${conversionIterationAssert}
 \t\tconst validation = validators.validate(migrated);
 \t\tassertValidMigration(
 \t\t\tedge,
@@ -629,4 +732,24 @@ if (selectedMigrationVersions.length > 0 && executedEdges === 0) {
 
 console.log(${quoteTypeScriptString(`Migration fuzzing passed for ${block.blockName}`)});
 `.replace(/\t/gu, '  ');
+}
+
+function ruleDeclaresConversions(rulePath: string): boolean {
+  return (
+    fs.existsSync(rulePath) &&
+    declaresConversions(fs.readFileSync(rulePath, 'utf8'))
+  );
+}
+
+function getConversionRuntimeImport(
+  state: MigrationProjectState,
+  block: MigrationProjectState['blocks'][number],
+): string {
+  return normalizeImportPath(
+    path.relative(
+      getGeneratedDirForBlock(state.paths, block),
+      path.join(state.paths.generatedDir, 'conversions.ts'),
+    ),
+    true,
+  );
 }

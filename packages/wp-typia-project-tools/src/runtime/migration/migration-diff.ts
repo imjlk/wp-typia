@@ -15,6 +15,7 @@ import {
   passesNameSimilarityRule,
   readResolvedRenames,
 } from './migration-diff-rename.js';
+import { createConversionPlans } from './migration-diff-conversion.js';
 import {
   createTransformSuggestions,
   describeConstraintChange,
@@ -259,6 +260,32 @@ export function createMigrationDiff(
     });
   }
 
+  // Type and constraint changes with a declarative conversion need a value
+  // table or an approval instead of a hand-written transform.
+  const conversions = createConversionPlans({
+    manualItems,
+    newAttributes,
+    oldAttributes,
+    renameCandidates,
+  });
+  for (const conversion of conversions) {
+    if (conversion.safety !== 'safe') continue;
+    removeOutcomesByPath(manualItems, conversion.currentPath);
+    autoItems.push({
+      detail: `${conversion.kind}: ${conversion.detail}`,
+      kind: 'convert',
+      path: conversion.currentPath,
+      status: 'auto',
+    });
+  }
+  // A lossy conversion is only a suggestion until the author approves it, so
+  // its type change stays in review with the transform suggestion.
+  const convertedPaths = new Set(
+    conversions
+      .filter((conversion) => conversion.safety !== 'lossy')
+      .map((conversion) => conversion.currentPath),
+  );
+
   const transformSuggestions = createTransformSuggestions({
     canPair,
     addedKeys,
@@ -269,7 +296,7 @@ export function createMigrationDiff(
     oldLeafAttributes,
     renameCandidates,
     removedKeys,
-  });
+  }).filter((suggestion) => !convertedPaths.has(suggestion.currentPath));
 
   return {
     currentTypeName: targetManifest.sourceType ?? block.currentManifest.sourceType,
@@ -277,6 +304,7 @@ export function createMigrationDiff(
     summary: {
       auto: autoItems.length,
       autoItems,
+      ...(conversions.length > 0 ? { conversions } : {}),
       manual: manualItems.length,
       manualItems,
       renameCandidates,

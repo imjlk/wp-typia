@@ -279,6 +279,10 @@ export default defineConfig({
               label: 'TypeScript Strictness Policy',
               link: '/maintainers/typescript-strictness-policy/',
             },
+            {
+              label: 'Typed Migration Conversions RFC',
+              link: '/maintainers/typed-migration-conversions-rfc/',
+            },
           ],
         },
       ],

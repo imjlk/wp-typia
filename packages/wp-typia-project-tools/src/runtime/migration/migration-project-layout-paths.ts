@@ -426,7 +426,7 @@ const COMMENT_OR_STRING_PATTERN = new RegExp(
  * Removes comments from rule source, leaving string literals intact so a `//`
  * inside a string is not mistaken for a comment.
  */
-function stripComments(source: string): string {
+export function stripComments(source: string): string {
   return source.replace(COMMENT_OR_STRING_PATTERN, (match, comment?: string) =>
     comment === undefined ? match : comment.replace(/[^\n]/g, ''),
   );

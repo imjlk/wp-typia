@@ -431,6 +431,60 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+### Convert changed types with declarative conversions
+
+When an attribute changes type or gets stricter constraints, the scaffold
+looks for a declarative conversion before asking for a transform. The rule
+then declares `conversions`, and the runtime is generated into
+`src/migrations/generated/conversions.ts`.
+
+- Safe conversions are written for you: numeric-pattern strings to numbers
+  (`numberFromString`), numbers to strings (`stringFromNumber`), and a scalar
+  to an array of the same kind (`wrapArray`).
+- Enum changes whose members the new type rejects get a `valueMap`. Fill every
+  `null`. For `iconSize` changing from `'small' | 'medium' | 'large'` to a
+  number from 12 to 48:
+
+  ```ts
+  export const conversions: ConversionMap = {
+    iconSize: {
+      kind: 'valueMap',
+      map: {
+        small: 16,
+        medium: 24,
+        large: 32,
+      } satisfies Record<'small' | 'medium' | 'large', number | null>,
+    },
+  };
+  ```
+
+  `satisfies` makes a missing or unknown member a compile error.
+  `migration:doctor` fails while a `null` is left, a legacy member is missing,
+  or a mapped value does not satisfy the new type. `migration:verify` migrates
+  every legacy member, and `migration:fuzz` migrates every legacy member too.
+
+- Lossy conversions are only suggested as comments: `firstItem` (array to
+  scalar), `truncate` (shorter `maxLength`), `clamp` (narrower minimum or
+  maximum), and string to number without a numeric pattern. To use one,
+  uncomment it, resolve the review item, and record why losing saved values is
+  acceptable in the edge fixture:
+
+  ```json
+  {
+    "approvedLossy": {
+      "title": "Titles longer than 10 characters are shortened in v2."
+    }
+  }
+  ```
+
+  `migration:doctor --strict` fails when a lossy conversion has no reason.
+
+A converted value that the new type rejects falls back to the default, and
+verify and fuzz fail instead of hiding it. A hand-written transform with the
+same key replaces its conversion. See the
+[Typed Migration Conversions RFC](/maintainers/typed-migration-conversions-rfc/)
+for the design.
+
 ### Ask about the saved values
 
 Before editing a rule, ask the block author what should happen to old

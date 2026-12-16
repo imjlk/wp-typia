@@ -261,12 +261,14 @@ describe('migration value safety', () => {
     const transform = (key: string) => fixture.cases.find(
       (item) => item.name === `transform:${key}->${key}`,
     );
-    expect(transform('schemaVersion')?.input.schemaVersion).toBe(2);
-    expect(transform('schemaVersion')?.expected).toEqual({ schemaVersion: '2' });
+    // Number -> string is a declarative conversion, not a transform to test.
+    expect(transform('schemaVersion')).toBeUndefined();
+    expect(transform('quantity')).toBeUndefined();
+    const rule = fs.readFileSync(path.join(root, 'rules/v1-to-v3.ts'), 'utf8');
+    expect(rule).toContain("schemaVersion: { kind: 'stringFromNumber' },");
+    expect(rule).toContain("quantity: { kind: 'stringFromNumber' },");
     expect(transform('hidden')?.input.hidden).toBe(false);
     expect(transform('hidden')?.expected).toEqual({ hidden: 'false' });
-    expect(transform('quantity')?.input.quantity).toBe(6);
-    expect(transform('quantity')?.expected).toEqual({ quantity: '6' });
     // Mapping numbers to application-specific enum labels needs a user decision.
     expect(transform('limit')?.input.limit).toBe(1);
     expect(transform('limit')).not.toHaveProperty('expected');

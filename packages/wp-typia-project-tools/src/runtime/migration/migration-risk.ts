@@ -97,9 +97,15 @@ export function createMigrationRiskSummary(diff: MigrationDiff): MigrationRiskSu
       .filter((candidate) => !candidate.informational)
       .map(formatRenameCandidate),
   );
-  const semanticTransformItems = unique(
-    diff.summary.transformSuggestions.map(formatTransformSuggestion),
-  );
+  const semanticTransformItems = unique([
+    ...diff.summary.transformSuggestions.map(formatTransformSuggestion),
+    ...(diff.summary.conversions ?? [])
+      .filter((conversion) => conversion.safety !== 'lossy')
+      .map(
+      (conversion) =>
+        `${conversion.currentPath}${conversion.legacyPath === conversion.currentPath ? '' : ` <- ${conversion.legacyPath}`} (conversion ${conversion.kind}, ${conversion.safety})`,
+    ),
+  ]);
   const unionBreakingItems = unique(
     diff.summary.manualItems
       .filter((item) => item.kind.startsWith('union-'))

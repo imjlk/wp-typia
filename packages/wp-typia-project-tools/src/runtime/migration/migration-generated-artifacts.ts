@@ -19,6 +19,11 @@ import {
   renderVerifyFile,
 } from './migration-render.js';
 import { createMigrationRiskSummary } from './migration-risk.js';
+import {
+  declaresConversions,
+  readRuleConversions,
+} from './migration-rule-conversions.js';
+import { getMigrationUiTemplateRoot } from '../templates/template-package-root.js';
 import { readJson } from './migration-utils.js';
 import type {
   GeneratedMigrationEntry,
@@ -51,10 +56,52 @@ export function collectGeneratedMigrationEntries(
         legacyManifest,
         block.currentManifest,
         diff,
+        readActiveConversionPaths(entry.rulePath),
       ),
       riskSummary: createMigrationRiskSummary(diff),
     };
   });
+}
+
+function readActiveConversionPaths(rulePath: string): Set<string> {
+  if (!fs.existsSync(rulePath)) return new Set();
+  const conversions = readRuleConversions(fs.readFileSync(rulePath, 'utf8'));
+  return new Set(Object.keys(conversions?.entries ?? {}));
+}
+
+/**
+ * Whether the project needs the generated conversion runtime: an edge
+ * proposes declarative conversions or a rule already declares them.
+ *
+ * @param generatedEntries Generated migration entries of the project.
+ */
+export function usesConversionRuntime(
+  generatedEntries: GeneratedMigrationEntry[],
+): boolean {
+  return generatedEntries.some(
+    ({ diff, entry }) =>
+      (diff.summary.conversions?.length ?? 0) > 0 ||
+      (fs.existsSync(entry.rulePath) &&
+        declaresConversions(fs.readFileSync(entry.rulePath, 'utf8'))),
+  );
+}
+
+/** Path of the generated conversion runtime module. */
+export function getConversionRuntimePath(state: MigrationProjectState): string {
+  return path.join(state.paths.generatedDir, 'conversions.ts');
+}
+
+/** Source of the generated conversion runtime module. */
+export function renderConversionRuntimeFile(): string {
+  return fs.readFileSync(
+    path.join(
+      getMigrationUiTemplateRoot(),
+      '..',
+      'migration-runtime',
+      'conversions.ts',
+    ),
+    'utf8',
+  );
 }
 
 export function regenerateGeneratedArtifacts(projectDir: string): void {
@@ -85,6 +132,14 @@ export function regenerateGeneratedArtifacts(projectDir: string): void {
     fs.writeFileSync(
       path.join(generatedDir, 'fuzz.ts'),
       renderFuzzFile(state, block.key, blockGeneratedEntries),
+      'utf8',
+    );
+  }
+  if (usesConversionRuntime(generatedEntries)) {
+    fs.mkdirSync(state.paths.generatedDir, { recursive: true });
+    fs.writeFileSync(
+      getConversionRuntimePath(state),
+      renderConversionRuntimeFile(),
       'utf8',
     );
   }
