@@ -134,8 +134,12 @@ TypeScript source, distributed loader, and embedded TypeScript sidecar. Typia
 
 The root workspace also patches `@wordpress/env@12.2.0`. Its WordPress and
 CLI Dockerfiles copy Composer from the official `composer/composer:2.11.3-bin`
-image pinned by digest. Both images use the same PHAR. When changing the
-pin, compare the PHAR with Composer's published release checksum and run the
+image pinned by digest. Both images use the same PHAR. If wp-env fails
+on a GitHub-hosted Linux runner, the retry can use the
+[Docker Hub cache](https://docs.cloud.google.com/artifact-registry/docs/pull-cached-dockerhub-images).
+The startup script checks for the same Composer digest in the cache before
+switching the two Dockerfiles to the mirror. A cache miss keeps the default
+source. When changing the pin, compare the PHAR with Composer's published release checksum and run the
 WordPress E2E workflow.
 
 The documentation site uses Astro 7 and Starlight 0.43. It uses

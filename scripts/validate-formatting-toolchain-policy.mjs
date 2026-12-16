@@ -175,7 +175,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]:
       'bc2bcf56048b8ed4cb0e7d08f29b844eb0453c5b2c42d20f446702cc080f6c7d',
     '@wordpress/env@12.2.0':
-      '1e13dd5ec99d5e22e6913ef518a88103d5de20760b54d6e48ba39fc20be43df1',
+      'c171e1b6e092cd554ecb5cc1eee657c69993225394072df09a3d3a0d91c59d52',
     'typedoc@0.28.20':
       '697ca2fae75b601264dd8391066d04fb1bf262620094d47a81190a65053115fc',
   }),

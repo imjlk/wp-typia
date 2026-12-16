@@ -46,9 +46,36 @@ test('PR and scheduled E2E build and require migration blocks before testing', (
   }
 });
 
+const composer = fs.readFileSync(
+  path.resolve(import.meta.dir, '../../patches/@wordpress%2Fenv@12.2.0.patch'),
+  'utf8',
+).match(/composer\/composer:[\w.-]+@(sha256:[a-f0-9]{64})/u);
+
+test('wp-env keeps the same Composer pin in the generated WordPress and CLI Dockerfiles', () => {
+  expect(composer).not.toBeNull();
+  for (const cached of ['0', '1']) {
+    const generated = Bun.spawnSync(
+      ['node', '-e', String.raw`
+        const docker = require('./node_modules/@wordpress/env/lib/runtime/docker/docker-config.js');
+        const config = { env: { development: { port: 8889 } }, xdebug: 'off', spx: false };
+        for (const render of [docker.wordpressDockerFileContents, docker.cliDockerFileContents]) {
+          console.log(render('development', config).match(/^COPY --from=([^ ]+) \/composer /m)[1]);
+        }
+      `],
+      {
+        cwd: path.resolve(import.meta.dir, '../..'),
+        env: { ...process.env, WP_TYPIA_CACHED_COMPOSER: cached },
+      },
+    );
+    expect(generated.exitCode).toBe(0);
+    const source = (cached === '1' ? 'mirror.gcr.io/' : '') + composer![0];
+    expect(generated.stdout.toString().trim().split(/\r?\n/u)).toEqual([source, source]);
+  }
+}, 30_000);
+
 test('wp-env retries with missing images only on hosted Linux and preserves the startup result', () => {
   const start = path.resolve(import.meta.dir, '../../scripts/start-wp-env-for-ci.sh');
-  function run(environment: string, first: number, second: number) {
+  function run(environment: string, first: number, second: number, cacheComposer = true) {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-env-retry-'));
     tempDirs.push(cwd);
     const stub = (name: string, source: string) => fs.writeFileSync(
@@ -56,12 +83,20 @@ test('wp-env retries with missing images only on hosted Linux and preserves the 
       '#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >>calls\n' + source + '\n',
       { mode: 0o755 },
     );
-    stub('bun', `if [ -f started ]; then exit ${second}; fi\n: > started\nexit ${first}`);
+    stub('bun', [
+      'if [ -f started ]; then',
+      '  if [ "$WP_TYPIA_CACHED_COMPOSER" = 1 ]; then echo cached-composer >>calls; fi',
+      `  exit ${second}`,
+      'fi',
+      ': > started',
+      `exit ${first}`,
+    ].join('\n'));
     stub('sleep', 'exit 0');
     stub('timeout', 'shift; exec "$@"');
     stub('docker', [
       'case "$*" in',
       '  "image inspect wordpress:cli") exit 0 ;;',
+      `  "image inspect mirror.gcr.io/composer/composer@sha256:"*) exit ${cacheComposer ? 0 : 1} ;;`,
       '  "image inspect "*) exit 1 ;;',
       '  "image pull --quiet mirror.gcr.io/library/wordpress:latest") exit 1 ;;',
       '  *) exit 0 ;;',
@@ -88,7 +123,10 @@ test('wp-env retries with missing images only on hosted Linux and preserves the 
   expect(retry.calls.filter((line) => line.startsWith('docker image pull'))).toEqual([
     'docker image pull --quiet mirror.gcr.io/library/mariadb:lts',
     'docker image pull --quiet mirror.gcr.io/library/wordpress:latest',
+    'docker image pull --quiet mirror.gcr.io/composer/composer@' + composer![1],
   ]);
+  expect(retry.calls).toContain('cached-composer');
+  expect(run('github-hosted', 1, 0, false).calls).not.toContain('cached-composer');
   expect(retry.calls.filter((line) => line.startsWith('docker image tag'))).toEqual([
     'docker image tag mirror.gcr.io/library/mariadb:lts mariadb:lts',
   ]);
