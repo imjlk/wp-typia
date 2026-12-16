@@ -3,8 +3,10 @@ const path: typeof import('node:path') = require('node:path');
 declare const BLOCK_DEPENDENCIES: string[];
 declare const BLOCK_DEV_DEPENDENCIES: string[];
 declare const BLOCK_TOOL_OVERRIDES: Record<string, Record<string, string>>;
+declare const BLOCK_FORMAT_SCRIPTS: { 'check:format': string; format: string };
 
 interface View {
+  customPackageJSON: Record<string, unknown>;
   namespace: string;
   plugin: boolean;
   requiresPHP: string;
@@ -38,18 +40,25 @@ const template = {
     npmDevDependencies: BLOCK_DEV_DEPENDENCIES,
     customPackageJSON: {
       engines: { node: '>=24.0.0' },
-      files: ['build', '*.php', 'README.md'],
       overrides: BLOCK_TOOL_OVERRIDES,
+      // Lets wp-typia doctor apply the create-block template contract.
+      wpTypiaTemplate: 'create-block-template',
     },
     customScripts: {
       postinstall: 'node scripts/apply-ttsc-lint-compat.mjs',
       sync: 'ttsx --project scripts/tsconfig.sync.json scripts/sync-project.ts',
       'sync-types': 'ttsx scripts/sync-types-to-block-json.ts',
       'check:code': 'npm run sync -- --check && ttsc check --noEmit',
-      format: 'ttsc format --singleThreaded',
+      // Shared with the CLI scaffold so Prettier restores the managed helpers
+      // after ttsc format, and doctor still recognizes them.
+      ...BLOCK_FORMAT_SCRIPTS,
       typecheck: 'ttsc --noEmit',
-      'plugin-zip': 'wp-scripts plugin-zip',
       build: 'npm run sync && npm run migration:init && wp-scripts build',
+      // Match the CLI scaffold: build first, then preview or package.
+      preview:
+        'npm run build && npx --yes @wp-playground/cli@3.1.68 server --auto-mount --login',
+      'plugin-zip': 'npm run build && wp-scripts plugin-zip',
+      'preview:share': 'npm run plugin-zip && wp-typia playground',
       start: 'npm run sync && npm run migration:init && wp-scripts start',
       'migration:init': 'wp-typia migrate init --current-migration-version v1',
       'migration:snapshot': 'wp-typia migrate snapshot',
@@ -76,6 +85,17 @@ const template = {
       }
       return {
         ...view,
+        customPackageJSON: {
+          ...view.customPackageJSON,
+          // wp-scripts plugin-zip always adds package.json and README.md.
+          // Ship the built block and the main plugin file, but not the root
+          // migration registry because webpack already copies it into build/.
+          files: [
+            'build/!(migrations)',
+            'build/migrations/!(versions)',
+            view.slug + '.php',
+          ],
+        },
         pascalCase: 'Block',
         phpPrefix: 'wp_typia_' + (view.namespace + '_' + view.slug).replace(/-/gu, '_'),
         requiresPhp: view.requiresPHP,

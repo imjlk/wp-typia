@@ -9,6 +9,7 @@ const loadTemplate = createRequire(import.meta.url);
 const template: CreateBlockTemplate = loadTemplate(packageRoot);
 const { defaultValues: defaults } = template;
 const view = {
+  customPackageJSON: defaults.customPackageJSON,
   namespace: 'acme-notices',
   plugin: true,
   requiresPHP: defaults.requiresPHP,
@@ -73,6 +74,77 @@ describe('wp-typia as an external create-block template', () => {
     expect(defaults.customScripts['migration:release']).toBe(
       'wp-typia migrate release',
     );
+  });
+
+  test('marks the project for doctor and packages only WordPress runtime files', () => {
+    expect(defaults.customPackageJSON).toMatchObject({
+      wpTypiaTemplate: 'create-block-template',
+    });
+    expect(defaults.customPackageJSON).not.toHaveProperty('files');
+    const { customPackageJSON } = defaults.transformer(view);
+    // The webpack config already copies the root migration registry to build/.
+    expect(customPackageJSON.files).toEqual([
+      'build/!(migrations)',
+      'build/migrations/!(versions)',
+      'team-news.php',
+    ]);
+    expect(customPackageJSON).toMatchObject({
+      engines: { node: '>=24.0.0' },
+      wpTypiaTemplate: 'create-block-template',
+    });
+  });
+
+  test('builds before preview and packaging like the CLI scaffold', () => {
+    const scripts = defaults.customScripts;
+    expect(scripts.preview).toBe(
+      'npm run build && npx --yes @wp-playground/cli@3.1.68 server --auto-mount --login',
+    );
+    expect(scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+    expect(scripts['preview:share']).toBe(
+      'npm run plugin-zip && wp-typia playground',
+    );
+  });
+
+  test('formats with the CLI scaffold pipeline so managed helpers stay current', () => {
+    const base = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          packageRoot,
+          '../wp-typia-project-tools/templates/_shared/base/package.json.mustache',
+        ),
+        'utf8',
+      ),
+    );
+    expect(defaults.customScripts.format).toBe(base.scripts.format);
+    expect(defaults.customScripts['check:format']).toBe(base.scripts['check:format']);
+    expect(defaults.customScripts.format).toContain('prettier --write');
+    const plugin = path.join(packageRoot, 'dist/create-block/plugin');
+    for (const file of ['.prettierignore', 'prettier.config.mjs']) {
+      expect(fs.existsSync(path.join(plugin, file + '.mustache'))).toBe(true);
+    }
+  });
+
+  test('ships the same agent guidance as the CLI scaffold', () => {
+    const plugin = path.join(packageRoot, 'dist/create-block/plugin');
+    const agents = fs.readFileSync(path.join(plugin, 'AGENTS.md.mustache'), 'utf8');
+    expect(agents).toStartWith('# Working on this wp-typia plugin');
+    for (const command of [
+      'npm run sync',
+      'npm run check:code',
+      'npm run build',
+      'npx wp-typia doctor',
+      'npm run migration:doctor -- --strict',
+      'npm run migration:verify -- --deprecations --strict',
+      'npm run preview',
+      'npm run plugin-zip',
+      'npm run preview:share',
+    ]) {
+      expect(agents).toContain(command);
+    }
+    expect(agents).not.toContain('{{');
+    expect(
+      fs.readFileSync(path.join(plugin, 'CLAUDE.md.mustache'), 'utf8'),
+    ).toBe('@AGENTS.md\n');
   });
 
   test('keeps the block namespace and text domain independent', () => {

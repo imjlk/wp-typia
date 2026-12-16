@@ -63,6 +63,13 @@ development server, SVG optimizer and ZIP packager. For an older plugin,
 [compare its build dependencies with a fresh manifest](https://github.com/imjlk/wp-typia/blob/main/UPGRADE.md#refresh-wordpress-build-dependencies-in-cli-0331)
 before updating the lockfile.
 
+Newer template versions also write the `AGENTS.md` and `CLAUDE.md` guidance
+from `wp-typia create` and add `preview`, `plugin-zip` and `preview:share`
+scripts that build first. `npx wp-typia doctor` recognizes the template and
+checks its own layout instead of the CLI scaffold's. The ZIP ships `build/`
+and the main plugin file; `wp-scripts plugin-zip` always adds `package.json`
+and `README.md`.
+
 1. Run `npm run plugin-zip` after the default setup. Install the ZIP on a test
    site. Insert **Typed Notice**, write a message, choose a wide width and turn
    off **Show on site**. Save the draft.

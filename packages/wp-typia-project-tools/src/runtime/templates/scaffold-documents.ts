@@ -38,18 +38,29 @@ function migrationChecks(packageManager: PackageManagerId, scripts?: Record<stri
     .map(([name, args]) => formatRunScript(packageManager, name, args));
 }
 
-/** Write after presets so the instructions list only scripts the project has. */
-export async function writeProjectAgentGuidance(
-  projectDir: string,
-  packageManager: PackageManagerId,
-  templateId: string,
-) {
-  const pkg = JSON.parse(
-    await fs.readFile(path.join(projectDir, 'package.json'), 'utf8'),
-  ) as { scripts?: Record<string, string> };
-  const scripts = pkg.scripts ?? {};
+/** Inputs for {@link renderProjectAgentGuidance}. */
+export interface ProjectAgentGuidanceOptions {
+  /** Command that runs wp-typia doctor; defaults to the pinned CLI via the package runner. */
+  doctorCommand?: string;
+  packageManager: PackageManagerId;
+  scripts: Record<string, string>;
+  templateId: string;
+}
+
+/**
+ * Render AGENTS.md and CLAUDE.md for a generated project.
+ *
+ * Shared by the CLI scaffold and the build of the create-block template so
+ * both project shapes give coding agents the same guidance.
+ */
+export function renderProjectAgentGuidance({
+  doctorCommand,
+  packageManager,
+  scripts,
+  templateId,
+}: ProjectAgentGuidanceOptions): { agents: string; claude: string } {
   const run = (name: string) => formatRunScript(packageManager, name);
-  const doctor = formatPackageExecCommand(
+  const doctor = doctorCommand ?? formatPackageExecCommand(
     packageManager,
     `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,
     'doctor',
@@ -104,9 +115,26 @@ export async function writeProjectAgentGuidance(
       `Use \`${run('preview:share')}\` to prepare a local Playground bundle. Review its contents with the owner before sharing any file or embedded link.`,
     );
   }
+  return { agents: lines.join('\n') + '\n', claude: '@AGENTS.md\n' };
+}
+
+/** Write after presets so the instructions list only scripts the project has. */
+export async function writeProjectAgentGuidance(
+  projectDir: string,
+  packageManager: PackageManagerId,
+  templateId: string,
+) {
+  const pkg = JSON.parse(
+    await fs.readFile(path.join(projectDir, 'package.json'), 'utf8'),
+  ) as { scripts?: Record<string, string> };
+  const { agents, claude } = renderProjectAgentGuidance({
+    packageManager,
+    scripts: pkg.scripts ?? {},
+    templateId,
+  });
   for (const [file, text] of [
-    ['AGENTS.md', lines.join('\n') + '\n'],
-    ['CLAUDE.md', '@AGENTS.md\n'],
+    ['AGENTS.md', agents],
+    ['CLAUDE.md', claude],
   ] as const) {
     try {
       await fs.writeFile(path.join(projectDir, file), text, { flag: 'wx' });

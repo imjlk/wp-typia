@@ -209,6 +209,120 @@ describe('@wp-typia/project-tools standalone doctor', () => {
     expect(missing?.detail).not.toContain('save.');
   }, 30_000);
 
+  async function convertToCreateBlockTemplateShape(
+    targetDir: string,
+    { marker }: { marker: boolean },
+  ): Promise<void> {
+    // Mirror the files that @wordpress/create-block --template wp-typia writes.
+    fs.renameSync(
+      path.join(targetDir, 'src', 'index.tsx'),
+      path.join(targetDir, 'src', 'index.ts'),
+    );
+    for (const relativePath of [
+      'src/block-metadata.ts',
+      'src/editor.scss',
+      'src/hooks.ts',
+      'src/manifest-defaults-document.ts',
+      'src/manifest-document.ts',
+      'src/style.scss',
+      'src/validator-toolkit.ts',
+    ]) {
+      fs.rmSync(path.join(targetDir, relativePath), { force: true });
+    }
+    const packageJsonPath = path.join(targetDir, 'package.json');
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+    delete packageJson.scripts.check;
+    packageJson.scripts.build =
+      'npm run sync && npm run migration:init && wp-scripts build';
+    packageJson.scripts.start =
+      'npm run sync && npm run migration:init && wp-scripts start';
+    packageJson.scripts['migration:init'] =
+      'wp-typia migrate init --current-migration-version v1';
+    packageJson.devDependencies['wp-typia'] = '0.33.1';
+    if (marker) {
+      packageJson.wpTypiaTemplate = 'create-block-template';
+    }
+    fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, '\t'));
+  }
+
+  for (const marker of [true, false]) {
+    test(`accepts the wp-typia create-block template shape ${marker ? 'with' : 'without'} its package marker`, async () => {
+      const targetDir = path.join(
+        tempRoot,
+        `create-block-template-${marker ? 'marked' : 'legacy'}`,
+      );
+      await scaffoldBasic(targetDir);
+      await convertToCreateBlockTemplateShape(targetDir, { marker });
+
+      expect(tryResolveStandaloneScaffoldProject(targetDir)?.createBlockTemplate).toBe(true);
+      const checks = await getDoctorChecks(targetDir);
+      expect(
+        checks.find((check) => check.label === 'Doctor scope')?.detail,
+      ).toContain('Scope: create-block template diagnostics');
+      const packageCheck = getCheck(checks, STANDALONE_DOCTOR_CODES.PACKAGE);
+      expect(packageCheck?.label).toBe('Create Block template package metadata');
+      expect(packageCheck?.detail).toBe(
+        `package.json exposes the supported single-block sync surface for ${path.basename(targetDir)}`,
+      );
+      expect(packageCheck?.status).toBe('pass');
+      expect(getCheck(checks, STANDALONE_DOCTOR_CODES.BOOTSTRAP)?.status).toBe('pass');
+      const layout = getCheck(checks, STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT);
+      expect(layout?.label).toBe('Create Block template source layout');
+      expect(layout?.detail).toBe(
+        'Supported standalone source surface and static canonical sync configuration detected',
+      );
+
+      fs.rmSync(path.join(targetDir, 'src', 'types.ts'));
+      const missing = getCheck(
+        await getDoctorChecks(targetDir),
+        STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT,
+      );
+      expect(missing?.status).toBe('fail');
+      expect(missing?.detail).toContain(path.join('src', 'types.ts'));
+    }, 30_000);
+  }
+
+  test('keeps the create-block template build contract strict', async () => {
+    const targetDir = path.join(tempRoot, 'create-block-template-build');
+    await scaffoldBasic(targetDir);
+    await convertToCreateBlockTemplateShape(targetDir, { marker: true });
+    const packageJsonPath = path.join(targetDir, 'package.json');
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+    packageJson.scripts.build = 'npm run migration:init && wp-scripts build';
+    fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, '\t'));
+
+    const packageCheck = getCheck(
+      await getDoctorChecks(targetDir),
+      STANDALONE_DOCTOR_CODES.PACKAGE,
+    );
+    expect(packageCheck?.status).toBe('fail');
+    expect(packageCheck?.detail).toContain(
+      'package.json build script must invoke `npm run sync`',
+    );
+  }, 30_000);
+
+  test('keeps CLI scaffolds on the standalone contract', async () => {
+    const targetDir = path.join(tempRoot, 'cli-scaffold-strict');
+    await scaffoldBasic(targetDir);
+    const packageJsonPath = path.join(targetDir, 'package.json');
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+    delete packageJson.scripts.check;
+    packageJson.scripts.build = 'npm run sync && wp-scripts build';
+    fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, '\t'));
+    fs.rmSync(path.join(targetDir, 'src', 'hooks.ts'));
+
+    expect(tryResolveStandaloneScaffoldProject(targetDir)?.createBlockTemplate).toBeUndefined();
+    const checks = await getDoctorChecks(targetDir);
+    const packageCheck = getCheck(checks, STANDALONE_DOCTOR_CODES.PACKAGE);
+    expect(packageCheck?.label).toBe('Standalone package metadata');
+    expect(packageCheck?.status).toBe('fail');
+    expect(packageCheck?.detail).toContain('package.json check must include the check:code lane');
+    expect(packageCheck?.detail).toContain('npm run sync -- --check');
+    const layout = getCheck(checks, STANDALONE_DOCTOR_CODES.SOURCE_LAYOUT);
+    expect(layout?.status).toBe('fail');
+    expect(layout?.detail).toContain(path.join('src', 'hooks.ts'));
+  }, 30_000);
+
   test('requires the standalone WordPress lint declaration and config contract', async () => {
     const targetDir = path.join(tempRoot, 'standalone-lint-contract');
     await scaffoldBasic(targetDir);
