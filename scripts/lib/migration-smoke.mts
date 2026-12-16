@@ -241,10 +241,13 @@ export function assertPublishedFixtures(
   const visibility = check('rename:isVisible->show');
   assert.equal(visibility.input.isVisible, false);
   assert.equal(visibility.expected.show, false);
-  const conversion = check('transform:schemaVersion->schemaVersion');
+  const conversion = check('conversion:schemaVersion->schemaVersion');
+  const zero = check('conversion:schemaVersion->schemaVersion:falsy');
+  assert.equal(zero.input.schemaVersion, 0);
+  assert.equal(zero.expected.schemaVersion, '0');
   const legacy = conversion.input.schemaVersion;
   assert.ok(
-    typeof legacy === 'number' && Number.isInteger(legacy) && legacy !== 1,
+    legacy === 42,
     'Expected a non-default numeric schemaVersion from v1',
   );
   assert.equal(conversion.expected.schemaVersion, String(legacy));
@@ -253,31 +256,23 @@ export function assertPublishedFixtures(
 export function reviewPublishedRule(source: string): string {
   assert.match(source, /headline: 'content'/u);
   assert.match(source, /show: 'isVisible'/u);
-  const unresolved = /export const unresolved = \[([\s\S]*?)\] as const;/u;
-  const items = unresolved.exec(source)?.[1];
-  assert.match(
-    items ?? '',
-    /^\s*'schemaVersion: type-change \(number -> string\); transform suggested',?\s*$/u,
+  assert.match(source, /export const unresolved = \[\] as const;/u);
+  assert.doesNotMatch(
+    source,
+    /TODO MIGRATION|subtitle: '(?:content|className)'/u,
   );
-  assert.doesNotMatch(source, /subtitle: '(?:content|className)'/u);
-
-  // Only the number conversion needs a decision. A shared type should not
-  // produce another rename when a string is removed and a new one is added.
-  const reviewed = source
-    .replace(unresolved, 'export const unresolved = [] as const;')
-    .replace(/^ *\/\/ TODO MIGRATION:.*(?:\r?\n|$)/gmu, '')
-    .replace(/  \/\/ schemaVersion: \(legacyValue, legacyInput\) => \{[\s\S]*?  \/\/ \},/u,
-      "  schemaVersion: (legacyValue) => String(legacyValue ?? ''),");
-  assert.ok(reviewed.includes('schemaVersion: (legacyValue) => String('));
-  return reviewed;
+  assert.match(source, /^\s*schemaVersion: \{ kind: 'stringFromNumber' \},/mu);
+  assert.match(source, /export const transforms: TransformMap = \{\};/u);
+  return source;
 }
 
-/** Exercise an expected failure without swallowing an install or compiler error. */
-function expectMigrationFailure(
+/** Check the exit status and the diagnostic so an unrelated failure cannot pass. */
+function checkMigrationCommand(
   cwd: string,
-  script: 'migration:release' | 'migration:verify',
+  script: 'migration:release' | 'migration:verify' | 'migration:doctor',
   flags: string[],
   expected: RegExp,
+  outcome: 'success' | 'failure',
 ): string {
   // Agent shells default to JSON, which escapes the quoted values we check.
   const args = ['run', script, '--', ...flags, '--format', 'text'];
@@ -288,7 +283,8 @@ function expectMigrationFailure(
   });
   if (result.error) throw result.error;
   const output = result.stdout + result.stderr;
-  assert.ok(result.status !== null && result.status !== 0, output);
+  assert.notEqual(result.status, null, output);
+  assert.equal(result.status === 0, outcome === 'success', output);
   assert.match(output, expected);
   console.log(output);
   return output;
@@ -298,11 +294,12 @@ function expectMigrationFailure(
 export function reviewPublishedMigration(cwd: string, slug: string): void {
   const runScript = (...args: string[]) =>
     run(getNpmCommand(), ['run', ...args], { cwd });
-  const review = expectMigrationFailure(
+  const review = checkMigrationCommand(
     cwd,
     'migration:release',
     ['--migration-version', 'v2'],
-    /Migration release v2 needs review/,
+    /Released migration version v2/u,
+    'success',
   );
   assert.match(review, /WARN Value loss .*className/u);
 
@@ -312,13 +309,13 @@ export function reviewPublishedMigration(cwd: string, slug: string): void {
   const reviewed = reviewPublishedRule(fs.readFileSync(rule, 'utf8'));
   const generated: unknown = readJson(fixture);
   assertPublishedFixtures(generated);
-  fs.writeFileSync(rule, reviewed);
   runScript('migration:scaffold', '--', '--all');
-  expectMigrationFailure(
+  checkMigrationCommand(
     cwd,
     'migration:verify',
     ['--strict'],
     /FAIL Saved values .*approvedDrops\["className"\]/u,
+    'failure',
   );
   assert.deepEqual(readJson(fixture), generated);
   const approved = {
@@ -332,17 +329,18 @@ export function reviewPublishedMigration(cwd: string, slug: string): void {
 
   // Prove verify checks values, even when a constant string passes the new type.
   const broken = reviewed.replace(
-    "(legacyValue) => String(legacyValue ?? '')",
-    "() => 'dropped'",
+    /    schemaVersion: resolveMigrationAttribute\([\s\S]*?    \),/u,
+    "    schemaVersion: 'dropped',",
   );
   assert.notEqual(broken, reviewed);
   try {
     fs.writeFileSync(rule, broken);
-    expectMigrationFailure(
+    checkMigrationCommand(
       cwd,
       'migration:verify',
       ['--strict'],
-      /case transform:schemaVersion->schemaVersion has schemaVersion = "dropped", expected/u,
+      /case conversion:schemaVersion->schemaVersion has schemaVersion = "dropped", expected "42"/u,
+      'failure',
     );
   } finally {
     fs.writeFileSync(rule, reviewed);
@@ -352,11 +350,12 @@ export function reviewPublishedMigration(cwd: string, slug: string): void {
   runScript('migration:fuzz', '--', '--iterations', '25', '--seed', '1');
   const config = path.join(root, 'config.ts');
   const previous = fs.readFileSync(config, 'utf8');
-  expectMigrationFailure(
+  checkMigrationCommand(
     cwd,
     'migration:release',
     ['--migration-version', 'v3'],
     /No migration changes since v2/u,
+    'failure',
   );
   assert.deepEqual(readJson(fixture), approved);
   assert.equal(fs.readFileSync(config, 'utf8'), previous);
@@ -364,10 +363,129 @@ export function reviewPublishedMigration(cwd: string, slug: string): void {
   assert.equal(fs.readFileSync(rule, 'utf8'), reviewed);
 }
 
-export function exercisePublishedMigration(cwd: string, slug: string): void {
+/** A narrower enum needs an explicit decision on both direct edges. */
+export function exerciseReviewedAlignment(cwd: string, slug: string): void {
+  const types = path.join(cwd, 'src/types.ts');
+  const before = fs.readFileSync(types, 'utf8');
+  const after = before.replace(
+    "import type { TextAlignment } from '@wp-typia/block-types/block-editor/alignment';\n",
+    '',
+  ).replace('alignment?: TextAlignment', "alignment?: ('left' | 'center' | 'right')");
+  assert.ok(after.includes("alignment?: ('left' | 'center' | 'right')"));
+  fs.writeFileSync(types, after);
+
+  const review = checkMigrationCommand(
+    cwd,
+    'migration:release',
+    ['--migration-version', 'v3'],
+    /Migration release v3 needs review/u,
+    'failure',
+  );
+  assert.match(review, /FAIL Conversions .*alignment.*justify/u);
+  const edges = ['v1', 'v2'].map((version) => {
+    const name = version + '-to-v3';
+    const rule = path.join(cwd, 'src/migrations/rules', slug, name + '.ts');
+    const fixture = path.posix.join(
+      'src/migrations/fixtures',
+      slug,
+      name + '.json',
+    );
+    const original = fs.readFileSync(rule, 'utf8');
+    assert.match(original, /kind: 'valueMap'/u);
+    assert.match(original, /justify: null,/u);
+    fs.writeFileSync(
+      rule,
+      original.replace('justify: null,', "justify: 'left',"),
+    );
+    const file = path.join(cwd, fixture);
+    const data = readJson(file);
+    assert.ok(isRecord(data) && data.approvedDrops === undefined);
+    assert.ok(Array.isArray(data.cases));
+    for (const saved of ['left', 'center', 'right']) {
+      assert.ok(data.cases.some((item: unknown) =>
+        isRecord(item) && isRecord(item.input) && item.input.alignment === saved &&
+        isRecord(item.expected) && item.expected.alignment === saved,
+      ), fixture + ' should already cover ' + saved);
+    }
+    if (version === 'v1') {
+      data.approvedDrops = { className: 'The v3 block no longer uses custom classes.' };
+      fs.writeFileSync(file, JSON.stringify(data, null, '\t') + '\n');
+    }
+    return { fixture, file, before: fs.readFileSync(file, 'utf8') };
+  });
+  const npm = getNpmCommand();
+  run(npm, ['run', 'migration:scaffold', '--', '--all'], { cwd });
+  checkMigrationCommand(
+    cwd,
+    'migration:doctor',
+    ['--strict'],
+    /Preview 1 additional expected-value case\(s\) for alignment/u,
+    'failure',
+  );
+
+  const manifest = readJson(path.join(cwd, 'package.json'));
+  assert.ok(isRecord(manifest) && isRecord(manifest.scripts));
+  const specifier = String(manifest.scripts['migration:release'])
+    .split(/\s+/u).find((part) => /^wp-typia@\d+\.\d+\.\d+$/u.test(part));
+  assert.ok(specifier);
+  const preview = execFileSync(
+    npm,
+    [
+      'exec',
+      '--yes',
+      '--',
+      specifier,
+      'migrate',
+      'upgrade-rules',
+      '--all',
+      '--format',
+      'json',
+    ],
+    { cwd, encoding: 'utf8' },
+  );
+  const response: unknown = JSON.parse(preview);
+  assert.ok(
+    isRecord(response) && response.ok === true && isRecord(response.data),
+  );
+  assert.ok(isRecord(response.data.report));
+  const patches: unknown = response.data.report.patches;
+  assert.ok(Array.isArray(patches));
+  assert.equal(patches.length, edges.length);
+  for (const { fixture, file, before: original } of edges) {
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+    const change: unknown = patches.find(
+      (item: unknown) => isRecord(item) && item.file === fixture,
+    );
+    assert.ok(isRecord(change) && typeof change.patch === 'string');
+    execFileSync('git', ['apply', '--include=' + fixture, '-'], {
+      cwd,
+      input: change.patch,
+    });
+    const data = readJson(file);
+    assert.ok(isRecord(data) && Array.isArray(data.cases));
+    for (const saved of ['left', 'right', 'center', 'justify']) {
+      const expected = saved === 'justify' ? 'left' : saved;
+      assert.ok(data.cases.some((item: unknown) =>
+        isRecord(item) && isRecord(item.input) && item.input.alignment === saved &&
+        isRecord(item.expected) && item.expected.alignment === expected,
+      ), fixture + ' must check saved ' + saved);
+    }
+  }
+  run(npm, ['run', 'migration:verify', '--', '--strict', '--deprecations'], {
+    cwd,
+  });
+  run(
+    npm,
+    ['run', 'migration:fuzz', '--', '--iterations', '25', '--seed', '1'],
+    { cwd },
+  );
+}
+
+export function exercisePublishedMigration(cwd: string, slug: string, textDomain = slug): void {
   editPublishedBlock(cwd);
   reviewPublishedMigration(cwd, slug);
-  smokeWordPressLint(cwd, slug);
+  exerciseReviewedAlignment(cwd, slug);
+  smokeWordPressLint(cwd, textDomain);
   run(getNpmCommand(), ['run', 'check:code'], { cwd });
   runGeneratedProjectBuild(cwd, 'npm');
 }
@@ -409,6 +527,8 @@ export function smokePublishedMigration(argv: readonly string[]): void {
     assertMigrationPins(readJson(path.join(cwd, 'package.json')), specifier);
     run(npm, ['install', '--no-audit', '--no-fund'], { cwd });
     exercisePublishedMigration(cwd, slug);
-    console.log(`Verified the published ${specifier} migration from v1 to v2.`);
+    console.log(
+      `Verified the published ${specifier} migration from v1 and v2 to v3.`,
+    );
   });
 }

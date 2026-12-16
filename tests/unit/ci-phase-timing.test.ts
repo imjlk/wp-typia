@@ -139,6 +139,7 @@ describe('CI phase timing', () => {
       'check installed MCP server',
       'install packed workspace consumer',
       'install and typecheck basic scaffold',
+      'migrate saved values with the packed CLI',
       'install and typecheck admin-view scaffold',
       'install and typecheck compound scaffold',
     ]) {
