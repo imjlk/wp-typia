@@ -202,6 +202,11 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(readme).toContain('npm run preview:share');
       expect(readme).toContain('demo-npm.zip');
       expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+      // webpack copies the root migration registry into build/, so the ZIP
+      // allowlist keeps only that copy.
+      expect(packageJson.files).toContain('build/!(migrations)');
+      expect(packageJson.files).toContain('demo-npm.php');
+      expect(packageJson.files).not.toContain('typia-migration-registry.php');
       const generatedEdit = fs.readFileSync(
         path.join(targetDir, 'src', 'edit.tsx'),
         'utf8',

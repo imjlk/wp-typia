@@ -80,6 +80,8 @@ describe('@wp-typia/project-tools scaffold query-loop', () => {
       expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
       expect(packageJson.files).toContain('inc/**/*.php');
       expect(packageJson.files).toContain('src/patterns/**/*.php');
+      // The query-loop build does not copy the migration registry into build/.
+      expect(packageJson.files).toContain('typia-migration-registry.php');
 			expect(packageJson.scripts['watch:sync-types']).toBeUndefined();
 			expect(packageJson.scripts.start).toBe('wp-scripts start --experimental-modules');
 			expect(packageJson.scripts.dev).toBe('wp-scripts start --experimental-modules');

@@ -126,7 +126,18 @@ export async function normalizePackageJson(
 
   const scripts = packageJson.scripts;
   if (firstPartyTemplate && scripts?.build && typeof packageJson.name === 'string') {
-    const archive = pluginArchive(packageJson.name);
+    // Keep the root registry unless the project's webpack build copies it into
+    // build/. Query-loop and workspace scaffolds do not copy it.
+    const webpackConfigPath = path.join(targetDir, 'webpack.config.js');
+    const copiesRootRegistry =
+      (await fsp.stat(webpackConfigPath).catch(() => null))?.isFile() === true &&
+      (await fsp.readFile(webpackConfigPath, 'utf8')).includes(
+        'typia-migration-registry.php',
+      );
+    const archive = pluginArchive(packageJson.name, {
+      rootMigrationRegistry:
+        packageJson.wpTypia?.projectType === 'workspace' || !copiesRootRegistry,
+    });
     const build = formatRunScript(packageManagerId, 'build');
     const preview = formatPackageExecCommand(
       packageManagerId,
