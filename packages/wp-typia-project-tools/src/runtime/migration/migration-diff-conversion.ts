@@ -1,4 +1,3 @@
-import { getAttributeByCurrentPath } from './migration-manifest.js';
 import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   DiffOutcome,
@@ -221,6 +220,7 @@ function plan(
 export function classifyConversion(
   legacy: ManifestAttribute,
   current: ManifestAttribute,
+  requestedKind?: string,
 ): ConversionClassification | null {
   const legacyKind = legacy.ts.kind;
   const currentKind = current.ts.kind;
@@ -237,10 +237,12 @@ export function classifyConversion(
     const requiredMembers = legacyEnum.filter(
       (member) => !acceptsManifestValue(current, member),
     );
-    if (requiredMembers.length === 0) return null;
+    if (requiredMembers.length === 0 && requestedKind !== 'valueMap') return null;
     return plan(
       'valueMap',
-      `map ${requiredMembers.map((member) => JSON.stringify(member)).join(', ')} to ${currentKind}`,
+      requiredMembers.length
+        ? `map ${requiredMembers.map((member) => JSON.stringify(member)).join(', ')} to ${currentKind}`
+        : 'apply the explicit map and preserve other saved members',
       { legacyMembers: legacyEnum, requiredMembers },
     );
   }
@@ -249,7 +251,7 @@ export function classifyConversion(
     if (!isCanonicalIntegerPattern(legacy.typia.constraints.pattern)) {
       return plan(
         'numberFromString',
-        'saved text may be empty, lose precision or change spelling as a number',
+        'saved text may be empty or change spelling. For integers outside the safe range use a custom transform with an expected-value fixture',
         { safety: 'lossy' },
       );
     }
@@ -341,6 +343,26 @@ export function classifyConversion(
   return null;
 }
 
+/**
+ * Only object keys describe the same path in a manifest and in saved JSON.
+ * Branch names and array items need discriminator or index information.
+ */
+export function getConversionAttribute(
+  attributes: Record<string, ManifestAttribute>,
+  path: string,
+): ManifestAttribute | null {
+  let fields: Record<string, ManifestAttribute> | null = attributes;
+  let attribute: ManifestAttribute | null = null;
+  for (const key of path.split('.')) {
+    if (!fields || !key || key.includes('[]') ||
+      ['constructor', 'prototype', '__proto__'].includes(key) ||
+      !Object.prototype.hasOwnProperty.call(fields, key)) return null;
+    attribute = fields[key] ?? null;
+    fields = attribute?.ts.kind === 'object' ? (attribute.ts.properties ?? null) : null;
+  }
+  return attribute;
+}
+
 interface CreateConversionPlansOptions {
   manualItems: DiffOutcome[];
   newAttributes: Record<string, ManifestAttribute>;
@@ -375,8 +397,8 @@ export function createConversionPlans({
       renameCandidates.find(
         (candidate) => candidate.autoApply && candidate.currentPath === item.path,
       )?.legacyPath ?? item.path;
-    const legacy = getAttributeByCurrentPath(oldAttributes, legacyPath);
-    const current = getAttributeByCurrentPath(newAttributes, item.path);
+    const legacy = getConversionAttribute(oldAttributes, legacyPath);
+    const current = getConversionAttribute(newAttributes, item.path);
     if (
       !legacy ||
       !current ||

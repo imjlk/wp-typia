@@ -94,7 +94,9 @@ function readLegacyEnum(manifest: LegacyManifest, path: string): unknown[] {
 function getValueAtPath(output: unknown, path: string): unknown {
   let value = output;
   for (const key of path.split('.')) {
-    if (!value || typeof value !== 'object' || !hasOwn(value, key)) return undefined;
+    if (!value || typeof value !== 'object' || !hasOwn(value, key)) {
+      return undefined;
+    }
     value = (value as Record<string, unknown>)[key];
   }
   return value;
@@ -104,7 +106,9 @@ function sourcePathOf(path: string, renames: Record<string, string>): string {
   const parts = path.split('.');
   while (parts.length > 0) {
     const prefix = parts.join('.');
-    if (hasOwn(renames, prefix)) return renames[prefix] + path.slice(prefix.length);
+    if (hasOwn(renames, prefix)) {
+      return renames[prefix] + path.slice(prefix.length);
+    }
     parts.pop();
   }
   return path;
@@ -242,7 +246,11 @@ function convert(
         const number = Number(value);
         if (!Number.isFinite(number) ||
           (Number.isInteger(number) && !Number.isSafeInteger(number))) {
-          return { ok: false, reason: 'numeric text exceeds the safe range' };
+          return {
+            ok: false,
+            reason:
+              'numeric text exceeds the safe range. Use a custom transform with an expected-value fixture.',
+          };
         }
         return { ok: true, value: number };
       }

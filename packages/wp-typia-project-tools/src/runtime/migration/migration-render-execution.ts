@@ -295,7 +295,9 @@ console.log(
     ? `\tconst problems = checkRuleConversions(
 \t\tedge.rule,
 \t\tedge.legacyManifest,
-\t\tfixtureCases.find((item) => item.name === 'default')?.input ?? {},
+\t\tfixtureCases.find((item) => item.name === 'default')?.input ??
+\t\t\tfixtureCases.find((item) => item.input)?.input ??
+\t\t\tcreateDefaultInput(edge.legacyManifest),
 \t\t(migrated) => isValidationSuccess(validators.validate(migrated)),
 \t);
 \tif (problems.length > 0) {
@@ -308,7 +310,8 @@ console.log(
 \tfor (const sample of edge.plan.conversionSamples ?? []) {
 \t\tfor (const value of sample.values) {
 \t\t\tconst sweepInput = cloneJsonValue(
-\t\t\t\tfixtureCases.find((fixtureCase) => fixtureCase.name === 'default')?.input ??
+\t\t\t\tfixtureCases.find((item) => item.name === 'default')?.input ??
+\t\t\t\t\tfixtureCases.find((item) => item.input)?.input ??
 \t\t\t\t\tcreateDefaultInput(edge.legacyManifest),
 \t\t\t);
 \t\t\tsetValueAtPath(sweepInput, sample.legacyPath, cloneJsonValue(value));

@@ -4,13 +4,15 @@ import { isPlainObject } from '../shared/object-utils.js';
 import {
   acceptsManifestValue,
   classifyConversion,
+  getConversionAttribute,
   isMigrationConversionKind,
 } from './migration-diff-conversion.js';
-import { getAttributeByCurrentPath } from './migration-manifest.js';
+import { hasStricterConstraints } from './migration-diff-rename.js';
 import type {
   JsonValue,
   ManifestDocument,
   MigrationConversionKind,
+  MigrationConversionPlan,
   MigrationDiff,
   MigrationFixtureDocument,
   ResolvedMigrationBlockTarget,
@@ -132,6 +134,30 @@ export function conversionSourcePath(
   return path;
 }
 
+export function resolveConversionPlan(
+  currentPath: string,
+  legacyManifest: ManifestDocument,
+  currentManifest: ManifestDocument,
+  metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'>,
+  requestedKind?: string,
+): MigrationConversionPlan | null {
+  if (metadata.transforms.includes(currentPath)) return null;
+  const legacyPath = conversionSourcePath(currentPath, metadata.renameMap);
+  const legacy = getConversionAttribute(
+    legacyManifest.attributes ?? {},
+    legacyPath,
+  );
+  const current = getConversionAttribute(
+    currentManifest.attributes ?? {},
+    currentPath,
+  );
+  if (!legacy || !current) return null;
+  if (!requestedKind && legacy.ts.kind === current.ts.kind &&
+    !hasStricterConstraints(legacy, current)) return null;
+  const plan = classifyConversion(legacy, current, requestedKind);
+  return plan ? { ...plan, currentPath, legacyPath } : null;
+}
+
 /**
  * Checks the `conversions` of one migration edge against both manifests and
  * the edge fixture.
@@ -166,13 +192,23 @@ export function inspectRuleConversions({
   const currentAttributes = block.currentManifest.attributes ?? {};
   const legacyAttributes = legacyManifest.attributes ?? {};
 
-  for (const plan of diff.summary.conversions ?? []) {
-    if (transforms.has(plan.currentPath) ||
-      Object.prototype.hasOwnProperty.call(entries, plan.currentPath)) continue;
+  const paths = new Set([
+    ...(diff.summary.conversions ?? []).map((item) => item.currentPath),
+    ...metadata.renameMap.map((item) => item.currentPath),
+  ]);
+  for (const path of paths) {
+    if (transforms.has(path) || Object.prototype.hasOwnProperty.call(entries, path)) continue;
+    const plan = resolveConversionPlan(
+      path,
+      legacyManifest,
+      block.currentManifest,
+      metadata,
+    );
+    if (!plan) continue;
     // Preserve the non-strict upgrade path for older reviewed rules.
     const diagnostics = plan.safety === 'lossy' ? approvals : problems;
     diagnostics.push(
-      `Add conversions[${JSON.stringify(plan.currentPath)}] (${plan.kind}) or a transform for it.`,
+      `Add conversions[${JSON.stringify(path)}] (${plan.kind}) or a transform for it.`,
     );
   }
 
@@ -192,17 +228,22 @@ export function inspectRuleConversions({
       );
       continue;
     }
-    const current = getAttributeByCurrentPath(currentAttributes, path);
-    if (!current) {
-      problems.push(`${label} is not an attribute of the current schema.`);
+    if (transforms.has(path)) continue;
+    const current = getConversionAttribute(currentAttributes, path);
+    const legacyPath = conversionSourcePath(path, metadata.renameMap);
+    if (!current || !getConversionAttribute(legacyAttributes, legacyPath)) {
+      problems.push(
+        `${label} needs a saved and current object path. For array items or union branches use a transform with an expected-value fixture.`,
+      );
       continue;
     }
-    if (transforms.has(path)) continue;
-    const legacyPath = conversionSourcePath(path, metadata.renameMap);
-    const legacy = getAttributeByCurrentPath(legacyAttributes, legacyPath);
-    const plan = legacy && !path.includes('[]') && !legacyPath.includes('[]')
-      ? classifyConversion(legacy, current)
-      : null;
+    const plan = resolveConversionPlan(
+      path,
+      legacyManifest,
+      block.currentManifest,
+      metadata,
+      entry.kind,
+    );
     if (!plan || plan.kind !== entry.kind) {
       const suggestion = plan
         ? `use ${plan.kind} or a transform`
@@ -217,7 +258,10 @@ export function inspectRuleConversions({
       const reason = approved[path];
       if (typeof reason !== 'string' || !reason.trim()) {
         approvals.push(
-          `Record why ${entry.kind} may lose saved ${JSON.stringify(legacyPath)} values in approvedLossy[${JSON.stringify(path)}], or write a transform.`,
+          `Record why ${entry.kind} may lose saved ${JSON.stringify(legacyPath)} values in approvedLossy[${JSON.stringify(path)}], or write a transform.` +
+            (entry.kind === 'numberFromString'
+              ? ' Integers outside the safe range require a custom transform with an expected-value fixture.'
+              : ''),
         );
       }
     }

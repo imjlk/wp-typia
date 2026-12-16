@@ -18,7 +18,10 @@ import {
   classifyConversion,
   createConversionSamples,
 } from '../src/runtime/migration/migration-diff-conversion.js';
-import { readRuleConversions } from '../src/runtime/migration/migration-rule-conversions.js';
+import {
+  inspectRuleConversions,
+  readRuleConversions,
+} from '../src/runtime/migration/migration-rule-conversions.js';
 import { createMigrationDiff } from '../src/runtime/migration/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -127,6 +130,15 @@ function createNoticeCalloutProject(
   { lossyTitle = false }: { lossyTitle?: boolean } = {},
 ) {
   createProjectShell(projectDir);
+  // The generated WordPress preset checks braces even with formatting off.
+  const lintConfig = path.join(projectDir, 'lint.config.mts');
+  writeFile(
+    lintConfig,
+    fs.readFileSync(lintConfig, 'utf8').replace(
+      'rules: {',
+      "rules: {\n    curly: 'error',",
+    ),
+  );
   writeFile(
     path.join(projectDir, 'src', 'types.ts'),
     [
@@ -412,7 +424,7 @@ export const conversions: ConversionMap = {
     expect(transform('999999999999999', {})).toBe(999999999999999);
     expect(takeConversionFailures()).toEqual([]);
     expect(transform('9007199254740993', {})).toBeUndefined();
-    expect(takeConversionFailures()).toContain('count: numeric text exceeds the safe range');
+    expect(takeConversionFailures().join(' ')).toContain('safe range. Use a custom transform');
   });
 
   test('the runtime converts, validates and reports failures loudly', () => {
@@ -570,6 +582,14 @@ export const conversions: ConversionMap = {
         'utf8',
       );
       expect(fuzzSource).toContain("values: ['small', 'medium', 'large']");
+
+      // A custom fixture may omit the named default. The enum sweep still
+      // needs the legacy content field along with the individual member.
+      writeJson(fixturePathOf(projectDir), { ...fixture, cases: fixture.cases.slice(-1) });
+      expect(runCli('node', [
+        entryPath, 'migrate', 'fuzz', '--all', '--iterations', '1', '--seed', '3',
+      ], { cwd: projectDir })).toContain('Migration fuzzing passed');
+      writeJson(fixturePathOf(projectDir), fixture);
 
       // The rule and generated runtime pass the project type and format check.
       typecheckMigrationProject(projectDir);
@@ -757,6 +777,54 @@ describe('saved value regressions', () => {
     expect(result.report).toMatch(/FAIL .*iconSize/u);
   });
 
+  test('checks selected sources, explicit widened maps and unsupported branch paths', () => {
+    const dir = makeProject('source-plans');
+    const state = loadMigrationProject(dir);
+    const block = state.blocks[0]!;
+    const diff = createMigrationDiff(state, 'v1', 'v2');
+    const old = iconSizeV1();
+    const wider = iconSizeV1();
+    wider.wp.enum = ['small', 'medium', 'large', 'huge'];
+    const display = manifestAttribute('object');
+    const compact = manifestAttribute('object');
+    compact.ts.properties = { iconSize: old };
+    display.ts.kind = 'union';
+    display.ts.union = { discriminator: 'variant', branches: { compact } };
+    const current = block.currentManifest;
+    const legacyManifest = {
+      ...current,
+      attributes: {
+        count: manifestAttribute('string'), savedCount: manifestAttribute('number'),
+        iconSize: old, display,
+      },
+    };
+    const check = (entries: NonNullable<ReturnType<typeof readRuleConversions>>['entries']) =>
+      inspectRuleConversions({
+        block: { ...block, currentManifest: {
+          ...current, attributes: { ...current.attributes, iconSize: wider, display },
+        } },
+        conversions: { entries },
+        diff: { ...diff, summary: {
+          ...diff.summary, conversions: [{
+            kind: 'numberFromString', safety: 'lossy', detail: 'text',
+            currentPath: 'count', legacyPath: 'count',
+          }],
+        } },
+        metadata: {
+          transforms: [],
+          renameMap: [{ currentPath: 'count', legacyPath: 'savedCount' }],
+        },
+        fixture: { cases: [], fromVersion: 'v1', toVersion: 'v2' },
+        legacyManifest,
+      });
+    expect(check({ iconSize: { kind: 'valueMap', map: { small: 'huge' } } }))
+      .toEqual({ approvals: [], problems: [] });
+    expect(check({ iconSize: { kind: 'valueMap', map: { small: 'bad', missing: 'huge' } } })
+      .problems).toHaveLength(2);
+    expect(check({ 'display.compact.iconSize': { kind: 'valueMap', map: {} } })
+      .problems.join(' ')).toContain('transform with an expected-value fixture');
+  });
+
   test('requires a decision after someone deletes the review markers', () => {
     const dir = makeProject('missing-lossy', true);
     scaffold(dir);
@@ -787,7 +855,7 @@ describe('saved value regressions', () => {
     legacy.typia.constraints.pattern = pattern;
     expect(new RegExp(pattern).test(example)).toBe(true);
     const plan = classifyConversion(legacy, manifestAttribute('number'));
-    expect(plan?.safety).not.toBe('safe');
+    expect(plan).toMatchObject({ kind: 'numberFromString', safety: 'lossy' });
   });
 
   test('keeps every nested decision in both declaration orders', () => {
