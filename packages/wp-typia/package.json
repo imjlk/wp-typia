@@ -1,6 +1,6 @@
 {
   "name": "wp-typia",
-  "version": "0.33.0",
+  "version": "0.33.1",
   "description": "Build WordPress blocks from TypeScript and generate Gutenberg deprecations, migration rules and tests when attributes change.",
   "packageManager": "bun@1.4.5",
   "type": "module",
@@ -67,7 +67,7 @@
     "@gunshi/plugin-completion": "0.37.3",
     "@modelcontextprotocol/sdk": "~1.32.0",
     "@wp-typia/api-client": "^0.5.5",
-    "@wp-typia/project-tools": "0.34.0",
+    "@wp-typia/project-tools": "0.34.1",
     "@zip.js/zip.js": "2.7.57",
     "gunshi": "0.37.3",
     "zod": "4.6.7"
