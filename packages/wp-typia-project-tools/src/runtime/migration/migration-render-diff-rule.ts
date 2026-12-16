@@ -91,6 +91,21 @@ export function formatDiffReport(
     }
   }
 
+  if ((diff.summary.conversions?.length ?? 0) > 0) {
+    lines.push('', 'Declarative conversions:');
+    for (const item of diff.summary.conversions ?? []) {
+      const action =
+        item.safety === 'safe'
+          ? 'applied automatically'
+          : item.safety === 'mapping'
+            ? 'fill the value map'
+            : 'lossy: uncomment it and record approvedLossy, or write a transform';
+      lines.push(
+        `  - ${item.currentPath}${item.legacyPath === item.currentPath ? '' : ` <- ${item.legacyPath}`}: ${item.kind} (${item.detail}; ${action})`,
+      );
+    }
+  }
+
   if (diff.summary.transformSuggestions.length > 0) {
     lines.push('', 'Suggested transforms:');
     for (const item of diff.summary.transformSuggestions) {
@@ -144,6 +159,15 @@ export function renderMigrationRuleFile({
   const suggestedRenameCandidates = diff.summary.renameCandidates.filter(
     (candidate) => !candidate.autoApply && !candidate.informational,
   );
+  const conversions = diff.summary.conversions ?? [];
+  const convertedPaths = new Set(
+    conversions
+      .filter((conversion) => conversion.safety !== 'lossy')
+      .map((conversion) => conversion.currentPath),
+  );
+  const transformsName = conversions.length > 0
+    ? 'activeTransforms'
+    : 'transforms';
   const lines: string[] = [];
   const ruleDir = path.dirname(rulePath);
   const typesImport = normalizeImportPath(
@@ -181,6 +205,25 @@ export function renderMigrationRuleFile({
   lines.push('  type TransformMap,');
   lines.push('  resolveMigrationAttribute,');
   lines.push(`} from ${quoteTypeScriptString(helpersImport)};`);
+  if (conversions.length > 0) {
+    const conversionsImport = normalizeImportPath(
+      path.relative(
+        ruleDir,
+        path.join(
+          projectDir,
+          'src',
+          'migrations',
+          'generated',
+          'conversions.ts',
+        ),
+      ),
+      true,
+    );
+    lines.push('import {');
+    lines.push('  type ConversionMap,');
+    lines.push('  createConversionTransforms,');
+    lines.push(`} from ${quoteTypeScriptString(conversionsImport)};`);
+  }
   lines.push('');
   // A JSON import widens literal kinds to `string`, so parse it into the
   // typed manifest that resolveMigrationAttribute() accepts.
@@ -232,12 +275,18 @@ export function renderMigrationRuleFile({
     lines.push('};');
   }
   lines.push('');
+  if (conversions.length > 0) {
+    lines.push(...renderConversionLines(conversions, currentAttributes));
+    lines.push('');
+  }
   // A type change that comes with a transform suggestion is one item.
   const manualPaths = new Set(
     diff.summary.manualItems.map((item) => item.path),
   );
   const unresolvedItems = [
-    ...diff.summary.manualItems.map((item) => {
+    ...diff.summary.manualItems
+      .filter((item) => !convertedPaths.has(item.path))
+      .map((item) => {
       const suggestion = diff.summary.transformSuggestions.find(
         (candidate) => candidate.currentPath === item.path,
       );
@@ -278,7 +327,9 @@ export function renderMigrationRuleFile({
 
   for (const key of Object.keys(currentAttributes)) {
     for (const manualItem of diff.summary.manualItems.filter(
-      (item) => item.path === key || item.path.startsWith(`${key}.`),
+      (item) =>
+        !convertedPaths.has(item.path) &&
+        (item.path === key || item.path.startsWith(`${key}.`)),
     )) {
       lines.push(
         `    // ${MIGRATION_TODO_PREFIX} ${manualItem.path}: ${manualItem.kind}${manualItem.detail ? ` (${manualItem.detail})` : ''}`,
@@ -304,7 +355,7 @@ export function renderMigrationRuleFile({
     lines.push(`      ${quoteTypeScriptString(key)},`);
     lines.push('      input,');
     lines.push('      renameMap,');
-    lines.push('      transforms,');
+    lines.push(`      ${transformsName},`);
     lines.push('    ),');
   }
 
@@ -331,4 +382,91 @@ export function renderMigrationRuleFile({
     );
   }
   return `${lines.join('\n')}\n`;
+}
+
+const CONVERSION_VALUE_TYPES: Record<string, string> = {
+  boolean: 'boolean | null',
+  number: 'number | null',
+  string: 'string | null',
+};
+
+function renderConversionLines(
+  conversions: NonNullable<MigrationDiff['summary']['conversions']>,
+  currentAttributes: MigrationRuleFileInput['currentAttributes'],
+): string[] {
+  const lines = [
+    '// Generated from both manifests. Fill each null in a value map, and record',
+    '// lossy conversions in the fixture approvedLossy. A transform with the same',
+    '// key replaces its conversion.',
+    'export const conversions: ConversionMap = {',
+  ];
+  for (const conversion of conversions) {
+    const key = renderObjectKey(conversion.currentPath);
+    if (conversion.safety === 'lossy') {
+      lines.push(
+        `  // Lossy: ${conversion.detail}. To use it, uncomment it, record`,
+        `  // approvedLossy[${quoteTypeScriptString(conversion.currentPath)}] in the fixture and resolve its TODO.`,
+        `  // ${key}: { kind: ${quoteTypeScriptString(conversion.kind)} },`,
+      );
+      continue;
+    }
+    if (conversion.kind !== 'valueMap') {
+      lines.push(
+        `  ${key}: { kind: ${quoteTypeScriptString(conversion.kind)} },`,
+      );
+      continue;
+    }
+    const members = conversion.requiredMembers ?? [];
+    const kind = getAttributeKind(currentAttributes, conversion.currentPath);
+    const valueType = CONVERSION_VALUE_TYPES[kind ?? ''] ?? 'string | number | boolean | null';
+    lines.push(`  ${key}: {`);
+    lines.push("    kind: 'valueMap',");
+    lines.push('    map: {');
+    for (const member of members) {
+      lines.push(`      ${renderObjectKey(String(member))}: null,`);
+    }
+    const memberType = members
+      .map((member) =>
+        typeof member === 'number' ? String(member) : quoteTypeScriptString(member),
+      )
+      .join(' | ');
+    const closing = `    } satisfies Record<${memberType}, ${valueType}>,`;
+    if (closing.length <= 80) {
+      lines.push(closing);
+    } else {
+      // Keep the compile-time key check when the clause is too long.
+      lines.push('    } satisfies Record<');
+      for (const member of members) {
+        const literal =
+          typeof member === 'number'
+            ? String(member)
+            : quoteTypeScriptString(member);
+        lines.push(`      | ${literal}`);
+      }
+      lines.push(`      ${valueType} | null`);
+      lines.push('    >,');
+    }
+    lines.push('  },');
+  }
+  lines.push('};');
+  lines.push('');
+  lines.push('const activeTransforms: TransformMap = {');
+  lines.push(
+    '  ...createConversionTransforms(conversions, currentAttributes),',
+  );
+  lines.push('  ...transforms,');
+  lines.push('};');
+  return lines;
+}
+
+function getAttributeKind(
+  attributes: MigrationRuleFileInput['currentAttributes'],
+  attributePath: string,
+): string | null {
+  const [root, ...rest] = attributePath.split('.');
+  let attribute = root ? attributes[root] : undefined;
+  for (const segment of rest) {
+    attribute = attribute?.ts.properties?.[segment];
+  }
+  return attribute?.ts.kind ?? null;
 }

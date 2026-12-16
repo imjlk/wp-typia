@@ -22,7 +22,14 @@ import {
 } from './migration-fixtures.js';
 import {
   collectGeneratedMigrationEntries,
+  getConversionRuntimePath,
+  renderConversionRuntimeFile,
+  usesConversionRuntime,
 } from './migration-generated-artifacts.js';
+import {
+  inspectRuleConversions,
+  readRuleConversions,
+} from './migration-rule-conversions.js';
 import {
   formatScaffoldCommand,
   getSelectedEntriesByBlock,
@@ -446,6 +453,12 @@ export function doctorProjectMigrations(
         renderFuzzFile(state, block.key, blockGeneratedEntries),
       );
     }
+    if (usesConversionRuntime(generatedEntries)) {
+      expectedGeneratedFiles.set(
+        getConversionRuntimePath(state),
+        renderConversionRuntimeFile(),
+      );
+    }
     expectedGeneratedFiles.set(
       path.join(state.paths.generatedDir, 'index.ts'),
       renderGeneratedMigrationIndexFile(
@@ -710,6 +723,39 @@ export function doctorProjectMigrations(
         } else {
           for (const problem of problems) {
             renderLine(`NOTE Transform sources ${fixtureLabel}: ${problem}`);
+          }
+        }
+        const ruleConversions = readRuleConversions(
+          fs.readFileSync(rulePath, 'utf8'),
+        );
+        if (ruleConversions || (diff.summary.conversions?.length ?? 0) > 0) {
+          const report = inspectRuleConversions({
+            block,
+            conversions: ruleConversions,
+            diff,
+            fixture: fixtureDocument,
+            legacyManifest: readJson<ManifestDocument>(
+              getSnapshotManifestPath(projectDir, block, version),
+            ),
+            metadata,
+          });
+          const failures = [
+            ...report.problems,
+            ...(strict ? report.approvals : []),
+          ];
+          recordCheck(
+            failures.length > 0 ? 'fail' : 'pass',
+            legacySingleBlock
+              ? `Conversions ${version}`
+              : `Conversions ${block.blockName} @ ${version}`,
+            failures.length > 0
+              ? failures.join(' ')
+              : `${Object.keys(ruleConversions?.entries ?? {}).length} declarative conversion(s) checked`,
+          );
+          if (!strict) {
+            for (const approval of report.approvals) {
+              renderLine(`NOTE Lossy conversion ${fixtureLabel}: ${approval}`);
+            }
           }
         }
         if (droppedPaths.length > 0) {

@@ -1,6 +1,12 @@
-import { flattenManifestLeafAttributes } from './migration-manifest.js';
+import { createConversionSamples } from './migration-diff-conversion.js';
+import {
+  flattenManifestLeafAttributes,
+  getAttributeByCurrentPath,
+} from './migration-manifest.js';
 import type {
+  JsonValue,
   ManifestDocument,
+  MigrationFuzzConversionSample,
   MigrationDiff,
   MigrationFuzzMapping,
   MigrationFuzzPlan,
@@ -20,6 +26,7 @@ export function createMigrationFuzzPlan(
 	legacyManifest: ManifestDocument,
 	currentManifest: ManifestDocument,
 	diff: MigrationDiff,
+	activeConversionPaths: ReadonlySet<string> = new Set(),
 ): MigrationFuzzPlan {
   const legacyLeafMap = new Map(
 		flattenManifestLeafAttributes(legacyManifest.attributes ?? {}).map((descriptor) => [
@@ -38,6 +45,7 @@ export function createMigrationFuzzPlan(
   const blockedPaths = unique([
 		...diff.summary.manualItems.map((item) => item.path),
 		...diff.summary.transformSuggestions.map((item) => item.currentPath),
+		...(diff.summary.conversions ?? []).map((item) => item.currentPath),
 		...diff.summary.renameCandidates
 			.filter((candidate) => !candidate.autoApply && !candidate.informational)
 			.map((candidate) => candidate.currentPath),
@@ -72,8 +80,31 @@ export function createMigrationFuzzPlan(
     });
   }
 
+  const conversionSamples: MigrationFuzzConversionSample[] = [];
+  for (const conversion of diff.summary.conversions ?? []) {
+    if (!activeConversionPaths.has(conversion.currentPath)) continue;
+    const legacy = getAttributeByCurrentPath(
+      legacyManifest.attributes ?? {},
+      conversion.legacyPath,
+    );
+    const current = getAttributeByCurrentPath(
+      currentManifest.attributes ?? {},
+      conversion.currentPath,
+    );
+    if (!legacy || !current) continue;
+    const values: JsonValue[] = createConversionSamples(
+      conversion,
+      legacy,
+      current,
+    );
+    if (values.length > 0) {
+      conversionSamples.push({ legacyPath: conversion.legacyPath, values });
+    }
+  }
+
   return {
     blockedPaths,
     compatibleMappings,
+    ...(conversionSamples.length > 0 ? { conversionSamples } : {}),
   };
 }

@@ -48,10 +48,11 @@ export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 		maxUnpackedBytes: 440_000,
 	}),
 	"@wp-typia/project-tools": Object.freeze({
-		// Includes the block spec parser, public declarations, TSX renderer and
-		// create-block template detection in doctor plus its agent guidance.
+		// Includes the block spec parser, public declarations, TSX renderer,
+		// create-block template detection in doctor plus its agent guidance, and
+		// declarative migration conversions with their generated runtime.
 		maxFileCount: 1_337,
-		maxUnpackedBytes: 3_560_000,
+		maxUnpackedBytes: 3_650_000,
 	}),
 	"@wp-typia/create-workspace-template": Object.freeze({
 		// Includes the launcher config for the TypeScript sync entrypoint.

@@ -46,6 +46,17 @@ export function migrationReview(diff: MigrationDiff) {
         : `How should saved values of ${quote(source)} be converted for ${quote(target)}${detail}?`,
     });
   }
+  for (const conversion of diff.summary.conversions ?? []) {
+    if (conversion.safety !== 'mapping') continue;
+    const target = conversion.currentPath;
+    converted.add(target);
+    questions.push({
+      kind: 'convert',
+      source: conversion.legacyPath,
+      target,
+      message: `Which new value should each saved ${quote(conversion.legacyPath)} value become? Fill conversions[${quote(target)}].map (${conversion.detail}).`,
+    });
+  }
   for (const item of manualItems) {
     if (converted.has(item.path)) continue;
     const detail = item.detail ? ' (' + item.detail + ')' : '';
