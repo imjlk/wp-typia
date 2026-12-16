@@ -345,6 +345,9 @@ Look for review notes on missing or unsupported rules.
 
 ### Reuse a reviewed value map
 
+Map reuse requires CLI 0.34 or later. Check the version pinned in your
+`migration:*` scripts before following this example.
+
 Suppose v1 stored `small`, `medium` or `large`. The v1 → v2 rule mapped
 those names to `14`, `20` and `28`. When v3 adds an unrelated field, the
 v1 → v3 rule may need the very same table. Run a preview from the project
