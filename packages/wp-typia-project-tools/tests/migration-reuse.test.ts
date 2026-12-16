@@ -687,6 +687,39 @@ test('never reuses a table against a saved expectation on either edge', () => {
   }
 });
 
+test('checks the saved result before a rename connects an already filled table', () => {
+  const { cwd, root, target, previous, old } = valueMapProject('paired-rename');
+  for (const file of ['typia.manifest.json', 'block.json']) {
+    const legacy = path.join(root, 'versions/v1', file);
+    const data = JSON.parse(fs.readFileSync(legacy, 'utf8'));
+    data.attributes = { size: data.attributes.iconSize };
+    writeJson(legacy, data);
+  }
+  fs.writeFileSync(previous, old.replace('renameMap = {}', "renameMap = { iconSize: 'size' }"));
+  // The author has already filled the v3 table, but its input is not wired yet.
+  fs.writeFileSync(target, old.replace("'v2'", "'v3'"));
+  for (const toVersion of ['v2', 'v3']) {
+    const fixture = path.join(root, 'fixtures/v1-to-' + toVersion + '.json');
+    const save = (iconSize: number) => writeJson(fixture, {
+      fromVersion: 'v1',
+      toVersion,
+      cases: [{ name: 'saved size', input: { size: 'large' }, expected: { iconSize } }],
+    });
+    save(32);
+    const before = snapshot(cwd);
+    for (const flags of [[], ['--apply']]) {
+      const result = preview(cwd, '--all', ...flags).previews[0];
+      expect(result.decisions.map((item) => item.status)).toEqual(['review', 'review']);
+      expect(result.decisions[1].reason).toContain('saved size');
+      expect(snapshot(cwd)).toEqual(before);
+    }
+    save(28);
+  }
+  const applied = preview(cwd, '--all', '--apply').previews[0].decisions;
+  expect(applied.map((item) => item.status)).toEqual(['applied', 'existing']);
+  expect(fs.readFileSync(target, 'utf8')).toContain("iconSize: 'size'");
+});
+
 test('does not reuse a map when either fixture belongs to a different edge', () => {
   const { cwd, target, direct, root } = valueMapProject('wrong-edge');
   fs.writeFileSync(target, direct);

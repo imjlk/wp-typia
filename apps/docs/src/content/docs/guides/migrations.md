@@ -367,12 +367,14 @@ CANDIDATE conversions["iconSize"] (line 32): Same saved members and target contr
 
 Review the numbers, then repeat with `--apply`. It fills only literal
 `null` entries in the current table. The command preserves comments, type
-annotations and completed entries. A changed field contract, a conflicting
-fixture, a different mapping or a transform override calls for manual
-review. Check that `fromVersion` and `toVersion` match each fixture's
-filename. A mismatched fixture blocks reuse for the affected rule. Loss
-approvals stay on their original edge. An earlier mapping cannot authorize
-another loss.
+annotations and completed entries. A rename can supply a different input
+to a completed table, so the preview checks its saved values too.
+
+Review any changed field contract, conflicting fixture, different mapping
+or transform override. Check that `fromVersion` and `toVersion` match each
+fixture's filename. A mismatched fixture blocks reuse for the affected rule.
+Loss approvals stay on their original edge. An earlier mapping cannot
+authorize another loss.
 
 Check numeric limits before applying a table. For example, `2147483648`
 falls outside `int32`. Integers beyond JavaScript's safe range and formats

@@ -333,10 +333,14 @@ function checkRecordedMaps(
   preview: RulePreview,
   target: string,
 ) {
-  const candidates = preview.decisions.filter((decision) =>
-    decision.kind === 'conversions' && decision.status === 'candidate',
+  // Even a complete table can start reading a different saved field when
+  // the same apply adds a rename. Check both parts before changing either.
+  const tables = preview.decisions.filter((decision) =>
+    decision.kind === 'conversions' &&
+    context.earlierConversions[decision.target]?.kind === 'valueMap' &&
+    (decision.status === 'candidate' || decision.status === 'existing'),
   );
-  if (!candidates.length) return;
+  if (!tables.length) return;
   const { fromVersion, previousVersion } = preview;
   const examples = conversionCoverage(
     context.earlier.text,
@@ -361,9 +365,9 @@ function checkRecordedMaps(
       (item.expected !== undefined && !isPlainObject(item.expected)))) {
       throw new Error('Review the fixture cases in ' + relative);
     }
-    for (const decision of candidates) {
+    for (const decision of tables) {
       const table = examples.find((item) => item.target === decision.target);
-      if (!table) continue;
+      if (!table) throw new Error('Check the saved input for ' + decision.target);
       const problems = inspectConversionCoverage(fixture.cases, [table]).review;
       if (problems.length) {
         decision.status = 'review';
