@@ -88,7 +88,19 @@ describe('generated migration artifact comparison', () => {
     );
   });
 
-  test('compares non-TypeScript artifacts byte for byte', () => {
+  test('accepts formatted conversion checks but rejects invalid JSON or changed values', () => {
+    const file = 'conversion-checks.json';
+    const expected = '{"format":1,"requiredMembers":["wide size"]}';
+    expect(generatedArtifactMatches(
+      file,
+      '{\n\t"format": 1,\n\t"requiredMembers": ["wide size"]\n}\n',
+      expected,
+    )).toBe(true);
+    expect(generatedArtifactMatches(file, expected.replace('wide size', 'widesize'), expected)).toBe(false);
+    expect(generatedArtifactMatches(file, expected.slice(1), expected)).toBe(false);
+  });
+
+  test('compares the PHP registry byte for byte', () => {
     expect(
       generatedArtifactMatches(
         'typia-migration-registry.php',

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { getPackageVersions } from '../../wp-typia-project-tools/src/runtime/shared/package-versions.js';
 import { renderProjectAgentGuidance } from '../../wp-typia-project-tools/src/runtime/templates/scaffold-documents.js';
 import { applyWordPressToolOverrides } from '../../wp-typia-project-tools/src/runtime/templates/wordpress-tool-overrides.js';
 import { packageRoot } from './runtime-build-dependencies';
@@ -27,14 +28,11 @@ export async function buildCreateBlockTemplate(outdir: string) {
     await fs.readFile(path.join(shared, 'package.json.mustache'), 'utf8'),
   );
   const dev = template.devDependencies;
-  for (const directory of [
-    'wp-typia-block-runtime',
-    'wp-typia-block-types',
-    'ttsc-lint-plugin-wp',
-  ]) {
+  for (const directory of ['wp-typia-block-runtime', 'wp-typia-block-types']) {
     const name = directory.replace(/^wp-typia-/u, '');
     dev['@wp-typia/' + name] = `^${await version(directory)}`;
   }
+  dev['@wp-typia/ttsc-lint-plugin-wp'] = getPackageVersions().ttscLintPluginWpPackageVersion;
   dev['wp-typia'] = await version('wp-typia');
 
   // Create Block installs from customPackageJSON before any scaffold script runs.

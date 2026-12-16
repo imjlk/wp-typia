@@ -429,10 +429,9 @@ export function getPackageVersions(): PackageVersions {
         createManifest.devDependencies?.['@ttsc/lint'],
       DEFAULT_TTSC_LINT_PACKAGE_VERSION,
     ),
-    ttscLintPluginWpPackageVersion: normalizeVersionRangeWithFallback(
-      ttscLintPluginWpManifest.version,
-      DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION,
-    ),
+    // The config and doctor need one contributor range, including between
+    // a feature merge and Sampo updating the workspace package versions.
+    ttscLintPluginWpPackageVersion: DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION,
     ttscLintPluginWpTtscPeerRange: preserveVersionRangeWithFallback(
       ttscLintPluginWpManifest.peerDependencies?.ttsc,
       DEFAULT_TTSC_LINT_PLUGIN_WP_TTSC_PEER_RANGE,

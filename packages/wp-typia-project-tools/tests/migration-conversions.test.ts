@@ -576,6 +576,10 @@ export const conversions: ConversionMap = {
           },
         },
       });
+      fs.writeFileSync(checks, JSON.stringify(readJson(checks), null, '\t'));
+      expect(doctorReport(projectDir).report).toContain(
+        'PASS Generated src/migrations/generated/conversion-checks.json',
+      );
       fs.writeFileSync(checks, data.replace('safe', 'lossy'));
       expect(doctorReport(projectDir).report).toContain(
         'FAIL Generated src/migrations/generated/conversion-checks.json',

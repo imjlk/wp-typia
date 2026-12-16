@@ -650,6 +650,7 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 The generated TypeScript files are compared without regard to formatting, so
 running `npm run format` or another formatter that only rewraps them does not
 make `migration:doctor` report drift. A change to the code itself still fails.
+JSON formatting changes to `conversion-checks.json` are also accepted.
 The PHP registry is compared byte for byte.
 
 `migration:doctor` also prints a `WARN Value loss` line for every removed

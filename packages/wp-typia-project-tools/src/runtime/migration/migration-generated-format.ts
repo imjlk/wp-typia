@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import ts from '@typescript/typescript6';
 
 /**
@@ -188,8 +189,8 @@ export function normalizeGeneratedTypeScript(source: string): string {
 
 /**
  * Returns whether a generated artifact on disk matches the freshly rendered
- * source. TypeScript artifacts may differ in formatting only; every other
- * artifact, such as the PHP registry, must match byte for byte.
+ * source. Allow formatting changes in TypeScript and JSON. Compare the PHP
+ * registry byte for byte.
  */
 export function generatedArtifactMatches(
   filePath: string,
@@ -198,6 +199,16 @@ export function generatedArtifactMatches(
 ): boolean {
   if (actualSource === expectedSource) {
     return true;
+  }
+  if (filePath.endsWith('.json')) {
+    try {
+      return isDeepStrictEqual(
+        JSON.parse(actualSource),
+        JSON.parse(expectedSource),
+      );
+    } catch {
+      return false;
+    }
   }
   if (!filePath.endsWith('.ts')) {
     return false;

@@ -125,7 +125,7 @@ export function getConversionRuntimePath(state: MigrationProjectState): string {
 }
 
 /** Data for the optional wordpress/migration-conversions project rule. */
-export function getConversionChecksPath(state: MigrationProjectState): string {
+function getConversionChecksPath(state: MigrationProjectState): string {
   return path.join(state.paths.generatedDir, 'conversion-checks.json');
 }
 
@@ -134,7 +134,7 @@ export function getConversionChecksPath(state: MigrationProjectState): string {
  * or baking in answers from the fixture. Retain empty edges so the linter
  * can distinguish a new edit from an inactive historical rule.
  */
-export function renderConversionChecks(
+function renderConversionChecks(
   state: MigrationProjectState,
   entries: GeneratedMigrationEntry[],
 ): string {
@@ -170,6 +170,23 @@ export function renderConversionRuntimeFile(): string {
   );
 }
 
+/** Keep the linter limited to current edges after conversions are retired. */
+export function generatedConversionFiles(
+  state: MigrationProjectState,
+  entries: GeneratedMigrationEntry[],
+): Map<string, string> {
+  const files = new Map<string, string>();
+  const enabled = usesConversionRuntime(entries);
+  if (enabled) {
+    files.set(getConversionRuntimePath(state), renderConversionRuntimeFile());
+  }
+  const checks = getConversionChecksPath(state);
+  if (enabled || fs.existsSync(checks)) {
+    files.set(checks, renderConversionChecks(state, entries));
+  }
+  return files;
+}
+
 export function regenerateGeneratedArtifacts(projectDir: string): void {
   const state = loadMigrationProject(projectDir);
   const generatedEntries = collectGeneratedMigrationEntries(state);
@@ -201,18 +218,12 @@ export function regenerateGeneratedArtifacts(projectDir: string): void {
       'utf8',
     );
   }
-  if (usesConversionRuntime(generatedEntries)) {
+  for (const [file, source] of generatedConversionFiles(
+    state,
+    generatedEntries,
+  )) {
     fs.mkdirSync(state.paths.generatedDir, { recursive: true });
-    fs.writeFileSync(
-      getConversionChecksPath(state),
-      renderConversionChecks(state, generatedEntries),
-      'utf8',
-    );
-    fs.writeFileSync(
-      getConversionRuntimePath(state),
-      renderConversionRuntimeFile(),
-      'utf8',
-    );
+    fs.writeFileSync(file, source, 'utf8');
   }
   fs.writeFileSync(
     path.join(state.paths.generatedDir, 'index.ts'),

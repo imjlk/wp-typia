@@ -22,11 +22,7 @@ import {
 } from './migration-fixtures.js';
 import {
   collectGeneratedMigrationEntries,
-  getConversionChecksPath,
-  getConversionRuntimePath,
-  renderConversionChecks,
-  renderConversionRuntimeFile,
-  usesConversionRuntime,
+  generatedConversionFiles,
 } from './migration-generated-artifacts.js';
 import {
   inspectRuleConversions,
@@ -455,15 +451,11 @@ export function doctorProjectMigrations(
         renderFuzzFile(state, block.key, blockGeneratedEntries),
       );
     }
-    if (usesConversionRuntime(generatedEntries)) {
-      expectedGeneratedFiles.set(
-        getConversionChecksPath(state),
-        renderConversionChecks(state, generatedEntries),
-      );
-      expectedGeneratedFiles.set(
-        getConversionRuntimePath(state),
-        renderConversionRuntimeFile(),
-      );
+    for (const [file, source] of generatedConversionFiles(
+      state,
+      generatedEntries,
+    )) {
+      expectedGeneratedFiles.set(file, source);
     }
     expectedGeneratedFiles.set(
       path.join(state.paths.generatedDir, 'index.ts'),
