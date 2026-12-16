@@ -80,8 +80,8 @@ owner. Branch on `error.code` in scripts.
 - `npx wp-typia create my-plugin --template workspace --profile plugin-qa`
 - `npx wp-typia create my-books --template query-loop --query-post-type book`
 
-The npm CLI runs on Node.js alone. The `engines.bun` version applies when
-you choose Bun, including for repository development.
+The npm CLI runs on Node.js alone, so the package declares only Node.js and
+npm engines. Repository development uses Bun 1.4.5 or later.
 
 Generated scaffolds default to WordPress 7.2 in their `Tested up to` plugin
 headers. Pass `--wp-version` with `6.9`, `7.0`, or `7.1` to select an earlier

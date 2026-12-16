@@ -9,11 +9,14 @@ title: 'Package Manifest Policy'
 
 ## Engine Baseline
 
-The repository baseline is:
+Every manifest declares:
 
 - `engines.node`: `>=24.0.0`
 - `engines.npm`: `>=10.0.0`
-- `engines.bun`: `>=1.4.5`
+
+Only the private repository root declares `engines.bun`: `>=1.4.5`, because
+monorepo development, tests and release builds run through Bun. Published
+packages run on Node.js, so their manifests must not declare `engines.bun`.
 
 If a manifest already declares `packageManager`, it must use `bun@1.4.5`.
 

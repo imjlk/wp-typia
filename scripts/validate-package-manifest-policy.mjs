@@ -19,6 +19,11 @@ export const ENGINE_BASELINE = Object.freeze({
 	npm: ">=10.0.0",
 });
 export const PACKAGE_MANAGER_BASELINE = "bun@1.4.5";
+/**
+ * Engines that only the private monorepo root declares. Published packages run
+ * on Node.js, so they must not ask npm consumers for a Bun version.
+ */
+export const ROOT_ONLY_ENGINE_FIELDS = Object.freeze(["bun"]);
 export const UNUSED_DEV_DEPENDENCIES = Object.freeze({
 	"@wp-typia/project-tools": ["react-devtools-core", "ws"],
 });
@@ -83,9 +88,18 @@ function validateEngineBaseline(repoRoot, manifestPaths, errors) {
 	for (const manifestPath of manifestPaths) {
 		const manifest = readJson(manifestPath);
 		const relativePath = toRelativePath(repoRoot, manifestPath);
+		const isRepoRoot = relativePath === "package.json";
 
 		for (const [field, expectedValue] of Object.entries(ENGINE_BASELINE)) {
 			const actualValue = manifest.engines?.[field];
+			if (!isRepoRoot && ROOT_ONLY_ENGINE_FIELDS.includes(field)) {
+				if (actualValue !== undefined) {
+					errors.push(
+						`${relativePath} must not declare engines.${field}; published packages run on Node.js and only the repository root requires Bun.`,
+					);
+				}
+				continue;
+			}
 			if (actualValue !== expectedValue) {
 					errors.push(
 						`${relativePath} must declare engines.${field}="${expectedValue}", found ${JSON.stringify(actualValue ?? null)}.`,
