@@ -170,7 +170,10 @@ function renameAttributes(projectDir, renames) {
 function installFixture(projectDir) {
   rewriteWorkspaceDependencies(projectDir, packageManager);
   const [installCommand, installArgs] = getInstallCommand(packageManager);
-  run(installCommand, installArgs, { cwd: projectDir });
+  // Reuse dependencies fetched by the earlier fixture plugins. Revalidating
+  // the same metadata mid-run can select a new version before npm serves
+  // its tarball. A cache miss still goes to the registry.
+  run(installCommand, [...installArgs, '--prefer-offline'], { cwd: projectDir });
 }
 
 function releaseFixture(projectDir, version, expectedReview) {
