@@ -261,7 +261,12 @@ describe('migration value safety', () => {
     const transform = (key: string) => fixture.cases.find(
       (item) => item.name === `transform:${key}->${key}`,
     );
-    // Number -> string is a declarative conversion, not a transform to test.
+    // Preserve independent number -> string expectations for both paths.
+    const versionExamples = fixture.cases.filter((item) => item.name.startsWith('conversion:schemaVersion'));
+    expect(versionExamples.map((item) => item.expected?.schemaVersion)).toEqual(['2', '0']);
+    const quantity = fixture.cases.find((item) => item.name === 'conversion:quantity->quantity');
+    expect(quantity?.input.quantity).toBe(42);
+    expect(quantity?.expected?.quantity).toBe('42');
     expect(transform('schemaVersion')).toBeUndefined();
     expect(transform('quantity')).toBeUndefined();
     const rule = fs.readFileSync(path.join(root, 'rules/v1-to-v3.ts'), 'utf8');

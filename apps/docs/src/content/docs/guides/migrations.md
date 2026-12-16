@@ -465,10 +465,15 @@ then declares `conversions`, and the runtime is generated into
   `satisfies` makes a missing or unknown member a compile error.
   `migration:doctor` checks for unfilled entries, missing required members
   and values the new type rejects. Both `migration:verify` and
-  `migration:fuzz` exercise the legacy members. A default size of `20`
-  still passes the new type. To check that a large notice keeps its size,
-  add a case like this to the edge fixture's `cases` array. Keep any other
-  required fields from a real saved notice.
+  `migration:fuzz` exercise the legacy members and compare the migrated
+  sizes with the table. After filling the table, run `npm run migration:scaffold -- --all`
+  to refresh generated files. Then [preview the missing cases](#upgrade-older-rules-and-fixtures)
+  with `wp-typia migrate upgrade-rules --all --format text`. The preview
+  includes members that keep their old values.
+
+  A default size of `20` still passes the new type. Review the proposed
+  case for `large` against an actual saved notice. You can also add a case
+  by hand. Keep any other required fields from your notice.
 
   ```json
   {
@@ -478,7 +483,8 @@ then declares `conversions`, and the runtime is generated into
   }
   ```
 
-  Run `npm run migration:verify -- --strict` and check each distinct mapping.
+  Apply the reviewed expectations, then run `npm run migration:verify -- --strict`.
+  A later edit that maps `large` to `20` will conflict with the saved case.
 
 - Lossy conversions are only suggested as comments: `firstItem` (array to
   scalar), `truncate` (shorter `maxLength`), `clamp` (narrower minimum or
@@ -773,6 +779,16 @@ field. For example, checking `"alignment": "left"` alone lets a conversion
 that always returns `"dropped"` pass. The diagnostic names the fixture,
 the input and the missing target. It is advisory. Missing required cases
 still fail the separate coverage check.
+
+New fixtures include a representative example for each active declarative
+conversion and a zero, false or empty value when the saved type permits it.
+For example, the conversion from a saved number to a string tests
+`42 → "42"` and `0 → "0"` when both numbers are allowed. A completed
+`valueMap` gets one example for each saved member. The preview can add these
+examples to an older fixture or to one created before the table was filled.
+It preserves existing assertions, approvals and custom cases, and flags
+conflicts for review. An ordinary doctor run reports gaps. Strict checks
+require the missing assertions.
 
 The CLI checks generated defaults, automatic renames and conversions with
 a known expected value. It also checks scalar renames and transforms you

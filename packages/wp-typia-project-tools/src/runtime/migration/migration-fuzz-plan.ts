@@ -8,6 +8,7 @@ import type {
   ManifestDocument,
   MigrationFuzzConversionSample,
   MigrationDiff,
+  MigrationConversionPlan,
   MigrationFuzzMapping,
   MigrationFuzzPlan,
 } from './migration-types.js';
@@ -26,7 +27,7 @@ export function createMigrationFuzzPlan(
 	legacyManifest: ManifestDocument,
 	currentManifest: ManifestDocument,
 	diff: MigrationDiff,
-	activeConversionPaths: ReadonlySet<string> = new Set(),
+	activeConversions: MigrationConversionPlan[] = [],
 ): MigrationFuzzPlan {
   const legacyLeafMap = new Map(
 		flattenManifestLeafAttributes(legacyManifest.attributes ?? {}).map((descriptor) => [
@@ -46,6 +47,7 @@ export function createMigrationFuzzPlan(
 		...diff.summary.manualItems.map((item) => item.path),
 		...diff.summary.transformSuggestions.map((item) => item.currentPath),
 		...(diff.summary.conversions ?? []).map((item) => item.currentPath),
+    ...activeConversions.map((item) => item.currentPath),
 		...diff.summary.renameCandidates
 			.filter((candidate) => !candidate.autoApply && !candidate.informational)
 			.map((candidate) => candidate.currentPath),
@@ -81,8 +83,7 @@ export function createMigrationFuzzPlan(
   }
 
   const conversionSamples: MigrationFuzzConversionSample[] = [];
-  for (const conversion of diff.summary.conversions ?? []) {
-    if (!activeConversionPaths.has(conversion.currentPath)) continue;
+  for (const conversion of activeConversions) {
     const legacy = getAttributeByCurrentPath(
       legacyManifest.attributes ?? {},
       conversion.legacyPath,

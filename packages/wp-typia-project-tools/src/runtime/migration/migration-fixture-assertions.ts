@@ -1,3 +1,7 @@
+import {
+  inspectConversionCoverage,
+  type ConversionCoverage,
+} from './migration-conversion-fixtures.js';
 import { isPlainObject } from '../shared/object-utils.js';
 import { getSnapshotManifestPath } from './migration-project.js';
 import { getValueAtPath, readJson } from './migration-utils.js';
@@ -80,6 +84,7 @@ export function inspectFixtureAssertions(
   diff: MigrationDiff,
   ruleInputs: ReadonlyMap<string, RuleInput> = new Map(),
   reviewed: ReadonlyMap<string, MigrationFixtureCase> = new Map(),
+  conversions: ConversionCoverage[] = [],
 ) {
   const cases = new Map(existing.map((entry) => [entry.name, entry]));
   const renames = new Map(
@@ -87,9 +92,13 @@ export function inspectFixtureAssertions(
       .filter((candidate) => candidate.autoApply)
       .map(({ currentPath, legacyPath }) => [currentPath, legacyPath]),
   );
-  const additions: MigrationFixtureCase[] = [];
-  const review: string[] = [];
+  const { additions, review } = inspectConversionCoverage(
+    existing,
+    conversions,
+  );
+  const converted = new Set(conversions.map(({ target }) => target));
   const pending = new Map(ruleInputs);
+  for (const target of converted) pending.delete(target);
   const base = generated.find((item) => item.name === 'default');
   function findGap(name: string, target: string, source: string, kind: string) {
     const isDefault = name === 'default';
@@ -114,6 +123,7 @@ export function inspectFixtureAssertions(
     if (!example.expected) continue;
     const missing = new Map<string, string>();
     for (const target of Object.keys(example.expected)) {
+      if (converted.has(target)) continue;
       const source = renames.get(target) ?? target;
       const kind = typeof getValueAtPath(example.input, source);
       const decision = ruleInputs.get(target);
