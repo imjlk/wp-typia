@@ -307,7 +307,7 @@ jobs:
       - lint
       - test-core
     if: |
-      always() &&
+      !cancelled() &&
       needs.lint.result == 'success' &&
       needs.test-core.result == 'success'
     steps:
@@ -368,7 +368,7 @@ jobs:
       - lint
       - test-core
     if: |
-      always() &&
+      !cancelled() &&
       needs.lint.result == 'success' &&
       needs.test-core.result == 'success'
     steps:

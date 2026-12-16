@@ -20,6 +20,7 @@ import {
 	validatePublishPackageFootprint,
 } from "./lib/publish-package-footprint.mjs";
 import { createCiPhaseTimer } from "./lib/ci-phase-timing.mjs";
+import { assertMigrationPins, exercisePublishedMigration } from "./lib/migration-smoke.mts";
 import { smokeCreateBlockTemplate } from "./lib/create-block-smoke.mts";
 
 const GENERATED_PROJECT_OVERRIDE_PACKAGES = PUBLISH_PACKAGE_CHAIN.filter(
@@ -768,6 +769,7 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"demo-basic",
 		"--template",
 		"basic",
+		"--with-migration-ui",
 		"--package-manager",
 		"npm",
 		"--namespace",
@@ -792,10 +794,33 @@ withTempDir("wp-typia-publish-install-smoke-", (tempRoot) => {
 		"src/manifest-defaults-document.ts",
 	]);
 	// Capture the generated policy before replacing workspace dependencies with tarballs.
-	const basicOverrides = readJson(path.join(basicDir, "package.json")).overrides;
+	const basicPackagePath = path.join(basicDir, "package.json");
+	const basicPackage = readJson(basicPackagePath);
+	const basicOverrides = basicPackage.overrides;
+	const version = packedManifests.get("wp-typia").version;
+	assertMigrationPins(basicPackage, `wp-typia@${version}`);
+	// npm exec can use an exact local bin. Install the candidate tarball in
+	// the generated project before running the same workflow as public npm.
+	basicPackage.devDependencies["wp-typia"] = version;
+	writeJson(basicPackagePath, basicPackage);
 	phaseTimer.measureSync("install and typecheck basic scaffold", () => {
 		installGeneratedProject(basicDir, tarballs);
 		checkGeneratedProjectCode(basicDir, ttscCacheDir);
+	});
+
+	phaseTimer.measureSync("migrate saved values with the packed CLI", () => {
+		const installed = readJson(path.join(basicDir, "node_modules", "wp-typia", "package.json"));
+		if (installed.version !== version) {
+			throw new Error(`Expected packed wp-typia ${version}, installed ${installed.version}.`);
+		}
+		const previous = process.env.npm_config_offline;
+		process.env.npm_config_offline = "true";
+		try {
+			exercisePublishedMigration(basicDir, "demo-basic", "smoke-space");
+		} finally {
+			if (previous === undefined) delete process.env.npm_config_offline;
+			else process.env.npm_config_offline = previous;
+		}
 	});
 
 	phaseTimer.measureSync("build the packed create-block template", () => {

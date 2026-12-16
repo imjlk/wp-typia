@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  assertAlignmentUpgrade,
   assertMigrationPins,
   assertPublishedFixtures,
   editPublishedBlock,
@@ -154,23 +155,27 @@ const exampleCases = [
     expected: { show: false },
   },
   {
-    name: 'transform:schemaVersion->schemaVersion',
-    input: { schemaVersion: 7 },
-    expected: { schemaVersion: '7' },
+    name: 'conversion:schemaVersion->schemaVersion',
+    input: { schemaVersion: 42 },
+    expected: { schemaVersion: '42' },
+  },
+  {
+    name: 'conversion:schemaVersion->schemaVersion:falsy',
+    input: { schemaVersion: 0 },
+    expected: { schemaVersion: '0' },
   },
 ];
 
 const exampleRule = [
   "export const renameMap = { headline: 'content', show: 'isVisible' };",
-  'export const transforms: TransformMap = {',
-  '  // schemaVersion: (legacyValue, legacyInput) => {',
-  '  //   return String(legacyValue);',
-  '  // },',
+  'export const transforms: TransformMap = {};',
+  'export const conversions: ConversionMap = {',
+  "  schemaVersion: { kind: 'stringFromNumber' },",
   '};',
-  'export const unresolved = [',
-  "  'schemaVersion: type-change (number -> string); transform suggested',",
-  '] as const;',
-  '  // TODO MIGRATION: schemaVersion',
+  'export const unresolved = [] as const;',
+  '    schemaVersion: resolveMigrationAttribute(',
+  '      currentAttributes.schemaVersion,',
+  '    ),',
 ].join('\n');
 
 test('the release smoke requires a decision, checks the conversion and restores the reviewed rule', () => {
@@ -202,18 +207,18 @@ test('the release smoke requires a decision, checks the conversion and restores 
         process.exitCode = 1;
       };
       if (command === 'release') {
-        fail(flags.includes('v2')
-          ? 'Migration release v2 needs review\nWARN Value loss demo: className'
-          : 'No migration changes since v2');
+        if (flags.includes('v2')) {
+          console.log('WARN Value loss demo: className\nReleased migration version v2');
+        } else fail('No migration changes since v2');
       }
       if (command === 'verify' || command === 'doctor') {
         const file = JSON.parse(fs.readFileSync('src/migrations/fixtures/demo/v1-to-v2.json', 'utf8'));
         const rule = fs.readFileSync('src/migrations/rules/demo/v1-to-v2.ts', 'utf8');
-        const broken = rule.includes("() => 'dropped'");
+        const broken = rule.includes("schemaVersion: 'dropped'");
         const approved = Boolean(file.approvedDrops?.className);
         log([command, ...flags, approved, broken].join(' '));
         if (!approved) fail('FAIL Saved values demo: record approvedDrops["className"].');
-        else if (broken) fail('case transform:schemaVersion->schemaVersion has schemaVersion = "dropped", expected "7"');
+        else if (broken) fail('case conversion:schemaVersion->schemaVersion has schemaVersion = "dropped", expected "42"');
       }
     `);
 
@@ -256,25 +261,70 @@ test('the smoke checks both renames and rejects the old placeholder and a consta
   ]) {
     expect(() => assertPublishedFixtures({
       ...fixture,
-      cases: [...cases.slice(0, 3), { ...cases[3], ...invalid }],
+      cases: [...cases.slice(0, 3), { ...cases[3], ...invalid }, cases[4]],
     })).toThrow();
   }
 });
 
-test('the smoke resolves only the decisions in the published example', () => {
+test('the smoke rejects a default instead of a converted zero', () => {
+  const fixture = {
+    fromVersion: 'v1',
+    toVersion: 'v2',
+    cases: [
+      ...exampleCases.slice(0, -1),
+      {
+        ...exampleCases[4],
+        expected: { schemaVersion: '1' },
+      },
+    ],
+  };
+  expect(() => assertPublishedFixtures(fixture)).toThrow();
+});
+
+test('the smoke requires the generated number conversion and a resolved rule', () => {
   const source = exampleRule;
   const reviewed = reviewPublishedRule(source);
   expect(reviewed).toContain('export const unresolved = [] as const;');
-  expect(reviewed).toContain(
-    "schemaVersion: (legacyValue) => String(legacyValue ?? '')",
-  );
+  expect(reviewed).toContain("schemaVersion: { kind: 'stringFromNumber' },");
   expect(reviewed).not.toContain('TODO MIGRATION');
   for (const field of ['content', 'className']) {
     const extra = `'subtitle: rename candidate from ${field}',`;
     expect(() => reviewPublishedRule(source.replace('] as const;', extra + '] as const;'))).toThrow();
     expect(() => reviewPublishedRule(source + "\n// subtitle: '" + field + "'")).toThrow();
   }
-  expect(() => reviewPublishedRule(source.replace('legacyInput', 'newArg'))).toThrow();
+  expect(() => reviewPublishedRule(source.replace('stringFromNumber', 'numberFromString'))).toThrow();
+  expect(() => reviewPublishedRule(source + '\n// TODO MIGRATION: schemaVersion')).toThrow();
+});
+
+test('an alignment preview preserves existing cases and checks the two distinct saved results', () => {
+  const original = { input: { alignment: 'left' }, expected: { alignment: 'left' } };
+  for (const [fromVersion, chosen, other] of [
+    ['v1', 'center', 'right'],
+    ['v2', 'right', 'center'],
+  ]) {
+    const before = {
+      fromVersion,
+      toVersion: 'v3',
+      cases: [original],
+      approvedDrops: { className: 'Reviewed on this edge.' },
+    };
+    const saved = { input: { alignment: 'justify' }, expected: { alignment: chosen } };
+    const after = { ...before, cases: [original, saved] };
+    expect(() => assertAlignmentUpgrade(fromVersion, before, after)).not.toThrow();
+    for (const invalid of [
+      before,
+      { ...after, cases: [saved] },
+      { ...after, approvedDrops: {} },
+      { ...after, cases: [original, saved, saved] },
+      { ...after, cases: [original, { input: saved.input }] },
+      ...['left', other].map((alignment) => ({
+        ...after,
+        cases: [original, { ...saved, expected: { alignment } }],
+      })),
+    ]) {
+      expect(() => assertAlignmentUpgrade(fromVersion, before, invalid)).toThrow();
+    }
+  }
 });
 
 test('Node can load the typed smoke without installing workspace dependencies', () => {

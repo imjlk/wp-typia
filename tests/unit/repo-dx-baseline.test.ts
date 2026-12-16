@@ -590,6 +590,10 @@ describe('repository DX baseline', () => {
 
     expect(coverageJob).toContain("if: github.event_name == 'push'");
     for (const fastGateJob of [buildJob, publishInstallJob]) {
+      expect(fastGateJob).toContain('!cancelled() &&');
+      expect(fastGateJob).not.toContain('always() &&');
+      expect(fastGateJob).toContain("needs.lint.result == 'success'");
+      expect(fastGateJob).toContain("needs.test-core.result == 'success'");
       expect(fastGateJob).toContain('- lint');
       expect(fastGateJob).toContain('- test-core');
       expect(fastGateJob).not.toContain('- test-project-tools');

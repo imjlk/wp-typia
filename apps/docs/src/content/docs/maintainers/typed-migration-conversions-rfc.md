@@ -18,8 +18,9 @@ covers the current workflow. The review below uses
 follow-up covers the [release checks](#release-checks) in the pull request
 test suite. Automatic numeric parsing is limited to canonical, bounded
 integer patterns. New fixtures and the read-only upgrade preview cover the
-active conversions. Release smoke coverage, reuse and lint feedback are
-proposed below.
+active conversions. The same smoke scenario runs on locally packed
+candidates and the public release. Reuse and lint feedback are proposed
+below.
 
 ## Problem
 
@@ -105,22 +106,38 @@ defines the regression tests.
 ### Run the checks before publishing
 
 `migration-conversions.test.ts` and `migration-generated-format.test.ts`
-now run in the [migration execution shard](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/run-project-tools-test-shard.ts#L43-L53)
+now run in the [migration execution shard](https://github.com/imjlk/wp-typia/blob/main/scripts/run-project-tools-test-shard.ts)
 and the matching project-tools package script. At the reviewed revision the
 full project-tools coverage job runs on push. The pull request shard skipped
 both files before this change.
 
-The [published CLI smoke](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/lib/migration-smoke.mts#L298-L365)
-expects `schemaVersion: number → string` to stop for a manual transform.
-Running it locally with the 0.34.0 candidate completed v2 with three fixture
-cases and no assertion for `schemaVersion`. The smoke failed at its first
-expected interruption.
+The [original published CLI smoke](https://github.com/imjlk/wp-typia/blob/25c8750accaaeda775f57ccd99848a9428ea1b96/scripts/lib/migration-smoke.mts#L298-L365)
+expected `schemaVersion: number → string` to stop for review. The original
+candidate completed v2 with three cases and no assertion for that field,
+so the smoke failed after the publishing step.
 
-Exercise the same workflow with locally packed candidate packages and
-again with the published CLI. Expect automatic `42 → "42"`, keep the strict
-`className` drop check, and prove a constant `"dropped"` fails verification.
-Use a separate incomplete `iconSize` table to exercise stopping for review,
-editing the rule and resuming. Keep the no-change v3 check in the workflow.
+`bun run test:publish-install-smoke` now runs the same migration scenario
+as the public npm check. It installs the packed CLI in a fresh project and
+runs the pinned scripts offline. No publishing credentials are needed.
+
+1. Release v2 with two renames, two added defaults, a removed CSS class
+   and automatic `42 → "42"` and `0 → "0"`. Require a reason for dropping
+   `className`. Substitute a constant `"dropped"`, assert verification fails,
+   restore the rule and confirm a no-change v3 release leaves no snapshot.
+2. Remove `justify` from the allowed alignments. Check that both v1 → v3
+   and v2 → v3 stop at an unfilled table. Choose `center` for v1 and
+   `right` for v2 so that a fallback to `left` fails on either edge. Verify
+   that the preview adds only that assertion to each fixture and preserves
+   existing approvals. Save the reviewed cases, then run strict verification,
+   fuzz, the WordPress lint probe, `check:code` and a production build.
+
+The [editor test](https://github.com/imjlk/wp-typia/blob/main/tests/e2e/migration-deprecations.spec.ts)
+adds a separate check with a PHP-rendered block. Both old versions store
+`justify`. The rule for v1 maps it to `center` and the rule for v2 maps
+it to `right`. The saved `isVisible` and `show` keys identify the correct
+version even when both return empty HTML. Check the selected value in the
+editor, the saved block comment and a second parse. A default of `left`
+or another version's mapping would still satisfy the type.
 
 ## Design decisions
 
