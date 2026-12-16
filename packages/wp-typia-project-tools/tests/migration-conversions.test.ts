@@ -511,6 +511,43 @@ export const conversions: ConversionMap = {
     expect(problems.join(' ')).toContain('Saved iconSize "medium"');
   });
 
+  test('lint keeps a missing table visible and follows the effective rename or transform', () => {
+    const cwd = path.join(tempRoot, 'missing-value-map');
+    createNoticeCalloutProject(cwd);
+    const refresh = () => scaffoldProjectMigrations(cwd, {
+      fromMigrationVersion: 'v1',
+      renderLine: () => {},
+    });
+    refresh();
+    const file = rulePathOf(cwd);
+    const before = fs.readFileSync(file, 'utf8');
+    const empty = before.replace(
+      /export const conversions: ConversionMap = \{[\s\S]*?\n\};/u,
+      'export const conversions: ConversionMap = {};',
+    );
+    expect(empty).not.toBe(before);
+    const checks = (source: string) => {
+      fs.writeFileSync(file, source);
+      refresh();
+      return readJson(
+        path.join(cwd, 'src/migrations/generated/conversion-checks.json'),
+      ).rules['v1-to-v2.ts'];
+    };
+    expect(checks(empty).iconSize).toEqual({
+      kind: 'valueMap',
+      requiredMembers: ['small', 'medium', 'large'],
+      safety: 'mapping',
+    });
+    expect(checks(empty.replace(
+      'transforms: TransformMap = {}',
+      'transforms: TransformMap = { iconSize: () => 28 }',
+    )).iconSize).toBeUndefined();
+    expect(checks(empty.replace(
+      'renameMap: RenameMap = {}',
+      "renameMap: RenameMap = { iconSize: 'count' }",
+    )).iconSize).toEqual({ kind: 'numberFromString', safety: 'lossy' });
+  });
+
   test(
     'iconSize string -> number migrates with a value table and no transform code',
     () => {

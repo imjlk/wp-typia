@@ -233,8 +233,8 @@ export interface MigrationFuzzPlan {
 }
 
 export interface GeneratedMigrationEntry {
-  /** Effective plans after accounting for the rule's renames and transforms. */
-  activeConversions?: MigrationConversionPlan[];
+  /** Required and active conversions for the optional editor lint check. */
+  conversionChecks?: MigrationConversionPlan[];
   diff: MigrationDiff;
   entry: MigrationEntry;
   fuzzPlan: MigrationFuzzPlan;

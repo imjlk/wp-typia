@@ -158,6 +158,23 @@ export function resolveConversionPlan(
   return plan ? { ...plan, currentPath, legacyPath } : null;
 }
 
+/** The same required decisions drive doctor and the editor lint index. */
+export function requiredConversionPlans(
+  diff: MigrationDiff,
+  legacy: ManifestDocument,
+  current: ManifestDocument,
+  metadata: Pick<RuleMetadata, 'renameMap' | 'transforms'>,
+): MigrationConversionPlan[] {
+  const paths = new Set([
+    ...(diff.summary.conversions ?? []).map((item) => item.currentPath),
+    ...metadata.renameMap.map((item) => item.currentPath),
+  ]);
+  return [...paths].flatMap((path) => {
+    const plan = resolveConversionPlan(path, legacy, current, metadata);
+    return plan ? [plan] : [];
+  });
+}
+
 /**
  * Recompute plans for the literal rule after any user edits. Diff suggestions
  * alone cannot identify which source or operation the rule will use.
@@ -214,19 +231,14 @@ export function inspectRuleConversions({
   const currentAttributes = block.currentManifest.attributes ?? {};
   const legacyAttributes = legacyManifest.attributes ?? {};
 
-  const paths = new Set([
-    ...(diff.summary.conversions ?? []).map((item) => item.currentPath),
-    ...metadata.renameMap.map((item) => item.currentPath),
-  ]);
-  for (const path of paths) {
-    if (transforms.has(path) || Object.prototype.hasOwnProperty.call(entries, path)) continue;
-    const plan = resolveConversionPlan(
-      path,
-      legacyManifest,
-      block.currentManifest,
-      metadata,
-    );
-    if (!plan) continue;
+  for (const plan of requiredConversionPlans(
+    diff,
+    legacyManifest,
+    block.currentManifest,
+    metadata,
+  )) {
+    const path = plan.currentPath;
+    if (Object.prototype.hasOwnProperty.call(entries, path)) continue;
     // Preserve the non-strict upgrade path for older reviewed rules.
     const diagnostics = plan.safety === 'lossy' ? approvals : problems;
     diagnostics.push(

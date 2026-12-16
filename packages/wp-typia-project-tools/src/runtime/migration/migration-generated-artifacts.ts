@@ -27,12 +27,14 @@ import {
   activeConversionPlans,
   declaresConversions,
   readRuleConversions,
+  requiredConversionPlans,
 } from './migration-rule-conversions.js';
 import { getMigrationUiTemplateRoot } from '../templates/template-package-root.js';
 import { readJson } from './migration-utils.js';
 import type {
   GeneratedMigrationEntry,
   ManifestDocument,
+  MigrationDiff,
   MigrationProjectState,
 } from './migration-types.js';
 
@@ -54,35 +56,38 @@ export function collectGeneratedMigrationEntries(
       getSnapshotManifestPath(state.projectDir, entry.block, entry.fromVersion),
     );
 
-    const activeConversions = readActiveConversions(
+    const { active, checks } = readConversionPlans(
       entry,
       legacyManifest,
       block.currentManifest,
+      diff,
     );
     return {
-      activeConversions,
+      conversionChecks: checks,
       diff,
       entry,
       fuzzPlan: createMigrationFuzzPlan(
         legacyManifest,
         block.currentManifest,
         diff,
-        activeConversions,
+        active,
       ),
       riskSummary: createMigrationRiskSummary(diff),
     };
   });
 }
 
-function readActiveConversions(
+function readConversionPlans(
   entry: GeneratedMigrationEntry['entry'],
   legacy: ManifestDocument,
   current: ManifestDocument,
+  diff: MigrationDiff,
 ) {
-  if (!fs.existsSync(entry.rulePath)) return [];
+  const empty = { active: [], checks: [] };
+  if (!fs.existsSync(entry.rulePath)) return empty;
   const text = fs.readFileSync(entry.rulePath, 'utf8');
   const conversions = readRuleConversions(text);
-  if (!conversions || conversions.error) return [];
+  if (conversions?.error) return empty;
   try {
     const rule = readRuleDecisions(
       entry.rulePath,
@@ -90,15 +95,20 @@ function readActiveConversions(
       entry.toVersion,
       text,
     );
-    return activeConversionPlans(
+    const metadata = decisionMetadata(rule);
+    const active = activeConversionPlans(
       conversions,
       legacy,
       current,
-      decisionMetadata(rule),
+      metadata,
     );
+    const required = requiredConversionPlans(diff, legacy, current, metadata);
+    // Fuzz the running conversions only. The editor also needs decisions
+    // that the author deleted from the rule. An explicit choice wins.
+    return { active, checks: [...required, ...active] };
   } catch {
     // Doctor reports dynamic maps. Never sample a guessed source for them.
-    return [];
+    return empty;
   }
 }
 
@@ -139,14 +149,13 @@ function renderConversionChecks(
   entries: GeneratedMigrationEntry[],
 ): string {
   const rules = Object.fromEntries(
-    entries.map(({ activeConversions, diff, entry }) => {
+    entries.map(({ conversionChecks = [], entry }) => {
       const name = path.relative(state.paths.rulesDir, entry.rulePath)
         .split(path.sep).join('/');
-      const plans = [...(diff.summary.conversions ?? []), ...(activeConversions ?? [])];
       return [
         name,
         Object.fromEntries(
-          plans.map(({ currentPath, kind, requiredMembers, safety }) => [
+          conversionChecks.map(({ currentPath, kind, requiredMembers, safety }) => [
             currentPath,
             { kind, requiredMembers: requiredMembers?.map(String), safety },
           ]),

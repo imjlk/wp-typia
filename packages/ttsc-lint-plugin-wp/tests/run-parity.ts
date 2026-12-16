@@ -770,6 +770,13 @@ export const conversions = ({
     check(1);
     approve('v3', 'Accept leading zero normalization on this edge.');
     check(0);
+    const removed = broken.replace(/^  size: .*$/mu, '');
+    write(rule, removed);
+    assert.ok(check(1).includes('Add conversions["size"] (valueMap)'));
+    write(rule, 'export const transforms = {};\n');
+    assert.ok(check(1).includes('Add conversions["size"] (valueMap)'));
+    write(rule, removed.replace('title: ()', 'size: () => 20, title: ()'));
+    check(0);
     write(checks, '{}');
     assert.ok(check(1).includes('wp-typia migrate scaffold --all'));
   } finally {

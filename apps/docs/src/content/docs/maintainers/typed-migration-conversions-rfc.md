@@ -229,8 +229,9 @@ scaffolds enable the rule in the project's `lint.config.mts`.
   classification takes precedence over the original diff. Doctor checks this
   file when checking the other generated artifacts.
 - ttsc reads the exported object literals and matching fixture from the
-  TypeScript project root. The rule reports missing or `null` map values
-  and missing non-empty `approvedLossy` reasons on active conversions.
+  TypeScript project root. The rule reports a missing required table, a
+  missing or `null` map value and any active lossy conversion that lacks a
+  non-empty `approvedLossy` reason.
   A matching transform takes precedence. The index excludes historical
   edges and carries no approvals, fixture answers or executable code.
 - A project without the index still gets diagnostics for `null` entries

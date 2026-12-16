@@ -54,6 +54,10 @@ allows a placeholder. `npm run check:code` reports the rule file and line,
 for example `Fill conversions["iconSize"].map["large"].` Decide which size
 the author meant, fill the value and review the [saved cases](./migrations.md#convert-changed-types-with-declarative-conversions).
 
+Deleting the whole `iconSize` entry also leaves a decision open. The rule
+checks the current source path, reports a missing required table or member
+and accepts a custom `transforms.iconSize` in its place.
+
 The rule reads the generated conversion checks and the fixture for that
 specific version pair. A lossy conversion needs a non-empty reason under
 `approvedLossy`. A reason from `v1-to-v2.json` cannot authorize `v1-to-v3.ts`.

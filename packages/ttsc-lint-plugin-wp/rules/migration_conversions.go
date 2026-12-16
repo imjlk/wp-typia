@@ -58,7 +58,11 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 			continue
 		}
 		declarations := migrationExports(f)
-		if declarations["conversions"] == nil {
+		anchor := declarations["conversions"]
+		if anchor == nil {
+			anchor = declarations["transforms"]
+		}
+		if anchor == nil {
 			continue
 		}
 		if root == nil {
@@ -87,6 +91,14 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 			pos, _, _ := sourceNodeRange(f, node)
 			line := 1 + strings.Count(f.Text()[:pos], "\n")
 			ctx.Report(fmt.Sprintf("%s:%d %s", name, line, message))
+		}
+		// A missing whole table leaves no property for TypeScript to check.
+		// A transform at that path can still supply the replacement.
+		for _, path := range migrationKeys(checks) {
+			check := checks[path]
+			if check.Kind == "valueMap" && len(check.RequiredMembers) > 0 && conversions[path] == nil && overrides[path] == nil {
+				report(anchor, fmt.Sprintf("Add conversions[%q] (valueMap) or a transform for it.", path))
+			}
 		}
 		for _, path := range migrationKeys(conversions) {
 			if overrides[path] != nil {
@@ -166,7 +178,7 @@ func migrationExports(file *shimast.SourceFile) map[string]*shimast.Node {
 	return result
 }
 
-func migrationKeys(fields map[string]*shimast.Node) []string {
+func migrationKeys[T any](fields map[string]T) []string {
 	keys := make([]string, 0, len(fields))
 	for key := range fields {
 		keys = append(keys, key)
