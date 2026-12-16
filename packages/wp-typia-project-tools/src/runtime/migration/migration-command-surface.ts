@@ -83,6 +83,7 @@ Notes:
   \`migrate upgrade-rules\` previews a patch for older rules, JSON imports and fixture assertions without writing files.
   \`migrate preview-reuse\` compares earlier decisions with synced files without executing rules. Pass a future target label to preview before release.
   With \`--apply\`, copy supported decisions only into existing current-version direct rules.
+  Reviewed value maps fill matching null entries. Fixtures and loss approvals stay on their original edge.
   Existing fixture files are preserved and reported as skipped unless you pass \`--force\`.
   Use \`migrate fixtures --force\` as the explicit refresh path for generated fixture files.
   In TTY usage, \`migrate fixtures --force\` asks before overwriting existing fixture files.

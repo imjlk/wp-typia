@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
 import { createMigrationDiff } from './migration-diff.js';
 import { renderMigrationRuleFile } from './migration-render-diff-rule.js';
 import {
@@ -91,21 +92,41 @@ export function planRuleUpdate(
   const base = cleanScaffold(state, block, file, from, direct, entries);
   let text = base.text;
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
-  // Use AST offsets, in reverse source order. Never parse braces in comments
-  // or replace existing object properties, even when the maps are reversed.
-  const kinds: Decision['kind'][] = ['renameMap', 'transforms'];
-  for (const kind of kinds.sort(
-    (a, b) => base.insertion[b] - base.insertion[a],
-  )) {
+  // Resolve offsets only after cleaning a pristine scaffold. Apply all edits
+  // from right to left so an inserted rename cannot move a map slot.
+  const edits: Array<{ start: number; end: number; value: string }> = [];
+  for (const item of entries) {
+    if (item.kind !== 'conversions') continue;
+    const holes = base.holes.get(item.target);
+    for (const [key, value] of Object.entries(item.values ?? {})) {
+      const start = holes?.get(key);
+      if (start === undefined || text.slice(start, start + 4) !== 'null') {
+        throw new Error('Review the edited value map for ' + item.target);
+      }
+      edits.push({
+        start,
+        end: start + 4,
+        value: typeof value === 'string'
+          ? quoteTypeScriptString(value)
+          : String(value),
+      });
+    }
+  }
+  for (const kind of ['renameMap', 'transforms'] as const) {
     const additions = entries.filter((item) => item.kind === kind);
     if (!additions.length) continue;
-    const index = base.insertion[kind];
-    const tail = text.slice(index);
+    const start = base.insertion[kind];
     const lines = additions.map((item) =>
       '  ' + item.entry!.replace(/\r?\n/gu, newline) + ',',
     );
-    text = text.slice(0, index) + newline + lines.join(newline) +
-      (tail.startsWith(newline) ? '' : newline) + tail;
+    edits.push({
+      start,
+      end: start,
+      value: newline + lines.join(newline) + (text.startsWith(newline, start) ? '' : newline),
+    });
+  }
+  for (const { start, end, value } of edits.sort((a, b) => b.start - a.start)) {
+    text = text.slice(0, start) + value + text.slice(end);
   }
   const parsed = readRuleDecisions(
     file,
@@ -115,6 +136,14 @@ export function planRuleUpdate(
   );
   for (const item of entries) {
     if (!parsed[item.kind].has(item.target)) throw new Error('Cannot insert ' + item.target);
+    if (item.kind === 'conversions' && parsed.holes.get(item.target)?.size) {
+      throw new Error('Unfilled conversion left for ' + item.target);
+    }
+  }
+  if (entries.some((item) => item.kind === 'conversions')) {
+    preview.notes.push(
+      'Review the new edge fixture with migrate upgrade-rules --all. Approvals are not copied.',
+    );
   }
   if (parsed.unresolved) preview.notes.push('Review the remaining TODOs and unresolved entries.');
   return { file, before: direct.text, after: text, entries };

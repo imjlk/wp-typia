@@ -341,7 +341,40 @@ entries alone. An explicit future version is preview-only. The command
 never creates a missing rule, executes project code or changes a fixture.
 Look for review notes on missing or unsupported rules.
 
-Only literal renames and self-contained scalar conversions can be copied.
+### Reuse a reviewed value map
+
+Suppose v1 stored `small`, `medium` or `large`. The v1 → v2 rule mapped
+those names to `14`, `20` and `28`. When v3 adds an unrelated field, the
+v1 → v3 rule may need the very same table. Run a preview from the project
+root after scaffolding v3.
+
+```bash
+npx wp-typia@latest migrate preview-reuse --from-migration-version v1 --format text
+```
+
+If the new rule already has `small: 14` and the other two values are
+`null`, the report lists the remaining decisions.
+
+```text
+CANDIDATE conversions["iconSize"] (line 32): Same saved members and target contract. Fill only the matching null entries.
+  Fill map entries {"medium":20,"large":28}
+```
+
+Review the numbers, then repeat with `--apply`. It fills only literal
+`null` entries in the current table. The command preserves comments, type
+annotations and completed entries. A changed field contract, a conflicting
+fixture, a different mapping or a transform override calls for manual
+review. Loss approvals stay on their original edge. An earlier mapping
+cannot authorize another loss.
+
+Run `migrate upgrade-rules --all` to review expectations for the new edge.
+The JSON report includes `kind: "conversions"` and `values` for proposed
+or applied table entries. After applying the same decisions, the next
+preview reports `EXISTING`.
+
+### Reuse renames and transforms
+
+Literal renames and self-contained scalar transforms can also be copied.
 For example, `String(value ?? '')` can move with the rule. A transform
 that calls a project helper stays for manual review, along with any rename
 that supplies its input. The command clears corresponding rename and

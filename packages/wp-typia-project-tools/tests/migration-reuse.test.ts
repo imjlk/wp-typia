@@ -438,3 +438,237 @@ test('requires a conversion for a type or constraint change on a renamed value',
     expect(fs.readFileSync(target, 'utf8')).toBe(emptyDirect);
   }
 });
+
+function valueMapProject(id: string) {
+  const { cwd, previous, target } = project('map-' + id);
+  const root = path.join(cwd, 'src/migrations');
+  const legacy = createManifestAttribute('string', { defaultValue: 'medium' });
+  legacy.wp.enum = ['small', 'medium', 'large'];
+  const current = createManifestAttribute('number', { defaultValue: 20 });
+  current.typia.constraints.minimum = 12;
+  current.typia.constraints.maximum = 48;
+  for (const version of ['v1', 'v2', 'v3', '']) {
+    const folder = version ? path.join(root, 'versions', version) : cwd;
+    const item = version === 'v1' ? legacy : current;
+    const manifest = path.join(folder, 'typia.manifest.json');
+    writeJson(manifest, {
+      ...JSON.parse(fs.readFileSync(manifest, 'utf8')),
+      attributes: { iconSize: item },
+    });
+    const file = path.join(folder, 'block.json');
+    writeJson(file, {
+      ...JSON.parse(fs.readFileSync(file, 'utf8')),
+      attributes: { iconSize: { type: item.ts.kind } },
+    });
+  }
+  const old = `import { writeFileSync } from 'node:fs';
+writeFileSync('must-not-run.txt', 'executed');
+export const fromVersion = 'v1' as const;
+export const toVersion = 'v2' as const;
+export const renameMap = {};
+export const transforms = {};
+export const conversions = {
+  iconSize: {
+    kind: 'valueMap',
+    map: { small: 14, medium: 20, large: 28 } satisfies Record<'small' | 'medium' | 'large', number>,
+  },
+};
+export const unresolved = [] as const;
+`;
+  const direct = old.replace("'v2'", "'v3'")
+    .replace('small: 14, medium: 20, large: 28', 'small: 14, medium: /* chosen below */ null, large: null')
+    .replace('number>', 'number | null>')
+    .replace(/\n/gu, '\r\n');
+  fs.writeFileSync(previous, old);
+  return { cwd, previous, target, old, direct, root };
+}
+
+test('previews each saved member and fills only null slots of a matching direct map', () => {
+  const { cwd, previous, target, old, direct, root } = valueMapProject('copy');
+  const before = snapshot(cwd);
+  const initial = preview(cwd, '--all').previews[0];
+  expect(initial.decisions[0]).toMatchObject({
+    kind: 'conversions',
+    source: 'iconSize',
+    target: 'iconSize',
+    status: 'candidate',
+    values: { small: 14, medium: 20, large: 28 },
+  });
+  expect(snapshot(cwd)).toEqual(before);
+
+  fs.writeFileSync(target, direct);
+  const fixture = path.join(root, 'fixtures/v1-to-v3.json');
+  writeJson(fixture, {
+    cases: [{ name: 'saved' }],
+    approvedDrops: { old: 'current edge' },
+  });
+  const fixtureBefore = fs.readFileSync(fixture, 'utf8');
+  const result = JSON.parse(
+    runCli(
+      'node',
+      [
+        entryPath,
+        'migrate',
+        'preview-reuse',
+        '--from-migration-version',
+        'v1',
+        '--apply',
+        '--format',
+        'json',
+      ],
+      { cwd },
+    ),
+  );
+  expect(result.data.report.previews[0].decisions[0]).toMatchObject({
+    kind: 'conversions',
+    status: 'applied',
+    values: { medium: 20, large: 28 },
+  });
+  expect(fs.readFileSync(target, 'utf8')).toBe(
+    direct.replace('*/ null', '*/ 20').replace('large: null', 'large: 28'),
+  );
+  expect(fs.readFileSync(fixture, 'utf8')).toBe(fixtureBefore);
+  expect(fs.readFileSync(previous, 'utf8')).toBe(old);
+  const once = snapshot(cwd);
+  expect(preview(cwd, '--all', '--apply').previews[0].decisions[0].status).toBe(
+    'existing',
+  );
+  expect(snapshot(cwd)).toEqual(once);
+  expect(fs.existsSync(path.join(cwd, 'must-not-run.txt'))).toBe(false);
+});
+
+test(
+  'applies complete maps to a real scaffold and leaves the fixture for review',
+  () => {
+    const { cwd, target } = valueMapProject('scaffold');
+    const invoke = (...flags: string[]) =>
+      runCli(
+        'node',
+        [
+          entryPath,
+          'migrate',
+          ...flags,
+          '--from-migration-version',
+          'v1',
+          '--format',
+          'text',
+        ],
+        { cwd },
+      );
+    invoke('scaffold');
+    expect(fs.readFileSync(target, 'utf8')).toContain('large: null');
+    expect(invoke('preview-reuse', '--apply')).toContain(
+      'APPLIED conversions["iconSize"]',
+    );
+    expect(fs.readFileSync(target, 'utf8')).toContain('large: 28');
+    const diff = invoke('upgrade-rules');
+    expect(diff).toContain('"iconSize": 28');
+    expect(diff).toContain('"iconSize": "large"');
+  },
+  { timeout: 120_000 },
+);
+
+test('refuses conflicting destinations, invalid earlier maps, overrides and changed storage', () => {
+  const { cwd, target, previous, old, direct } = valueMapProject('conflicts');
+  for (const [earlier, next] of [
+    [old, direct.replace('small: 14', 'small: 15')],
+    [old, direct.replace("kind: 'valueMap'", "kind: 'clamp'")],
+    [old, direct.replace('transforms = {}', 'transforms = { iconSize: (value) => 24 }')],
+    [old.replace('large: 28', 'large: null'), direct],
+    [old.replace('large: 28', 'large: 52'), direct],
+    [old.replace('large: 28', 'large: 28, giant: 42'), direct],
+    [old.replace('large: 28', 'large: other()'), direct],
+    [old, direct.replace('large: null', 'large: null, medium: null')],
+    [old, direct.replace('large: null', 'large: /* missing */ undefined')],
+    [old, direct.replace('large: null', 'large: 27')],
+  ]) {
+    fs.writeFileSync(previous, earlier);
+    fs.writeFileSync(target, next);
+    const result = preview(cwd, '--all', '--apply').previews[0];
+    expect(result.decisions.some((item) =>
+      item.status === 'candidate' || item.status === 'applied',
+    )).toBe(false);
+    expect(fs.readFileSync(target, 'utf8')).toBe(next);
+  }
+  fs.writeFileSync(previous, old);
+  fs.writeFileSync(target, direct);
+  const file = path.join(cwd, 'block.json');
+  const metadata = JSON.parse(fs.readFileSync(file, 'utf8'));
+  metadata.attributes.iconSize.source = 'attribute';
+  writeJson(file, metadata);
+  expect(preview(cwd, '--all', '--apply').previews[0].decisions[0].reason).toContain('changed');
+  expect(fs.readFileSync(target, 'utf8')).toBe(direct);
+});
+
+test('keeps earlier loss approvals on the original version', () => {
+  const { cwd, previous, target, root, old, direct } = valueMapProject('lossy');
+  const file = path.join(root, 'versions/v1/typia.manifest.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.attributes.iconSize.wp.enum = null;
+  writeJson(file, data);
+  const numeric = (text: string) =>
+    text.replace(
+      /iconSize: \{[\s\S]*?\},\r?\n\};/u,
+      "iconSize: { kind: 'numberFromString' },\n};",
+    );
+  fs.writeFileSync(previous, numeric(old));
+  fs.writeFileSync(target, numeric(direct));
+  writeJson(path.join(root, 'fixtures/v1-to-v2.json'), {
+    approvedLossy: { iconSize: 'Old decision' },
+  });
+  const before = snapshot(cwd);
+  const decision = preview(cwd, '--all', '--apply').previews[0].decisions[0];
+  expect(decision.status).toBe('review');
+  expect(decision.reason).toContain('loss');
+  expect(snapshot(cwd)).toEqual(before);
+});
+
+test('never reuses a table against a saved expectation on either edge', () => {
+  const { cwd, target, direct, root } = valueMapProject('saved-conflict');
+  fs.writeFileSync(target, direct);
+  for (const version of ['v2', 'v3']) {
+    const fixture = path.join(root, 'fixtures', 'v1-to-' + version + '.json');
+    writeJson(fixture, {
+      fromVersion: 'v1',
+      toVersion: version,
+      cases: [
+        {
+          name: 'published size',
+          input: { iconSize: 'large' },
+          expected: { iconSize: 32 },
+        },
+      ],
+    });
+    const before = snapshot(cwd);
+    const result = preview(cwd, '--all', '--apply').previews[0].decisions[0];
+    expect(result.status).toBe('review');
+    expect(result.reason).toContain('published size');
+    expect(result.values).toBeUndefined();
+    expect(snapshot(cwd)).toEqual(before);
+    fs.unlinkSync(fixture);
+  }
+});
+
+test('copies string literals as data, including empty strings and quotes', () => {
+  const { cwd, target, previous, old, direct, root } = valueMapProject('strings');
+  const converted = (source: string) => source.replace('number | null', 'string | null')
+    .replace('number>', 'string>');
+  for (const folder of [cwd, path.join(root, 'versions/v2')]) {
+    const file = path.join(folder, 'typia.manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const field = createManifestAttribute('string');
+    field.wp.enum = ['', "a'b", 'large'];
+    manifest.attributes.iconSize = field;
+    writeJson(file, manifest);
+  }
+  fs.writeFileSync(previous, converted(old).replace(
+    'small: 14, medium: 20, large: 28', `small: '', medium: "a'b", large: 'large'`,
+  ));
+  fs.writeFileSync(target, converted(direct).replace('small: 14', 'small: null'));
+  const result = preview(cwd, '--all', '--apply').previews[0].decisions[0];
+  expect(result.status).toBe('applied');
+  const updated = fs.readFileSync(target, 'utf8');
+  expect(updated).toContain("small: ''");
+  expect(updated).toContain("/* chosen below */ 'a\\'b'");
+  expect(preview(cwd, '--all').previews[0].decisions[0].status).toBe('existing');
+});

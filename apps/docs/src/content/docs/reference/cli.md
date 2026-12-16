@@ -678,7 +678,9 @@ source version with the synced block. Choose `--all` or one
 Pass a newer `--to-migration-version` before taking the next snapshot.
 The default preview reads rule declarations and writes no files.
 After scaffolding, add `--apply` to copy eligible entries into existing
-current rules. Review the diff and fixture expectations before verifying.
+current rules. For a reviewed `valueMap`, only matching `null` slots
+are filled. Conflicting values stay untouched. Fixtures and loss approvals
+are never copied. Review the diff and fixture expectations before verifying.
 JSON reports use `data.mode` of `preview` or `apply`, with `applied` on
 copied decisions. See
 [Preview earlier decisions](../guides/migrations.md#preview-earlier-decisions)
