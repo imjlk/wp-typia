@@ -16,6 +16,7 @@ import {
   writeJson,
 } from './helpers/migration-test-harness.js';
 import {
+  acceptsManifestValue,
   classifyConversion,
   createConversionSamples,
 } from '../src/runtime/migration/migration-diff-conversion.js';
@@ -35,6 +36,7 @@ import {
   scaffoldProjectMigrations,
 } from '../src/runtime/migrations.js';
 import {
+  acceptsValue,
   checkRuleConversions,
   createConversionTransforms,
   takeConversionFailures,
@@ -449,6 +451,23 @@ export const conversions: ConversionMap = {
     expect(takeConversionFailures()).toEqual([]);
     expect(transform('9007199254740993', {})).toBeUndefined();
     expect(takeConversionFailures().join(' ')).toContain('safe range. Use a custom transform');
+  });
+
+  test('the planner and generated helper enforce the same integer bounds on mapped values', () => {
+    for (const [typeTag, low, high] of [
+      ['int32', -2147483648, 2147483647],
+      ['uint32', 0, 4294967295],
+      ['int64', Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+      ['uint64', 0, Number.MAX_SAFE_INTEGER],
+    ] as const) {
+      const field = manifestAttribute('number');
+      field.typia.constraints.typeTag = typeTag;
+      for (const value of [low, low - 1, high, high + 1, 0.5]) {
+        const valid = value === low || value === high;
+        expect(acceptsManifestValue(field, value)).toBe(valid);
+        expect(acceptsValue(field, value)).toBe(valid);
+      }
+    }
   });
 
   test('the runtime converts, validates and reports failures loudly', () => {

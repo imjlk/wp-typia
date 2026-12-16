@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import ts from '@typescript/typescript6';
 import type { RuleMetadata } from './migration-types.js';
+import { getPropertyNameText } from '../shared/ts-property-names.js';
 import { MIGRATION_TODO_PREFIX } from './migration-constants.js';
 
 export interface RuleEntry {
@@ -17,6 +18,9 @@ export interface RuleDecisions {
   shadowedConverters: boolean;
   renameMap: Map<string, RuleEntry>;
   transforms: Map<string, RuleEntry>;
+  conversions: Map<string, RuleEntry>;
+  /** Offsets of literal null values. Never replace a whole user declaration. */
+  holes: Map<string, Map<string, number>>;
   unresolved: boolean;
   innerBlocks: boolean;
 }
@@ -100,7 +104,7 @@ function isLocalTransform(node: ts.Expression) {
 
 function readMap(
   source: ts.SourceFile,
-  kind: 'renameMap' | 'transforms',
+  kind: 'renameMap' | 'transforms' | 'conversions',
   node: ts.Expression | undefined,
 ): Map<string, RuleEntry> {
   if (!node || !ts.isObjectLiteralExpression(node)) {
@@ -129,10 +133,38 @@ function readMap(
         : value.getText(source).replace(/\r\n/gu, '\n'),
       needsReview: kind === 'transforms'
         ? !isLocalTransform(field.initializer)
-        : !ts.isStringLiteral(field.initializer),
+        : kind === 'renameMap' && !ts.isStringLiteral(field.initializer),
     });
   }
   return entries;
+}
+
+function conversionHoles(node: ts.Expression | undefined) {
+  const holes = new Map<string, Map<string, number>>();
+  if (!node || !ts.isObjectLiteralExpression(node)) return holes;
+  for (const field of node.properties) {
+    if (!ts.isPropertyAssignment(field)) continue;
+    const path = getPropertyNameText(field.name);
+    const spec = unwrap(field.initializer);
+    if (!path || !ts.isObjectLiteralExpression(spec)) continue;
+    for (const property of spec.properties) {
+      if (!ts.isPropertyAssignment(property) ||
+        getPropertyNameText(property.name) !== 'map') continue;
+      const map = unwrap(property.initializer);
+      if (!ts.isObjectLiteralExpression(map)) continue;
+      const slots = new Map<string, number>();
+      for (const member of map.properties) {
+        if (!ts.isPropertyAssignment(member)) continue;
+        const key = getPropertyNameText(member.name);
+        const value = unwrap(member.initializer);
+        if (key !== null && value.kind === ts.SyntaxKind.NullKeyword) {
+          slots.set(key, value.getStart());
+        }
+      }
+      holes.set(path, slots);
+    }
+  }
+  return holes;
 }
 
 /** Parse declarations without importing the rule or resolving its dependencies. */
@@ -177,6 +209,7 @@ export function readRuleDecisions(
     }
   }
   const unresolved = declarations.get('unresolved');
+  const conversions = declarations.get('conversions');
   const renameMap = readMap(source, 'renameMap', declarations.get('renameMap'));
   const transforms = readMap(
     source,
@@ -189,6 +222,10 @@ export function readRuleDecisions(
       renameMap: declarations.get('renameMap')!.getStart(source) + 1,
       transforms: declarations.get('transforms')!.getStart(source) + 1,
     },
+    conversions: conversions
+      ? readMap(source, 'conversions', conversions)
+      : new Map<string, RuleEntry>(),
+    holes: conversionHoles(conversions),
     shadowedConverters: shadowsConverter(source),
     renameMap,
     transforms,

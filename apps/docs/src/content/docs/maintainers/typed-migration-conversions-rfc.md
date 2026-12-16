@@ -19,8 +19,8 @@ follow-up covers the [release checks](#release-checks) in the pull request
 test suite. Automatic numeric parsing is limited to canonical, bounded
 integer patterns. New fixtures and the read-only upgrade preview cover the
 active conversions. The same smoke scenario runs on locally packed
-candidates and the public release. Reuse and lint feedback are proposed
-below.
+candidates and the public release. `preview-reuse` can fill missing table
+members on a new edge. Lint feedback is proposed below.
 
 ## Problem
 
@@ -210,12 +210,14 @@ entry in `cases` distinguishes the intended size from the new default.
    generated-project tests, including `ttsc check --noEmit`. Preserve the
    existing rule and fixture formats. Provide a preview for old projects
    before requiring new conversion assertions in strict mode.
-2. **Reuse reviewed maps.** Extend [`preview-reuse`](../guides/migrations.md#preview-earlier-decisions)
-   with candidates for the same block, source snapshot, effective paths,
-   kind and unchanged destination contract. Recheck every member. Show
-   conflicts for review, preserve current edits and leave approvals on their
-   original edge. A second preview after applying a candidate should show
-   no further changes.
+2. **Reuse reviewed maps.** [`preview-reuse`](../guides/migrations.md#reuse-a-reviewed-value-map)
+   checks the same block, source snapshot, effective paths, kind and
+   destination contract. It checks each member and flags conflicts with
+   recorded expectations. Check integer limits against the saved and current
+   fields. Leave unsafe integers and formats the static checker cannot
+   validate for manual review. Applying a candidate fills literal `null` slots
+   in the new rule. It leaves approvals on their original edge. A second
+   preview shows no further changes.
 3. **Add ttsc diagnostics.** A ttsc lint rule can surface the same
    diagnostics once the CLI decisions are stable. Keep version-specific
    mappings in the rule. Defer `types.ts` tags, union narrowing, array
