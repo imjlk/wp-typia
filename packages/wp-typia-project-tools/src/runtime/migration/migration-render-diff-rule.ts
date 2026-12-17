@@ -116,8 +116,16 @@ function renderArrayItemTransform(
       '  // },',
     ];
   }
+  // `item` is a saved element of this array, so only a field from the same
+  // array can be copied from it. Anything else comes from `legacyInput`.
+  const readsItem = (entry: ArrayItemSuggestion) =>
+    entry.legacyPath !== null &&
+    isArrayItemPath(entry.legacyPath) &&
+    getArrayItemRoot(entry.legacyPath) === key;
   const lines = [
-    `  // ${renderObjectKey(key)}: (legacyValue) =>`,
+    entries.every(readsItem)
+      ? `  // ${renderObjectKey(key)}: (legacyValue) =>`
+      : `  // ${renderObjectKey(key)}: (legacyValue, legacyInput) =>`,
     '  //   Array.isArray(legacyValue)',
     '  //     ? legacyValue.map((item: Record<string, unknown>) => ({',
     '  //         ...item,',
@@ -128,7 +136,10 @@ function renderArrayItemTransform(
       ? getDirectItemField(entry.legacyPath)
       : null;
     lines.push(
-      entry.detail === 'rename candidate' && currentField && legacyField
+      entry.detail === 'rename candidate' &&
+        currentField &&
+        legacyField &&
+        readsItem(entry)
         ? `  //         ${renderObjectKey(currentField)}: ${renderPropertyRead('item', legacyField)},`
         : `  //         // ${entry.currentPath} <- ${entry.legacyPath ?? 'new field'}: ${entry.detail}`,
     );

@@ -22,6 +22,7 @@ import {
   createDistinctFixtureValue,
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
+import { renderMigrationRuleFile } from '../src/runtime/migration/migration-render-diff-rule.js';
 import { inspectDroppedValues } from '../src/runtime/migration/migration-value-review.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
@@ -336,13 +337,18 @@ describe('migration value safety', () => {
       );
 
       // A rule from an earlier version applied the rename by path, which
-      // drops the saved titles. Doctor names the entry and the fix.
+      // drops the saved titles. An item path transform has no effect either,
+      // whatever its arrow syntax. Doctor names both entries and the fix.
       fs.writeFileSync(
         rulePath,
         rule
           .replace(
             'export const renameMap: RenameMap = {};',
             "export const renameMap: RenameMap = {\n  'rows[].heading': 'rows[].title',\n};",
+          )
+          .replace(
+            'export const transforms: TransformMap = {',
+            "export const transforms: TransformMap = {\n  'rows[].heading': value => value,",
           )
           .replace(/export const unresolved = \[[\s\S]*?\] as const;/u, 'export const unresolved = [] as const;')
           .split('\n')
@@ -358,7 +364,8 @@ describe('migration value safety', () => {
       const failures: string[] = JSON.parse(doctor.stderr).error.data.report
         .failures;
       expect(failures).toContain(
-        'FAIL Rule array items v1: renameMap["rows[].heading"] has no effect: ' +
+        'FAIL Rule array items v1: renameMap["rows[].heading"], ' +
+          'transforms["rows[].heading"] have no effect: ' +
           'migrate() does not look inside array items, so the saved values ' +
           'fall back to the default. Map the items in transforms["rows"] instead.',
       );
@@ -421,6 +428,75 @@ describe('migration value safety', () => {
     },
     { timeout: TIMEOUT_MS },
   );
+
+  test('a field moved to another array is read from legacyInput', () => {
+    const projectDir = '/tmp/wp-typia-cross-array-rename';
+    const rule = renderMigrationRuleFile({
+      block: {
+        blockJsonFile: 'block.json',
+        blockName: 'demo/cross-array',
+        key: 'cross-array',
+        manifestFile: 'typia.manifest.json',
+        saveFile: 'src/save.tsx',
+        typesFile: 'src/types.ts',
+      },
+      currentAttributes: {
+        cards: createManifestAttribute('array', { required: true }),
+        rows: createManifestAttribute('array', { required: true }),
+      } as unknown as Parameters<
+        typeof renderMigrationRuleFile
+      >[0]['currentAttributes'],
+      currentTypeName: null,
+      diff: {
+        currentTypeName: null,
+        fromVersion: 'v1',
+        summary: {
+          auto: 0,
+          autoItems: [],
+          manual: 2,
+          manualItems: [],
+          renameCandidates: [
+            {
+              autoApply: false,
+              currentPath: 'cards[].heading',
+              legacyPath: 'rows[].title',
+              reason: 'compatible field requiring review',
+              score: 0.7,
+            },
+            {
+              autoApply: false,
+              currentPath: 'rows[].heading',
+              legacyPath: 'rows[].title',
+              reason: 'compatible field requiring review',
+              score: 0.7,
+            },
+          ],
+          transformSuggestions: [],
+        },
+        toVersion: 'v2',
+      },
+      fromVersion: 'v1',
+      projectDir,
+      rulePath: `${projectDir}/src/migrations/rules/v1-to-v2.ts`,
+      targetVersion: 'v2',
+    });
+
+    // A `cards` item has no `title`, so the transform must not copy it.
+    expect(rule).toContain(
+      '  // cards: (legacyValue, legacyInput) =>\n' +
+        '  //   Array.isArray(legacyValue)\n' +
+        '  //     ? legacyValue.map((item: Record<string, unknown>) => ({\n' +
+        '  //         ...item,\n' +
+        '  //         // cards[].heading <- rows[].title: rename candidate\n',
+    );
+    expect(rule).toContain(
+      '  // rows: (legacyValue) =>\n' +
+        '  //   Array.isArray(legacyValue)\n' +
+        '  //     ? legacyValue.map((item: Record<string, unknown>) => ({\n' +
+        '  //         ...item,\n' +
+        '  //         heading: item.title,\n',
+    );
+  });
 
   test(
     'a removed union branch suggests a transform on the union',

@@ -80,10 +80,12 @@ import {
   tryResolveWorkspaceProject,
 } from '../workspace/workspace-project.js';
 import type { VerifyOptions } from './migration-command-surface.js';
+import { readConversionMetadata } from './migration-reuse-source.js';
 import type {
   ManifestDocument,
   MigrationFixtureDocument,
   MigrationProjectState,
+  RuleMetadata,
 } from './migration-types.js';
 
 /**
@@ -580,9 +582,23 @@ export function doctorProjectMigrations(
         // migrate() resolves renameMap and transforms by attribute path and
         // never looks inside array items, so these entries do nothing and the
         // saved item values fall back to the default. Earlier versions also
-        // applied such renames without review.
+        // applied such renames without review. The syntax tree finds every
+        // declared key, such as `'rows[].title': value => value`; a rule it
+        // cannot read keeps the keys the text scan found.
+        let declared: Pick<RuleMetadata, 'renameMap' | 'transforms'> =
+          ruleMetadata;
+        try {
+          declared = readConversionMetadata(
+            rulePath,
+            version,
+            state.config.currentMigrationVersion,
+            fs.readFileSync(rulePath, 'utf8'),
+          );
+        } catch {
+          // Doctor reports invalid and dynamic rules in its other checks.
+        }
         const arrayItemEntries = [
-          ...ruleMetadata.renameMap
+          ...declared.renameMap
             .filter(
               (entry) =>
                 isArrayItemPath(entry.currentPath) ||
@@ -592,7 +608,7 @@ export function doctorProjectMigrations(
               key: getArrayItemRoot(entry.currentPath),
               label: `renameMap[${JSON.stringify(entry.currentPath)}]`,
             })),
-          ...ruleMetadata.transforms.filter(isArrayItemPath).map((key) => ({
+          ...declared.transforms.filter(isArrayItemPath).map((key) => ({
             key: getArrayItemRoot(key),
             label: `transforms[${JSON.stringify(key)}]`,
           })),
