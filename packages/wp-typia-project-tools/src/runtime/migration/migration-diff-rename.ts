@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { readRuleDecisions } from './migration-reuse-source.js';
-import { isNumber } from './migration-utils.js';
+import { isArrayItemPath, isNumber } from './migration-utils.js';
 import type {
   FlattenedAttributeDescriptor,
   ManifestAttribute,
@@ -135,7 +135,12 @@ export function createRenameCandidates({
 					!currentHasTie &&
 					!legacyHasTie &&
 					candidate.score >= 0.6 &&
-					passesLeafNameSimilarityRule(candidate.legacyPath, candidate.currentPath),
+					passesLeafNameSimilarityRule(candidate.legacyPath, candidate.currentPath) &&
+					// migrate() resolves renameMap by attribute path and never
+					// looks inside array items, so an applied `rows[].title`
+					// rename would drop the saved values. Leave it for review.
+					!isArrayItemPath(candidate.legacyPath) &&
+					!isArrayItemPath(candidate.currentPath),
 			};
 		})
 		.filter((candidate, index, list) => {

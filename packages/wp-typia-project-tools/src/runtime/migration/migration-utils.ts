@@ -391,6 +391,22 @@ export function escapeForCode(value: unknown): string {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+/**
+ * Whether a manifest path names a field inside array items, such as
+ * `rows[].title`. A rule's `migrate()` resolves renameMap and transforms by
+ * attribute path and never looks inside array items, so such fields can only
+ * be mapped by a transform on the array itself.
+ */
+export function isArrayItemPath(attributePath: string): boolean {
+  return attributePath.includes('[]');
+}
+
+/** The array attribute that holds an item path: `rows` for `rows[].title`. */
+export function getArrayItemRoot(attributePath: string): string {
+  const index = attributePath.indexOf('[]');
+  return index === -1 ? attributePath : attributePath.slice(0, index);
+}
+
 export function renderObjectKey(key: string): string {
   const value = String(key);
   return /^[$A-Z_a-z][$\w]*$/u.test(value)

@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   cleanupMigrationTempRoot,
+  createArrayItemRenameProject,
   createManifestAttribute,
   createMigrationTempRoot,
   createNestedRenameProject,
@@ -281,6 +283,169 @@ describe('migration value safety', () => {
     expect(fixture.cases[0].input.schemaVersion).toBe(1);
     expect(fixture.cases[0].input.hidden).toBe(true);
   });
+
+  test(
+    'array item renames stay in review and map through the array transform',
+    () => {
+      const projectDir = path.join(tempRoot, 'array-item-review-project');
+      createArrayItemRenameProject(projectDir);
+      // `title` and `heading` are synonyms, which used to apply the rename.
+      const rewrite = (file: string, from: string, to: string) => {
+        const target = path.join(projectDir, file);
+        fs.writeFileSync(
+          target,
+          fs.readFileSync(target, 'utf8').split(from).join(to),
+        );
+      };
+      for (const file of [
+        'typia.manifest.json',
+        'src/migrations/versions/v3/typia.manifest.json',
+        'src/types.ts',
+        'src/save.tsx',
+        'src/validators.ts',
+      ]) {
+        rewrite(file, 'newName', 'heading');
+      }
+      rewrite(
+        'src/migrations/versions/v1/typia.manifest.json',
+        '"oldName"',
+        '"title"',
+      );
+
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const rulePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'rules',
+        'v1-to-v3.ts',
+      );
+      const rule = fs.readFileSync(rulePath, 'utf8');
+      expect(rule).toContain('export const renameMap: RenameMap = {};');
+      expect(rule).toContain('  // rows: (legacyValue) =>');
+      expect(rule).toContain('  //         heading: item.title,');
+      expect(rule).toContain(
+        'rows[].heading: rename candidate from rows[].title (map it in the rows transform)',
+      );
+      expect(rule).toContain(
+        "// TODO MIGRATION: map rows[].title to rows[].heading in transforms['rows']",
+      );
+
+      // A rule from an earlier version applied the rename by path, which
+      // drops the saved titles. Doctor names the entry and the fix.
+      fs.writeFileSync(
+        rulePath,
+        rule
+          .replace(
+            'export const renameMap: RenameMap = {};',
+            "export const renameMap: RenameMap = {\n  'rows[].heading': 'rows[].title',\n};",
+          )
+          .replace(/export const unresolved = \[[\s\S]*?\] as const;/u, 'export const unresolved = [] as const;')
+          .split('\n')
+          .filter((line) => !line.includes('TODO MIGRATION'))
+          .join('\n'),
+      );
+      const doctor = spawnSync(
+        'node',
+        [entryPath, 'migrate', 'doctor', '--all', '--format', 'json'],
+        { cwd: projectDir, encoding: 'utf8' },
+      );
+      expect(doctor.status).not.toBe(0);
+      const failures: string[] = JSON.parse(doctor.stderr).error.data.report
+        .failures;
+      expect(failures).toContain(
+        'FAIL Rule array items v1: renameMap["rows[].heading"] has no effect: ' +
+          'migrate() does not look inside array items, so the saved values ' +
+          'fall back to the default. Map the items in transforms["rows"] instead.',
+      );
+
+      // Accepting the suggested transform keeps the saved titles.
+      fs.writeFileSync(
+        rulePath,
+        rule
+          .split('\n')
+          .filter((line) => !line.includes('TODO MIGRATION'))
+          .map((line) =>
+            /^ {2}\/\/ {1,9}(?:rows:|Array\.isArray|\? legacyValue|\.\.\.item|heading:|\}\)\)|: legacyValue)/u.test(
+              line,
+            )
+              ? line.replace('// ', '')
+              : line,
+          )
+          .join('\n')
+          .replace(
+            /export const unresolved = \[[\s\S]*?\] as const;/u,
+            'export const unresolved = [] as const;',
+          ),
+      );
+      const fixturePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'fixtures',
+        'v1-to-v3.json',
+      );
+      const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+      fixture.cases.push({
+        expected: { 'rows.0.heading': 'Saved text' },
+        input: { rows: [{ title: 'Saved text' }] },
+        name: 'saved row titles',
+      });
+      writeJson(fixturePath, fixture);
+      for (const command of ['scaffold', 'doctor', 'verify']) {
+        runCli('node', [entryPath, 'migrate', command, '--all'], {
+          cwd: projectDir,
+        });
+      }
+
+      // The fixture fails if the transform maps the wrong field.
+      fs.writeFileSync(
+        rulePath,
+        fs
+          .readFileSync(rulePath, 'utf8')
+          .replace('heading: item.title,', 'heading: item.heading,'),
+      );
+      const verify = spawnSync(
+        'node',
+        [entryPath, 'migrate', 'verify', '--all', '--format', 'json'],
+        { cwd: projectDir, encoding: 'utf8' },
+      );
+      expect(verify.status).not.toBe(0);
+      expect(JSON.parse(verify.stderr).error.detailLines.join('\n')).toMatch(
+        /case saved row titles has rows\.0\.heading = \S+, expected "Saved text"/u,
+      );
+    },
+    { timeout: TIMEOUT_MS },
+  );
+
+  test(
+    'a removed union branch suggests a transform on the union',
+    () => {
+      const projectDir = path.join(tempRoot, 'union-branch-removal-project');
+      createUnionProject(projectDir, { removeBranch: true });
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const rule = fs.readFileSync(
+        path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v3.ts'),
+        'utf8',
+      );
+      expect(rule).toContain(
+        '  // linkTarget: (legacyValue, legacyInput) => {\n' +
+          '  //   // union-branch-removal (branch url was removed): return the\n',
+      );
+      expect(rule).toContain(
+        "'linkTarget: union-branch-removal (branch url was removed)'",
+      );
+    },
+    { timeout: TIMEOUT_MS },
+  );
 
   test('array item renames keep the base input and expect nothing', () => {
     const cases = createRenameFixtureCases(

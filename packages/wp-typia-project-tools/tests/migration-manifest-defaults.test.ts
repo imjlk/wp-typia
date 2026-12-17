@@ -8,6 +8,11 @@ import {
 } from '../src/runtime/migration-manifest.js';
 import { createDistinctFixtureValue } from '../src/runtime/migration/migration-fixtures.js';
 import { resolveMigrationAttribute } from '../templates/_shared/migration-ui/common/src/migrations/helpers.js';
+import {
+  createManifestAttribute,
+  createObjectBranchManifestAttribute,
+  createUnionManifestAttribute,
+} from './helpers/migration-test-harness-manifest.js';
 
 function stringAttribute(options: {
   format?: string | null;
@@ -210,5 +215,100 @@ describe('migration helpers for optional objects', () => {
         trim,
       ),
     ).toEqual({ choice: { kind: 'a', label: 'Hi' } });
+  });
+});
+
+describe('migration helpers for arrays, objects and unions', () => {
+  function rowsAttribute(): ManifestAttribute {
+    const rows = createManifestAttribute('array', { required: true });
+    const item = createManifestAttribute('object', { required: true });
+    item.ts.properties = {
+      heading: createManifestAttribute('string', { required: true }),
+    };
+    rows.ts.items = item;
+    return rows as unknown as ManifestAttribute;
+  }
+
+  test('renameMap entries inside array items have no effect', () => {
+    // This is why doctor fails on `rows[].heading` keys.
+    expect(
+      resolveMigrationAttribute(
+        rowsAttribute(),
+        'rows',
+        'rows',
+        { rows: [{ title: 'Saved' }] },
+        { 'rows[].heading': 'rows[].title' },
+        {},
+      ),
+    ).toEqual([{ heading: '' }]);
+  });
+
+  test('a transform on the array maps the saved items', () => {
+    expect(
+      resolveMigrationAttribute(
+        rowsAttribute(),
+        'rows',
+        'rows',
+        { rows: [{ title: 'Saved' }] },
+        {},
+        {
+          rows: (legacyValue) =>
+            Array.isArray(legacyValue)
+              ? legacyValue.map((item: Record<string, unknown>) => ({
+                  ...item,
+                  heading: item.title,
+                }))
+              : legacyValue,
+        },
+      ),
+    ).toEqual([{ heading: 'Saved' }]);
+  });
+
+  test('a transform on a union moves a value from a removed branch', () => {
+    const linkTarget = createUnionManifestAttribute('kind', {
+      post: createObjectBranchManifestAttribute('kind', 'post', {
+        postId: createManifestAttribute('number', { required: true }),
+      }),
+    }) as ManifestAttribute;
+    const input = { linkTarget: { href: '/?p=7', kind: 'url' } };
+
+    // Without a transform the removed `url` branch falls back.
+    expect(
+      resolveMigrationAttribute(linkTarget, 'linkTarget', 'linkTarget', input, {}, {}),
+    ).not.toEqual({ kind: 'post', postId: 7 });
+    expect(
+      resolveMigrationAttribute(
+        linkTarget,
+        'linkTarget',
+        'linkTarget',
+        input,
+        {},
+        {
+          linkTarget: (legacyValue) => {
+            const saved = legacyValue as { href?: string; kind?: string };
+            return saved.kind === 'url'
+              ? { kind: 'post', postId: Number(saved.href?.split('=')[1]) }
+              : legacyValue;
+          },
+        },
+      ),
+    ).toEqual({ kind: 'post', postId: 7 });
+  });
+
+  test('a transform on an object converts it as a whole', () => {
+    const settings = createManifestAttribute('object', { required: true });
+    settings.ts.properties = {
+      label: createManifestAttribute('string', { required: true }),
+    };
+    expect(
+      resolveMigrationAttribute(
+        settings as unknown as ManifestAttribute,
+        'settings',
+        'settings',
+        { settings: 'Saved' },
+        {},
+        { settings: (legacyValue) => ({ label: legacyValue }) },
+      ),
+    ).toEqual({ label: 'Saved' });
   });
 });

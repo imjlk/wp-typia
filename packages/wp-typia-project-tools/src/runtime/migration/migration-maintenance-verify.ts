@@ -69,7 +69,9 @@ import {
 } from './migration-upgrade.js';
 import {
   captureMigrationScript,
+  getArrayItemRoot,
   getLocalTtsxBinary,
+  isArrayItemPath,
   readJson,
 } from './migration-utils.js';
 import { readWorkspaceInventory } from '../workspace/workspace-inventory.js';
@@ -575,6 +577,42 @@ export function doctorProjectMigrations(
             ? 'No unresolved entries remain'
             : ruleMetadata.unresolved.join(', '),
         );
+        // migrate() resolves renameMap and transforms by attribute path and
+        // never looks inside array items, so these entries do nothing and the
+        // saved item values fall back to the default. Earlier versions also
+        // applied such renames without review.
+        const arrayItemEntries = [
+          ...ruleMetadata.renameMap
+            .filter(
+              (entry) =>
+                isArrayItemPath(entry.currentPath) ||
+                isArrayItemPath(entry.legacyPath),
+            )
+            .map((entry) => ({
+              key: getArrayItemRoot(entry.currentPath),
+              label: `renameMap[${JSON.stringify(entry.currentPath)}]`,
+            })),
+          ...ruleMetadata.transforms.filter(isArrayItemPath).map((key) => ({
+            key: getArrayItemRoot(key),
+            label: `transforms[${JSON.stringify(key)}]`,
+          })),
+        ];
+        if (arrayItemEntries.length > 0) {
+          const targets = [
+            ...new Set(arrayItemEntries.map((entry) => entry.key)),
+          ];
+          recordCheck(
+            'fail',
+            legacySingleBlock
+              ? `Rule array items ${version}`
+              : `Rule array items ${block.blockName} @ ${version}`,
+            `${arrayItemEntries.map((entry) => entry.label).join(', ')} ` +
+              `${arrayItemEntries.length === 1 ? 'has' : 'have'} no effect: ` +
+              'migrate() does not look inside array items, so the saved ' +
+              'values fall back to the default. Map the items in ' +
+              `${targets.map((key) => `transforms[${JSON.stringify(key)}]`).join(', ')} instead.`,
+          );
+        }
       } catch (error) {
         recordCheck(
           'fail',

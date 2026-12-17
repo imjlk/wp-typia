@@ -491,6 +491,50 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+### Map fields inside array items and union branches
+
+`renameMap` and `transforms` are keyed by attribute path, and `migrate()`
+does not look inside array items. A key such as `rows[].heading` has no
+effect, and the saved values fall back to the default. When a field inside
+array items is renamed, the scaffold leaves the rename for review and
+suggests a transform on the array instead:
+
+```ts
+export const transforms: TransformMap = {
+  rows: (legacyValue) =>
+    Array.isArray(legacyValue)
+      ? legacyValue.map((item: Record<string, unknown>) => ({
+          ...item,
+          heading: item.title,
+        }))
+      : legacyValue,
+};
+```
+
+The helpers then fit each item to the current item type: a field the type no
+longer has is dropped, and a missing field gets its default.
+`migration:doctor` fails on `renameMap` or `transforms` keys inside array
+items, including renames that earlier versions applied without review.
+
+A transform on an object or union attribute receives the whole saved value,
+and its result replaces that value. Use one to move a value out of a removed
+union branch. The result must match a current branch, or the attribute falls
+back to its default:
+
+```ts
+export const transforms: TransformMap = {
+  linkTarget: (legacyValue) => {
+    const saved = legacyValue as { href?: string; kind?: string };
+    return saved.kind === 'url'
+      ? { kind: 'post', postId: Number(saved.href?.split('?p=')[1]) }
+      : legacyValue;
+  },
+};
+```
+
+Check both with a fixture case that saves a real value and lists the result,
+for example `"expected": { "rows.0.heading": "Saved text" }`.
+
 ### Convert changed types with declarative conversions
 
 When an attribute changes type or gets stricter constraints, the scaffold
@@ -625,12 +669,15 @@ Manual work is still required for:
 - enum values the new type rejects, lossy operations or stricter formats
 - semantic transforms
 - discriminator changes or branch removals in discriminated unions
+- renamed fields inside array items, such as `rows[].title` and
+  `rows[].heading`. [Map them in a transform on the array](#map-fields-inside-array-items-and-union-branches)
 
 Scaffolded rules expose:
 
 - `renameMap`: `currentField -> legacy.path`
 - `conversions` for declarative type or constraint changes when applicable
-- `transforms`: field-level semantic overrides
+- `transforms`: field-level semantic overrides. A transform on an object or
+  union attribute replaces the whole value
 - `unresolved`: issues that must be resolved before `verify`
 - `migrate()`: the generated edge implementation used by deprecated entries and batch migration
 
@@ -643,6 +690,7 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - generated `registry.ts`, `deprecated.ts`, `verify.ts`, and `fuzz.ts`
 - missing or empty edge fixtures
 - unresolved `TODO MIGRATION:` markers and entries left in a rule's `unresolved`
+- `renameMap` or `transforms` keys inside array items, which have no effect
 - rules written before the manifest import was typed, which fail type checking
 - deprecated / generated registry drift
 - fixture coverage for defaults, renames, active conversions, transforms and supported union branches

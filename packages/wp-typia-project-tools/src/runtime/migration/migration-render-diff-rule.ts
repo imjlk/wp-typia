@@ -8,12 +8,143 @@ import {
   formatMigrationRiskSummary,
 } from './migration-risk.js';
 import { normalizeImportPath } from './migration-render-support.js';
-import { renderObjectKey } from './migration-utils.js';
+import {
+  getArrayItemRoot,
+  isArrayItemPath,
+  renderObjectKey,
+} from './migration-utils.js';
 import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
 import type {
   MigrationDiff,
   MigrationRuleFileInput,
+  RenameCandidate,
+  TransformSuggestion,
 } from './migration-types.js';
+
+/** A rename or transform suggestion for a field inside array items. */
+interface ArrayItemSuggestion {
+  currentPath: string;
+  detail: string;
+  legacyPath: string | null;
+}
+
+/**
+ * The attribute whose transform can map an array item field: the array for
+ * `rows[].title`, or the attribute itself when only the legacy path sits in
+ * an array.
+ */
+function getArrayItemTransformKey(currentPath: string): string {
+  return isArrayItemPath(currentPath)
+    ? getArrayItemRoot(currentPath)
+    : currentPath;
+}
+
+/**
+ * Groups the suggestions that renameMap and item-path transforms cannot
+ * express, by the attribute whose transform has to map them.
+ */
+function collectArrayItemSuggestions(
+  renameCandidates: RenameCandidate[],
+  transformSuggestions: TransformSuggestion[],
+): Map<string, ArrayItemSuggestion[]> {
+  const groups = new Map<string, ArrayItemSuggestion[]>();
+  const add = (entry: ArrayItemSuggestion) => {
+    const key = getArrayItemTransformKey(entry.currentPath);
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  };
+  for (const candidate of renameCandidates) {
+    if (
+      isArrayItemPath(candidate.currentPath) ||
+      isArrayItemPath(candidate.legacyPath)
+    ) {
+      add({
+        currentPath: candidate.currentPath,
+        detail: 'rename candidate',
+        legacyPath: candidate.legacyPath,
+      });
+    }
+  }
+  for (const suggestion of transformSuggestions) {
+    // The rename line already maps the same pair.
+    const renamed = renameCandidates.some(
+      (candidate) =>
+        candidate.currentPath === suggestion.currentPath &&
+        candidate.legacyPath === suggestion.legacyPath,
+    );
+    if (isArrayItemPath(suggestion.currentPath) && !renamed) {
+      add({
+        currentPath: suggestion.currentPath,
+        detail: suggestion.reason,
+        legacyPath: suggestion.legacyPath,
+      });
+    }
+  }
+  return groups;
+}
+
+/** `title` for `rows[].title`, or null when the field is nested deeper. */
+function getDirectItemField(attributePath: string): string | null {
+  const field = attributePath.slice(attributePath.indexOf('[]') + 3);
+  return attributePath.includes('[].') && /^[^.[\]]+$/u.test(field)
+    ? field
+    : null;
+}
+
+function renderPropertyRead(objectName: string, key: string): string {
+  return /^[$A-Z_a-z][$\w]*$/u.test(key)
+    ? `${objectName}.${key}`
+    : `${objectName}[${quoteTypeScriptString(key)}]`;
+}
+
+/**
+ * Renders a commented transform that maps saved array items to the current
+ * item shape. renameMap and transforms keyed by `rows[].title` have no effect
+ * at runtime, so the suggestion targets the array attribute.
+ */
+function renderArrayItemTransform(
+  key: string,
+  entries: ArrayItemSuggestion[],
+): string[] {
+  if (!entries.every((entry) => isArrayItemPath(entry.currentPath))) {
+    return [
+      `  // ${renderObjectKey(key)}: (legacyValue, legacyInput) => {`,
+      ...entries.map(
+        (entry) =>
+          `  //   // ${entry.currentPath} <- ${entry.legacyPath ?? 'new field'}: ${entry.detail}. Read it from the saved array items.`,
+      ),
+      '  //   return legacyValue;',
+      '  // },',
+    ];
+  }
+  const lines = [
+    `  // ${renderObjectKey(key)}: (legacyValue) =>`,
+    '  //   Array.isArray(legacyValue)',
+    '  //     ? legacyValue.map((item: Record<string, unknown>) => ({',
+    '  //         ...item,',
+  ];
+  for (const entry of entries) {
+    const currentField = getDirectItemField(entry.currentPath);
+    const legacyField = entry.legacyPath
+      ? getDirectItemField(entry.legacyPath)
+      : null;
+    lines.push(
+      entry.detail === 'rename candidate' && currentField && legacyField
+        ? `  //         ${renderObjectKey(currentField)}: ${renderPropertyRead('item', legacyField)},`
+        : `  //         // ${entry.currentPath} <- ${entry.legacyPath ?? 'new field'}: ${entry.detail}`,
+    );
+  }
+  lines.push('  //       }))', '  //     : legacyValue,');
+  return lines;
+}
+
+/** Whether a diff path belongs to a top-level attribute of the rule. */
+function belongsToAttribute(attributePath: string, key: string): boolean {
+  return (
+    attributePath === key ||
+    attributePath.startsWith(`${key}.`) ||
+    attributePath.startsWith(`${key}[]`)
+  );
+}
 
 export function formatDiffReport(
 	diff: MigrationDiff,
@@ -159,6 +290,20 @@ export function renderMigrationRuleFile({
   const suggestedRenameCandidates = diff.summary.renameCandidates.filter(
     (candidate) => !candidate.autoApply && !candidate.informational,
   );
+  // renameMap and transforms ignore paths inside array items, so suggestions
+  // for `rows[].title` become a commented transform on `rows`.
+  const pathRenameCandidates = suggestedRenameCandidates.filter(
+    (candidate) =>
+      !isArrayItemPath(candidate.currentPath) &&
+      !isArrayItemPath(candidate.legacyPath),
+  );
+  const pathTransformSuggestions = diff.summary.transformSuggestions.filter(
+    (suggestion) => !isArrayItemPath(suggestion.currentPath),
+  );
+  const arrayItemSuggestions = collectArrayItemSuggestions(
+    suggestedRenameCandidates,
+    diff.summary.transformSuggestions,
+  );
   const conversions = diff.summary.conversions ?? [];
   const convertedPaths = new Set(
     conversions
@@ -241,7 +386,7 @@ export function renderMigrationRuleFile({
   lines.push('');
   if (
     activeRenameCandidates.length === 0 &&
-    suggestedRenameCandidates.length === 0
+    pathRenameCandidates.length === 0
   ) {
     lines.push('export const renameMap: RenameMap = {};');
   } else {
@@ -251,7 +396,7 @@ export function renderMigrationRuleFile({
         `  ${renderObjectKey(candidate.currentPath)}: ${quoteTypeScriptString(candidate.legacyPath)},`,
       );
     }
-    for (const candidate of suggestedRenameCandidates) {
+    for (const candidate of pathRenameCandidates) {
       lines.push(
         `  // ${renderObjectKey(candidate.currentPath)}: ${quoteTypeScriptString(candidate.legacyPath)},`,
       );
@@ -259,11 +404,26 @@ export function renderMigrationRuleFile({
     lines.push('};');
   }
   lines.push('');
-  if (diff.summary.transformSuggestions.length === 0) {
+  // A removed union branch has no current path to rename or convert, so its
+  // value can only be moved by a transform on the whole union attribute.
+  const unionTransformItems = diff.summary.manualItems.filter(
+    (item) =>
+      item.kind === 'union-branch-removal' &&
+      !item.path.includes('.') &&
+      !isArrayItemPath(item.path) &&
+      !pathTransformSuggestions.some(
+        (suggestion) => suggestion.currentPath === item.path,
+      ),
+  );
+  if (
+    pathTransformSuggestions.length === 0 &&
+    arrayItemSuggestions.size === 0 &&
+    unionTransformItems.length === 0
+  ) {
     lines.push('export const transforms: TransformMap = {};');
   } else {
     lines.push('export const transforms: TransformMap = {');
-    for (const suggestion of diff.summary.transformSuggestions) {
+    for (const suggestion of pathTransformSuggestions) {
       lines.push(
         `  // ${renderObjectKey(suggestion.currentPath)}: (legacyValue, legacyInput) => {`,
       );
@@ -271,6 +431,18 @@ export function renderMigrationRuleFile({
         lines.push(`  ${bodyLine}`);
       }
       lines.push('  // },');
+    }
+    for (const [key, entries] of arrayItemSuggestions) {
+      lines.push(...renderArrayItemTransform(key, entries));
+    }
+    for (const item of unionTransformItems) {
+      lines.push(
+        `  // ${renderObjectKey(item.path)}: (legacyValue, legacyInput) => {`,
+        `  //   // ${item.kind}${item.detail ? ` (${item.detail})` : ''}: return the`,
+        '  //   // saved value in a current branch, or undefined for the default.',
+        '  //   return legacyValue;',
+        '  // },',
+      );
     }
     lines.push('};');
   }
@@ -294,9 +466,10 @@ export function renderMigrationRuleFile({
         suggestion ? '; transform suggested' : ''
       }`;
     }),
-    ...suggestedRenameCandidates.map(
-      (candidate) =>
-        `${candidate.currentPath}: rename candidate from ${candidate.legacyPath}`,
+    ...suggestedRenameCandidates.map((candidate) =>
+      pathRenameCandidates.includes(candidate)
+        ? `${candidate.currentPath}: rename candidate from ${candidate.legacyPath}`
+        : `${candidate.currentPath}: rename candidate from ${candidate.legacyPath} (map it in the ${getArrayItemTransformKey(candidate.currentPath)} transform)`,
     ),
     ...diff.summary.transformSuggestions
       .filter((suggestion) => !manualPaths.has(suggestion.currentPath))
@@ -328,25 +501,40 @@ export function renderMigrationRuleFile({
   for (const key of Object.keys(currentAttributes)) {
     for (const manualItem of diff.summary.manualItems.filter(
       (item) =>
-        !convertedPaths.has(item.path) &&
-        (item.path === key || item.path.startsWith(`${key}.`)),
+        !convertedPaths.has(item.path) && belongsToAttribute(item.path, key),
     )) {
       lines.push(
         `    // ${MIGRATION_TODO_PREFIX} ${manualItem.path}: ${manualItem.kind}${manualItem.detail ? ` (${manualItem.detail})` : ''}`,
       );
     }
-    for (const renameCandidate of suggestedRenameCandidates.filter(
-      (item) => item.currentPath === key || item.currentPath.startsWith(`${key}.`),
+    for (const renameCandidate of suggestedRenameCandidates.filter((item) =>
+      belongsToAttribute(item.currentPath, key),
     )) {
       lines.push(
-        `    // ${MIGRATION_TODO_PREFIX} consider renameMap[${quoteTypeScriptString(renameCandidate.currentPath)}] = ${quoteTypeScriptString(renameCandidate.legacyPath)}`,
+        pathRenameCandidates.includes(renameCandidate)
+          ? `    // ${MIGRATION_TODO_PREFIX} consider renameMap[${quoteTypeScriptString(renameCandidate.currentPath)}] = ${quoteTypeScriptString(renameCandidate.legacyPath)}`
+          : `    // ${MIGRATION_TODO_PREFIX} map ${renameCandidate.legacyPath} to ${renameCandidate.currentPath} in transforms[${quoteTypeScriptString(key)}]`,
       );
     }
-    for (const suggestion of diff.summary.transformSuggestions.filter(
-      (item) => item.currentPath === key || item.currentPath.startsWith(`${key}.`),
+    const reviewedTransforms = new Set<string>();
+    for (const suggestion of diff.summary.transformSuggestions.filter((item) =>
+      belongsToAttribute(item.currentPath, key),
     )) {
+      const transformKey = getArrayItemTransformKey(suggestion.currentPath);
+      // Array item suggestions share one transform, and a rename TODO
+      // already points at it.
+      if (
+        reviewedTransforms.has(transformKey) ||
+        (transformKey !== suggestion.currentPath &&
+          suggestedRenameCandidates.some(
+            (candidate) => candidate.currentPath === suggestion.currentPath,
+          ))
+      ) {
+        continue;
+      }
+      reviewedTransforms.add(transformKey);
       lines.push(
-        `    // ${MIGRATION_TODO_PREFIX} review transforms[${quoteTypeScriptString(suggestion.currentPath)}]`,
+        `    // ${MIGRATION_TODO_PREFIX} review transforms[${quoteTypeScriptString(transformKey)}]`,
       );
     }
     lines.push(`    ${key}: resolveMigrationAttribute(`);
