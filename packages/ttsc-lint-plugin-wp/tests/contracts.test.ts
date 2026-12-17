@@ -135,6 +135,7 @@ const typedConfig = {
   rules: {
     'wordpress/exhaustive-deps': ['warn', { additionalHooks: '^useSelect$' }],
     'wordpress/i18n-ellipsis': 'error',
+    'wordpress/migration-conversions': 'error',
     'wordpress/i18n-plural-placeholder': 'error',
     'wordpress/use-recommended-components': [
       'error',

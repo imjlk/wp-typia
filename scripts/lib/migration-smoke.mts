@@ -407,7 +407,11 @@ export function assertAlignmentUpgrade(
 }
 
 /** A narrower enum needs an explicit decision on both direct edges. */
-export function exerciseReviewedAlignment(cwd: string, slug: string): void {
+export function exerciseReviewedAlignment(
+  cwd: string,
+  slug: string,
+  textDomain = slug,
+): void {
   narrowAlignment(cwd);
   const review = checkMigrationCommand(
     cwd,
@@ -417,6 +421,9 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
     'failure',
   );
   assert.match(review, /FAIL Conversions .*alignment.*justify/u);
+  // Check the actual v1 and v2 rules while both maps still need a decision.
+  const diagnostics = smokeWordPressLint(cwd, textDomain);
+  assertUnfilledMigrationMaps(diagnostics, slug);
   const edges = ['v1', 'v2'].map((version) => {
     const name = version + '-to-v3';
     const rule = path.join(cwd, 'src/migrations/rules', slug, name + '.ts');
@@ -507,11 +514,25 @@ export function exerciseReviewedAlignment(cwd: string, slug: string): void {
   );
 }
 
+export function assertUnfilledMigrationMaps(output: string, slug: string): void {
+  const actual = output.split(/\r?\n/u)
+    .filter((line) => line.includes('[wordpress/migration-conversions]'))
+    .map((line) => line.split('[wordpress/migration-conversions]')[1]!.trim())
+    .map((line) => line.replace(/\.ts:\d+ /u, '.ts '))
+    .sort();
+  const expected = ['v1', 'v2'].map((version) =>
+    `src/migrations/rules/${slug}/${version}-to-v3.ts Fill conversions["alignment"].map["justify"].`,
+  );
+  assert.deepEqual(actual, expected, output);
+  console.log(
+    'Verified WordPress migration diagnostics for both unfinished alignment maps.',
+  );
+}
+
 export function exercisePublishedMigration(cwd: string, slug: string, textDomain = slug): void {
   editPublishedBlock(cwd);
   reviewPublishedMigration(cwd, slug);
-  exerciseReviewedAlignment(cwd, slug);
-  smokeWordPressLint(cwd, textDomain);
+  exerciseReviewedAlignment(cwd, slug, textDomain);
   run(getNpmCommand(), ['run', 'check:code'], { cwd });
   runGeneratedProjectBuild(cwd, 'npm');
 }

@@ -2714,6 +2714,29 @@ describe('wp-typia init', () => {
     expect(getInitPlan(projectDir).status).toBe('already-initialized');
   });
 
+  test('offers the migration rule for an intact 0.8 scoped config and preserves custom edits', async () => {
+    const domain = 'wp-lint-conversions';
+    const projectDir = path.join(tempRoot, domain);
+    await scaffoldOfficialWorkspace(projectDir, { textDomain: domain });
+    const config = path.join(projectDir, 'lint.config.mts');
+    const source = fs.readFileSync(config, 'utf8');
+    const old = source.replace("    'wordpress/migration-conversions': 'error',\n", '');
+    expect(old).not.toBe(source);
+    fs.writeFileSync(config, old);
+    const planned = () => getInitPlan(projectDir).plannedFiles.map(({ path }) => path);
+    expect(planned()).toContain('lint.config.mts');
+    expect(fs.readFileSync(config, 'utf8')).toBe(old);
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(config, 'utf8')).toBe(source);
+    expect(planned()).toEqual([]);
+
+    const edited = '// Team config\n' + old;
+    fs.writeFileSync(config, edited);
+    expect(planned()).not.toContain('lint.config.mts');
+    await applyInitPlan(projectDir);
+    expect(fs.readFileSync(config, 'utf8')).toBe(edited);
+  });
+
   test('preserves custom global presets and refuses to replace project-owned scope files', async () => {
     const projectDir = path.join(tempRoot, 'wp-lint-conflict');
     scaffoldRetrofitProject(projectDir);

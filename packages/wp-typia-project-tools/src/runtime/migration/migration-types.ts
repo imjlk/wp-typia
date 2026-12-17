@@ -233,6 +233,8 @@ export interface MigrationFuzzPlan {
 }
 
 export interface GeneratedMigrationEntry {
+  /** Required and active conversions for the optional editor lint check. */
+  conversionChecks?: MigrationConversionPlan[];
   diff: MigrationDiff;
   entry: MigrationEntry;
   fuzzPlan: MigrationFuzzPlan;

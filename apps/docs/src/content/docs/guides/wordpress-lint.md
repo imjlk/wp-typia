@@ -41,6 +41,36 @@ the text before editing a translation key. For rules such as
 `lint.config.mts`. Check published markup before changing `save` and keep
 [released snapshots](./migrations.md) intact.
 
+## Check migration conversions
+
+With `@wp-typia/ttsc-lint-plugin-wp` 0.9.x, new wp-typia projects enable
+`wordpress/migration-conversions`. It is a wp-typia extension. To opt in
+with a custom `lint.config.mts`, keep your existing contributor and add
+`'wordpress/migration-conversions': 'error'` to `rules`.
+
+Suppose `iconSize` used to be `'small' | 'large'` and now stores pixels.
+An unfinished `large: null` can still pass TypeScript because the scaffold
+allows a placeholder. `npm run check:code` reports the rule file and line,
+for example `Fill conversions["iconSize"].map["large"].` Decide which size
+the author meant, fill the value and review the [saved cases](./migrations.md#convert-changed-types-with-declarative-conversions).
+
+Deleting the whole `iconSize` entry also leaves a decision open. The rule
+checks the current source path, reports a missing required table or member
+and accepts a custom `transforms.iconSize` in its place.
+
+The rule reads the generated conversion checks and the fixture for that
+specific version pair. A lossy conversion needs a non-empty reason under
+`approvedLossy`. A reason from `v1-to-v2.json` cannot authorize `v1-to-v3.ts`.
+A transform at the same destination takes precedence. The lint check never
+runs your migration.
+
+Use `wp-typia migrate scaffold --all` after changing a source or conversion.
+In projects missing `src/migrations/generated/conversion-checks.json`, the
+linter can still catch `null` map entries and missing reasons for `clamp`,
+`truncate` and `firstItem`. Run `wp-typia migrate doctor --all --strict` and
+`wp-typia migrate verify --all --strict` to check the current contracts,
+fixture coverage and actual migrated values.
+
 ## Keep file overrides in the project
 
 `lint.config.mts` selects the global preset and binds the project's text
@@ -310,23 +340,43 @@ JS
 ## Upgrade an existing wp-typia project
 
 Commit or back up your working tree, then preview from the plugin root.
-[Create Block adoption](./create-block.md) follows the same workflow.
+[Create Block adoption](./create-block.md) follows the same workflow. The
+example targets CLI 0.34.0. Use the same released version throughout.
 
 ```sh
-npx wp-typia@latest init
-npx wp-typia@latest init --apply
+npx wp-typia@0.34.0 init
+```
+
+Check that the preview lists the intended contributor version. The 0.9.x
+upgrade adds the migration check to unchanged managed configs and restores
+missing project overrides. It can also update unchanged type declarations
+in the migration UI, registry, fuzz runner and Interactivity store. Review
+the file changes before applying.
+
+```sh
+npx wp-typia@0.34.0 init --apply
 npm install
-npm run sync
+```
+
+Run `npm run sync` for a block project. If you have saved migration versions,
+refresh the generated checks before running the compiler. This leaves
+released snapshots intact.
+
+```sh
+npx wp-typia@0.34.0 migrate scaffold --all
+```
+
+The generated `conversion-checks.json` lets ttsc detect missing tables and
+members, including tables required by a rename. If a merge repeats a JSON
+key, regenerate the file. Both doctor and ttsc reject ambiguous checks.
+
+Finally, run these checks. A standalone Query Loop scaffold can go directly
+from `npm install` to this step.
+
+```sh
 npm run check:code
 npm run build
 ```
-
-After the release that selects the 0.8.x contributor, check that the preview
-lists the new dependency. Review the file changes before applying.
-The upgrade recognizes previous managed
-configs and adds missing project overrides. For generated projects, the plan
-can also list unchanged type declarations in the migration UI, registry,
-fuzz runner and Interactivity store. Released snapshots stay intact.
 
 The CLI adds a missing `@param` to the migration helper, Query Loop extension
 or Interactivity validator only when the comment and function still match
@@ -336,13 +386,9 @@ the plan also removes two stable module references from effect dependencies.
 The element check runs on mount with `[]`. The context update depends on
 `[hasElement]`. Review your own dependencies if you edited this hook.
 
-For a standalone Query Loop scaffold, skip `npm run sync` and run
-`npm run check:code` and `npm run build`. The lint upgrade leaves the
-variation registration and scripts intact.
-
 Check the CLI version in your `migration:*` scripts. An older pinned CLI can
 write the old signatures again when it regenerates `registry.ts` and
-`fuzz.ts`. Use `npx wp-typia@0.32.0 migrate scaffold --all` for new output.
+`fuzz.ts`. Use the same CLI version for `init` and `migrate scaffold --all`.
 If you already ran the old command, preview `init` again. It recognizes the
 old declarations even after the managed lint config has been upgraded.
 

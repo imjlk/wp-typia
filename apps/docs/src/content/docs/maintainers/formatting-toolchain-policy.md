@@ -13,7 +13,7 @@ allowing each package to assemble a different lint stack.
 - the repository, generated projects and retrofit plans pin typia to
   `15.6.0` where they use it. A typia minor can raise the ttsc peer
   requirement, so check a clean npm install when changing this version.
-- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.8.0`
+- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.9.0`
 - the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
   `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate

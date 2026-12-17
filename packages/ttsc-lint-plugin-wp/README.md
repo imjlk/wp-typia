@@ -72,6 +72,25 @@ For JavaScript and JSX coverage, set `allowJs: true` and include the relevant
 `.js`, `.jsx`, `.cjs`, and `.mjs` paths in the TypeScript project used by the
 command. Stylelint and non-code formatting remain separate concerns.
 
+## Optional wp-typia migration checks
+
+New wp-typia projects enable `'wordpress/migration-conversions': 'error'`
+in `lint.config.mts`. Add that entry to your own `rules` to opt in with
+this contributor. The upstream WordPress presets stay unchanged.
+
+A `valueMap` can compile with `large: null` while the editor still needs a
+decision about old blocks. The project rule reports the rule file and line
+for an unfinished mapping, a missing required table or an absent
+`approvedLossy` reason. It inspects
+the literal exports in `src/migrations/rules` and reads the matching fixture
+without executing migration code. A transform for the same key takes precedence.
+
+Run `wp-typia migrate scaffold --all` to refresh the generated checks for
+the current rules. Without the index, the linter can check `null` entries
+and the always-lossy `truncate`, `clamp` and `firstItem` conversions.
+Use [strict migration checks](https://imjlk.github.io/wp-typia/guides/migrations/#convert-changed-types-with-declarative-conversions)
+to test the actual values.
+
 ## Optional test runner checks
 
 WordPress Scripts adds a unit test preset on top of the recommended

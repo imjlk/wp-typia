@@ -20,7 +20,8 @@ test suite. Automatic numeric parsing is limited to canonical, bounded
 integer patterns. New fixtures and the read-only upgrade preview cover the
 active conversions. The same smoke scenario runs on locally packed
 candidates and the public release. `preview-reuse` can fill missing table
-members on a new edge. Lint feedback is proposed below.
+members on a new edge. The [ttsc check](../guides/wordpress-lint.md#check-migration-conversions)
+uses the CLI's classification to flag missing decisions while editing.
 
 ## Problem
 
@@ -204,22 +205,45 @@ entry in `cases` distinguishes the intended size from the new default.
   reopen each post, then check the values and block validity. CLI checks
   alone cannot prove which deprecation the editor will select.
 
-## Follow-ups
+## Reuse reviewed maps
 
-1. **Stabilize the current release.** Cover the release checks above in the
-   generated-project tests, including `ttsc check --noEmit`. Preserve the
-   existing rule and fixture formats. Provide a preview for old projects
-   before requiring new conversion assertions in strict mode.
-2. **Reuse reviewed maps.** [`preview-reuse`](../guides/migrations.md#reuse-a-reviewed-value-map)
-   checks the same block, source snapshot, effective paths, kind and
-   destination contract. It checks each member and flags conflicts with
-   recorded expectations. Check integer limits against the saved and current
-   fields. Leave unsafe integers and formats the static checker cannot
-   validate for manual review. Applying a candidate fills literal `null` slots
-   in the new rule. It leaves approvals on their original edge. A second
-   preview shows no further changes.
-3. **Add ttsc diagnostics.** A ttsc lint rule can surface the same
-   diagnostics once the CLI decisions are stable. Keep version-specific
-   mappings in the rule. Defer `types.ts` tags, union narrowing, array
-   item paths and boolean coercions until there are saved-post examples
-   with agreed outcomes.
+[`preview-reuse`](../guides/migrations.md#reuse-a-reviewed-value-map)
+checks the same block, source snapshot, effective paths, kind and
+destination contract. It checks each member and flags conflicts with
+recorded expectations. Check integer limits against the saved and current
+fields. Leave unsafe integers and formats the static checker cannot
+validate for manual review. Applying a candidate fills literal `null` slots
+in the new rule. It leaves approvals on their original edge. A second
+preview shows no further changes.
+
+## Report missing decisions while editing
+
+The `wordpress/migration-conversions` project rule is specific to wp-typia.
+The WordPress presets and upstream comparisons stay unchanged. New wp-typia
+scaffolds enable the rule in the project's `lint.config.mts`.
+
+- The CLI writes `src/migrations/generated/conversion-checks.json` for
+  active and required conversions. A rename can require a table before
+  the rule declares a conversion or uses the runtime. Both doctor and the
+  linter reject repeated object keys, including duplicate `rules` entries.
+  Format 1 uses paths relative to the rules directory
+  as keys, including the block slug in multi-block projects. Each destination
+  records the conversion kind, safety and required enum members. The effective
+  classification takes precedence over the original diff. Doctor checks this
+  file when checking the other generated artifacts.
+- ttsc reads the exported object literals and matching fixture from the
+  TypeScript project root. The rule reports a missing required table, a
+  missing or `null` map value and any active lossy conversion that lacks a
+  non-empty `approvedLossy` reason.
+  A matching transform takes precedence. The index excludes historical
+  edges and carries no approvals, fixture answers or executable code.
+- A project without the index still gets diagnostics for `null` entries
+  and the three always-lossy kinds. Run `migrate scaffold --all` to refresh
+  the classification after editing the rule. Strict doctor and verification
+  remain responsible for validating the schemas, coverage and actual results.
+
+## Deferred decisions
+
+Keep version-specific mappings in the rule. Defer `types.ts` tags, union
+narrowing, array item paths and boolean coercions until there are saved-post
+examples with agreed outcomes.

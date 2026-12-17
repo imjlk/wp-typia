@@ -230,6 +230,14 @@ function readManagedLintConfigSource(configPath: string | null): string | null {
   }
 }
 
+/** The scoped 0.8 template predates the opt-in migration rule. */
+function scopedLintConfigBeforeConversions(textDomain: string): string {
+  return buildWordPressTtscLintConfigSource(textDomain).replace(
+    "    'wordpress/migration-conversions': 'error',\n",
+    '',
+  );
+}
+
 /** Check whether a lint config is the untouched preceding managed template. */
 export function hasPreviousManagedWordPressTtscLintConfig(
   configPath: string | null,
@@ -240,13 +248,14 @@ export function hasPreviousManagedWordPressTtscLintConfig(
   const previous = buildPreviousManagedWordPressTtscLintConfigSource(
     expectedTextDomain,
   );
-  // Reconstruct the two previously shipped templates without matching
+  // Reconstruct the previously shipped templates without matching
   // arbitrary configs that happen to import the same contributor.
   const unscoped = previous
     .replace('...configs.recommended,', '...configs.wpScriptsRecommended,')
     .replace("severity: 'error'", "severity: 'off'")
     .replace('    ...configs.recommended.rules,\n', '');
-  if (source === previous || source === unscoped) return true;
+  if (source === previous || source === unscoped ||
+    source === scopedLintConfigBeforeConversions(expectedTextDomain)) return true;
   return (
     source === buildWordPressTtscLintConfigSource(expectedTextDomain) &&
     lintScopeIssue(inspectWordPressLintScopes(path.dirname(configPath))) !== null
@@ -547,7 +556,8 @@ export function generatedQueryLoopDomain(projectDir: string): string | null {
   const configPath = findTtscLintConfigPath(projectDir);
   const config = readManagedLintConfigSource(configPath);
   const domain = config?.match(/allowedTextDomain: '([^']+)'/u)?.[1];
-  if (!domain || config !== buildWordPressTtscLintConfigSource(domain)) {
+  if (!domain || (config !== buildWordPressTtscLintConfigSource(domain) &&
+    config !== scopedLintConfigBeforeConversions(domain))) {
     return null;
   }
   try {

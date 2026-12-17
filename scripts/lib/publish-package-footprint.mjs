@@ -23,8 +23,8 @@ export const PUBLISH_PACKAGE_CHAIN = Object.freeze([
 /** Maximum installed footprint, including the full LICENSE in each npm package. */
 export const PUBLISH_PACKAGE_FOOTPRINT_BUDGETS = Object.freeze({
 	"@wp-typia/ttsc-lint-plugin-wp": Object.freeze({
-		// Includes the React deprecation check and its versioned replacement table.
-		maxFileCount: 56,
+		// Includes the project-level migration conversion checker.
+		maxFileCount: 57,
 		maxUnpackedBytes: 675_000,
 	}),
 	"@wp-typia/api-client": Object.freeze({

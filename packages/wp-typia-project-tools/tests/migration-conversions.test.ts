@@ -511,6 +511,76 @@ export const conversions: ConversionMap = {
     expect(problems.join(' ')).toContain('Saved iconSize "medium"');
   });
 
+  test.each([true, false])('emits a renamed enum check without a conversion runtime (transforms export %s)', (withTransforms) => {
+    const cwd = path.join(tempRoot, 'renamed-enum-' + String(withTransforms));
+    createNoticeCalloutProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    for (const name of ['block.json', 'typia.manifest.json']) {
+      const file = path.join(root, 'versions/v1', name);
+      const data = readJson(file);
+      data.attributes.count = readJson(path.join(cwd, name)).attributes.count;
+      data.attributes.oldSize = data.attributes.iconSize;
+      delete data.attributes.iconSize;
+      writeJson(file, data);
+    }
+    const rule = [
+      "export const fromVersion = 'v1';",
+      "export const toVersion = 'v2';",
+      "export const renameMap = { iconSize: 'oldSize' };",
+      withTransforms ? 'export const transforms = {};' : '',
+      'export const unresolved = [] as const;',
+    ].join('\n');
+    writeFile(rulePathOf(cwd), rule);
+    const diff = createMigrationDiff(loadMigrationProject(cwd), 'v1', 'v2');
+    expect(diff.summary.conversions ?? []).toHaveLength(0);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine: () => {} });
+    expect(fs.readFileSync(rulePathOf(cwd), 'utf8')).toBe(rule);
+    expect(fs.existsSync(path.join(root, 'generated/conversions.ts'))).toBe(false);
+    const index = readJson(path.join(root, 'generated/conversion-checks.json'));
+    expect(index.rules['v1-to-v2.ts'].iconSize).toEqual({
+      kind: 'valueMap',
+      requiredMembers: ['small', 'medium', 'large'],
+      safety: 'mapping',
+    });
+  });
+
+  test('lint keeps a missing table visible and follows the effective rename or transform', () => {
+    const cwd = path.join(tempRoot, 'missing-value-map');
+    createNoticeCalloutProject(cwd);
+    const refresh = () => scaffoldProjectMigrations(cwd, {
+      fromMigrationVersion: 'v1',
+      renderLine: () => {},
+    });
+    refresh();
+    const file = rulePathOf(cwd);
+    const before = fs.readFileSync(file, 'utf8');
+    const empty = before.replace(
+      /export const conversions: ConversionMap = \{[\s\S]*?\n\};/u,
+      'export const conversions: ConversionMap = {};',
+    );
+    expect(empty).not.toBe(before);
+    const checks = (source: string) => {
+      fs.writeFileSync(file, source);
+      refresh();
+      return readJson(
+        path.join(cwd, 'src/migrations/generated/conversion-checks.json'),
+      ).rules['v1-to-v2.ts'];
+    };
+    expect(checks(empty).iconSize).toEqual({
+      kind: 'valueMap',
+      requiredMembers: ['small', 'medium', 'large'],
+      safety: 'mapping',
+    });
+    expect(checks(empty.replace(
+      'transforms: TransformMap = {}',
+      'transforms: TransformMap = { iconSize: () => 28 }',
+    )).iconSize).toBeUndefined();
+    expect(checks(empty.replace(
+      'renameMap: RenameMap = {}',
+      "renameMap: RenameMap = { iconSize: 'count' }",
+    )).iconSize).toEqual({ kind: 'numberFromString', safety: 'lossy' });
+  });
+
   test(
     'iconSize string -> number migrates with a value table and no transform code',
     () => {
@@ -558,6 +628,33 @@ export const conversions: ConversionMap = {
         ),
       ).toBe(true);
 
+      const checks = path.join(
+        projectDir,
+        'src/migrations/generated/conversion-checks.json',
+      );
+      const data = fs.readFileSync(checks, 'utf8');
+      expect(readJson(checks)).toEqual({
+        format: 1,
+        rules: {
+          'v1-to-v2.ts': {
+            count: { kind: 'numberFromString', safety: 'safe' },
+            iconSize: {
+              kind: 'valueMap',
+              requiredMembers: ['small', 'medium', 'large'],
+              safety: 'mapping',
+            },
+          },
+        },
+      });
+      fs.writeFileSync(checks, JSON.stringify(readJson(checks), null, '\t'));
+      expect(doctorReport(projectDir).report).toContain(
+        'PASS Generated src/migrations/generated/conversion-checks.json',
+      );
+      fs.writeFileSync(checks, data.replace('safe', 'lossy'));
+      expect(doctorReport(projectDir).report).toContain(
+        'FAIL Generated src/migrations/generated/conversion-checks.json',
+      );
+      fs.writeFileSync(checks, data);
       // Before the table is filled, doctor, verify and fuzz all fail.
       const pending = doctorReport(projectDir);
       expect(pending.failed).toBe(true);

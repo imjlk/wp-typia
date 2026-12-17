@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   assertAlignmentUpgrade,
   assertMigrationPins,
+  assertUnfilledMigrationMaps,
   assertPublishedFixtures,
   editPublishedBlock,
   reviewPublishedMigration,
@@ -350,4 +351,13 @@ test('Node can load the typed smoke without installing workspace dependencies', 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('expects the unfinished alignment diagnostic once on each active edge', () => {
+  const report = (version: string) =>
+    `error TS15409: [wordpress/migration-conversions] src/migrations/rules/card/${version}-to-v3.ts:39 Fill conversions["alignment"].map["justify"].`;
+  const valid = report('v2') + '\r\n' + report('v1');
+  assertUnfilledMigrationMaps(valid, 'card');
+  expect(() => assertUnfilledMigrationMaps(valid.replace('v2', 'v1'), 'card')).toThrow();
+  expect(() => assertUnfilledMigrationMaps(valid.replace('justify', 'left'), 'card')).toThrow();
 });

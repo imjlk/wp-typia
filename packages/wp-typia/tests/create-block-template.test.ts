@@ -65,6 +65,11 @@ describe('wp-typia as an external create-block template', () => {
     const { npmDependencies: deps, npmDevDependencies: dev } = defaults;
     expect(dev).toContain(`wp-typia@${manifest.version}`);
     expect(dev).toContain(`ttsc@${manifest.devDependencies.ttsc}`);
+    expect(dev).toContain('@wp-typia/ttsc-lint-plugin-wp@^0.9.0');
+    const lint = fs.readFileSync(
+      path.join(template.pluginTemplatesPath, 'lint.config.mts.mustache'), 'utf8',
+    );
+    expect(lint).toContain("'wordpress/migration-conversions': 'error'");
     expect(deps.join(' ')).toContain('@wordpress/block-editor@');
     expect([...deps, ...dev].join(' ')).not.toMatch(/workspace:|file:|\{\{/u);
     expect(defaults.customScripts.sync).toBe(

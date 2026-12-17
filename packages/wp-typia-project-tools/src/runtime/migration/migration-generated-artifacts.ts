@@ -18,21 +18,20 @@ import {
   renderPhpMigrationRegistryFile,
   renderVerifyFile,
 } from './migration-render.js';
-import {
-  decisionMetadata,
-  readRuleDecisions,
-} from './migration-reuse-source.js';
+import { readConversionMetadata } from './migration-reuse-source.js';
 import { createMigrationRiskSummary } from './migration-risk.js';
 import {
   activeConversionPlans,
   declaresConversions,
   readRuleConversions,
+  requiredConversionPlans,
 } from './migration-rule-conversions.js';
 import { getMigrationUiTemplateRoot } from '../templates/template-package-root.js';
 import { readJson } from './migration-utils.js';
 import type {
   GeneratedMigrationEntry,
   ManifestDocument,
+  MigrationDiff,
   MigrationProjectState,
 } from './migration-types.js';
 
@@ -54,45 +53,58 @@ export function collectGeneratedMigrationEntries(
       getSnapshotManifestPath(state.projectDir, entry.block, entry.fromVersion),
     );
 
+    const { active, checks } = readConversionPlans(
+      entry,
+      legacyManifest,
+      block.currentManifest,
+      diff,
+    );
     return {
+      conversionChecks: checks,
       diff,
       entry,
       fuzzPlan: createMigrationFuzzPlan(
         legacyManifest,
         block.currentManifest,
         diff,
-        readActiveConversions(entry, legacyManifest, block.currentManifest),
+        active,
       ),
       riskSummary: createMigrationRiskSummary(diff),
     };
   });
 }
 
-function readActiveConversions(
+function readConversionPlans(
   entry: GeneratedMigrationEntry['entry'],
   legacy: ManifestDocument,
   current: ManifestDocument,
+  diff: MigrationDiff,
 ) {
-  if (!fs.existsSync(entry.rulePath)) return [];
+  const empty = { active: [], checks: [] };
+  if (!fs.existsSync(entry.rulePath)) return empty;
   const text = fs.readFileSync(entry.rulePath, 'utf8');
   const conversions = readRuleConversions(text);
-  if (!conversions || conversions.error) return [];
+  if (conversions?.error) return empty;
   try {
-    const rule = readRuleDecisions(
+    const metadata = readConversionMetadata(
       entry.rulePath,
       entry.fromVersion,
       entry.toVersion,
       text,
     );
-    return activeConversionPlans(
+    const active = activeConversionPlans(
       conversions,
       legacy,
       current,
-      decisionMetadata(rule),
+      metadata,
     );
+    const required = requiredConversionPlans(diff, legacy, current, metadata);
+    // Fuzz the running conversions only. The editor also needs decisions
+    // that the author deleted from the rule. An explicit choice wins.
+    return { active, checks: [...required, ...active] };
   } catch {
     // Doctor reports dynamic maps. Never sample a guessed source for them.
-    return [];
+    return empty;
   }
 }
 
@@ -118,6 +130,38 @@ export function getConversionRuntimePath(state: MigrationProjectState): string {
   return path.join(state.paths.generatedDir, 'conversions.ts');
 }
 
+/** Data for the optional wordpress/migration-conversions project rule. */
+function getConversionChecksPath(state: MigrationProjectState): string {
+  return path.join(state.paths.generatedDir, 'conversion-checks.json');
+}
+
+/**
+ * Share the CLI's classification without executing the rule in the linter
+ * or baking in answers from the fixture. Retain empty edges so the linter
+ * can distinguish a new edit from an inactive historical rule.
+ */
+function renderConversionChecks(
+  state: MigrationProjectState,
+  entries: GeneratedMigrationEntry[],
+): string {
+  const rules = Object.fromEntries(
+    entries.map(({ conversionChecks = [], entry }) => {
+      const name = path.relative(state.paths.rulesDir, entry.rulePath)
+        .split(path.sep).join('/');
+      return [
+        name,
+        Object.fromEntries(
+          conversionChecks.map(({ currentPath, kind, requiredMembers, safety }) => [
+            currentPath,
+            { kind, requiredMembers: requiredMembers?.map(String), safety },
+          ]),
+        ),
+      ];
+    }),
+  );
+  return `${JSON.stringify({ format: 1, rules }, null, 2)}\n`;
+}
+
 /** Source of the generated conversion runtime module. */
 export function renderConversionRuntimeFile(): string {
   return fs.readFileSync(
@@ -129,6 +173,26 @@ export function renderConversionRuntimeFile(): string {
     ),
     'utf8',
   );
+}
+
+/** Keep the linter limited to current edges after conversions are retired. */
+export function generatedConversionFiles(
+  state: MigrationProjectState,
+  entries: GeneratedMigrationEntry[],
+): Map<string, string> {
+  const files = new Map<string, string>();
+  const enabled = usesConversionRuntime(entries);
+  if (enabled) {
+    files.set(getConversionRuntimePath(state), renderConversionRuntimeFile());
+  }
+  const checks = getConversionChecksPath(state);
+  // A manual rename can require a table before the author declares any
+  // conversion. Emit its lint data without forcing a runtime dependency.
+  const required = entries.some((item) => item.conversionChecks?.length);
+  if (enabled || required || fs.existsSync(checks)) {
+    files.set(checks, renderConversionChecks(state, entries));
+  }
+  return files;
 }
 
 export function regenerateGeneratedArtifacts(projectDir: string): void {
@@ -162,13 +226,12 @@ export function regenerateGeneratedArtifacts(projectDir: string): void {
       'utf8',
     );
   }
-  if (usesConversionRuntime(generatedEntries)) {
+  for (const [file, source] of generatedConversionFiles(
+    state,
+    generatedEntries,
+  )) {
     fs.mkdirSync(state.paths.generatedDir, { recursive: true });
-    fs.writeFileSync(
-      getConversionRuntimePath(state),
-      renderConversionRuntimeFile(),
-      'utf8',
-    );
+    fs.writeFileSync(file, source, 'utf8');
   }
   fs.writeFileSync(
     path.join(state.paths.generatedDir, 'index.ts'),

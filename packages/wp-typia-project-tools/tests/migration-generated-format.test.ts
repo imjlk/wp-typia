@@ -88,7 +88,34 @@ describe('generated migration artifact comparison', () => {
     );
   });
 
-  test('compares non-TypeScript artifacts byte for byte', () => {
+  test('accepts formatted conversion checks but rejects invalid JSON or changed values', () => {
+    const file = 'conversion-checks.json';
+    const expected = '{"format":1,"requiredMembers":["wide size"]}';
+    expect(generatedArtifactMatches(
+      file,
+      '{\n\t"format": 1,\n\t"requiredMembers": ["wide size"]\n}\n',
+      expected,
+    )).toBe(true);
+    expect(generatedArtifactMatches(file, expected.replace('wide size', 'widesize'), expected)).toBe(false);
+    expect(generatedArtifactMatches(file, expected.slice(1), expected)).toBe(false);
+  });
+
+  test('rejects repeated conversion check keys even when JSON.parse hides an old edge', () => {
+    const file = 'conversion-checks.json';
+    const expected = '{"format":1,"rules":{"card/v1-to-v3.ts":{}}}';
+    const current = '"card/v1-to-v3.ts":{}';
+    for (const source of [
+      '{"format":1,"rules":{"card/v1-to-v2.ts":{}},"rules":{' + current + '}}',
+      String.raw`{"format":1,"r\u0075les":{},"rules":{${current}}}`,
+      '{"format":1,"rules":{"card/v1-to-v3.ts":{"size":{}},' + current + '}}',
+    ]) {
+      expect(JSON.parse(source)).toEqual(JSON.parse(expected));
+      expect(generatedArtifactMatches(file, source, expected)).toBe(false);
+    }
+    expect(generatedArtifactMatches(file, '{"rules":{' + current + '},"format":1}', expected)).toBe(true);
+  });
+
+  test('compares the PHP registry byte for byte', () => {
     expect(
       generatedArtifactMatches(
         'typia-migration-registry.php',

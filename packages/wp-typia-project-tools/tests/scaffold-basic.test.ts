@@ -323,6 +323,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
         "from '@wp-typia/ttsc-lint-plugin-wp'",
       );
       expect(generatedLintConfig).toContain('...configs.wpScriptsRecommended');
+      expect(generatedLintConfig).toContain(
+        "'wordpress/migration-conversions': 'error'",
+      );
       expect(generatedLintConfig).toContain("extends: './lint.wp-typescript.mts'");
       for (const [file, name] of [
         ['lint.wp-tests.mts', 'wpScriptsTests'],

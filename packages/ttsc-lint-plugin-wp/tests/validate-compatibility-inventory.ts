@@ -92,8 +92,7 @@ assert.equal(
   ).length,
   20,
 );
-// Every contributor rule must be reachable from either a WordPress-owned
-// classification or a preset-mapped ecosystem source.
+// Keep wp-typia extensions separate from the upstream compatibility counts.
 const contributorTargets = new Set(
   compatibilityManifest.compatibility
     .filter(({ kind }) => kind === 'contributor')
@@ -102,6 +101,8 @@ const contributorTargets = new Set(
 for (const { target } of contributorRules) {
   contributorTargets.add(target?.replace('wordpress/', ''));
 }
+assert.ok(!contributorTargets.has('migration-conversions'));
+contributorTargets.add('migration-conversions');
 assert.deepEqual([...contributorTargets].sort(), [...ruleNames].sort());
 
 for (const [presetName, presetRules] of Object.entries(
