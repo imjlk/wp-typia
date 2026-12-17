@@ -15,6 +15,7 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  snapshotMigrationFixture,
   writeJson,
 } from './helpers/migration-test-harness.js';
 import {
@@ -310,7 +311,7 @@ test('wizard cancellation exits cleanly without writing migration artifacts', as
   test('JSON plan returns the selected edge and next steps without writing artifacts', () => {
     const cwd = path.join(tempRoot, 'json-plan');
     createRemovalProject(cwd);
-    const before = fs.readdirSync(cwd, { recursive: true }).sort();
+    const before = snapshotMigrationFixture(cwd);
     const output = runCli('node', [
       entryPath, 'migrate', 'plan', '--from-migration-version', 'v1', '--format', 'json',
     ], { cwd });
@@ -324,7 +325,7 @@ test('wizard cancellation exits cleanly without writing migration artifacts', as
     expect(data.report.summaries[0].riskSummary.removal.count).toBe(1);
     expect(data.report.nextSteps.length).toBeGreaterThan(0);
     expect(output).not.toContain(cwd);
-    expect(fs.readdirSync(cwd, { recursive: true }).sort()).toEqual(before);
+    expect(snapshotMigrationFixture(cwd)).toEqual(before);
   });
 
   function jsonDiff(cwd: string) {

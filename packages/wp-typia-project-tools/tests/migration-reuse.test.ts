@@ -1,6 +1,7 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   addLegacyVersion,
   cleanupMigrationTempRoot,
@@ -10,6 +11,7 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  snapshotMigrationFixture as snapshot,
   writeJson,
 } from './helpers/migration-test-harness.js';
 import { previewMigrationReuse } from '../src/runtime/migration/migration-reuse.js';
@@ -23,12 +25,35 @@ function preview(cwd: string, ...flags: string[]) {
   return previewMigrationReuse(cwd, args.flags, () => {});
 }
 
-function snapshot(cwd: string) {
-  return fs.readdirSync(cwd, { recursive: true, encoding: 'utf8' })
-    .sort()
-    .filter((name) => fs.lstatSync(path.join(cwd, name)).isFile())
-    .map((name) => [name, fs.readFileSync(path.join(cwd, name), 'utf8')]);
-}
+test('fixture snapshots track project files and links without reading linked packages', () => {
+  const cwd = path.join(temp, 'snapshot');
+  const modules = path.join(cwd, 'node_modules');
+  const link = path.join(modules, 'compiler');
+  const owned = path.join(modules, 'local.bin');
+  const first = path.join(temp, 'first-package');
+  const second = path.join(temp, 'second-package');
+  fs.mkdirSync(modules, { recursive: true });
+  fs.mkdirSync(first);
+  fs.mkdirSync(second);
+  fs.writeFileSync(owned, Buffer.from([0xff]));
+  fs.writeFileSync(path.join(first, 'index.js'), 'before');
+  fs.symlinkSync(first, link, 'junction');
+  const before = snapshot(cwd);
+
+  fs.writeFileSync(path.join(first, 'index.js'), 'after');
+  expect(snapshot(cwd)).toEqual(before);
+  fs.writeFileSync(owned, Buffer.from([0xfe]));
+  expect(snapshot(cwd)).not.toEqual(before);
+  fs.writeFileSync(owned, Buffer.from([0xff]));
+  const empty = path.join(cwd, 'generated');
+  fs.mkdirSync(empty);
+  expect(snapshot(cwd)).not.toEqual(before);
+  fs.rmdirSync(empty);
+  fs.writeFileSync(path.join(second, 'index.js'), 'after');
+  fs.unlinkSync(link);
+  fs.symlinkSync(second, link, 'junction');
+  expect(snapshot(cwd)).not.toEqual(before);
+});
 
 const oldRule = `import { writeFileSync } from 'node:fs';
 writeFileSync('must-not-run.txt', 'executed');
@@ -907,8 +932,9 @@ test('keeps distinct reviewed answers for the same member on both direct edges i
     const file = path.join(root, 'rules', from + '-to-v4.ts');
     expect(fs.readFileSync(file, 'utf8')).toContain('large: ' + size);
   }
-  const previous = new Map(before.map(([name, text]) => [name, text] as const));
-  expect(after.filter(([name, text]) => text !== previous.get(name)).map(([name]) => name)).toEqual(
+  const previous = new Map(before.map((entry) => [entry[0], entry] as const));
+  const changed = after.filter((entry) => !isDeepStrictEqual(entry, previous.get(entry[0])));
+  expect(changed.map(([name]) => name)).toEqual(
     choices.map(([from]) => path.join('src', 'migrations', 'rules', from + '-to-v4.ts')),
   );
   expect(after).toHaveLength(before.length);

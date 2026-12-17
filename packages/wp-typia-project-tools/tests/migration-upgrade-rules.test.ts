@@ -11,6 +11,7 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  snapshotMigrationFixture as snapshot,
   writeJson,
 } from './helpers/migration-test-harness.js';
 import { doctorProjectMigrations } from '../src/runtime/migrations.js';
@@ -28,13 +29,6 @@ function migrate(cwd: string, ...args: string[]) {
   return runCli('node', [entryPath, 'migrate', ...args, '--format', 'text'], {
     cwd,
   });
-}
-
-function snapshot(root: string) {
-  return fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .sort()
-    .filter((name) => fs.lstatSync(path.join(root, name)).isFile())
-    .map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]);
 }
 
 test('preview repairs 0.29.4 imports and adds expectations without replacing custom work', () => {
