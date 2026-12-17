@@ -18,10 +18,7 @@ import {
   renderPhpMigrationRegistryFile,
   renderVerifyFile,
 } from './migration-render.js';
-import {
-  decisionMetadata,
-  readRuleDecisions,
-} from './migration-reuse-source.js';
+import { readConversionMetadata } from './migration-reuse-source.js';
 import { createMigrationRiskSummary } from './migration-risk.js';
 import {
   activeConversionPlans,
@@ -89,13 +86,12 @@ function readConversionPlans(
   const conversions = readRuleConversions(text);
   if (conversions?.error) return empty;
   try {
-    const rule = readRuleDecisions(
+    const metadata = readConversionMetadata(
       entry.rulePath,
       entry.fromVersion,
       entry.toVersion,
       text,
     );
-    const metadata = decisionMetadata(rule);
     const active = activeConversionPlans(
       conversions,
       legacy,
@@ -190,7 +186,10 @@ export function generatedConversionFiles(
     files.set(getConversionRuntimePath(state), renderConversionRuntimeFile());
   }
   const checks = getConversionChecksPath(state);
-  if (enabled || fs.existsSync(checks)) {
+  // A manual rename can require a table before the author declares any
+  // conversion. Emit its lint data without forcing a runtime dependency.
+  const required = entries.some((item) => item.conversionChecks?.length);
+  if (enabled || required || fs.existsSync(checks)) {
     files.set(checks, renderConversionChecks(state, entries));
   }
   return files;

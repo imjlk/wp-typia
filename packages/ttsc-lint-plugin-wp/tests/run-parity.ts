@@ -806,12 +806,25 @@ export const conversions = ({
     const removed = broken.replace(/^  size: .*$/mu, '');
     write(rule, removed);
     assert.ok(check(1).includes('Add conversions["size"] (valueMap)'));
+    write(rule, 'export {};\n');
+    assert.ok(
+      check(1).includes(rule + ':1 Add conversions["size"] (valueMap)'),
+    );
     write(rule, 'export const transforms = {};\n');
     assert.ok(check(1).includes('Add conversions["size"] (valueMap)'));
     write(rule, removed.replace('title: ()', 'size: () => 20, title: ()'));
     check(0);
-    write(checks, '{}');
-    assert.ok(check(1).includes('wp-typia migrate scaffold --all'));
+    for (const malformed of [
+      '{}',
+      '{"format":1,"rules":{"card/v1-to-v2.ts":{}},"rules":{}}',
+      String.raw`{"format":1,"r\u0075les":{},"rules":{}}`,
+      '{"format":1,"rules":{"card/v1-to-v3.ts":{"size":{}},"card/v1-to-v3.ts":{}}}',
+    ]) {
+      write(checks, malformed);
+      const problem = check(1);
+      assert.ok(problem.includes('Cannot read ' + checks), problem);
+      assert.ok(problem.includes('wp-typia migrate scaffold --all'), problem);
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

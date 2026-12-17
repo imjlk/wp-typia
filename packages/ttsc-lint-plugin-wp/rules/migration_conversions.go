@@ -1,6 +1,7 @@
 package wordpress
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -39,8 +40,37 @@ type conversionCheck struct {
 }
 
 type conversionIndex struct {
-	Format int                                   `json:"format"`
+	Format float64                               `json:"format"`
 	Rules  map[string]map[string]conversionCheck `json:"rules"`
+}
+
+// Like doctor, reject duplicate keys at every depth. Unmarshalling alone
+// would merge repeated objects and could reactivate a historical edge.
+func uniqueConversionKeys(decoder *json.Decoder) bool {
+	token, err := decoder.Token()
+	if err != nil {
+		return false
+	}
+	delim, container := token.(json.Delim)
+	if !container {
+		return true
+	}
+	keys := make(map[string]bool)
+	for decoder.More() {
+		if delim == '{' {
+			key, err := decoder.Token()
+			name, ok := key.(string)
+			if err != nil || !ok || keys[name] {
+				return false
+			}
+			keys[name] = true
+		}
+		if !uniqueConversionKeys(decoder) {
+			return false
+		}
+	}
+	_, err = decoder.Token()
+	return err == nil
 }
 
 func (migrationConversions) Check(ctx *rule.ProjectContext) {
@@ -62,8 +92,9 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 		if anchor == nil {
 			anchor = declarations["transforms"]
 		}
-		if anchor == nil {
-			continue
+		// Deleting both exports must still leave a diagnostic on the rule.
+		if anchor == nil && f.Statements != nil && len(f.Statements.Nodes) > 0 {
+			anchor = f.Statements.Nodes[0]
 		}
 		if root == nil {
 			root, err = os.OpenRoot(project)
@@ -74,7 +105,8 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 			defer root.Close()
 			// Existing projects may predate the CLI's conversion index.
 			data, err := root.ReadFile(conversionChecksFile)
-			if !os.IsNotExist(err) && (err != nil || json.Unmarshal(data, &index) != nil || index.Format != 1 || index.Rules == nil) {
+			if !os.IsNotExist(err) && (err != nil || json.Unmarshal(data, &index) != nil ||
+				index.Format != 1 || index.Rules == nil || !uniqueConversionKeys(json.NewDecoder(bytes.NewReader(data)))) {
 				ctx.Report("Cannot read " + conversionChecksFile + ". Run wp-typia migrate scaffold --all.")
 				return
 			}

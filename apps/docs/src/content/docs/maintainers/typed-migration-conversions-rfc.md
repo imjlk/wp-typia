@@ -222,8 +222,11 @@ The `wordpress/migration-conversions` project rule is specific to wp-typia.
 The WordPress presets and upstream comparisons stay unchanged. New wp-typia
 scaffolds enable the rule in the project's `lint.config.mts`.
 
-- The CLI writes `src/migrations/generated/conversion-checks.json` alongside
-  the conversion runtime. Format 1 uses paths relative to the rules directory
+- The CLI writes `src/migrations/generated/conversion-checks.json` for
+  active and required conversions. A rename can require a table before
+  the rule declares a conversion or uses the runtime. Both doctor and the
+  linter reject repeated object keys, including duplicate `rules` entries.
+  Format 1 uses paths relative to the rules directory
   as keys, including the block slug in multi-block projects. Each destination
   records the conversion kind, safety and required enum members. The effective
   classification takes precedence over the original diff. Doctor checks this

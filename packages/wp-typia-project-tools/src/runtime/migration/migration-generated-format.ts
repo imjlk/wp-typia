@@ -187,6 +187,22 @@ export function normalizeGeneratedTypeScript(source: string): string {
   return tokens.join('');
 }
 
+// JSON.parse keeps the last occurrence of an object member. A second
+// decoder may merge repeated objects instead. Reject ambiguous indexes
+// while allowing key reordering and whitespace changes.
+function hasRepeatedKey(node: ts.Node): boolean {
+  if (ts.isObjectLiteralExpression(node)) {
+    const keys = new Set<string>();
+    for (const property of node.properties) {
+      if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.name)) return true;
+      const key = property.name.text;
+      if (keys.has(key)) return true;
+      keys.add(key);
+    }
+  }
+  return ts.forEachChild(node, hasRepeatedKey) ?? false;
+}
+
 /**
  * Returns whether a generated artifact on disk matches the freshly rendered
  * source. Allow formatting changes in TypeScript and JSON. Compare the PHP
@@ -197,18 +213,16 @@ export function generatedArtifactMatches(
   actualSource: string,
   expectedSource: string,
 ): boolean {
-  if (actualSource === expectedSource) {
-    return true;
-  }
   if (filePath.endsWith('.json')) {
     try {
-      return isDeepStrictEqual(
-        JSON.parse(actualSource),
-        JSON.parse(expectedSource),
-      );
+      return isDeepStrictEqual(JSON.parse(actualSource), JSON.parse(expectedSource)) &&
+        !hasRepeatedKey(ts.parseJsonText(filePath, actualSource));
     } catch {
       return false;
     }
+  }
+  if (actualSource === expectedSource) {
+    return true;
   }
   if (!filePath.endsWith('.ts')) {
     return false;

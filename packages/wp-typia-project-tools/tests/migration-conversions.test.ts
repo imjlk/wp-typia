@@ -511,6 +511,39 @@ export const conversions: ConversionMap = {
     expect(problems.join(' ')).toContain('Saved iconSize "medium"');
   });
 
+  test.each([true, false])('emits a renamed enum check without a conversion runtime (transforms export %s)', (withTransforms) => {
+    const cwd = path.join(tempRoot, 'renamed-enum-' + String(withTransforms));
+    createNoticeCalloutProject(cwd);
+    const root = path.join(cwd, 'src/migrations');
+    for (const name of ['block.json', 'typia.manifest.json']) {
+      const file = path.join(root, 'versions/v1', name);
+      const data = readJson(file);
+      data.attributes.count = readJson(path.join(cwd, name)).attributes.count;
+      data.attributes.oldSize = data.attributes.iconSize;
+      delete data.attributes.iconSize;
+      writeJson(file, data);
+    }
+    const rule = [
+      "export const fromVersion = 'v1';",
+      "export const toVersion = 'v2';",
+      "export const renameMap = { iconSize: 'oldSize' };",
+      withTransforms ? 'export const transforms = {};' : '',
+      'export const unresolved = [] as const;',
+    ].join('\n');
+    writeFile(rulePathOf(cwd), rule);
+    const diff = createMigrationDiff(loadMigrationProject(cwd), 'v1', 'v2');
+    expect(diff.summary.conversions ?? []).toHaveLength(0);
+    scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine: () => {} });
+    expect(fs.readFileSync(rulePathOf(cwd), 'utf8')).toBe(rule);
+    expect(fs.existsSync(path.join(root, 'generated/conversions.ts'))).toBe(false);
+    const index = readJson(path.join(root, 'generated/conversion-checks.json'));
+    expect(index.rules['v1-to-v2.ts'].iconSize).toEqual({
+      kind: 'valueMap',
+      requiredMembers: ['small', 'medium', 'large'],
+      safety: 'mapping',
+    });
+  });
+
   test('lint keeps a missing table visible and follows the effective rename or transform', () => {
     const cwd = path.join(tempRoot, 'missing-value-map');
     createNoticeCalloutProject(cwd);

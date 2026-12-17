@@ -100,6 +100,21 @@ describe('generated migration artifact comparison', () => {
     expect(generatedArtifactMatches(file, expected.slice(1), expected)).toBe(false);
   });
 
+  test('rejects repeated conversion check keys even when JSON.parse hides an old edge', () => {
+    const file = 'conversion-checks.json';
+    const expected = '{"format":1,"rules":{"card/v1-to-v3.ts":{}}}';
+    const current = '"card/v1-to-v3.ts":{}';
+    for (const source of [
+      '{"format":1,"rules":{"card/v1-to-v2.ts":{}},"rules":{' + current + '}}',
+      String.raw`{"format":1,"r\u0075les":{},"rules":{${current}}}`,
+      '{"format":1,"rules":{"card/v1-to-v3.ts":{"size":{}},' + current + '}}',
+    ]) {
+      expect(JSON.parse(source)).toEqual(JSON.parse(expected));
+      expect(generatedArtifactMatches(file, source, expected)).toBe(false);
+    }
+    expect(generatedArtifactMatches(file, '{"rules":{' + current + '},"format":1}', expected)).toBe(true);
+  });
+
   test('compares the PHP registry byte for byte', () => {
     expect(
       generatedArtifactMatches(

@@ -340,24 +340,43 @@ JS
 ## Upgrade an existing wp-typia project
 
 Commit or back up your working tree, then preview from the plugin root.
-[Create Block adoption](./create-block.md) follows the same workflow.
+[Create Block adoption](./create-block.md) follows the same workflow. The
+example targets CLI 0.34.0. Use the same released version throughout.
 
 ```sh
-npx wp-typia@latest init
-npx wp-typia@latest init --apply
-npm install
-npm run sync
-npm run check:code
-npm run build
+npx wp-typia@0.34.0 init
 ```
 
 Check that the preview lists the intended contributor version. The 0.9.x
-upgrade adds the migration check to unchanged managed configs. Review the
-file changes before applying.
-The upgrade recognizes previous managed
-configs and adds missing project overrides. For generated projects, the plan
-can also list unchanged type declarations in the migration UI, registry,
-fuzz runner and Interactivity store. Released snapshots stay intact.
+upgrade adds the migration check to unchanged managed configs and restores
+missing project overrides. It can also update unchanged type declarations
+in the migration UI, registry, fuzz runner and Interactivity store. Review
+the file changes before applying.
+
+```sh
+npx wp-typia@0.34.0 init --apply
+npm install
+```
+
+Run `npm run sync` for a block project. If you have saved migration versions,
+refresh the generated checks before running the compiler. This leaves
+released snapshots intact.
+
+```sh
+npx wp-typia@0.34.0 migrate scaffold --all
+```
+
+The generated `conversion-checks.json` lets ttsc detect missing tables and
+members, including tables required by a rename. If a merge repeats a JSON
+key, regenerate the file. Both doctor and ttsc reject ambiguous checks.
+
+Finally, run these checks. A standalone Query Loop scaffold can go directly
+from `npm install` to this step.
+
+```sh
+npm run check:code
+npm run build
+```
 
 The CLI adds a missing `@param` to the migration helper, Query Loop extension
 or Interactivity validator only when the comment and function still match
@@ -366,10 +385,6 @@ parameter yourself. For the original `useTrackElement` in `interactivity.ts`,
 the plan also removes two stable module references from effect dependencies.
 The element check runs on mount with `[]`. The context update depends on
 `[hasElement]`. Review your own dependencies if you edited this hook.
-
-For a standalone Query Loop scaffold, skip `npm run sync` and run
-`npm run check:code` and `npm run build`. The lint upgrade leaves the
-variation registration and scripts intact.
 
 Check the CLI version in your `migration:*` scripts. An older pinned CLI can
 write the old signatures again when it regenerates `registry.ts` and

@@ -168,12 +168,7 @@ function conversionHoles(node: ts.Expression | undefined) {
 }
 
 /** Parse declarations without importing the rule or resolving its dependencies. */
-export function readRuleDecisions(
-  file: string,
-  from: string,
-  to: string,
-  text = fs.readFileSync(file, 'utf8'),
-): RuleDecisions {
+function readRuleExports(file: string, from: string, to: string, text: string) {
   const source = ts.createSourceFile(
     file,
     text,
@@ -208,6 +203,40 @@ export function readRuleDecisions(
       throw new Error(`Expected ${key} to match ${label}.`);
     }
   }
+  return { source, declarations, innerBlocks };
+}
+
+// A missing export still needs a lint check. Reuse requires a real literal
+// to edit, so only this read-only path treats absent maps as empty.
+export function readConversionMetadata(
+  file: string,
+  from: string,
+  to: string,
+  text: string,
+): Pick<RuleMetadata, 'renameMap' | 'transforms'> {
+  const { source, declarations } = readRuleExports(file, from, to, text);
+  const optional = (key: 'renameMap' | 'transforms') =>
+    declarations.has(key)
+      ? readMap(source, key, declarations.get(key))
+      : new Map<string, RuleEntry>();
+  return decisionMetadata({
+    renameMap: optional('renameMap'),
+    transforms: optional('transforms'),
+  });
+}
+
+export function readRuleDecisions(
+  file: string,
+  from: string,
+  to: string,
+  text = fs.readFileSync(file, 'utf8'),
+): RuleDecisions {
+  const { source, declarations, innerBlocks } = readRuleExports(
+    file,
+    from,
+    to,
+    text,
+  );
   const unresolved = declarations.get('unresolved');
   const conversions = declarations.get('conversions');
   const renameMap = readMap(source, 'renameMap', declarations.get('renameMap'));
@@ -237,7 +266,7 @@ export function readRuleDecisions(
 
 /** Literal source paths and override keys used by generated rules. */
 export function decisionMetadata(
-  rule: RuleDecisions,
+  rule: Pick<RuleDecisions, 'renameMap' | 'transforms'>,
 ): Pick<RuleMetadata, 'renameMap' | 'transforms'> {
   return {
     renameMap: Array.from(rule.renameMap.values(), ({ key, value }) => ({

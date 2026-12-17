@@ -52,7 +52,7 @@ The standalone WordPress presets keep their existing rules.
    yourself. Keep the CLI version in `migration:*` scripts aligned.
 2. In a migration project with saved versions, run
    `npx wp-typia@0.34 migrate scaffold --all` to refresh generated files,
-   including `conversion-checks.json` for projects with conversions.
+   including `conversion-checks.json` for active or required conversions.
    Preview `npx wp-typia@0.34 migrate upgrade-rules --all --format text`.
    Inspect the expected values against saved posts before applying any
    [fixture patch](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures).
