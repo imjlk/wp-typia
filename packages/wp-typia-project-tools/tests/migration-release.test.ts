@@ -13,6 +13,7 @@ import {
   createVersionedMigrationProject,
   entryPath,
   runCli,
+  snapshotMigrationFixture,
   writeJson,
 } from './helpers/migration-test-harness.js';
 import {
@@ -388,10 +389,7 @@ describe('wp-typia migrate release', () => {
     fs.writeFileSync(source, "import { format } from './format';\n" + original);
     snapshotProjectVersion(cwd, 'v3', { renderLine() {} });
     scaffoldProjectMigrations(cwd, { fromMigrationVersion: 'v1', renderLine() {} });
-    const files = () => fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((name) => fs.statSync(path.join(root, name)).isFile())
-      .sort().map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]);
-    const before = files();
+    const before = snapshotMigrationFixture(root);
     const meta = path.join(cwd, 'block.json');
     const block = readJson(meta);
     block.editorScript = 'file:./rebuilt.js';
@@ -401,7 +399,7 @@ describe('wp-typia migrate release', () => {
     expect(() => runCli('node', [
       entryPath, 'migrate', 'release', '--migration-version', 'v4',
     ], { cwd })).toThrow(/No migration changes since v3/);
-    expect(files()).toEqual(before);
+    expect(snapshotMigrationFixture(root)).toEqual(before);
     expect(fs.existsSync(path.join(root, 'versions/v4'))).toBe(false);
   }, { timeout: RELEASE_TIMEOUT_MS });
 

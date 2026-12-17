@@ -377,6 +377,37 @@ export function typecheckMigrationProject(
   runMigrationTtsc(projectDir, checkArgs, env);
 }
 
+type FixtureEntry =
+  | [string, 'directory']
+  | [string, 'file', Buffer]
+  | [string, 'link', string];
+
+/**
+ * Compare the fixture's own files byte for byte. Recursive readdir in Bun
+ * can follow the compiler junctions into the workspace. Record each link
+ * and its target instead, including links inside node_modules.
+ */
+export function snapshotMigrationFixture(root: string): FixtureEntry[] {
+  const entries: FixtureEntry[] = [];
+  function visit(directory: string) {
+    for (const name of fs.readdirSync(directory).sort()) {
+      const file = path.join(directory, name);
+      const relative = path.relative(root, file);
+      const stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink()) {
+        entries.push([relative, 'link', fs.readlinkSync(file)]);
+      } else if (stat.isDirectory()) {
+        entries.push([relative, 'directory']);
+        visit(file);
+      } else if (stat.isFile()) {
+        entries.push([relative, 'file', fs.readFileSync(file)]);
+      }
+    }
+  }
+  visit(root);
+  return entries;
+}
+
 export function createMigrationTempRoot(prefix = 'wp-typia-migrations-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
