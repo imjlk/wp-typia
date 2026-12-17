@@ -133,6 +133,54 @@ test('wp-env retries with missing images only on hosted Linux and preserves the 
   expect(run('github-hosted', 1, 7).status).toBe(7);
 }, 30_000);
 
+test('a Pages retry deploys the upload from the successful packaging job', () => {
+  const source = fs.readFileSync(
+    path.resolve(import.meta.dir, '../../.github/workflows/ci.yml'), 'utf8',
+  );
+  type Job = {
+    needs: string;
+    if: string;
+    env?: Record<string, string>;
+    permissions?: Record<string, string>;
+    outputs?: Record<string, string>;
+    steps: {
+      uses?: string;
+      with?: {
+        name?: string;
+        path?: string;
+        artifact_name?: string;
+        'retention-days'?: number;
+      };
+    }[];
+  };
+  const { jobs } = Bun.YAML.parse(source) as { jobs: Record<string, Job> };
+  const build = jobs['package-docs'];
+  const deploy = jobs['deploy-docs'];
+  expect(build).toBeDefined();
+  expect(build.needs).toBe('ci-complete');
+  expect(deploy.needs).toBe('package-docs');
+  for (const job of [build, deploy]) {
+    expect(job.if).toContain("github.ref == 'refs/heads/main'");
+    expect(job.if).toContain(`needs.${job.needs}.result == 'success'`);
+  }
+  expect(build.permissions?.['id-token']).toBeUndefined();
+  expect(build.permissions?.pages).not.toBe('write');
+  expect(build.steps.some((step) =>
+    step.with?.name === 'migration-playground' &&
+    step.with.path === 'apps/docs/dist/playground',
+  )).toBe(true);
+  const upload = build.steps.find((step) => step.uses?.startsWith('actions/upload-pages-artifact@'));
+  expect(build.env?.PAGES_ARTIFACT).toContain('${{ github.run_attempt }}');
+  expect(upload?.with?.name).toBe('${{ env.PAGES_ARTIFACT }}');
+  expect(upload?.with?.['retention-days']).toBe(30);
+  expect(build.outputs?.artifact_name).toBe(upload?.with?.name);
+
+  // A deploy-only retry has a different run_attempt. Keep the producer's name.
+  const publish = deploy.steps.find((step) => step.uses?.startsWith('actions/deploy-pages@'));
+  expect(publish?.with?.artifact_name).toBe('${{ needs.package-docs.outputs.artifact_name }}');
+  expect(deploy.steps.some((step) => step.uses?.startsWith('actions/upload-pages-artifact@'))).toBe(false);
+});
+
 test('scheduled WordPress E2E and shared unit tests use the same build independently', () => {
   const source = fs.readFileSync(
     path.resolve(import.meta.dir, '../../.github/workflows/test-matrix.yml'), 'utf8',
