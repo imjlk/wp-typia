@@ -143,7 +143,15 @@ test('a Pages retry deploys the upload from the successful packaging job', () =>
     env?: Record<string, string>;
     permissions?: Record<string, string>;
     outputs?: Record<string, string>;
-    steps: { uses?: string; with?: Record<string, string> }[];
+    steps: {
+      uses?: string;
+      with?: {
+        name?: string;
+        path?: string;
+        artifact_name?: string;
+        'retention-days'?: number;
+      };
+    }[];
   };
   const { jobs } = Bun.YAML.parse(source) as { jobs: Record<string, Job> };
   const build = jobs['package-docs'];
@@ -164,6 +172,7 @@ test('a Pages retry deploys the upload from the successful packaging job', () =>
   const upload = build.steps.find((step) => step.uses?.startsWith('actions/upload-pages-artifact@'));
   expect(build.env?.PAGES_ARTIFACT).toContain('${{ github.run_attempt }}');
   expect(upload?.with?.name).toBe('${{ env.PAGES_ARTIFACT }}');
+  expect(upload?.with?.['retention-days']).toBe(30);
   expect(build.outputs?.artifact_name).toBe(upload?.with?.name);
 
   // A deploy-only retry has a different run_attempt. Keep the producer's name.

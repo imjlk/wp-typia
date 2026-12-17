@@ -769,6 +769,8 @@ jobs:
         with:
           name: ${{ env.PAGES_ARTIFACT }}
           path: ./apps/docs/dist
+          # Keep the complete site for GitHub's 30-day rerun window.
+          retention-days: 30
 
   deploy-docs:
     name: Deploy Documentation
