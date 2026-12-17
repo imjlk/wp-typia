@@ -23,7 +23,10 @@ import {
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
 import { renderMigrationRuleFile } from '../src/runtime/migration/migration-render-diff-rule.js';
-import { inspectDroppedValues } from '../src/runtime/migration/migration-value-review.js';
+import {
+  inspectDroppedValues,
+  reviewSavedValues,
+} from '../src/runtime/migration/migration-value-review.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -514,7 +517,11 @@ describe('migration value safety', () => {
       );
       expect(rule).toContain(
         '  // linkTarget: (legacyValue, legacyInput) => {\n' +
-          '  //   // union-branch-removal (branch url was removed): return the\n',
+          '  //   // union-branch-removal (branch url was removed): return the\n' +
+          '  //   // saved value in a current branch, or undefined for the default.\n' +
+          '  //   // Needs src/migrations/helpers.ts from wp-typia 0.34 or later.\n' +
+          '  //   return legacyValue;\n' +
+          '  // },\n',
       );
       expect(rule).toContain(
         "'linkTarget: union-branch-removal (branch url was removed)'",
@@ -619,6 +626,115 @@ describe('migration value safety', () => {
     block.currentManifest.attributes = { settings: nested('right', current) };
     writeJson(oldFile, { ...original, attributes: { settings: nested('left', old) } });
     expect(check({ 'settings.right': 'settings.left' })).toEqual(['settings.left.legacyFlag']);
+  });
+
+  test('strict review accepts sources that a whole object transform keeps', () => {
+    const cwd = path.join(tempRoot, 'whole-value-sources');
+    createNestedDropProject(cwd);
+    const state = loadMigrationProject(cwd);
+    const block = state.blocks[0];
+    const oldFile = path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json');
+    const original = readJson(oldFile);
+    writeJson(oldFile, {
+      ...original,
+      attributes: { options: original.attributes.settings },
+    });
+    const fixture = {
+      fromVersion: 'v1',
+      toVersion: 'v3',
+      transformSources: { settings: ['options.label'] },
+      cases: [{
+        name: 'moved label',
+        input: { options: { label: 'Buy', legacyFlag: true } },
+        expected: { settings: { label: 'Buy' } },
+      }],
+    };
+    const review = (transforms: string[]) =>
+      inspectDroppedValues(
+        createMigrationDiff(state, block, 'v1', 'v3'),
+        readJson(oldFile),
+        block,
+        { renameMap: [], transforms },
+        fixture,
+      );
+
+    // The helpers pass the whole saved value to a transform on an object or
+    // union attribute, so its declared sources count as kept.
+    expect(review(['settings'])).toEqual({
+      droppedPaths: ['options.legacyFlag'],
+      problems: [],
+    });
+    expect(review([]).problems).toEqual([
+      'Expected an active transform for transformSources["settings"].',
+    ]);
+  });
+
+  test('strict review reads array item sources through the array transform', () => {
+    const cwd = path.join(tempRoot, 'array-item-sources');
+    createArrayItemRenameProject(cwd);
+    const state = loadMigrationProject(cwd);
+    const block = state.blocks[0];
+    const diff = createMigrationDiff(state, block, 'v1', 'v3');
+    const legacy = readJson(
+      path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json'),
+    );
+    const decisions = { renameMap: [], transforms: ['rows'] };
+    const savedRow = {
+      name: 'saved row names',
+      input: { rows: [{ oldName: 'Saved' }] },
+      expected: { rows: [{ newName: 'Saved' }] },
+    };
+    const review = (
+      fixture: Partial<Parameters<typeof inspectDroppedValues>[4]>,
+    ) =>
+      inspectDroppedValues(diff, legacy, block, decisions, {
+        cases: [savedRow],
+        fromVersion: 'v1',
+        toVersion: 'v3',
+        ...fixture,
+      });
+
+    expect(review({ transformSources: { rows: ['rows[].oldName'] } })).toEqual({
+      droppedPaths: [],
+      problems: [],
+    });
+    // Rows without a saved name do not show that the transform keeps it.
+    expect(
+      review({
+        cases: [{ ...savedRow, input: { rows: [{}] } }],
+        transformSources: { rows: ['rows[].oldName'] },
+      }).problems,
+    ).toEqual([
+      'Include rows[].oldName in input and check expected["rows"] in the same case.',
+    ]);
+    // migrate() never runs a transform keyed inside the items.
+    expect(
+      review({ transformSources: { 'rows[].newName': ['rows[].oldName'] } })
+        .problems,
+    ).toEqual([
+      'Move transformSources["rows[].newName"] to transformSources["rows"]: ' +
+        'migrate() does not run transforms inside array items, so only the ' +
+        'transform on the array keeps these values.',
+    ]);
+    // An undeclared item field is a drop, and the advice names the array
+    // transform because renameMap cannot reach it.
+    const undeclared = review({});
+    expect(undeclared.droppedPaths).toEqual(['rows[].oldName']);
+    expect(
+      reviewSavedValues(
+        { cases: [savedRow], fromVersion: 'v1', toVersion: 'v3' },
+        diff,
+        block,
+        decisions,
+        undeclared.droppedPaths,
+        new Map(),
+      ),
+    ).toEqual([
+      'Map "rows[].oldName" in the transform on the current array, for ' +
+        'example transforms["rows"], and list it in transformSources under ' +
+        'the same key to preserve it. For an intentional removal, record the ' +
+        'reason in approvedDrops["rows[].oldName"].',
+    ]);
   });
 
   test(

@@ -535,6 +535,30 @@ export const transforms: TransformMap = {
 Check both with a fixture case that saves a real value and lists the result,
 for example `"expected": { "rows.0.heading": "Saved text" }`.
 
+`migration:doctor -- --strict` also asks which transform keeps each removed
+value. List the old item fields under the array's key in `transformSources`,
+and check the whole array in `expected` in the same case:
+
+```json
+{
+  "transformSources": { "rows": ["rows[].title"] },
+  "cases": [
+    {
+      "name": "saved row titles",
+      "input": { "rows": [{ "title": "Saved text" }] },
+      "expected": { "rows": [{ "heading": "Saved text" }] }
+    }
+  ]
+}
+```
+
+Object and union transforms are listed under their own key in the same way.
+They need the `src/migrations/helpers.ts` that 0.34 scaffolds. An older copy
+skips these transforms and resolves the fields one by one, so
+[compare it with a fresh scaffold](#upgrade-older-rules-and-fixtures) first.
+Until the helper is updated, a fixture case that checks the transformed value
+makes `migration:verify` fail.
+
 ### Convert changed types with declarative conversions
 
 When an attribute changes type or gets stricter constraints, the scaffold
@@ -862,7 +886,7 @@ that used to be a number. A transform that always returns the same string
 can pass even if it discards every saved value.
 
 CLI 0.31 added typed samples for transform suggestions. Use 0.34 or later
-for declarative conversions. Commit your files and lockfile first. Update
+for declarative conversions and for transforms on object and union attributes. Commit your files and lockfile first. Update
 the CLI version in your `migration:*` scripts.
 Compare your runtime dependencies,
 `src/migrations/helpers.ts` and `webpack.config.js` with a fresh scaffold, and

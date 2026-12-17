@@ -446,11 +446,13 @@ export function renderMigrationRuleFile({
     for (const [key, entries] of arrayItemSuggestions) {
       lines.push(...renderArrayItemTransform(key, entries));
     }
+    // Project helpers from earlier versions skip transforms on unions.
     for (const item of unionTransformItems) {
       lines.push(
         `  // ${renderObjectKey(item.path)}: (legacyValue, legacyInput) => {`,
         `  //   // ${item.kind}${item.detail ? ` (${item.detail})` : ''}: return the`,
         '  //   // saved value in a current branch, or undefined for the default.',
+        '  //   // Needs src/migrations/helpers.ts from wp-typia 0.34 or later.',
         '  //   return legacyValue;',
         '  // },',
       );
