@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
+  alignCliCoverage,
   listProjectToolsTestFiles,
   withCliCoverageHook,
 } from '../../scripts/run-project-tools-coverage';
@@ -82,15 +83,90 @@ describe('Project Tools CLI coverage', () => {
     );
   });
 
+  test('keeps CLI hits only on the lines the bun test report counts', () => {
+    // bun writes paths relative to the package, c8 relative to the repository.
+    const testLcov = [
+      'TN:',
+      'SF:src/run.ts',
+      'DA:2,0',
+      'DA:3,4',
+      'DA:5,0',
+      'LF:3',
+      'LH:1',
+      'end_of_record',
+      'TN:',
+      'SF:../other/src/index.ts',
+      'DA:1,1',
+      'end_of_record',
+      '',
+    ].join('\n');
+    const cliLcov = [
+      'TN:',
+      'SF:packages/tools/src/run.ts',
+      'FN:2,run',
+      'FNDA:1,run',
+      'FNF:1',
+      'FNH:1',
+      'DA:1,1',
+      'DA:2,1',
+      'DA:3,0',
+      'DA:4,1',
+      'DA:5,1',
+      'BRDA:2,0,0,1',
+      'BRDA:2,0,1,0',
+      'BRF:2',
+      'BRH:1',
+      'LF:5',
+      'LH:4',
+      'end_of_record',
+      'TN:',
+      'SF:packages/tools/src/cli-only.ts',
+      'DA:1,1',
+      'LF:1',
+      'LH:1',
+      'end_of_record',
+      '',
+    ].join('\n');
+
+    expect(
+      alignCliCoverage(cliLcov, testLcov, {
+        cli: '/repo',
+        test: '/repo/packages/tools',
+      }),
+    ).toBe(
+      [
+        'TN:',
+        'SF:packages/tools/src/run.ts',
+        'DA:2,1',
+        'DA:3,0',
+        'DA:5,1',
+        'LF:3',
+        'LH:2',
+        'end_of_record',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      alignCliCoverage(
+        cliLcov,
+        'TN:\nSF:src/other.ts\nDA:1,1\nend_of_record\n',
+        {
+          cli: '/repo',
+          test: '/repo/packages/tools',
+        },
+      ),
+    ).toBe('');
+  });
+
   test('runs every top-level Project Tools test file', () => {
     const files = listProjectToolsTestFiles();
 
     expect(files.length).toBeGreaterThan(0);
     expect(files).toEqual([...files].sort());
     expect(files).toContain(path.join('tests', 'migration-doctor.test.ts'));
-    expect(files.every((file) => /^tests[\\/][^\\/]+\.test\.ts$/u.test(file))).toBe(
-      true,
-    );
+    expect(
+      files.every((file) => /^tests[\\/][^\\/]+\.test\.ts$/u.test(file)),
+    ).toBe(true);
   });
 
   test('records only the Project Tools build from wp-typia CLI processes', () => {
@@ -115,13 +191,20 @@ describe('Project Tools CLI coverage', () => {
     };
     expect(coverage.result.map(({ url }) => url)).toEqual([
       pathToFileURL(
-        path.join(root, 'packages', 'wp-typia-project-tools', 'dist', 'tool.js'),
+        path.join(
+          root,
+          'packages',
+          'wp-typia-project-tools',
+          'dist',
+          'tool.js',
+        ),
       ).href,
     ]);
     // Block coverage, which c8 needs for branch and line counts.
     expect(
       coverage.result[0]!.functions.some(
-        ({ functionName, ranges }) => functionName === 'run' && ranges.length > 1,
+        ({ functionName, ranges }) =>
+          functionName === 'run' && ranges.length > 1,
       ),
     ).toBe(true);
   });

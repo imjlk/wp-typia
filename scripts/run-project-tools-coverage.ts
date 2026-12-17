@@ -41,6 +41,82 @@ export function withCliCoverageHook(
   return existing ? `${existing} ${flag}` : flag;
 }
 
+interface LcovRecord {
+  /** The `SF:` value as the report wrote it. */
+  source: string;
+  file: string;
+  lines: Map<number, number>;
+}
+
+/** Line hits per file. Paths in the report are relative to `root`. */
+function readLcov(lcov: string, root: string): LcovRecord[] {
+  const records: LcovRecord[] = [];
+  let current: LcovRecord | undefined;
+  for (const line of lcov.split(/\r?\n/u)) {
+    if (line.startsWith('SF:')) {
+      const source = line.slice(3);
+      current = { file: path.resolve(root, source), lines: new Map(), source };
+      records.push(current);
+    } else if (line.startsWith('DA:') && current) {
+      const [lineNumber, hits] = line.slice(3).split(',').map(Number);
+      current.lines.set(
+        lineNumber,
+        Math.max(current.lines.get(lineNumber) ?? 0, hits),
+      );
+    } else if (line === 'end_of_record') {
+      current = undefined;
+    }
+  }
+  return records;
+}
+
+/**
+ * Keeps the CLI line hits on the lines that the `bun test` report counts.
+ *
+ * bun counts executable lines and reports no branches. c8 counts every
+ * source line, including comments, blank lines, imports and the later lines
+ * of a statement, most of them hit, and it reports branches. Uploaded as it
+ * is, the CLI report would add tens of thousands of lines to Project Tools
+ * coverage, and Codecov would mark lines that bun counts as hit as partial.
+ * The kept report only adds hits to lines bun already counts. Files that no
+ * test imports stay out of the upload, as they were before.
+ */
+export function alignCliCoverage(
+  cliLcov: string,
+  testLcov: string,
+  roots: { cli: string; test: string },
+): string {
+  const counted = new Map<string, Set<number>>();
+  for (const { file, lines } of readLcov(testLcov, roots.test)) {
+    const known = counted.get(file) ?? new Set<number>();
+    for (const lineNumber of lines.keys()) {
+      known.add(lineNumber);
+    }
+    counted.set(file, known);
+  }
+  const records: string[] = [];
+  for (const { file, lines, source } of readLcov(cliLcov, roots.cli)) {
+    const known = counted.get(file);
+    const kept = [...lines]
+      .filter(([lineNumber]) => known?.has(lineNumber))
+      .sort(([left], [right]) => left - right);
+    if (kept.length === 0) {
+      continue;
+    }
+    records.push(
+      [
+        'TN:',
+        `SF:${source}`,
+        ...kept.map(([lineNumber, hits]) => `DA:${lineNumber},${hits}`),
+        `LF:${kept.length}`,
+        `LH:${kept.filter(([, hits]) => hits > 0).length}`,
+        'end_of_record',
+      ].join('\n'),
+    );
+  }
+  return records.length > 0 ? `${records.join('\n')}\n` : '';
+}
+
 export function listProjectToolsTestFiles(root = packageRoot): string[] {
   return fs
     .readdirSync(path.join(root, 'tests'))
@@ -104,7 +180,24 @@ function runProjectToolsCoverage(): number {
   if (report.error) {
     throw report.error;
   }
-  return report.status ?? 1;
+  if (report.status !== 0) {
+    return report.status ?? 1;
+  }
+
+  const cliReport = path.join(CLI_COVERAGE_REPORT_DIRECTORY, 'lcov.info');
+  const aligned = alignCliCoverage(
+    fs.readFileSync(cliReport, 'utf8'),
+    fs.readFileSync(path.join(coverageDirectory, 'lcov.info'), 'utf8'),
+    { cli: repoRoot, test: packageRoot },
+  );
+  if (!aligned) {
+    console.error(
+      'The CLI coverage has no lines in common with the bun test report. Check that both reports cover packages/wp-typia-project-tools/src.',
+    );
+    return 1;
+  }
+  fs.writeFileSync(cliReport, aligned);
+  return 0;
 }
 
 if (import.meta.main) {
