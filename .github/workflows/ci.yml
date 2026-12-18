@@ -279,7 +279,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           disable_search: true
-          files: ./packages/wp-typia-project-tools/coverage/lcov.info
+          files: ./packages/wp-typia-project-tools/coverage/lcov.info,./packages/wp-typia-project-tools/coverage/cli/lcov.info
           flags: project-tools
           name: codecov-project-tools
 

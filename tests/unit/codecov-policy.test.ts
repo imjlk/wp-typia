@@ -96,4 +96,31 @@ describe('Codecov policy', () => {
     );
     expect(projectToolsCoverage).not.toContain('pull_request');
   });
+
+  test('uploads Project Tools code that tests run through the CLI', () => {
+    const workflow = fs.readFileSync(
+      path.join(repoRoot, '.github', 'workflows', 'ci.yml'),
+      'utf8',
+    );
+    const projectToolsCoverage = getWorkflowJobBlock(
+      workflow,
+      'test-project-tools-coverage',
+    );
+    const rootManifest = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    const coverageScript = rootManifest.scripts['test:coverage:project-tools'];
+
+    expect(projectToolsCoverage).toContain(
+      './packages/wp-typia-project-tools/coverage/lcov.info,./packages/wp-typia-project-tools/coverage/cli/lcov.info',
+    );
+    // c8 maps CLI coverage to src through the build's source maps.
+    expect(projectToolsCoverage).toContain(
+      'run: bun run test:coverage:project-tools',
+    );
+    expect(coverageScript).toContain(
+      'ttsc -p packages/wp-typia-project-tools/tsconfig.runtime.json --sourceMap',
+    );
+    expect(coverageScript).toEndWith('bun scripts/run-project-tools-coverage.ts');
+  });
 });
