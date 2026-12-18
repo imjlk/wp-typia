@@ -247,3 +247,9 @@ scaffolds enable the rule in the project's `lint.config.mts`.
 Keep version-specific mappings in the rule. Defer `types.ts` tags, union
 narrowing, array item paths and boolean coercions until there are saved-post
 examples with agreed outcomes.
+
+Until then, rules map these cases by hand. A rename inside array items is
+never applied without review, and the scaffold suggests a transform on the
+array, because `renameMap` and `transforms` do not reach inside array items.
+A transform on an object or union attribute replaces the whole value, so a
+rule can move a value out of a removed union branch.

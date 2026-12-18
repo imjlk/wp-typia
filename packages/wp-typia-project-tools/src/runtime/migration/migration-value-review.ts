@@ -4,7 +4,11 @@ import {
   flattenManifestLeafAttributes,
   getAttributeByCurrentPath,
 } from './migration-manifest.js';
-import { getValueAtPath } from './migration-utils.js';
+import {
+  getArrayItemRoot,
+  getValueAtPath,
+  isArrayItemPath,
+} from './migration-utils.js';
 import type {
   ManifestDocument,
   MigrationDiff,
@@ -76,6 +80,24 @@ function missingPaths(
 }
 
 /**
+ * Whether a saved input has a value at `path`. A `[]` segment looks inside
+ * each item of the saved array, as the transform on that array does.
+ */
+function hasSavedValue(value: unknown, path: string): boolean {
+  const index = path.indexOf('[]');
+  if (index === -1) {
+    return isPlainObject(value) && getValueAtPath(value, path) !== undefined;
+  }
+  const items = isPlainObject(value)
+    ? getValueAtPath(value, path.slice(0, index))
+    : undefined;
+  const rest = path.slice(index + 2).replace(/^\./u, '');
+  return Array.isArray(items) && items.some((item) =>
+    rest ? hasSavedValue(item, rest) : item !== undefined,
+  );
+}
+
+/**
  * A transform can use its second argument to combine several old values.
  * Checking the declaration and a saved example avoids guessing from the
  * function's source or executing arbitrary rule code during doctor.
@@ -109,10 +131,18 @@ export function inspectDroppedValues(
         block.currentManifest.attributes ?? {},
         target,
       );
-      if (!decisions.transforms.includes(target) || !destination?.ts ||
-          ['object', 'union'].includes(destination.ts.kind)) {
+      // migrate() never runs a transform keyed inside array items. Any other
+      // active transform can keep a value, including one that converts a
+      // whole object or union value.
+      if (isArrayItemPath(target)) {
         problems.push(
-          `Expected an active leaf transform for transformSources[${JSON.stringify(target)}].`,
+          `Move transformSources[${JSON.stringify(target)}] to transformSources[${JSON.stringify(getArrayItemRoot(target))}]: migrate() does not run transforms inside array items, so only the transform on the array keeps these values.`,
+        );
+        continue;
+      }
+      if (!decisions.transforms.includes(target) || !destination?.ts) {
+        problems.push(
+          `Expected an active transform for transformSources[${JSON.stringify(target)}].`,
         );
         continue;
       }
@@ -124,7 +154,7 @@ export function inspectDroppedValues(
         continue;
       }
       const checked = fixture.cases.some(({ input, expected }) =>
-        isPlainObject(input) && paths.every((key) => getValueAtPath(input, key) !== undefined) &&
+        isPlainObject(input) && paths.every((key) => hasSavedValue(input, key)) &&
         checksPath(expected, target),
       );
       if (!checked) {
@@ -177,8 +207,12 @@ export function reviewSavedValues(
   }
   for (const key of dropped) {
     if (!approved.has(key)) {
+      // renameMap cannot reach inside array items. Point to the transform
+      // that maps the items instead.
       problems.push(
-        `Map ${JSON.stringify(key)} in renameMap or declare its transform in transformSources to preserve it. For an intentional removal, record the reason in approvedDrops[${JSON.stringify(key)}].`,
+        isArrayItemPath(key)
+          ? `Map ${JSON.stringify(key)} in the transform on the current array, for example transforms[${JSON.stringify(getArrayItemRoot(key))}], and list it in transformSources under the same key to preserve it. For an intentional removal, record the reason in approvedDrops[${JSON.stringify(key)}].`
+          : `Map ${JSON.stringify(key)} in renameMap or declare its transform in transformSources to preserve it. For an intentional removal, record the reason in approvedDrops[${JSON.stringify(key)}].`,
       );
     }
   }

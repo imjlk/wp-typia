@@ -28,6 +28,7 @@ import {
   cloneJsonValue,
   createFixtureScalarValue,
   deleteValueAtPath,
+  isArrayItemPath,
   readJson,
   setValueAtPath,
   getValueAtPath,
@@ -333,10 +334,6 @@ export function createRenameFixtureCases(
 				name,
 			};
 		});
-}
-
-function isArrayItemPath(attributePath: string): boolean {
-  return attributePath.includes('[]');
 }
 
 /**

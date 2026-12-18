@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   cleanupMigrationTempRoot,
+  createArrayItemRenameProject,
   createManifestAttribute,
   createMigrationTempRoot,
   createNestedRenameProject,
@@ -20,7 +22,11 @@ import {
   createDistinctFixtureValue,
   createRenameFixtureCases,
 } from '../src/runtime/migration/migration-fixtures.js';
-import { inspectDroppedValues } from '../src/runtime/migration/migration-value-review.js';
+import { renderMigrationRuleFile } from '../src/runtime/migration/migration-render-diff-rule.js';
+import {
+  inspectDroppedValues,
+  reviewSavedValues,
+} from '../src/runtime/migration/migration-value-review.js';
 import { createMigrationDiff } from '../src/runtime/migration-diff.js';
 import { loadMigrationProject } from '../src/runtime/migration-project.js';
 import {
@@ -282,6 +288,248 @@ describe('migration value safety', () => {
     expect(fixture.cases[0].input.hidden).toBe(true);
   });
 
+  test(
+    'array item renames stay in review and map through the array transform',
+    () => {
+      const projectDir = path.join(tempRoot, 'array-item-review-project');
+      createArrayItemRenameProject(projectDir);
+      // `title` and `heading` are synonyms, which used to apply the rename.
+      const rewrite = (file: string, from: string, to: string) => {
+        const target = path.join(projectDir, file);
+        fs.writeFileSync(
+          target,
+          fs.readFileSync(target, 'utf8').split(from).join(to),
+        );
+      };
+      for (const file of [
+        'typia.manifest.json',
+        'src/migrations/versions/v3/typia.manifest.json',
+        'src/types.ts',
+        'src/save.tsx',
+        'src/validators.ts',
+      ]) {
+        rewrite(file, 'newName', 'heading');
+      }
+      rewrite(
+        'src/migrations/versions/v1/typia.manifest.json',
+        '"oldName"',
+        '"title"',
+      );
+
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const rulePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'rules',
+        'v1-to-v3.ts',
+      );
+      const rule = fs.readFileSync(rulePath, 'utf8');
+      expect(rule).toContain('export const renameMap: RenameMap = {};');
+      expect(rule).toContain('  // rows: (legacyValue) =>');
+      expect(rule).toContain('  //         heading: item.title,');
+      expect(rule).toContain(
+        'rows[].heading: rename candidate from rows[].title (map it in the rows transform)',
+      );
+      expect(rule).toContain(
+        "// TODO MIGRATION: map rows[].title to rows[].heading in transforms['rows']",
+      );
+
+      // A rule from an earlier version applied the rename by path, which
+      // drops the saved titles. An item path transform has no effect either,
+      // whatever its arrow syntax. Doctor names both entries and the fix.
+      fs.writeFileSync(
+        rulePath,
+        rule
+          .replace(
+            'export const renameMap: RenameMap = {};',
+            "export const renameMap: RenameMap = {\n  'rows[].heading': 'rows[].title',\n};",
+          )
+          .replace(
+            'export const transforms: TransformMap = {',
+            "export const transforms: TransformMap = {\n  'rows[].heading': value => value,",
+          )
+          .replace(/export const unresolved = \[[\s\S]*?\] as const;/u, 'export const unresolved = [] as const;')
+          .split('\n')
+          .filter((line) => !line.includes('TODO MIGRATION'))
+          .join('\n'),
+      );
+      const doctor = spawnSync(
+        'node',
+        [entryPath, 'migrate', 'doctor', '--all', '--format', 'json'],
+        { cwd: projectDir, encoding: 'utf8' },
+      );
+      expect(doctor.status).not.toBe(0);
+      const failures: string[] = JSON.parse(doctor.stderr).error.data.report
+        .failures;
+      expect(failures).toContain(
+        'FAIL Rule array items v1: renameMap["rows[].heading"], ' +
+          'transforms["rows[].heading"] have no effect: ' +
+          'migrate() does not look inside array items, so the saved values ' +
+          'fall back to the default. Map the items in transforms["rows"] instead.',
+      );
+
+      // Accepting the suggested transform keeps the saved titles.
+      fs.writeFileSync(
+        rulePath,
+        rule
+          .split('\n')
+          .filter((line) => !line.includes('TODO MIGRATION'))
+          .map((line) =>
+            /^ {2}\/\/ {1,9}(?:rows:|Array\.isArray|\? legacyValue|\.\.\.item|heading:|\}\)\)|: legacyValue)/u.test(
+              line,
+            )
+              ? line.replace('// ', '')
+              : line,
+          )
+          .join('\n')
+          .replace(
+            /export const unresolved = \[[\s\S]*?\] as const;/u,
+            'export const unresolved = [] as const;',
+          ),
+      );
+      const fixturePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'fixtures',
+        'v1-to-v3.json',
+      );
+      const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+      fixture.cases.push({
+        expected: { 'rows.0.heading': 'Saved text' },
+        input: { rows: [{ title: 'Saved text' }] },
+        name: 'saved row titles',
+      });
+      writeJson(fixturePath, fixture);
+      for (const command of ['scaffold', 'doctor', 'verify']) {
+        runCli('node', [entryPath, 'migrate', command, '--all'], {
+          cwd: projectDir,
+        });
+      }
+
+      // The fixture fails if the transform maps the wrong field.
+      fs.writeFileSync(
+        rulePath,
+        fs
+          .readFileSync(rulePath, 'utf8')
+          .replace('heading: item.title,', 'heading: item.heading,'),
+      );
+      const verify = spawnSync(
+        'node',
+        [entryPath, 'migrate', 'verify', '--all', '--format', 'json'],
+        { cwd: projectDir, encoding: 'utf8' },
+      );
+      expect(verify.status).not.toBe(0);
+      expect(JSON.parse(verify.stderr).error.detailLines.join('\n')).toMatch(
+        /case saved row titles has rows\.0\.heading = \S+, expected "Saved text"/u,
+      );
+    },
+    { timeout: TIMEOUT_MS },
+  );
+
+  test('a field moved to another array is read from legacyInput', () => {
+    const projectDir = '/tmp/wp-typia-cross-array-rename';
+    const rule = renderMigrationRuleFile({
+      block: {
+        blockJsonFile: 'block.json',
+        blockName: 'demo/cross-array',
+        key: 'cross-array',
+        manifestFile: 'typia.manifest.json',
+        saveFile: 'src/save.tsx',
+        typesFile: 'src/types.ts',
+      },
+      currentAttributes: {
+        cards: createManifestAttribute('array', { required: true }),
+        rows: createManifestAttribute('array', { required: true }),
+      } as unknown as Parameters<
+        typeof renderMigrationRuleFile
+      >[0]['currentAttributes'],
+      currentTypeName: null,
+      diff: {
+        currentTypeName: null,
+        fromVersion: 'v1',
+        summary: {
+          auto: 0,
+          autoItems: [],
+          manual: 2,
+          manualItems: [],
+          renameCandidates: [
+            {
+              autoApply: false,
+              currentPath: 'cards[].heading',
+              legacyPath: 'rows[].title',
+              reason: 'compatible field requiring review',
+              score: 0.7,
+            },
+            {
+              autoApply: false,
+              currentPath: 'rows[].heading',
+              legacyPath: 'rows[].title',
+              reason: 'compatible field requiring review',
+              score: 0.7,
+            },
+          ],
+          transformSuggestions: [],
+        },
+        toVersion: 'v2',
+      },
+      fromVersion: 'v1',
+      projectDir,
+      rulePath: `${projectDir}/src/migrations/rules/v1-to-v2.ts`,
+      targetVersion: 'v2',
+    });
+
+    // A `cards` item has no `title`, so the transform must not copy it.
+    expect(rule).toContain(
+      '  // cards: (legacyValue, legacyInput) =>\n' +
+        '  //   Array.isArray(legacyValue)\n' +
+        '  //     ? legacyValue.map((item: Record<string, unknown>) => ({\n' +
+        '  //         ...item,\n' +
+        '  //         // cards[].heading <- rows[].title: rename candidate\n',
+    );
+    expect(rule).toContain(
+      '  // rows: (legacyValue) =>\n' +
+        '  //   Array.isArray(legacyValue)\n' +
+        '  //     ? legacyValue.map((item: Record<string, unknown>) => ({\n' +
+        '  //         ...item,\n' +
+        '  //         heading: item.title,\n',
+    );
+  });
+
+  test(
+    'a removed union branch suggests a transform on the union',
+    () => {
+      const projectDir = path.join(tempRoot, 'union-branch-removal-project');
+      createUnionProject(projectDir, { removeBranch: true });
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      const rule = fs.readFileSync(
+        path.join(projectDir, 'src', 'migrations', 'rules', 'v1-to-v3.ts'),
+        'utf8',
+      );
+      expect(rule).toContain(
+        '  // linkTarget: (legacyValue, legacyInput) => {\n' +
+          '  //   // union-branch-removal (branch url was removed): return the\n' +
+          '  //   // saved value in a current branch, or undefined for the default.\n' +
+          '  //   // Needs src/migrations/helpers.ts from wp-typia 0.34 or later.\n' +
+          '  //   return legacyValue;\n' +
+          '  // },\n',
+      );
+      expect(rule).toContain(
+        "'linkTarget: union-branch-removal (branch url was removed)'",
+      );
+    },
+    { timeout: TIMEOUT_MS },
+  );
+
   test('array item renames keep the base input and expect nothing', () => {
     const cases = createRenameFixtureCases(
       { rows: [] },
@@ -378,6 +626,115 @@ describe('migration value safety', () => {
     block.currentManifest.attributes = { settings: nested('right', current) };
     writeJson(oldFile, { ...original, attributes: { settings: nested('left', old) } });
     expect(check({ 'settings.right': 'settings.left' })).toEqual(['settings.left.legacyFlag']);
+  });
+
+  test('strict review accepts sources that a whole object transform keeps', () => {
+    const cwd = path.join(tempRoot, 'whole-value-sources');
+    createNestedDropProject(cwd);
+    const state = loadMigrationProject(cwd);
+    const block = state.blocks[0];
+    const oldFile = path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json');
+    const original = readJson(oldFile);
+    writeJson(oldFile, {
+      ...original,
+      attributes: { options: original.attributes.settings },
+    });
+    const fixture = {
+      fromVersion: 'v1',
+      toVersion: 'v3',
+      transformSources: { settings: ['options.label'] },
+      cases: [{
+        name: 'moved label',
+        input: { options: { label: 'Buy', legacyFlag: true } },
+        expected: { settings: { label: 'Buy' } },
+      }],
+    };
+    const review = (transforms: string[]) =>
+      inspectDroppedValues(
+        createMigrationDiff(state, block, 'v1', 'v3'),
+        readJson(oldFile),
+        block,
+        { renameMap: [], transforms },
+        fixture,
+      );
+
+    // The helpers pass the whole saved value to a transform on an object or
+    // union attribute, so its declared sources count as kept.
+    expect(review(['settings'])).toEqual({
+      droppedPaths: ['options.legacyFlag'],
+      problems: [],
+    });
+    expect(review([]).problems).toEqual([
+      'Expected an active transform for transformSources["settings"].',
+    ]);
+  });
+
+  test('strict review reads array item sources through the array transform', () => {
+    const cwd = path.join(tempRoot, 'array-item-sources');
+    createArrayItemRenameProject(cwd);
+    const state = loadMigrationProject(cwd);
+    const block = state.blocks[0];
+    const diff = createMigrationDiff(state, block, 'v1', 'v3');
+    const legacy = readJson(
+      path.join(cwd, 'src/migrations/versions/v1/typia.manifest.json'),
+    );
+    const decisions = { renameMap: [], transforms: ['rows'] };
+    const savedRow = {
+      name: 'saved row names',
+      input: { rows: [{ oldName: 'Saved' }] },
+      expected: { rows: [{ newName: 'Saved' }] },
+    };
+    const review = (
+      fixture: Partial<Parameters<typeof inspectDroppedValues>[4]>,
+    ) =>
+      inspectDroppedValues(diff, legacy, block, decisions, {
+        cases: [savedRow],
+        fromVersion: 'v1',
+        toVersion: 'v3',
+        ...fixture,
+      });
+
+    expect(review({ transformSources: { rows: ['rows[].oldName'] } })).toEqual({
+      droppedPaths: [],
+      problems: [],
+    });
+    // Rows without a saved name do not show that the transform keeps it.
+    expect(
+      review({
+        cases: [{ ...savedRow, input: { rows: [{}] } }],
+        transformSources: { rows: ['rows[].oldName'] },
+      }).problems,
+    ).toEqual([
+      'Include rows[].oldName in input and check expected["rows"] in the same case.',
+    ]);
+    // migrate() never runs a transform keyed inside the items.
+    expect(
+      review({ transformSources: { 'rows[].newName': ['rows[].oldName'] } })
+        .problems,
+    ).toEqual([
+      'Move transformSources["rows[].newName"] to transformSources["rows"]: ' +
+        'migrate() does not run transforms inside array items, so only the ' +
+        'transform on the array keeps these values.',
+    ]);
+    // An undeclared item field is a drop, and the advice names the array
+    // transform because renameMap cannot reach it.
+    const undeclared = review({});
+    expect(undeclared.droppedPaths).toEqual(['rows[].oldName']);
+    expect(
+      reviewSavedValues(
+        { cases: [savedRow], fromVersion: 'v1', toVersion: 'v3' },
+        diff,
+        block,
+        decisions,
+        undeclared.droppedPaths,
+        new Map(),
+      ),
+    ).toEqual([
+      'Map "rows[].oldName" in the transform on the current array, for ' +
+        'example transforms["rows"], and list it in transformSources under ' +
+        'the same key to preserve it. For an intentional removal, record the ' +
+        'reason in approvedDrops["rows[].oldName"].',
+    ]);
   });
 
   test(

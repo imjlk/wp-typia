@@ -166,6 +166,22 @@ function resolveTracked(
 ): ResolvedValue {
   const sourcePath = getSourcePath(currentPath, fallbackPath, renameMap);
 
+  // A transform on an object or union attribute converts the saved value as a
+  // whole, for example to move a value from a removed union branch.
+  if (
+    (attribute.ts.kind === 'object' || attribute.ts.kind === 'union') &&
+    transforms[currentPath]
+  ) {
+    return resolveLeaf(
+      attribute,
+      currentPath,
+      sourcePath,
+      input,
+      renameMap,
+      transforms,
+    );
+  }
+
   switch (attribute.ts.kind) {
     case 'object': {
       const children = Object.entries(attribute.ts.properties ?? {}).map(

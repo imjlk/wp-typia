@@ -491,6 +491,74 @@ Automatic cases are filled for you:
 - auto-apply the same renames for nested leaves inside objects and supported
   union branches
 
+### Map fields inside array items and union branches
+
+`renameMap` and `transforms` are keyed by attribute path, and `migrate()`
+does not look inside array items. A key such as `rows[].heading` has no
+effect, and the saved values fall back to the default. When a field inside
+array items is renamed, the scaffold leaves the rename for review and
+suggests a transform on the array instead:
+
+```ts
+export const transforms: TransformMap = {
+  rows: (legacyValue) =>
+    Array.isArray(legacyValue)
+      ? legacyValue.map((item: Record<string, unknown>) => ({
+          ...item,
+          heading: item.title,
+        }))
+      : legacyValue,
+};
+```
+
+The helpers then fit each item to the current item type: a field the type no
+longer has is dropped, and a missing field gets its default.
+`migration:doctor` fails on `renameMap` or `transforms` keys inside array
+items, including renames that earlier versions applied without review.
+
+A transform on an object or union attribute receives the whole saved value,
+and its result replaces that value. Use one to move a value out of a removed
+union branch. The result must match a current branch, or the attribute falls
+back to its default:
+
+```ts
+export const transforms: TransformMap = {
+  linkTarget: (legacyValue) => {
+    const saved = legacyValue as { href?: string; kind?: string };
+    return saved.kind === 'url'
+      ? { kind: 'post', postId: Number(saved.href?.split('?p=')[1]) }
+      : legacyValue;
+  },
+};
+```
+
+Check both with a fixture case that saves a real value and lists the result,
+for example `"expected": { "rows.0.heading": "Saved text" }`.
+
+`migration:doctor -- --strict` also asks which transform keeps each removed
+value. List the old item fields under the array's key in `transformSources`,
+and check the whole array in `expected` in the same case:
+
+```json
+{
+  "transformSources": { "rows": ["rows[].title"] },
+  "cases": [
+    {
+      "name": "saved row titles",
+      "input": { "rows": [{ "title": "Saved text" }] },
+      "expected": { "rows": [{ "heading": "Saved text" }] }
+    }
+  ]
+}
+```
+
+Object and union transforms are listed under their own key in the same way.
+They need the `src/migrations/helpers.ts` that 0.34 scaffolds. An older copy
+skips these transforms and resolves the fields one by one, so
+[compare it with a fresh scaffold](#upgrade-older-rules-and-fixtures) first.
+Until the helper is updated, a fixture case that checks the transformed value
+makes `migration:verify` fail.
+
 ### Convert changed types with declarative conversions
 
 When an attribute changes type or gets stricter constraints, the scaffold
@@ -625,12 +693,15 @@ Manual work is still required for:
 - enum values the new type rejects, lossy operations or stricter formats
 - semantic transforms
 - discriminator changes or branch removals in discriminated unions
+- renamed fields inside array items, such as `rows[].title` and
+  `rows[].heading`. [Map them in a transform on the array](#map-fields-inside-array-items-and-union-branches)
 
 Scaffolded rules expose:
 
 - `renameMap`: `currentField -> legacy.path`
 - `conversions` for declarative type or constraint changes when applicable
-- `transforms`: field-level semantic overrides
+- `transforms`: field-level semantic overrides. A transform on an object or
+  union attribute replaces the whole value
 - `unresolved`: issues that must be resolved before `verify`
 - `migrate()`: the generated edge implementation used by deprecated entries and batch migration
 
@@ -643,6 +714,7 @@ source-tree drift checks. Use `migration:doctor` when you want to verify:
 - generated `registry.ts`, `deprecated.ts`, `verify.ts`, and `fuzz.ts`
 - missing or empty edge fixtures
 - unresolved `TODO MIGRATION:` markers and entries left in a rule's `unresolved`
+- `renameMap` or `transforms` keys inside array items, which have no effect
 - rules written before the manifest import was typed, which fail type checking
 - deprecated / generated registry drift
 - fixture coverage for defaults, renames, active conversions, transforms and supported union branches
@@ -814,7 +886,7 @@ that used to be a number. A transform that always returns the same string
 can pass even if it discards every saved value.
 
 CLI 0.31 added typed samples for transform suggestions. Use 0.34 or later
-for declarative conversions. Commit your files and lockfile first. Update
+for declarative conversions and for transforms on object and union attributes. Commit your files and lockfile first. Update
 the CLI version in your `migration:*` scripts.
 Compare your runtime dependencies,
 `src/migrations/helpers.ts` and `webpack.config.js` with a fresh scaffold, and
