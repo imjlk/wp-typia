@@ -78,7 +78,8 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 	var root *os.Root
 	var index conversionIndex
 	for _, f := range ctx.Sources {
-		rel, err := filepath.Rel(project, f.FileName())
+		// TypeScript 7.1 returns a string-based path type here; 7.0 returns string.
+		rel, err := filepath.Rel(project, string(f.FileName()))
 		if err != nil {
 			continue
 		}

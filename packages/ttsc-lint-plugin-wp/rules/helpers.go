@@ -29,6 +29,22 @@ func isECMAScriptWhitespace(value rune) bool {
 	}
 }
 
+// symbolDeclarations reads a symbol's declarations on every supported
+// TypeScript 7 release. TypeScript 7.0 stores them in a field and 7.1 returns
+// them from a method, so callers pass the selector, symbol.Declarations, and
+// this accepts either form. Projects install TypeScript with a caret range,
+// so a contributor built against one form fails to compile against the other.
+func symbolDeclarations(declarations any) []*shimast.Node {
+	switch value := declarations.(type) {
+	case []*shimast.Node:
+		return value
+	case func() []*shimast.Node:
+		return value()
+	default:
+		return nil
+	}
+}
+
 func identifierText(node *shimast.Node) string {
 	if node == nil || node.Kind != shimast.KindIdentifier {
 		return ""

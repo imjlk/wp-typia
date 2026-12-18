@@ -320,7 +320,7 @@ func (h *hookAnalysis) localDeclaration(node *shimast.Node) *shimast.Node {
 		symbol = h.ctx.Checker.GetSymbolAtLocation(node)
 	}
 	if symbol != nil {
-		for _, decl := range h.ctx.Checker.GetMergedSymbol(symbol).Declarations {
+		for _, decl := range symbolDeclarations(h.ctx.Checker.GetMergedSymbol(symbol).Declarations) {
 			if decl != h.scope && hookInside(decl, h.scope) {
 				return decl
 			}

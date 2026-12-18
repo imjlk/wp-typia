@@ -314,7 +314,8 @@ func (noI18nInSave) Check(ctx *rule.Context, node *shimast.Node) {
 	if call == nil || !isWordPressTranslationCallee(call.Expression) {
 		return
 	}
-	fileName := strings.ReplaceAll(ctx.File.FileName(), "\\", "/")
+	// TypeScript 7.1 returns a string-based path type here; 7.0 returns string.
+	fileName := strings.ReplaceAll(string(ctx.File.FileName()), "\\", "/")
 	if wpDeprecatedFile.MatchString(fileName) {
 		return
 	}
