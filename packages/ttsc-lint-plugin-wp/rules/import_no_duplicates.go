@@ -69,7 +69,7 @@ func (importNoDuplicates) Check(ctx *rule.Context, _ *shimast.Node) {
 		// substitution. Distinct unresolved filenames must stay distinct.
 		if ctx.Checker != nil && (strings.HasPrefix(name, "./") || strings.HasPrefix(name, "../")) && !strings.ContainsAny(name, "?#") {
 			if s := ctx.Checker.GetSymbolAtLocation(node); s != nil {
-				for _, d := range s.Declarations {
+				for _, d := range symbolDeclarations(s.Declarations) {
 					if d.Kind == shimast.KindSourceFile {
 						group.resolved = s
 						group.specifier = ""
