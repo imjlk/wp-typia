@@ -145,10 +145,7 @@ export interface JunitReport {
 
 /** A test file path as bun prints it and writes it in the JUnit report. */
 function toReportPath(file: string): string {
-  return file
-    .split(path.sep)
-    .join('/')
-    .replace(/^\.\//u, '');
+  return file.split(path.sep).join('/').replace(/^\.\//u, '');
 }
 
 const TERMINAL_COLOR = /\u001b\[[\d;]*m/gu;
