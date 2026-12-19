@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { listProjectToolsTestFiles } from '../../scripts/run-project-tools-coverage';
 import {
   PROJECT_TOOLS_TEST_SHARDS,
   PROJECT_TOOLS_TEST_SHARD_TIMEOUT_MS,
@@ -10,6 +11,18 @@ import {
   resolveProjectToolsShardStatus,
   runProjectToolsTestShards,
 } from '../../scripts/run-project-tools-test-shard';
+
+function getWorkflowJobBlock(workflow: string, jobName: string): string {
+  const marker = `  ${jobName}:\n`;
+  const start = workflow.indexOf(marker);
+  if (start === -1) {
+    return '';
+  }
+
+  const remainder = workflow.slice(start + marker.length);
+  const nextJob = remainder.search(/^  [a-z0-9-]+:\n/m);
+  return nextJob === -1 ? remainder : remainder.slice(0, nextJob);
+}
 
 const repoRoot = path.resolve(import.meta.dir, '..', '..');
 const testsRoot = path.join(
@@ -24,6 +37,13 @@ const packageManifest = JSON.parse(
     'utf8',
   ),
 ) as { scripts?: Record<string, string> };
+const rootManifest = JSON.parse(
+  fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+) as { scripts?: Record<string, string> };
+const ciWorkflow = fs.readFileSync(
+  path.join(repoRoot, '.github', 'workflows', 'ci.yml'),
+  'utf8',
+);
 const workspaceAddTestSource = fs.readFileSync(
   path.join(testsRoot, 'workspace-add.test.ts'),
   'utf8',
@@ -55,6 +75,44 @@ describe('Project Tools test shard manifest', () => {
     expect(new Set(testFiles).size).toBe(testFiles.length);
     for (const testFile of testFiles) {
       expect(fs.statSync(path.join(testsRoot, testFile)).isFile()).toBe(true);
+    }
+  });
+
+  // Pull requests run Project Tools tests only through the shards. The
+  // push-only coverage job runs every file that listProjectToolsTestFiles
+  // returns, so a file left out of the shards would first fail on main.
+  test('assigns every top-level test file to a shard', () => {
+    const shardedFiles = new Set(
+      Object.values(PROJECT_TOOLS_TEST_SHARDS)
+        .flat()
+        .map((testFile) => path.join('tests', testFile)),
+    );
+    const projectToolsTestFiles = listProjectToolsTestFiles();
+
+    expect(projectToolsTestFiles.length).toBeGreaterThan(0);
+    expect(
+      projectToolsTestFiles.filter((testFile) => !shardedFiles.has(testFile)),
+    ).toEqual([]);
+  });
+
+  test('runs every shard in the pull request CI matrix', () => {
+    const projectToolsJob = getWorkflowJobBlock(
+      ciWorkflow,
+      'test-project-tools',
+    );
+
+    // A job-level condition, such as the coverage job's push-only one, would
+    // keep the shards from running on pull requests.
+    expect(projectToolsJob).toContain('matrix:');
+    expect(projectToolsJob).not.toMatch(/^ {4}if:/mu);
+    for (const shard of Object.keys(PROJECT_TOOLS_TEST_SHARDS)) {
+      expect(rootManifest.scripts?.[`test:project-tools:${shard}:run`]).toBe(
+        `bun scripts/run-project-tools-test-shard.ts ${shard}`,
+      );
+      // A whole line, so a commented-out matrix entry does not count.
+      expect(projectToolsJob).toMatch(
+        new RegExp(`^ +script: test:project-tools:${shard}:run$`, 'mu'),
+      );
     }
   });
 
