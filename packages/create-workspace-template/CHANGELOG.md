@@ -1,5 +1,12 @@
 # @wp-typia/create-workspace-template
 
+## 0.21.7 — 2026-12-18
+
+### Patch changes
+
+- [e01359a6](https://github.com/imjlk/wp-typia/commit/e01359a6bc64631d576a7f9d07dae8edfe95b342) Remove `engines.bun` from published package manifests. The packages and the `wp-typia` CLI run on Node.js, so npm consumers are no longer asked for a Bun version. Only the private repository root still requires Bun for monorepo development. — Thanks @imjlk!
+- [deb59891](https://github.com/imjlk/wp-typia/commit/deb5989130dd1f2848e6f739edea7c3fc8bbe361) Report unfinished migration value maps and missing reasons for lossy conversions during `ttsc check`. New wp-typia projects enable `wordpress/migration-conversions`. Existing projects can opt in and regenerate the conversion checks with `wp-typia migrate scaffold --all`. The WordPress presets keep their existing rules. — Thanks @imjlk!
+
 ## 0.21.6 — 2026-12-15
 
 ### Patch changes
