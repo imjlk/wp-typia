@@ -1,5 +1,11 @@
 # @wp-typia/ttsc-lint-plugin-wp
 
+## 0.9.1 — 2026-12-19
+
+### Patch changes
+
+- [f4e9cdd4](https://github.com/imjlk/wp-typia/commit/f4e9cdd4a1c6d7acc03f91f800580b4047ef59cb) Report a missing safe migration conversion, such as `numberFromString` for text that always holds a number, during `ttsc check`, as `wp-typia migrate doctor` already does. Before, `wordpress/migration-conversions` reported only a missing value map. A missing lossy conversion is still left to `wp-typia migrate doctor --strict`. — Thanks @imjlk!
+
 ## 0.9.0 — 2026-12-18
 
 ### Minor changes
