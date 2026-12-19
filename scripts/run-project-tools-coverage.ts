@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -28,9 +29,6 @@ const cliCoverageHook = path.join(
   'scripts',
   'record-cli-coverage.mjs',
 );
-/** The bun test JUnit report, read to find the tests to run again. */
-const junitReport = path.join(coverageDirectory, 'junit.xml');
-
 /** Raw V8 coverage from CLI processes, converted into `cli/lcov.info`. */
 export const CLI_COVERAGE_RAW_DIRECTORY = path.join(
   coverageDirectory,
@@ -248,9 +246,10 @@ export function readBunTestSummary(
  *
  * bun prints each of them under `# Unhandled error between tests`, after the
  * name of the file that was running: `tests/a.test.ts:` on its own line, or
- * `##[group]tests/a.test.ts:` in GitHub Actions, where `##[endgroup]` closes
- * the file. An error printed before any file, or after a group closes, is
- * untraced.
+ * `::group::tests/a.test.ts:` in GitHub Actions, where `::endgroup::` closes
+ * the file. The job log shows those commands as `##[group]` and
+ * `##[endgroup]`, so both forms are read. An error printed before any file,
+ * or after a group closes, is untraced.
  */
 export function findUnhandledErrors(
   output: string,
@@ -262,11 +261,19 @@ export function findUnhandledErrors(
   let untraced = 0;
   for (const line of output.replace(TERMINAL_COLOR, '').split(/\r?\n/u)) {
     const text = line.trimEnd();
-    const heading = /^(?:##\[group\])?(.+):$/u.exec(text)?.[1];
-    if (heading !== undefined && known.has(toReportPath(heading))) {
-      current = toReportPath(heading);
-    } else if (text === '##[endgroup]') {
+    const group = /^(?:::group::|##\[group\])(.*)$/u.exec(text)?.[1];
+    if (group !== undefined) {
+      // A group opens the output of one file, even a file this run does not
+      // list, so errors there are not the previous file's.
+      const file = toReportPath(group.replace(/:$/u, ''));
+      current = known.has(file) ? file : undefined;
+    } else if (text === '::endgroup::' || text === '##[endgroup]') {
       current = undefined;
+    } else if (
+      text.endsWith(':') &&
+      known.has(toReportPath(text.slice(0, -1)))
+    ) {
+      current = toReportPath(text.slice(0, -1));
     } else if (text === '# Unhandled error between tests') {
       if (current) {
         files.set(current, (files.get(current) ?? 0) + 1);
@@ -453,21 +460,33 @@ async function runProjectToolsCoverage(): Promise<number> {
   fs.rmSync(CLI_COVERAGE_RAW_DIRECTORY, { force: true, recursive: true });
   fs.rmSync(CLI_COVERAGE_REPORT_DIRECTORY, { force: true, recursive: true });
 
-  const status = await runTestsWithCliCoverage({
-    coverageArgs: [
-      '--coverage',
-      '--coverage-reporter=lcov',
-      '--coverage-dir=coverage',
-    ],
-    cwd: packageRoot,
-    env: process.env,
-    hookEnv: {
-      NODE_OPTIONS: withCliCoverageHook(process.env.NODE_OPTIONS),
-      WP_TYPIA_CLI_COVERAGE_DIR: CLI_COVERAGE_RAW_DIRECTORY,
-    },
-    junitReport,
-    testFiles: listProjectToolsTestFiles(),
-  });
+  // The JUnit report, which decides what runs again, belongs to this run
+  // alone, so another run in the same checkout cannot replace it.
+  const reportDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'wp-typia-coverage-'),
+  );
+  let status: number;
+  try {
+    status = await runTestsWithCliCoverage({
+      coverageArgs: [
+        '--coverage',
+        '--coverage-reporter=lcov',
+        '--coverage-dir=coverage',
+      ],
+      cwd: packageRoot,
+      env: process.env,
+      hookEnv: {
+        NODE_OPTIONS: withCliCoverageHook(process.env.NODE_OPTIONS),
+        WP_TYPIA_CLI_COVERAGE_DIR: CLI_COVERAGE_RAW_DIRECTORY,
+      },
+      junitReport: path.join(reportDirectory, 'junit.xml'),
+      testFiles: listProjectToolsTestFiles(),
+    });
+  } finally {
+    fs.rmSync(reportDirectory, { force: true, recursive: true });
+  }
+  // Failed tests fail the job, and the job then skips the Codecov upload, so
+  // the CLI report is only built after the tests pass.
   if (status !== 0) {
     return status;
   }

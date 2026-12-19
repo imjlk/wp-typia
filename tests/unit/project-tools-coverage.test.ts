@@ -256,20 +256,25 @@ describe('Project Tools CLI coverage', () => {
     ];
     const output = [
       unhandledError[0],
-      '##[group]tests/a.test.ts:',
+      '::group::tests/a.test.ts:',
       'killed 1 dangling process',
       '(fail) a > times out [20007.12ms]',
       '  ^ this test timed out after 20000ms.',
       ...unhandledError,
       // Not a test file of this run.
-      '##[group]tests/other.test.ts:',
+      '::group::tests/other.test.ts:',
+      ...unhandledError,
+      '::endgroup::',
+      ...unhandledError,
+      // The job log shows the group commands this way.
+      '##[group]tests/a.test.ts:',
       ...unhandledError,
       '##[endgroup]',
-      ...unhandledError,
       // Outside GitHub Actions, with terminal colors.
       '\u001b[1mtests/b.test.ts:\u001b[0m',
+      'Expected:',
       ...unhandledError,
-      summary(1, 5),
+      summary(1, 6),
     ].join('\n');
 
     expect(findUnhandledErrors(output, testFiles)).toEqual({
@@ -277,7 +282,7 @@ describe('Project Tools CLI coverage', () => {
         ['tests/a.test.ts', 2],
         ['tests/b.test.ts', 1],
       ]),
-      untraced: 2,
+      untraced: 3,
     });
   });
 
@@ -292,14 +297,14 @@ describe('Project Tools CLI coverage', () => {
       files,
     };
     const timeoutWithError = [
-      '##[group]tests/a.test.ts:',
+      '::group::tests/a.test.ts:',
       '(fail) a > slow [20007.12ms]',
       '  ^ this test timed out after 20000ms.',
       ...unhandledError,
-      '##[endgroup]',
-      '##[group]tests/b.test.ts:',
+      '::endgroup::',
+      '::group::tests/b.test.ts:',
       '(pass) b > passes [1.00ms]',
-      '##[endgroup]',
+      '::endgroup::',
     ];
 
     expect(
@@ -328,10 +333,10 @@ describe('Project Tools CLI coverage', () => {
           ...timeoutWithError.slice(0, 3),
           ...unhandledError,
           ...unhandledError,
-          '##[endgroup]',
-          '##[group]tests/b.test.ts:',
+          '::endgroup::',
+          '::group::tests/b.test.ts:',
           '(fail) b > slow [5004.00ms]',
-          '##[endgroup]',
+          '::endgroup::',
           summary(2, 2),
         ].join('\n'),
         testFiles,
@@ -400,10 +405,10 @@ describe('Project Tools CLI coverage', () => {
         timedOut,
         [
           ...timeoutWithError.slice(0, 3),
-          '##[endgroup]',
-          '##[group]tests/b.test.ts:',
+          '::endgroup::',
+          '::group::tests/b.test.ts:',
           ...unhandledError,
-          '##[endgroup]',
+          '::endgroup::',
           summary(1, 1),
         ].join('\n'),
         testFiles,
