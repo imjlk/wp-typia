@@ -814,6 +814,39 @@ export const conversions = ({
     assert.ok(check(1).includes('Add conversions["size"] (valueMap)'));
     write(rule, removed.replace('title: ()', 'size: () => 20, title: ()'));
     check(0);
+    // migrate doctor fails on a missing safe conversion, and on a missing
+    // lossy one only with --strict, so only the safe one is reported.
+    write(
+      checks,
+      JSON.stringify({
+        format: 1,
+        rules: {
+          'card/v1-to-v3.ts': {
+            size: {
+              kind: 'valueMap',
+              safety: 'mapping',
+              requiredMembers: ['large', 'small'],
+            },
+            'settings.count': { kind: 'numberFromString', safety: 'lossy' },
+            title: { kind: 'truncate', safety: 'lossy' },
+            views: { kind: 'numberFromString', safety: 'safe' },
+            summary: { kind: 'truncate', safety: 'lossy' },
+          },
+        },
+      }),
+    );
+    const missingSafe = check(1);
+    assert.ok(
+      missingSafe.includes(
+        'Add conversions["views"] (numberFromString) or a transform for it.',
+      ),
+      missingSafe,
+    );
+    write(
+      rule,
+      removed.replace('title: ()', 'size: () => 20, views: () => 0, title: ()'),
+    );
+    check(0);
     for (const malformed of [
       '{}',
       '{"format":1,"rules":{"card/v1-to-v2.ts":{}},"rules":{}}',
