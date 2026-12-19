@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 
 import {
   alignCliCoverage,
+  findUnhandledErrors,
+  type JunitReport,
   listProjectToolsTestFiles,
   planCoverageRetry,
   readBunTestSummary,
@@ -202,8 +204,16 @@ describe('Project Tools CLI coverage', () => {
       'tests/b.test.ts',
     ]);
     expect(report.failed).toEqual([
-      { file: 'tests/a.test.ts', name: 'group > inner > times out' },
-      { file: 'tests/a.test.ts', name: 'group > inner > reads "output"' },
+      {
+        file: 'tests/a.test.ts',
+        name: 'group > inner > times out',
+        timedOut: true,
+      },
+      {
+        file: 'tests/a.test.ts',
+        name: 'group > inner > reads "output"',
+        timedOut: false,
+      },
     ]);
   });
 
@@ -221,50 +231,190 @@ describe('Project Tools CLI coverage', () => {
     expect(readBunTestSummary('bun test v1.4.5\nKilled\n')).toBeUndefined();
   });
 
-  test('runs failed test files again only when the report explains every failure', () => {
-    const report = readJunitReport(junit);
+  // bun test output in GitHub Actions, as the coverage job printed it when two
+  // doctor tests timed out and kept running.
+  const unhandledError = [
+    '# Unhandled error between tests',
+    '-------------------------------',
+    'error: Command failed: node packages/wp-typia/bin/wp-typia.js add binding-source',
+    ' signal: "SIGTERM",',
+    '-------------------------------',
+  ];
+  const summary = (failures: number, errors: number) =>
+    [
+      '',
+      ' 1222 pass',
+      ` ${failures} fail`,
+      ...(errors > 0 ? [` ${errors} error${errors === 1 ? '' : 's'}`] : []),
+      'Ran 1229 tests across 89 files. [4441.53s]',
+    ].join('\n');
+
+  test('traces errors between tests to the test file that printed them', () => {
     const testFiles = [
       path.join('tests', 'a.test.ts'),
       path.join('tests', 'b.test.ts'),
     ];
+    const output = [
+      unhandledError[0],
+      '##[group]tests/a.test.ts:',
+      'killed 1 dangling process',
+      '(fail) a > times out [20007.12ms]',
+      '  ^ this test timed out after 20000ms.',
+      ...unhandledError,
+      // Not a test file of this run.
+      '##[group]tests/other.test.ts:',
+      ...unhandledError,
+      '##[endgroup]',
+      ...unhandledError,
+      // Outside GitHub Actions, with terminal colors.
+      '\u001b[1mtests/b.test.ts:\u001b[0m',
+      ...unhandledError,
+      summary(1, 5),
+    ].join('\n');
+
+    expect(findUnhandledErrors(output, testFiles)).toEqual({
+      files: new Map([
+        ['tests/a.test.ts', 2],
+        ['tests/b.test.ts', 1],
+      ]),
+      untraced: 2,
+    });
+  });
+
+  test('runs test files again only when every failure comes from a timeout', () => {
+    const testFiles = [
+      path.join('tests', 'a.test.ts'),
+      path.join('tests', 'b.test.ts'),
+    ];
+    const files = new Set(['tests/a.test.ts', 'tests/b.test.ts']);
+    const timedOut: JunitReport = {
+      failed: [{ file: 'tests/a.test.ts', name: 'a > slow', timedOut: true }],
+      files,
+    };
+    const timeoutWithError = [
+      '##[group]tests/a.test.ts:',
+      '(fail) a > slow [20007.12ms]',
+      '  ^ this test timed out after 20000ms.',
+      ...unhandledError,
+      '##[endgroup]',
+      '##[group]tests/b.test.ts:',
+      '(pass) b > passes [1.00ms]',
+      '##[endgroup]',
+    ];
 
     expect(
-      planCoverageRetry(report, { errors: 0, failures: 2 }, testFiles),
-    ).toEqual({ files: ['tests/a.test.ts'] });
-    // A file that does not load is reported outside any test case.
-    expect(
-      planCoverageRetry(report, { errors: 1, failures: 3 }, testFiles),
+      planCoverageRetry(timedOut, timeoutWithError.join('\n'), testFiles),
     ).toEqual({
-      reason: 'bun test reported 1 error(s) outside a test case.',
-    });
-    expect(
-      planCoverageRetry(report, { errors: 0, failures: 2 }, [
-        ...testFiles,
-        path.join('tests', 'c.test.ts'),
-      ]),
-    ).toEqual({
-      reason: 'The JUnit report has no results for tests/c.test.ts.',
-    });
-    expect(
-      planCoverageRetry(report, { errors: 0, failures: 3 }, testFiles),
-    ).toEqual({
-      reason: 'bun test reported 3 failure(s), and the JUnit report names 2.',
-    });
-    expect(planCoverageRetry(report, undefined, testFiles)).toEqual({
       reason: 'bun test printed no result summary.',
     });
     expect(
       planCoverageRetry(
+        timedOut,
+        [...timeoutWithError, summary(1, 1)].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({ files: ['tests/a.test.ts'] });
+    // Tests time out in two files, and one file prints two errors.
+    expect(
+      planCoverageRetry(
         {
-          failed: [{ name: 'no file' }],
-          files: new Set(['tests/a.test.ts', 'tests/b.test.ts']),
+          failed: [
+            { file: 'tests/b.test.ts', name: 'b > slow', timedOut: true },
+            { file: 'tests/a.test.ts', name: 'a > slow', timedOut: true },
+          ],
+          files,
         },
-        { errors: 0, failures: 1 },
+        [
+          ...timeoutWithError.slice(0, 3),
+          ...unhandledError,
+          ...unhandledError,
+          '##[endgroup]',
+          '##[group]tests/b.test.ts:',
+          '(fail) b > slow [5004.00ms]',
+          '##[endgroup]',
+          summary(2, 2),
+        ].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({ files: ['tests/a.test.ts', 'tests/b.test.ts'] });
+    // A file that does not load has no results and an error.
+    expect(
+      planCoverageRetry(
+        timedOut,
+        [...timeoutWithError, summary(2, 2)].join('\n'),
+        [...testFiles, path.join('tests', 'c.test.ts')],
+      ),
+    ).toEqual({
+      reason: 'The JUnit report has no results for tests/c.test.ts.',
+    });
+    expect(
+      planCoverageRetry(
+        timedOut,
+        [...timeoutWithError, summary(3, 1)].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({
+      reason: 'bun test reported 3 failure(s), and the JUnit report names 1.',
+    });
+    expect(
+      planCoverageRetry(
+        { failed: [{ name: 'no file', timedOut: true }], files },
+        [...timeoutWithError, summary(1, 1)].join('\n'),
         testFiles,
       ),
     ).toEqual({
       reason: 'The JUnit report does not name the file of every failed test.',
     });
+    expect(
+      planCoverageRetry(
+        {
+          failed: [
+            ...timedOut.failed,
+            {
+              file: 'tests/b.test.ts',
+              name: 'b > reads "output"',
+              timedOut: false,
+            },
+          ],
+          files,
+        },
+        [...timeoutWithError, summary(2, 1)].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({
+      reason:
+        'This test failed for a reason other than a timeout: tests/b.test.ts: b > reads "output".',
+    });
+    expect(
+      planCoverageRetry(
+        timedOut,
+        [...timeoutWithError, ...unhandledError, summary(1, 2)].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({
+      reason:
+        'bun test reported 2 error(s) outside a test case, and 1 of them appear in the output of a test file.',
+    });
+    expect(
+      planCoverageRetry(
+        timedOut,
+        [
+          ...timeoutWithError.slice(0, 3),
+          '##[endgroup]',
+          '##[group]tests/b.test.ts:',
+          ...unhandledError,
+          '##[endgroup]',
+          summary(1, 1),
+        ].join('\n'),
+        testFiles,
+      ),
+    ).toEqual({
+      reason:
+        'bun test reported an error outside a test case in tests/b.test.ts, where no test timed out.',
+    });
+    expect(
+      planCoverageRetry({ failed: [], files }, summary(0, 0), testFiles),
+    ).toEqual({ reason: 'bun test failed, and no test timed out.' });
   });
 
   // Runs real bun test processes. FAKE_CLI_COVERAGE stands in for the hook.
@@ -297,25 +447,39 @@ describe('Project Tools CLI coverage', () => {
     return { log, status };
   }
 
-  test('passes when the failed tests pass again without the hook', async () => {
+  test('passes when the timed-out tests pass again without the hook', async () => {
+    // Like a CLI test under the hook: bun stops the slow child at the
+    // timeout, and the test throws after bun has moved on.
     const { log, status } = await runFakeCoverage(
       'retry-passes',
-      "test('only fails while recording', () => expect(process.env.FAKE_CLI_COVERAGE).toBeUndefined());",
+      [
+        "import { spawnSync } from 'node:child_process';",
+        "test('times out while recording', async () => {",
+        '  await Bun.sleep(1);',
+        '  const delay = process.env.FAKE_CLI_COVERAGE ? 5000 : 0;',
+        '  const child = spawnSync(process.execPath, [',
+        "    '-e',",
+        '    `setTimeout(() => {}, ${delay})`,',
+        '  ]);',
+        '  expect(child.status).toBe(0);',
+        '}, 1000);',
+      ].join('\n'),
     );
 
     expect(status).toBe(0);
+    expect(log).toContain('# Unhandled error between tests');
     expect(log).toContain(
       'Running this test file again without CLI coverage: tests/cli.test.ts',
     );
     expect(log).toContain(
-      '::warning title=Project Tools coverage::This test failed only while CLI coverage was recorded, so its CLI coverage is incomplete: tests/cli.test.ts: only fails while recording',
+      '::warning title=Project Tools coverage::This test timed out only while CLI coverage was recorded, so its CLI coverage is incomplete: tests/cli.test.ts: times out while recording',
     );
   });
 
-  test('fails when the failed tests fail again without the hook', async () => {
+  test('fails when the timed-out tests time out again without the hook', async () => {
     const { log, status } = await runFakeCoverage(
       'retry-fails',
-      "test('always fails', () => expect(1).toBe(2));",
+      "test('always times out', async () => { await Bun.sleep(400); }, 50);",
     );
 
     expect(status).not.toBe(0);
@@ -323,6 +487,19 @@ describe('Project Tools CLI coverage', () => {
       'Running this test file again without CLI coverage: tests/cli.test.ts',
     );
     expect(log).not.toContain('::warning');
+  });
+
+  test('fails without a second run when a test fails for another reason', async () => {
+    const { log, status } = await runFakeCoverage(
+      'retry-other-failure',
+      "test('fails while recording', () => expect(process.env.FAKE_CLI_COVERAGE).toBeUndefined());",
+    );
+
+    expect(status).not.toBe(0);
+    expect(log).toContain(
+      'The tests failed, and they cannot run again without CLI coverage. This test failed for a reason other than a timeout: tests/cli.test.ts: fails while recording.',
+    );
+    expect(log).not.toContain('again without CLI coverage: tests/');
   });
 
   test('fails without a second run when a test file does not load', async () => {
@@ -333,7 +510,7 @@ describe('Project Tools CLI coverage', () => {
 
     expect(status).not.toBe(0);
     expect(log).toContain(
-      'The tests failed, and they cannot run again without CLI coverage:',
+      'The tests failed, and they cannot run again without CLI coverage. The JUnit report has no results for tests/cli.test.ts.',
     );
     expect(log).not.toContain('again without CLI coverage: tests/');
   });

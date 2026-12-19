@@ -12,12 +12,13 @@ import { pathToFileURL } from 'node:url';
 // so that script builds Project Tools with source maps first.
 //
 // Recording makes each CLI process slower, by 1.4 times for the median test
-// and up to 3.7 times in CI, so a test with a tight timeout can fail only
-// because of the hook. When that happens, the files of the failed tests run
-// again without the hook. The run passes only if they pass there, and a
-// warning names those tests, whose CLI coverage is incomplete. Failures the
-// JUnit report cannot account for, such as a test file that does not load,
-// fail the run without a second attempt.
+// and up to 3.7 times in CI, so a test with a tight timeout can time out only
+// because of the hook. When tests time out, their files run again without the
+// hook. The run passes only if they pass there, and a warning names those
+// tests, whose CLI coverage is incomplete. Every other failure fails the run
+// without a second attempt: a test that fails for another reason, flaky or
+// not, a test file that does not load, and an error outside a test case that
+// does not come from a test that timed out.
 
 const repoRoot = path.resolve(import.meta.dir, '..');
 const packageRoot = path.join(repoRoot, 'packages', 'wp-typia-project-tools');
@@ -139,8 +140,18 @@ export interface JunitReport {
   /** Every test file with results, relative to the directory bun ran in. */
   files: Set<string>;
   /** Failed test cases, with their file when the report names it. */
-  failed: Array<{ file?: string; name: string }>;
+  failed: Array<{ file?: string; name: string; timedOut: boolean }>;
 }
+
+/** A test file path as bun prints it and writes it in the JUnit report. */
+function toReportPath(file: string): string {
+  return file
+    .split(path.sep)
+    .join('/')
+    .replace(/^\.\//u, '');
+}
+
+const TERMINAL_COLOR = /\u001b\[[\d;]*m/gu;
 
 const XML_ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
@@ -180,6 +191,10 @@ const TEST_CASE = new RegExp(
   String.raw`<testcase${XML_ATTRIBUTES}\s*(?:\/>|>([\s\S]*?)<\/testcase>)`,
   'gu',
 );
+const TEST_FAILURE = new RegExp(
+  String.raw`<(?:failure|error)${XML_ATTRIBUTES}\s*\/?>`,
+  'gu',
+);
 
 /** Reads the test files and failed test cases of a `bun test --reporter=junit` report. */
 export function readJunitReport(xml: string): JunitReport {
@@ -191,8 +206,11 @@ export function readJunitReport(xml: string): JunitReport {
     }
   }
   const failed: JunitReport['failed'] = [];
-  for (const [, attributes = '', body] of xml.matchAll(TEST_CASE)) {
-    if (body === undefined || !/<(?:failure|error)\b/u.test(body)) {
+  for (const [, attributes = '', body = ''] of xml.matchAll(TEST_CASE)) {
+    const failureTypes = [...body.matchAll(TEST_FAILURE)].map(
+      ([, failure = '']) => xmlAttribute(failure, 'type'),
+    );
+    if (failureTypes.length === 0) {
       continue;
     }
     failed.push({
@@ -203,6 +221,8 @@ export function readJunitReport(xml: string): JunitReport {
       ]
         .filter(Boolean)
         .join(' > '),
+      // bun's type for a test that runs past its timeout.
+      timedOut: failureTypes.every((type) => type === 'TimeoutError'),
     });
   }
   return { files, failed };
@@ -213,7 +233,7 @@ export function readBunTestSummary(
   output: string,
 ): { errors: number; failures: number } | undefined {
   // Drop terminal colors before matching the summary lines.
-  const text = output.replace(/\u001b\[[\d;]*m/gu, '');
+  const text = output.replace(TERMINAL_COLOR, '');
   const last = (pattern: RegExp) => {
     const values = [...text.matchAll(pattern)].map((match) => Number(match[1]));
     return values[values.length - 1];
@@ -226,25 +246,66 @@ export function readBunTestSummary(
 }
 
 /**
+ * Counts the errors bun test reports outside a test case, by the test file
+ * whose output they appear in.
+ *
+ * bun prints each of them under `# Unhandled error between tests`, after the
+ * name of the file that was running: `tests/a.test.ts:` on its own line, or
+ * `##[group]tests/a.test.ts:` in GitHub Actions, where `##[endgroup]` closes
+ * the file. An error printed before any file, or after a group closes, is
+ * untraced.
+ */
+export function findUnhandledErrors(
+  output: string,
+  testFiles: readonly string[],
+): { files: Map<string, number>; untraced: number } {
+  const known = new Set(testFiles.map(toReportPath));
+  const files = new Map<string, number>();
+  let current: string | undefined;
+  let untraced = 0;
+  for (const line of output.replace(TERMINAL_COLOR, '').split(/\r?\n/u)) {
+    const text = line.trimEnd();
+    const heading = /^(?:##\[group\])?(.+):$/u.exec(text)?.[1];
+    if (heading !== undefined && known.has(toReportPath(heading))) {
+      current = toReportPath(heading);
+    } else if (text === '##[endgroup]') {
+      current = undefined;
+    } else if (text === '# Unhandled error between tests') {
+      if (current) {
+        files.set(current, (files.get(current) ?? 0) + 1);
+      } else {
+        untraced += 1;
+      }
+    }
+  }
+  return { files, untraced };
+}
+
+function listFailedTests(failed: JunitReport['failed']): string {
+  return failed.map(({ file, name }) => `${file}: ${name}`).join('; ');
+}
+
+/**
  * Returns the test files to run again without the CLI coverage hook, or why
- * the failures cannot be explained by failed test cases alone.
+ * the failures do not come from tests that timed out.
+ *
+ * The hook only makes CLI processes slower, so every failed test must have
+ * timed out. A test keeps running after its timeout, and bun reports what it
+ * throws then as an error between tests, in the output of its file. Errors
+ * are accepted only in a file where a test timed out.
  */
 export function planCoverageRetry(
   report: JunitReport,
-  summary: { errors: number; failures: number } | undefined,
+  output: string,
   testFiles: readonly string[],
 ): { files: string[] } | { reason: string } {
+  const summary = readBunTestSummary(output);
   if (!summary) {
     return { reason: 'bun test printed no result summary.' };
   }
-  if (summary.errors > 0) {
-    return {
-      reason: `bun test reported ${summary.errors} error(s) outside a test case.`,
-    };
-  }
   // A test file that fails to load has no results in the report.
   const missing = testFiles
-    .map((file) => file.split(path.sep).join('/'))
+    .map(toReportPath)
     .filter((file) => !report.files.has(file));
   if (missing.length > 0) {
     return {
@@ -256,43 +317,70 @@ export function planCoverageRetry(
       reason: `bun test reported ${summary.failures} failure(s), and the JUnit report names ${report.failed.length}.`,
     };
   }
-  const files = report.failed.map(({ file }) => file);
-  if (files.length === 0 || files.some((file) => !file)) {
+  if (report.failed.some(({ file }) => !file)) {
     return {
       reason: 'The JUnit report does not name the file of every failed test.',
     };
   }
-  return { files: [...new Set(files as string[])].sort() };
+  const otherFailures = report.failed.filter(({ timedOut }) => !timedOut);
+  if (otherFailures.length > 0) {
+    return {
+      reason: `${otherFailures.length === 1 ? 'This test' : `These ${otherFailures.length} tests`} failed for a reason other than a timeout: ${listFailedTests(otherFailures)}.`,
+    };
+  }
+  const timedOutFiles = new Set(report.failed.map(({ file }) => file!));
+  const errors = findUnhandledErrors(output, testFiles);
+  const traced = [...errors.files.values()].reduce(
+    (total, count) => total + count,
+    0,
+  );
+  if (traced !== summary.errors) {
+    return {
+      reason: `bun test reported ${summary.errors} error(s) outside a test case, and ${traced} of them appear in the output of a test file.`,
+    };
+  }
+  const strayErrorFiles = [...errors.files.keys()].filter(
+    (file) => !timedOutFiles.has(file),
+  );
+  if (strayErrorFiles.length > 0) {
+    return {
+      reason: `bun test reported an error outside a test case in ${strayErrorFiles.join(', ')}, where no test timed out.`,
+    };
+  }
+  if (timedOutFiles.size === 0) {
+    return { reason: 'bun test failed, and no test timed out.' };
+  }
+  return { files: [...timedOutFiles].sort() };
 }
 
 type OutputStream = Pick<NodeJS.WritableStream, 'write'>;
 
-/** Runs bun test, streams its output, and keeps the end of it for the summary. */
+/**
+ * Runs bun test and streams its output. bun prints its results to stderr,
+ * from each file's name to the summary, so that stream is also returned.
+ */
 function runBunTest(
   cwd: string,
   args: readonly string[],
   env: NodeJS.ProcessEnv,
   output: { stderr: OutputStream; stdout: OutputStream },
-): Promise<{ output: string; status: number }> {
+): Promise<{ status: number; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['test', ...args], {
       cwd,
       env,
       stdio: ['inherit', 'pipe', 'pipe'],
     });
-    let tail = '';
-    for (const [source, target] of [
-      [child.stdout, output.stdout],
-      [child.stderr, output.stderr],
-    ] as const) {
-      source.setEncoding('utf8');
-      source.on('data', (chunk: string) => {
-        target.write(chunk);
-        tail = (tail + chunk).slice(-65_536);
-      });
-    }
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => output.stdout.write(chunk));
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      output.stderr.write(chunk);
+      stderr += chunk;
+    });
     child.on('error', reject);
-    child.on('close', (code) => resolve({ output: tail, status: code ?? 1 }));
+    child.on('close', (code) => resolve({ status: code ?? 1, stderr }));
   });
 }
 
@@ -311,7 +399,7 @@ export interface CoverageTestRun {
 }
 
 /**
- * Runs the tests with the CLI coverage hook. When tests fail, runs their
+ * Runs the tests with the CLI coverage hook. When tests time out, runs their
  * files again without it, and returns 0 only if they pass there.
  */
 export async function runTestsWithCliCoverage(
@@ -341,14 +429,10 @@ export async function runTestsWithCliCoverage(
   const report = fs.existsSync(run.junitReport)
     ? readJunitReport(fs.readFileSync(run.junitReport, 'utf8'))
     : { failed: [], files: new Set<string>() };
-  const plan = planCoverageRetry(
-    report,
-    readBunTestSummary(tests.output),
-    run.testFiles,
-  );
+  const plan = planCoverageRetry(report, tests.stderr, run.testFiles);
   if ('reason' in plan) {
     output.stderr.write(
-      `The tests failed, and they cannot run again without CLI coverage: ${plan.reason}\n`,
+      `The tests failed, and they cannot run again without CLI coverage. ${plan.reason}\n`,
     );
     return tests.status;
   }
@@ -359,9 +443,7 @@ export async function runTestsWithCliCoverage(
   if (rerun.status !== 0) {
     return rerun.status;
   }
-  const message = `${report.failed.length === 1 ? 'This test' : `These ${report.failed.length} tests`} failed only while CLI coverage was recorded, so ${report.failed.length === 1 ? 'its' : 'their'} CLI coverage is incomplete: ${report.failed
-    .map(({ file, name }) => `${file}: ${name}`)
-    .join('; ')}`;
+  const message = `${report.failed.length === 1 ? 'This test' : `These ${report.failed.length} tests`} timed out only while CLI coverage was recorded, so ${report.failed.length === 1 ? 'its' : 'their'} CLI coverage is incomplete: ${listFailedTests(report.failed)}`;
   output.stderr.write(
     run.env.GITHUB_ACTIONS === 'true'
       ? `::warning title=Project Tools coverage::${message}\n`
