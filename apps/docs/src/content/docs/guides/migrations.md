@@ -556,8 +556,10 @@ Object and union transforms are listed under their own key in the same way.
 They need the `src/migrations/helpers.ts` that 0.34 scaffolds. An older copy
 skips these transforms and resolves the fields one by one, so
 [compare it with a fresh scaffold](#upgrade-older-rules-and-fixtures) first.
-Until the helper is updated, a fixture case that checks the transformed value
-makes `migration:verify` fail.
+`migrate scaffold` keeps an existing copy. Until the helper is updated,
+`migrate doctor` fails with a `Rule helpers` check for each rule that has
+such a transform, and a fixture case that checks the transformed value makes
+`migration:verify` fail.
 
 ### Convert changed types with declarative conversions
 

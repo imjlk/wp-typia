@@ -28,6 +28,8 @@ import {
   inspectRuleConversions,
   readRuleConversions,
 } from './migration-rule-conversions.js';
+import { readRuleHelpersSupport } from './migration-rule-helpers.js';
+import { getAttributeByCurrentPath } from './migration-manifest.js';
 import {
   formatScaffoldCommand,
   getSelectedEntriesByBlock,
@@ -327,6 +329,9 @@ export function doctorProjectMigrations(
     fromMigrationVersion,
   });
   const legacySingleBlock = isLegacySingleBlockProject(state);
+  // Every rule imports the same helpers. They are read once, for the first
+  // rule with a transform they may not apply; null means not read yet.
+  let ruleHelpers: ReturnType<typeof readRuleHelpersSupport> | null = null;
   const snapshotVersions = new Set(
     targetVersions.length > 0
       ? [state.config.currentMigrationVersion, ...targetVersions]
@@ -628,6 +633,44 @@ export function doctorProjectMigrations(
               'values fall back to the default. Map the items in ' +
               `${targets.map((key) => `transforms[${JSON.stringify(key)}]`).join(', ')} instead.`,
           );
+        }
+        // `migrate scaffold` keeps an existing helpers file, and helpers
+        // copied before wp-typia 0.34 never call a transform on an object or
+        // union attribute, so the value it should keep is lost.
+        const wholeValueTransforms = declared.transforms.filter((key) => {
+          if (isArrayItemPath(key)) {
+            return false;
+          }
+          const kind = getAttributeByCurrentPath(
+            block.currentManifest.attributes ?? {},
+            key,
+          )?.ts.kind;
+          return kind === 'object' || kind === 'union';
+        });
+        if (wholeValueTransforms.length > 0) {
+          if (ruleHelpers === null) {
+            ruleHelpers = readRuleHelpersSupport(projectDir);
+          }
+          if (ruleHelpers && !ruleHelpers.wholeValueTransforms) {
+            const helpersFile = path.relative(projectDir, ruleHelpers.file);
+            recordCheck(
+              'fail',
+              legacySingleBlock
+                ? `Rule helpers ${version}`
+                : `Rule helpers ${block.blockName} @ ${version}`,
+              `${helpersFile} does not apply transforms on object and union ` +
+                `attributes, so ${wholeValueTransforms.map((key) => `transforms[${JSON.stringify(key)}]`).join(', ')} ` +
+                `in ${path.relative(projectDir, rulePath)} ` +
+                `${wholeValueTransforms.length === 1 ? 'has' : 'have'} no effect: ` +
+                'migrate() rebuilds the saved value from its fields. ' +
+                'Helpers from wp-typia 0.34 or later pass the whole value to ' +
+                `the transform. Delete ${helpersFile} and run ` +
+                `\`wp-typia migrate scaffold --from-migration-version ${version}\` ` +
+                `to copy them; your rules are kept. If you changed ${helpersFile}, ` +
+                'copy the object and union branch of resolveTracked() from a ' +
+                'new scaffold instead.',
+            );
+          }
         }
       } catch (error) {
         recordCheck(

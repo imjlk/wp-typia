@@ -80,11 +80,18 @@ console.log(
       `  const cases${index} = Array.isArray(fixture${index}.cases) ? fixture${index}.cases : [];`,
     );
     if (usesConversions) {
+      // The same saved input as `migrate fuzz`: the default case fills every
+      // attribute, while a case listed first may leave out an object that a
+      // nested value is then added to.
       checks.push(
+        `  const conversionInput${index} =`,
+        `    cases${index}.find((fixtureCase) => fixtureCase.name === 'default')?.input ??`,
+        `    cases${index}.find((fixtureCase) => fixtureCase.input)?.input ??`,
+        '    {};',
         `  const conversionProblems${index} = checkRuleConversions(`,
         `    rule${index},`,
         `    legacyManifest${index},`,
-        `    cases${index}[0]?.input ?? {},`,
+        `    conversionInput${index},`,
         '    (migrated) => isValidationSuccess(validators.validate(migrated)),',
         '  );',
         `  if (conversionProblems${index}.length > 0) {`,

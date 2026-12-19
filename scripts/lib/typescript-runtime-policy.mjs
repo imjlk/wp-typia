@@ -29,7 +29,7 @@ export const TYPESCRIPT_RUNTIME_PACKAGE_POLICIES = [
 		packageDir: "packages/wp-typia-project-tools",
 		packageName: "@wp-typia/project-tools",
 		reason:
-			"workspace inventory, standalone doctor sync parsing, migration registration checks, rule previews and fixture upgrades, lint config inspection and generated signature upgrades, and generated workspace asset helpers used by add/doctor/migrations and exported workspace selection flows use the TypeScript compiler API at runtime",
+			"workspace inventory, standalone doctor sync parsing, migration registration checks, rule helper checks, rule previews and fixture upgrades, lint config inspection and generated signature upgrades, and generated workspace asset helpers used by add/doctor/migrations and exported workspace selection flows use the TypeScript compiler API at runtime",
 		requiredTypeScriptImportFiles: [
 			"src/runtime/add/cli-add-block-legacy-validator.ts",
 			"src/runtime/add/cli-add-workspace-binding-source.ts",
@@ -43,6 +43,7 @@ export const TYPESCRIPT_RUNTIME_PACKAGE_POLICIES = [
 			"src/runtime/migration/migration-generated-format.ts",
 			"src/runtime/migration/migration-reuse-source.ts",
 			"src/runtime/migration/migration-rule-conversions.ts",
+			"src/runtime/migration/migration-rule-helpers.ts",
 			"src/runtime/migration/migration-supports.ts",
 			"src/runtime/migration/migration-upgrade.ts",
 			"src/runtime/shared/ttsc-lint-config.ts",

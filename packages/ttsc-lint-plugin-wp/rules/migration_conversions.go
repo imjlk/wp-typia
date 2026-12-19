@@ -127,10 +127,13 @@ func (migrationConversions) Check(ctx *rule.ProjectContext) {
 		}
 		// A missing whole table leaves no property for TypeScript to check.
 		// A transform at that path can still supply the replacement.
+		// As in migrate doctor, a missing safe conversion or value map is an
+		// error, and a missing lossy one is left to migrate doctor --strict.
 		for _, path := range migrationKeys(checks) {
 			check := checks[path]
-			if check.Kind == "valueMap" && len(check.RequiredMembers) > 0 && conversions[path] == nil && overrides[path] == nil {
-				report(anchor, fmt.Sprintf("Add conversions[%q] (valueMap) or a transform for it.", path))
+			required := check.Safety == "safe" || (check.Kind == "valueMap" && len(check.RequiredMembers) > 0)
+			if required && conversions[path] == nil && overrides[path] == nil {
+				report(anchor, fmt.Sprintf("Add conversions[%q] (%s) or a transform for it.", path, check.Kind))
 			}
 		}
 		for _, path := range migrationKeys(conversions) {

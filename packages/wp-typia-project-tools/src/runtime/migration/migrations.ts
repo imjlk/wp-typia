@@ -21,6 +21,10 @@ import { previewMigrationUpgrades } from './migration-upgrade.js';
 import { migrationReview } from './migration-review.js';
 import { previewMigrationReuse } from './migration-reuse.js';
 import {
+  getRuleHelpersStem,
+  RULE_HELPERS_EXTENSIONS,
+} from './migration-rule-helpers.js';
+import {
   assertSnapshotHistory,
   assertSnapshotSources,
   existingMigrationProject,
@@ -751,20 +755,14 @@ export function diffProjectMigrations(
 
 /** Workspace and retrofit projects can have a config without the UI template. */
 function ensureRuleHelpers(projectDir: string) {
-  const stem = path.join(projectDir, MIGRATIONS_DIR, 'helpers');
+  const stem = getRuleHelpersStem(projectDir);
   // Do not shadow an existing module or a project-owned helpers directory.
-  const extensions = [
-    '',
-    '.ts',
-    '.tsx',
-    '.js',
-    '.jsx',
-    '.mts',
-    '.mjs',
-    '.cts',
-    '.cjs',
-  ];
-  if (extensions.some((ext) => fs.existsSync(stem + ext))) return;
+  // `migrate doctor` reports an existing copy that is too old for a rule.
+  if (
+    ['', ...RULE_HELPERS_EXTENSIONS].some((ext) => fs.existsSync(stem + ext))
+  ) {
+    return;
+  }
   fs.copyFileSync(
     path.join(
       getMigrationUiTemplateRoot(),

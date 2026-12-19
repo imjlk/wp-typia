@@ -56,7 +56,10 @@ the author meant, fill the value and review the [saved cases](./migrations.md#co
 
 Deleting the whole `iconSize` entry also leaves a decision open. The rule
 checks the current source path, reports a missing required table or member
-and accepts a custom `transforms.iconSize` in its place.
+and accepts a custom `transforms.iconSize` in its place. A missing safe
+conversion, such as `numberFromString` for text that always holds a number,
+is reported the same way. A missing lossy conversion fails only
+`wp-typia migrate doctor --strict`.
 
 The rule reads the generated conversion checks and the fixture for that
 specific version pair. A lossy conversion needs a non-empty reason under

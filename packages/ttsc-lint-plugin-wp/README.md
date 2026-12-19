@@ -81,7 +81,8 @@ this contributor. The upstream WordPress presets stay unchanged.
 A `valueMap` can compile with `large: null` while the editor still needs a
 decision about old blocks. The project rule reports the rule file and line
 for an unfinished mapping, a missing required table or an absent
-`approvedLossy` reason. It inspects
+`approvedLossy` reason. Like `wp-typia migrate doctor`, it reports a missing
+safe conversion and leaves a missing lossy one to `migrate doctor --strict`. It inspects
 the literal exports in `src/migrations/rules` and reads the matching fixture
 without executing migration code. A transform for the same key takes precedence.
 

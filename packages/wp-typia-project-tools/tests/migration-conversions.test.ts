@@ -1129,6 +1129,41 @@ describe('saved value regressions', () => {
     )).toThrow(/iconSize/u);
   }, { timeout: 120_000 });
 
+  test('verify checks the table from the default case, as fuzz does', () => {
+    const dir = makeProject('conversion-input');
+    scaffold(dir);
+    const verifySource = fs.readFileSync(
+      path.join(dir, 'src', 'migrations', 'generated', 'verify.ts'),
+      'utf8',
+    );
+    expect(verifySource).toContain(
+      [
+        '  const conversionInput0 =',
+        "    cases0.find((fixtureCase) => fixtureCase.name === 'default')?.input ??",
+        '    cases0.find((fixtureCase) => fixtureCase.input)?.input ??',
+        '    {};',
+        '  const conversionProblems0 = checkRuleConversions(',
+        '    rule0,',
+        '    legacyManifest0,',
+        '    conversionInput0,',
+      ].join('\n'),
+    );
+
+    // Another case listed first does not change the saved input.
+    fillIconSizeMap(dir);
+    const fixturePath = fixturePathOf(dir);
+    const fixture = readJson(fixturePath);
+    fixture.cases.unshift({ input: { content: 'Saved' }, name: 'partial' });
+    writeJson(fixturePath, fixture);
+    expect(
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'verify', '--all', '--format', 'text'],
+        { cwd: dir, stdio: 'pipe' },
+      ),
+    ).toContain('Verified v1 -> v2');
+  }, { timeout: 120_000 });
+
   test('checks the selected kind against the enum source', () => {
     const dir = makeProject('wrong-kind');
     scaffold(dir);

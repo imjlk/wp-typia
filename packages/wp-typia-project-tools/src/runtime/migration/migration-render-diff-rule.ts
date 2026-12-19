@@ -416,11 +416,12 @@ export function renderMigrationRuleFile({
   }
   lines.push('');
   // A removed union branch has no current path to rename or convert, so its
-  // value can only be moved by a transform on the whole union attribute.
+  // value can only be moved by a transform on the whole union. The helpers
+  // look one up at every nested object and union path, but array items have
+  // no path of their own.
   const unionTransformItems = diff.summary.manualItems.filter(
     (item) =>
       item.kind === 'union-branch-removal' &&
-      !item.path.includes('.') &&
       !isArrayItemPath(item.path) &&
       !pathTransformSuggestions.some(
         (suggestion) => suggestion.currentPath === item.path,
@@ -526,7 +527,7 @@ export function renderMigrationRuleFile({
       lines.push(
         pathRenameCandidates.includes(renameCandidate)
           ? `    // ${MIGRATION_TODO_PREFIX} consider renameMap[${quoteTypeScriptString(renameCandidate.currentPath)}] = ${quoteTypeScriptString(renameCandidate.legacyPath)}`
-          : `    // ${MIGRATION_TODO_PREFIX} map ${renameCandidate.legacyPath} to ${renameCandidate.currentPath} in transforms[${quoteTypeScriptString(key)}]`,
+          : `    // ${MIGRATION_TODO_PREFIX} map ${renameCandidate.legacyPath} to ${renameCandidate.currentPath} in transforms[${quoteTypeScriptString(getArrayItemTransformKey(renameCandidate.currentPath))}]`,
       );
     }
     const reviewedTransforms = new Set<string>();
