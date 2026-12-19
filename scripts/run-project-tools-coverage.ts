@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,6 +11,15 @@ import { pathToFileURL } from 'node:url';
 // `wp-typia` CLI in child `node` processes. A preload hook records those
 // processes, and c8 maps the result to `src` through the build's source maps,
 // so that script builds Project Tools with source maps first.
+//
+// Recording makes each CLI process slower, by 1.4 times for the median test
+// and up to 3.7 times in CI, so a test with a tight timeout can time out only
+// because of the hook. When tests time out, their files run again without the
+// hook. The run passes only if they pass there, and a warning names those
+// tests, whose CLI coverage is incomplete. Every other failure fails the run
+// without a second attempt: a test that fails for another reason, flaky or
+// not, a test file that does not load, and an error outside a test case that
+// does not come from a test that timed out.
 
 const repoRoot = path.resolve(import.meta.dir, '..');
 const packageRoot = path.join(repoRoot, 'packages', 'wp-typia-project-tools');
@@ -19,7 +29,6 @@ const cliCoverageHook = path.join(
   'scripts',
   'record-cli-coverage.mjs',
 );
-
 /** Raw V8 coverage from CLI processes, converted into `cli/lcov.info`. */
 export const CLI_COVERAGE_RAW_DIRECTORY = path.join(
   coverageDirectory,
@@ -125,34 +134,361 @@ export function listProjectToolsTestFiles(root = packageRoot): string[] {
     .map((name) => path.join('tests', name));
 }
 
-function runProjectToolsCoverage(): number {
+export interface JunitReport {
+  /** Every test file with results, relative to the directory bun ran in. */
+  files: Set<string>;
+  /** Failed test cases, with their file when the report names it. */
+  failed: Array<{ file?: string; name: string; timedOut: boolean }>;
+}
+
+/** A test file path as bun prints it and writes it in the JUnit report. */
+function toReportPath(file: string): string {
+  return file.split(path.sep).join('/').replace(/^\.\//u, '');
+}
+
+const TERMINAL_COLOR = /\u001b\[[\d;]*m/gu;
+
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  apos: "'",
+  gt: '>',
+  lt: '<',
+  quot: '"',
+};
+
+function decodeXml(value: string): string {
+  return value.replace(
+    /&(#x[\da-f]+|#\d+|[a-z]+);/giu,
+    (entity, name: string) => {
+      if (name.startsWith('#')) {
+        const hex = name[1] === 'x' || name[1] === 'X';
+        return String.fromCodePoint(
+          Number.parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10),
+        );
+      }
+      return XML_ENTITIES[name.toLowerCase()] ?? entity;
+    },
+  );
+}
+
+function xmlAttribute(attributes: string, name: string): string | undefined {
+  const value = new RegExp(`\\s${name}="([^"]*)"`, 'u').exec(attributes)?.[1];
+  return value === undefined ? undefined : decodeXml(value);
+}
+
+// Attribute values may contain `>`, so the patterns read them as quoted pairs.
+const XML_ATTRIBUTES = String.raw`((?:\s+[\w:-]+="[^"]*")*)`;
+const TEST_SUITE = new RegExp(
+  String.raw`<testsuite${XML_ATTRIBUTES}\s*\/?>`,
+  'gu',
+);
+const TEST_CASE = new RegExp(
+  String.raw`<testcase${XML_ATTRIBUTES}\s*(?:\/>|>([\s\S]*?)<\/testcase>)`,
+  'gu',
+);
+const TEST_FAILURE = new RegExp(
+  String.raw`<(?:failure|error)${XML_ATTRIBUTES}\s*\/?>`,
+  'gu',
+);
+
+/** Reads the test files and failed test cases of a `bun test --reporter=junit` report. */
+export function readJunitReport(xml: string): JunitReport {
+  const files = new Set<string>();
+  for (const [, attributes = ''] of xml.matchAll(TEST_SUITE)) {
+    const file = xmlAttribute(attributes, 'file');
+    if (file) {
+      files.add(file);
+    }
+  }
+  const failed: JunitReport['failed'] = [];
+  for (const [, attributes = '', body = ''] of xml.matchAll(TEST_CASE)) {
+    const failureTypes = [...body.matchAll(TEST_FAILURE)].map(
+      ([, failure = '']) => xmlAttribute(failure, 'type'),
+    );
+    if (failureTypes.length === 0) {
+      continue;
+    }
+    failed.push({
+      file: xmlAttribute(attributes, 'file'),
+      name: [
+        xmlAttribute(attributes, 'classname'),
+        xmlAttribute(attributes, 'name'),
+      ]
+        .filter(Boolean)
+        .join(' > '),
+      // bun's type for a test that runs past its timeout.
+      timedOut: failureTypes.every((type) => type === 'TimeoutError'),
+    });
+  }
+  return { files, failed };
+}
+
+/** The `N fail` and `N error` counts that end bun test's output. */
+export function readBunTestSummary(
+  output: string,
+): { errors: number; failures: number } | undefined {
+  // Drop terminal colors before matching the summary lines.
+  const text = output.replace(TERMINAL_COLOR, '');
+  const last = (pattern: RegExp) => {
+    const values = [...text.matchAll(pattern)].map((match) => Number(match[1]));
+    return values[values.length - 1];
+  };
+  const failures = last(/^\s*(\d+) fail\s*$/gmu);
+  if (failures === undefined) {
+    return undefined;
+  }
+  return { errors: last(/^\s*(\d+) errors?\s*$/gmu) ?? 0, failures };
+}
+
+/**
+ * Counts the errors bun test reports outside a test case, by the test file
+ * whose output they appear in.
+ *
+ * bun prints each of them under `# Unhandled error between tests`, after the
+ * name of the file that was running: `tests/a.test.ts:` on its own line, or
+ * `::group::tests/a.test.ts:` in GitHub Actions, where `::endgroup::` closes
+ * the file. The job log shows those commands as `##[group]` and
+ * `##[endgroup]`, so both forms are read. An error printed before any file,
+ * or after a group closes, is untraced.
+ */
+export function findUnhandledErrors(
+  output: string,
+  testFiles: readonly string[],
+): { files: Map<string, number>; untraced: number } {
+  const known = new Set(testFiles.map(toReportPath));
+  const files = new Map<string, number>();
+  let current: string | undefined;
+  let untraced = 0;
+  for (const line of output.replace(TERMINAL_COLOR, '').split(/\r?\n/u)) {
+    const text = line.trimEnd();
+    const group = /^(?:::group::|##\[group\])(.*)$/u.exec(text)?.[1];
+    if (group !== undefined) {
+      // A group opens the output of one file, even a file this run does not
+      // list, so errors there are not the previous file's.
+      const file = toReportPath(group.replace(/:$/u, ''));
+      current = known.has(file) ? file : undefined;
+    } else if (text === '::endgroup::' || text === '##[endgroup]') {
+      current = undefined;
+    } else if (
+      text.endsWith(':') &&
+      known.has(toReportPath(text.slice(0, -1)))
+    ) {
+      current = toReportPath(text.slice(0, -1));
+    } else if (text === '# Unhandled error between tests') {
+      if (current) {
+        files.set(current, (files.get(current) ?? 0) + 1);
+      } else {
+        untraced += 1;
+      }
+    }
+  }
+  return { files, untraced };
+}
+
+function listFailedTests(failed: JunitReport['failed']): string {
+  return failed.map(({ file, name }) => `${file}: ${name}`).join('; ');
+}
+
+/**
+ * Returns the test files to run again without the CLI coverage hook, or why
+ * the failures do not come from tests that timed out.
+ *
+ * The hook only makes CLI processes slower, so every failed test must have
+ * timed out. A test keeps running after its timeout, and bun reports what it
+ * throws then as an error between tests, in the output of its file. Errors
+ * are accepted only in a file where a test timed out.
+ */
+export function planCoverageRetry(
+  report: JunitReport,
+  output: string,
+  testFiles: readonly string[],
+): { files: string[] } | { reason: string } {
+  const summary = readBunTestSummary(output);
+  if (!summary) {
+    return { reason: 'bun test printed no result summary.' };
+  }
+  // A test file that fails to load has no results in the report.
+  const missing = testFiles
+    .map(toReportPath)
+    .filter((file) => !report.files.has(file));
+  if (missing.length > 0) {
+    return {
+      reason: `The JUnit report has no results for ${missing.join(', ')}.`,
+    };
+  }
+  if (report.failed.length !== summary.failures) {
+    return {
+      reason: `bun test reported ${summary.failures} failure(s), and the JUnit report names ${report.failed.length}.`,
+    };
+  }
+  if (report.failed.some(({ file }) => !file)) {
+    return {
+      reason: 'The JUnit report does not name the file of every failed test.',
+    };
+  }
+  const otherFailures = report.failed.filter(({ timedOut }) => !timedOut);
+  if (otherFailures.length > 0) {
+    return {
+      reason: `${otherFailures.length === 1 ? 'This test' : `These ${otherFailures.length} tests`} failed for a reason other than a timeout: ${listFailedTests(otherFailures)}.`,
+    };
+  }
+  const timedOutFiles = new Set(report.failed.map(({ file }) => file!));
+  const errors = findUnhandledErrors(output, testFiles);
+  const traced = [...errors.files.values()].reduce(
+    (total, count) => total + count,
+    0,
+  );
+  if (traced !== summary.errors) {
+    return {
+      reason: `bun test reported ${summary.errors} error(s) outside a test case, and ${traced} of them appear in the output of a test file.`,
+    };
+  }
+  const strayErrorFiles = [...errors.files.keys()].filter(
+    (file) => !timedOutFiles.has(file),
+  );
+  if (strayErrorFiles.length > 0) {
+    return {
+      reason: `bun test reported an error outside a test case in ${strayErrorFiles.join(', ')}, where no test timed out.`,
+    };
+  }
+  if (timedOutFiles.size === 0) {
+    return { reason: 'bun test failed, and no test timed out.' };
+  }
+  return { files: [...timedOutFiles].sort() };
+}
+
+type OutputStream = Pick<NodeJS.WritableStream, 'write'>;
+
+/**
+ * Runs bun test and streams its output. bun prints its results to stderr,
+ * from each file's name to the summary, so that stream is also returned.
+ */
+function runBunTest(
+  cwd: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  output: { stderr: OutputStream; stdout: OutputStream },
+): Promise<{ status: number; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['test', ...args], {
+      cwd,
+      env,
+      stdio: ['inherit', 'pipe', 'pipe'],
+    });
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => output.stdout.write(chunk));
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      output.stderr.write(chunk);
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ status: code ?? 1, stderr }));
+  });
+}
+
+export interface CoverageTestRun {
+  /** The directory bun test runs in. Test files are relative to it. */
+  cwd: string;
+  testFiles: readonly string[];
+  /** Coverage flags for the run with the hook. */
+  coverageArgs: readonly string[];
+  /** The environment without the hook, used to run failed files again. */
+  env: NodeJS.ProcessEnv;
+  /** The variables that turn the hook on. */
+  hookEnv: NodeJS.ProcessEnv;
+  junitReport: string;
+  output?: { stderr: OutputStream; stdout: OutputStream };
+}
+
+/**
+ * Runs the tests with the CLI coverage hook. When tests time out, runs their
+ * files again without it, and returns 0 only if they pass there.
+ */
+export async function runTestsWithCliCoverage(
+  run: CoverageTestRun,
+): Promise<number> {
+  const output = run.output ?? {
+    stderr: process.stderr,
+    stdout: process.stdout,
+  };
+  fs.rmSync(run.junitReport, { force: true });
+  // bun test does not create the directory of the JUnit report.
+  fs.mkdirSync(path.dirname(run.junitReport), { recursive: true });
+  const tests = await runBunTest(
+    run.cwd,
+    [
+      ...run.testFiles,
+      ...run.coverageArgs,
+      '--reporter=junit',
+      `--reporter-outfile=${run.junitReport}`,
+    ],
+    { ...run.env, ...run.hookEnv },
+    output,
+  );
+  if (tests.status === 0) {
+    return 0;
+  }
+  const report = fs.existsSync(run.junitReport)
+    ? readJunitReport(fs.readFileSync(run.junitReport, 'utf8'))
+    : { failed: [], files: new Set<string>() };
+  const plan = planCoverageRetry(report, tests.stderr, run.testFiles);
+  if ('reason' in plan) {
+    output.stderr.write(
+      `The tests failed, and they cannot run again without CLI coverage. ${plan.reason}\n`,
+    );
+    return tests.status;
+  }
+  output.stdout.write(
+    `\nRunning ${plan.files.length === 1 ? 'this test file' : `these ${plan.files.length} test files`} again without CLI coverage: ${plan.files.join(', ')}\n`,
+  );
+  const rerun = await runBunTest(run.cwd, plan.files, run.env, output);
+  if (rerun.status !== 0) {
+    return rerun.status;
+  }
+  const message = `${report.failed.length === 1 ? 'This test' : `These ${report.failed.length} tests`} timed out only while CLI coverage was recorded, so ${report.failed.length === 1 ? 'its' : 'their'} CLI coverage is incomplete: ${listFailedTests(report.failed)}`;
+  output.stderr.write(
+    run.env.GITHUB_ACTIONS === 'true'
+      ? `::warning title=Project Tools coverage::${message}\n`
+      : `Warning: ${message}\n`,
+  );
+  return 0;
+}
+
+async function runProjectToolsCoverage(): Promise<number> {
   fs.rmSync(CLI_COVERAGE_RAW_DIRECTORY, { force: true, recursive: true });
   fs.rmSync(CLI_COVERAGE_REPORT_DIRECTORY, { force: true, recursive: true });
 
-  const tests = spawnSync(
-    process.execPath,
-    [
-      'test',
-      ...listProjectToolsTestFiles(),
-      '--coverage',
-      '--coverage-reporter=lcov',
-      '--coverage-dir=coverage',
-    ],
-    {
+  // The JUnit report, which decides what runs again, belongs to this run
+  // alone, so another run in the same checkout cannot replace it.
+  const reportDirectory = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'wp-typia-coverage-'),
+  );
+  let status: number;
+  try {
+    status = await runTestsWithCliCoverage({
+      coverageArgs: [
+        '--coverage',
+        '--coverage-reporter=lcov',
+        '--coverage-dir=coverage',
+      ],
       cwd: packageRoot,
-      env: {
-        ...process.env,
+      env: process.env,
+      hookEnv: {
         NODE_OPTIONS: withCliCoverageHook(process.env.NODE_OPTIONS),
         WP_TYPIA_CLI_COVERAGE_DIR: CLI_COVERAGE_RAW_DIRECTORY,
       },
-      stdio: 'inherit',
-    },
-  );
-  if (tests.error) {
-    throw tests.error;
+      junitReport: path.join(reportDirectory, 'junit.xml'),
+      testFiles: listProjectToolsTestFiles(),
+    });
+  } finally {
+    fs.rmSync(reportDirectory, { force: true, recursive: true });
   }
-  if (tests.status !== 0) {
-    return tests.status ?? 1;
+  // Failed tests fail the job, and the job then skips the Codecov upload, so
+  // the CLI report is only built after the tests pass.
+  if (status !== 0) {
+    return status;
   }
   if (!fs.existsSync(CLI_COVERAGE_RAW_DIRECTORY)) {
     console.error(
@@ -201,5 +537,5 @@ function runProjectToolsCoverage(): number {
 }
 
 if (import.meta.main) {
-  process.exitCode = runProjectToolsCoverage();
+  process.exitCode = await runProjectToolsCoverage();
 }
