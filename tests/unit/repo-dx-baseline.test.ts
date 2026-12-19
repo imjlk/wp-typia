@@ -176,6 +176,7 @@ describe('repository DX baseline', () => {
       'compound',
       'migration-planning',
       'migration-execution',
+      'standalone-doctor',
     ];
 
     expect(rootScripts['project-tools-prebuilt:prepare']).toBe(
@@ -196,7 +197,7 @@ describe('repository DX baseline', () => {
       'bun scripts/run-project-tools-test-shard.ts all',
     );
     expect(projectToolsScripts['test:project-tools']).toBe(
-      'bun run test:scaffold-core && bun run test:workspace && bun run test:compound && bun run test:migration-planning && bun run test:migration-execution',
+      'bun run test:scaffold-core && bun run test:workspace && bun run test:compound && bun run test:migration-planning && bun run test:migration-execution && bun run test:standalone-doctor',
     );
     for (const shard of shards) {
       expect(rootScripts[`test:project-tools:${shard}:run`]).toBe(

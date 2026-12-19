@@ -3,6 +3,11 @@ import path from 'node:path';
 
 import { validateProjectToolsPrebuilt } from './validate-project-tools-prebuilt';
 
+// Pull requests run Project Tools tests only through these shards, so each
+// top-level file in packages/wp-typia-project-tools/tests belongs to exactly
+// one of them. tests/unit/project-tools-test-shards.test.ts fails when a file
+// is in no shard, or a shard is missing from the CI matrix. Put a new file in
+// the shard of its feature and in the matching `test:*` script of the package.
 export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
   'scaffold-core': [
     'scaffold-test-workspace-prebuilt.test.ts',
@@ -22,6 +27,31 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'import-policy.test.ts',
     'wordpress-ai-spec.test.ts',
     'typia-llm.test.ts',
+    'block-generator-tool-contract.test.ts',
+    'built-in-block-artifacts-boundaries.test.ts',
+    'built-in-block-non-ts-artifacts-boundaries.test.ts',
+    'cli-templates.test.ts',
+    'create-block-seed-identity.test.ts',
+    'create-template-validation.test.ts',
+    'dataviews-opt-in-policy.test.ts',
+    'external-layer-selection.test.ts',
+    'json-utils.test.ts',
+    'package-managers.test.ts',
+    'php-utils.test.ts',
+    'runtime-helper-consolidation.test.ts',
+    'scaffold-query-loop.test.ts',
+    'scaffold-repository-reference.test.ts',
+    'scaffold-runtime-boundaries.test.ts',
+    'scaffold-template-variable-groups.test.ts',
+    'scaffold-test-environment-boundaries.test.ts',
+    'scaffold-test-harness-boundaries.test.ts',
+    'scaffold-toolchain-policy.test.ts',
+    'string-case.test.ts',
+    'temp-roots.test.ts',
+    'template-layers.test.ts',
+    'template-render.test.ts',
+    'template-source-cache-boundaries.test.ts',
+    'typia-llm-boundaries.test.ts',
   ],
   workspace: [
     'cli-add-workspace-mutation.test.ts',
@@ -32,6 +62,23 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'cli-add-workspace-ai.test.ts',
     'typia-llm-tool-endpoint.test.ts',
     'workspace-doctor.test.ts',
+    'cli-add-block-boundaries.test.ts',
+    'cli-add-block-package-json.test.ts',
+    'cli-add-rest-secret-preserve-boundaries.test.ts',
+    'cli-add-shared.test.ts',
+    'cli-add-workspace-ability-templates.test.ts',
+    'cli-add-workspace-admin-view.test.ts',
+    'cli-add-workspace-ai-source-emitters.test.ts',
+    'cli-add-workspace-ai-templates.test.ts',
+    'cli-add-workspace-rest-bootstrap-anchors.test.ts',
+    'cli-add-workspace-rest-secret-storage.test.ts',
+    'cli-add-workspace-rest-source-emitters.test.ts',
+    'cli-add-workspace-rest-sync-script-shared.test.ts',
+    'cli-add-workspace-sync-project-anchors.test.ts',
+    'cli-doctor-workspace-bindings.test.ts',
+    'pattern-catalog.test.ts',
+    'post-meta-binding-fields.test.ts',
+    'ts-source-masking.test.ts',
   ],
   compound: ['scaffold-compound.test.ts'],
   'migration-planning': [
@@ -39,6 +86,9 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'migration-config.test.ts',
     'migration-plan-wizard.test.ts',
     'migration-reuse.test.ts',
+    'migration-runtime-boundaries.test.ts',
+    'migration-test-harness-boundaries.test.ts',
+    'migration-test-harness-runtime.test.ts',
   ],
   'migration-execution': [
     'migration-scaffold-diff.test.ts',
@@ -52,7 +102,12 @@ export const PROJECT_TOOLS_TEST_SHARDS = Object.freeze({
     'migration-upgrade-rules.test.ts',
     'migration-value-safety.test.ts',
     'migration-snapshot-source.test.ts',
+    'migration-diff-boundaries.test.ts',
+    'migration-diff-default-removal.test.ts',
   ],
+  // This file took about 9 minutes in the CI coverage job, as long as all of
+  // Scaffold Core, so it runs in a job of its own.
+  'standalone-doctor': ['standalone-doctor.test.ts'],
 });
 
 export type ProjectToolsTestShard = keyof typeof PROJECT_TOOLS_TEST_SHARDS;

@@ -220,6 +220,8 @@ jobs:
             script: test:project-tools:migration-planning:run
           - label: Migration Execution
             script: test:project-tools:migration-execution:run
+          - label: Standalone Doctor
+            script: test:project-tools:standalone-doctor:run
     steps:
       - name: Checkout
         uses: actions/checkout@v7

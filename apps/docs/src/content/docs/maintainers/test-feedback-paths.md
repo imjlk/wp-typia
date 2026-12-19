@@ -18,8 +18,10 @@ That path runs root `tests/unit` plus every package test suite. CI does not run
   `tests/unit` and the `@wp-typia/block-types`, `@wp-typia/dataviews`,
   `@wp-typia/rest`, `@wp-typia/api-client`, `wp-typia`, and
   `@wp-typia/block-runtime` suites with coverage
-- the `test:project-tools:*:run` shards run the `@wp-typia/project-tools`
-  regression lanes against a prebuilt workspace
+- the `test:project-tools:*:run` shards run every `@wp-typia/project-tools`
+  test file against a prebuilt workspace. A new test file goes in a shard in
+  `scripts/run-project-tools-test-shard.ts` and in the matching package
+  script, and a unit test fails when a file is in no shard
 - `bun run --filter @wp-typia/ttsc-lint-plugin-wp test:ci` runs the lint
   contributor package across the supported `ttsc` versions
 
@@ -34,7 +36,7 @@ for both pull requests and `main` pushes:
 - WordPress example E2E coverage
 
 The instrumented `@wp-typia/project-tools` coverage job remains push-only because
-the pull-request matrix already runs its focused regression lanes. Since that job
+the pull-request matrix already runs every Project Tools test file. Since that job
 is intentionally skipped on pull requests, downstream smoke jobs use explicit
 direct-dependency success checks so the skipped coverage ancestor cannot suppress
 the pull-request gates. Documentation deployment remains restricted to successful
