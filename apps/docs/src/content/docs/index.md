@@ -18,6 +18,26 @@ or read the [migration FAQ](./guides/migration-faq.md) for dynamic and nested bl
 Try [six working examples](./guides/playground.md) to see how a type change,
 a direct upgrade to v3 and edits to inner blocks affect saved content.
 
+## Before and after: a label becomes pixels
+
+Suppose `iconSize: 'small' | 'large'` becomes `iconSize: number`. By hand,
+`block.json`, the TypeScript attributes and `deprecated` must agree on what
+each saved label becomes. A missed mapping can reset the size to the new
+default, and markup that no longer matches asks for **Attempt Block
+Recovery**.
+
+With `wp-typia`, change the type and release v2. The scaffold writes a
+`valueMap` whose `small` and `large` entries are `null`. `ttsc` flags each
+`null` while you edit, for example `Fill conversions["iconSize"].map["small"].`
+Fill in `small: 16` and `large: 28`, then run
+`npm run migration:verify -- --strict`. The
+[conversion guide](./guides/migrations.md#convert-changed-types-with-declarative-conversions)
+shows the full rule and fixture.
+
+[Try the migration in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration-demo.blueprint.json):
+a draft saved by v1 opens as v2 with 28px and 16px icons and no recovery
+warning.
+
 ## [Start a new block](./tutorials/basic-block-tutorial.md)
 
 For the `basic` template, edit `src/types.ts` and run `npm run sync` to

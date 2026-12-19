@@ -104,6 +104,54 @@ If you created a basic block with 0.30.0 or earlier, [check its width
 settings](https://imjlk.github.io/wp-typia/guides/recover-block-width/)
 before resaving wide or full-width posts.
 
+## Before and after: `iconSize` changes from a label to pixels
+
+**Before.** `block.json`, the TypeScript attributes and the `deprecated`
+entries are maintained by hand. When `iconSize: 'small' | 'large'` becomes
+`iconSize: number`, each saved label needs a pixel value in the migration.
+Miss one, or let it fall back to the new default, and the old post can lose
+its size. If the saved markup no longer matches, the editor asks for
+**Attempt Block Recovery**.
+
+**After.** Change the type in `src/types.ts` (here from
+`'small' | 'large'` to a number from 12 to 48) and release v2:
+
+```ts
+// v1
+iconSize?: IconSize & tags.Default<'small'>; // type IconSize = 'small' | 'large'
+// v2
+iconSize?: number & tags.Type<'uint32'> & tags.Minimum<12> & tags.Maximum<48> & tags.Default<20>;
+```
+
+```bash
+npm run migration:release -- --migration-version v2
+```
+
+The scaffold writes a `valueMap` with one empty entry per saved label:
+
+```ts
+export const conversions: ConversionMap = {
+  iconSize: {
+    kind: 'valueMap',
+    map: {
+      small: null,
+      large: null,
+    } satisfies Record<'small' | 'large', number | null>,
+  },
+};
+```
+
+While an entry is still `null`, `ttsc` reports it in the editor, for example
+`Fill conversions["iconSize"].map["small"].`, and `migration:doctor` fails.
+Fill in the sizes you chose, here `small: 16` and `large: 28`, add the
+expected saved values that `wp-typia migrate upgrade-rules --all` proposes,
+then run `npm run migration:verify -- --strict`.
+
+[Try the migration in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://imjlk.github.io/wp-typia/playground/migration-demo.blueprint.json).
+It opens a draft saved by v1 with `"iconSize":"large"` and
+`"iconSize":"small"`. Both blocks open as v2 with 28px and 16px icons and
+no recovery warning.
+
 ## Who this is for
 
 If you only need a reusable layout, try a WordPress block pattern first.
