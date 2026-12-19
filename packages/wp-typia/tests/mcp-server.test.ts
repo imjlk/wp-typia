@@ -5,6 +5,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 
 import {
   createVersionedMigrationProject,
@@ -220,6 +221,60 @@ test('project script output is isolated from JSON-RPC and exposes code and lint 
   const stale = await call('package_zip', {}, false);
   expect(stale.detailLines.join(' ')).toContain('did not refresh fixture.zip');
   expect(fs.readFileSync(path.join(root, 'fixture.zip'), 'utf8')).toBe('fixture');
+}, { timeout });
+
+test('package_zip and preview_url find the ZIP that wp-scripts writes for a scoped package', async () => {
+  const root = workspace();
+  writeJson(path.join(root, 'package.json'), {
+    name: '@demo/fixture',
+    packageManager: 'bun@1.4.5',
+    scripts: { 'plugin-zip': 'node pack.cjs' },
+  });
+  const writer = new ZipWriter(new Uint8ArrayWriter());
+  for (const [file, text] of [
+    ['fixture/fixture.php', '<?php /* Plugin Name: Fixture */'],
+    ['fixture/build/block.json', '{"name":"demo/fixture"}'],
+  ]) {
+    await writer.add(file, new Uint8ArrayReader(new TextEncoder().encode(text)), {
+      useWebWorkers: false,
+    });
+  }
+  fs.writeFileSync(path.join(root, 'plugin.bin'), await writer.close());
+  // Copy the archive to the path that the script under test would write.
+  const pack = (file: string) => fs.writeFileSync(path.join(root, 'pack.cjs'), [
+    'const fs = require("node:fs");',
+    `fs.mkdirSync(require("node:path").dirname(${JSON.stringify(file)}), { recursive: true });`,
+    `fs.copyFileSync("plugin.bin", ${JSON.stringify(file)});`,
+  ].join('\n'));
+  // wp-scripts plugin-zip writes `${name}.zip`, inside the @demo folder here.
+  pack('@demo/fixture.zip');
+  const { call } = await session(root);
+  expect((await call('package_zip')).pluginZip).toBe('@demo/fixture.zip');
+  const preview = await call('preview_url');
+  expect(preview).toMatchObject({
+    mode: 'bundle', pluginZip: '@demo/fixture.zip', block: 'demo/fixture',
+  });
+  expect(preview.bundle).toMatch(/^fixture\.[a-f0-9]{12}\.blueprint\.zip$/);
+  expect(fs.existsSync(path.join(root, preview.bundle))).toBe(true);
+  const named = await call('preview_url', { pluginZip: '@demo/fixture.zip' });
+  expect(named.bundle).toBe(preview.bundle);
+
+  fs.writeFileSync(path.join(root, 'pack.cjs'), 'console.log("Skipped packaging.");');
+  const stale = await call('package_zip', {}, false);
+  expect(stale.detailLines.join(' ')).toContain('did not refresh @demo/fixture.zip');
+  // A script that writes fixture.zip in the project folder, which earlier
+  // releases expected, still passes.
+  pack('fixture.zip');
+  expect((await call('package_zip')).pluginZip).toBe('fixture.zip');
+
+  // A linked @demo folder stops the tool before the script runs.
+  const outside = workspace();
+  fs.rmSync(path.join(root, '@demo'), { recursive: true });
+  fs.symlinkSync(outside, path.join(root, '@demo'), 'junction');
+  pack('@demo/fixture.zip');
+  const linked = await call('package_zip', {}, false);
+  expect(linked.detailLines.join(' ')).toContain('without symbolic links');
+  expect(fs.readdirSync(outside)).toEqual([]);
 }, { timeout });
 
 test('clients can request progress and cancel a build without blocking the next tool', async () => {

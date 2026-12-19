@@ -550,12 +550,17 @@ wp-typia playground --plugin-url https://example.com/banner.zip --block studio/p
 
 | Option            | Effect                                                                                                                  |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `--plugin-zip`    | Use this ZIP filename in the project folder. Defaults to the package slug plus `.zip`.                                  |
+| `--plugin-zip`    | Use this ZIP in the project folder. Defaults to the package name plus `.zip`, as `wp-scripts plugin-zip` writes it.     |
 | `--block`, `-b`   | Start a new post with this top-level block. For local ZIPs, the CLI selects the only top-level block automatically.     |
 | `--blueprint-url` | Print a Playground URL for a hosted Blueprint. Use this option on its own.                                              |
 | `--plugin-url`    | Print a Playground URL for a hosted plugin ZIP. Supply `--block` for automatic insertion.                               |
 | `--embed`         | Include the entire local plugin ZIP in a link. Anyone with the link gets all files. Maximum ZIP size is 64 KiB.         |
 | `--format json`   | Read `data.bundle`, `data.localCommand` and `data.landingPage` for the default local mode or `data.url` for link modes. |
+
+For a scoped package such as `@studio/banner`, `wp-scripts plugin-zip` writes
+`@studio/banner.zip` inside an `@studio` folder, and the CLI reads that file.
+If it is missing, the CLI reads `banner.zip` instead. The Blueprint bundle is
+always written to the project folder.
 
 ## `templates`
 

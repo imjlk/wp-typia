@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -59,6 +60,40 @@ test('a custom archive name is discoverable and accepted in the project folder',
     mode: 'bundle',
     pluginZip,
   });
+});
+
+test('a scoped package reads the ZIP that wp-scripts writes in its @scope folder', async () => {
+  const { dir, bytes } = await plugin();
+  // wp-scripts plugin-zip writes `${name}.zip`, so the package @studio/banner
+  // gets @studio/banner.zip inside an @studio folder.
+  mkdirSync(path.join(dir, '@studio'));
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, '@studio', 'banner.zip'));
+  const preview = await createPlaygroundPreview(dir, {});
+  if (preview.mode !== 'bundle') throw new Error('Expected a local bundle');
+  expect(preview).toMatchObject({ pluginZip: '@studio/banner.zip', block: 'studio/banner' });
+  // The bundle goes beside package.json, so the printed command also works in
+  // the folder where a reviewer saves the file.
+  expect(preview.bundle).toMatch(/^banner\.[a-f0-9]{12}\.blueprint\.zip$/);
+  expect(preview.localCommand).toContain(' --blueprint=./' + preview.bundle + ' ');
+  expect(readdirSync(dir)).toContain(preview.bundle);
+  expect(readdirSync(path.join(dir, '@studio'))).toEqual(['banner.zip']);
+  expect(await createPlaygroundPreview(dir, { pluginZip: '@studio/banner.zip' }))
+    .toMatchObject({ pluginZip: '@studio/banner.zip', bundle: preview.bundle });
+
+  // An older banner.zip in the project folder does not hide the new archive.
+  writeFileSync(path.join(dir, 'banner.zip'), 'stale');
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: '@studio/banner.zip' });
+  // Without the @studio archive, banner.zip is still read, as in earlier releases.
+  writeFileSync(path.join(dir, 'banner.zip'), bytes);
+  rmSync(path.join(dir, '@studio'), { recursive: true });
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
+
+  // An unscoped name reads only banner.zip in the project folder.
+  writeFileSync(path.join(dir, 'package.json'), '{"name":"banner"}');
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
+  mkdirSync(path.join(dir, '@studio'));
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, '@studio', 'banner.zip'));
+  await expect(createPlaygroundPreview(dir, {})).rejects.toThrow('named banner.zip');
 });
 
 function fragment(url: string) {
@@ -253,9 +288,16 @@ test('hosted links round-trip the supplied URL without fetching it or reading a 
 
 test('rejects contradictory inputs, unsafe paths, invalid archives and code in block names', async () => {
   const url = 'https://example.invalid/banner.zip';
-  const { dir } = await plugin();
+  const { dir, bytes } = await plugin();
   symlinkSync('banner.zip', path.join(dir, 'alias.zip'));
   writeFileSync(path.join(dir, 'broken.zip'), 'not a plugin');
+  // Each of these folders holds a valid plugin ZIP. Only the @scope folder of
+  // a package may hold the archive, and never through a link.
+  symlinkSync((await plugin()).dir, path.join(dir, '@linked'), 'junction');
+  for (const folder of ['nested', '@studio/nested']) {
+    mkdirSync(path.join(dir, folder), { recursive: true });
+    writeFileSync(path.join(dir, folder, 'banner.zip'), bytes);
+  }
   for (const options of [
     { blueprintUrl: 'file:///private/file' },
     { pluginUrl: 'https://user:pass@example.invalid/file' },
@@ -264,6 +306,10 @@ test('rejects contradictory inputs, unsafe paths, invalid archives and code in b
     { blueprintUrl: url, block: 'studio/banner' },
     { pluginUrl: url, embed: true },
     { pluginZip: '../banner.zip' },
+    { pluginZip: '@linked/banner.zip' },
+    { pluginZip: '@studio/../banner.zip' },
+    { pluginZip: 'nested/banner.zip' },
+    { pluginZip: '@studio/nested/banner.zip' },
     { pluginZip: 'alias.zip' },
     { pluginZip: 'broken.zip' },
     { pluginZip: 'missing.zip' },

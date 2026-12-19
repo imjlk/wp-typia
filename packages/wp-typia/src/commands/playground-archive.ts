@@ -10,7 +10,8 @@ import {
 
 const MAX_PLUGIN_BYTES = 16 * 1024 * 1024;
 const MAX_METADATA_BYTES = 1024 * 1024;
-const localZip = /^[a-z0-9][a-z0-9._-]{0,100}\.zip$/i;
+// A ZIP in the project folder, or in the @scope folder of a scoped package.
+const localZip = /^(?:@[a-z0-9][a-z0-9._-]{0,100}\/)?[a-z0-9][a-z0-9._-]{0,100}\.zip$/i;
 export const blockName = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 
 export function invalidPreview(message: string): never {
@@ -20,13 +21,41 @@ export function invalidPreview(message: string): never {
   );
 }
 
+/**
+ * List the plugin ZIP paths for a package name, most likely first.
+ *
+ * `wp-scripts plugin-zip` writes `${name}.zip`, so `@studio/banner` writes
+ * `@studio/banner.zip` inside an `@studio` folder. Earlier wp-typia releases
+ * expected `banner.zip` in the project folder, so a scoped name accepts it too.
+ */
+export function pluginZipNames(name: string) {
+  const slug = name.split('/').pop() + '.zip';
+  return /^@[^/]+\/[^/]+$/.test(name) ? [name + '.zip', slug] : [slug];
+}
+
+// Accept the ZIP and its @scope folder only as real entries of the project
+// folder, so a symbolic link cannot point the preview at another file.
+async function localZipInfo(cwd: string, file: string) {
+  const scope = path.dirname(file);
+  if (scope !== '.') {
+    const folder = await fs.lstat(path.join(cwd, scope)).catch(() => undefined);
+    if (!folder?.isDirectory()) return;
+  }
+  const info = await fs.lstat(path.join(cwd, file)).catch(() => undefined);
+  return info?.isFile() ? info : undefined;
+}
+
 async function projectZip(cwd: string): Promise<string> {
   try {
     const { name } = JSON.parse(
       await fs.readFile(path.join(cwd, 'package.json'), 'utf8'),
     );
     if (typeof name === 'string' && /^(?:@[^/]+\/)?[^/]+$/.test(name)) {
-      return name.split('/').pop() + '.zip';
+      const names = pluginZipNames(name);
+      for (const file of names) {
+        if (localZip.test(file) && await localZipInfo(cwd, file)) return file;
+      }
+      return names[0];
     }
   } catch {
     // A local ZIP is also usable without a package manifest.
@@ -118,8 +147,8 @@ export async function readPluginZip(cwd: string, filename?: string) {
     );
   }
   const zip = path.join(cwd, file);
-  const info = await fs.lstat(zip).catch(() => undefined);
-  if (!info?.isFile() || info.size > MAX_PLUGIN_BYTES) {
+  const info = await localZipInfo(cwd, file);
+  if (!info || info.size > MAX_PLUGIN_BYTES) {
     invalidPreview(
       'Run the plugin-zip script first. Expected a local ZIP up to 16 MiB named ' + file + '. For another filename use --plugin-zip <filename>.',
     );
@@ -147,7 +176,9 @@ export async function writePreviewBundle(
   await writer.add('plugin.zip', new Uint8ArrayReader(archive.bytes), options);
   const bytes = await writer.close();
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-  const file = archive.file.slice(0, -4) + '.' + id + '.blueprint.zip';
+  // Write the bundle beside package.json, even for @scope/name.zip, so the
+  // printed command also works in the folder where a reviewer saves it.
+  const file = path.basename(archive.file).slice(0, -4) + '.' + id + '.blueprint.zip';
   const output = path.join(cwd, file);
   // A failed write must leave the final name available for a retry. Link
   // the completed file on the same volume so an existing file always wins.

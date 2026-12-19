@@ -68,7 +68,8 @@ export const tools = [
       block: z.string().max(180).optional(),
       blueprintUrl: z.string().max(4096).optional(),
       pluginUrl: z.string().max(4096).optional(),
-      pluginZip: z.string().max(108).optional(),
+      // Fits @scope/name.zip, which package_zip reports for a scoped package.
+      pluginZip: z.string().max(208).optional(),
       embed: z.boolean().default(false),
     }),
     ({ project, ...options }, { root }) => {
