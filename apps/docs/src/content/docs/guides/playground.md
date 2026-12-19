@@ -86,6 +86,8 @@ The workspace script also stages its REST schemas. Review the archive if
 you added custom PHP or assets. [`wp-scripts plugin-zip`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-scripts/#plugin-zip)
 uses the package's `files` list. Include custom runtime files there while
 keeping migration snapshots, local settings and test data out of the ZIP.
+The command also adds `package.json` and `README.md` whatever the list says.
+New projects remove both afterwards with `scripts/trim-plugin-zip.mjs`.
 
 On a test site, choose **Plugins → Add New Plugin → Upload Plugin**.
 Select the ZIP, install it and activate it. Open the post editor and

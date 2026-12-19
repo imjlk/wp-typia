@@ -52,10 +52,29 @@ describe('wp-typia as an external create-block template', () => {
       'plugin/scripts/sync-project.ts',
       'plugin/scripts/tsconfig.sync.json',
       'plugin/scripts/sync-types-to-block-json.ts',
+      'plugin/scripts/trim-plugin-zip.mjs',
       'plugin/webpack.config.js',
     ]) {
       expect(fs.existsSync(path.join(root, file + '.mustache'))).toBe(true);
     }
+  });
+
+  test('packages the ZIP helper from the CLI scaffold unchanged', () => {
+    const helper = fs.readFileSync(
+      path.join(template.pluginTemplatesPath, 'scripts/trim-plugin-zip.mjs.mustache'),
+      'utf8',
+    );
+    expect(helper).toBe(
+      fs.readFileSync(
+        path.join(
+          packageRoot,
+          '../wp-typia-project-tools/templates/_shared/plugin-zip/trim-plugin-zip.mjs.mustache',
+        ),
+        'utf8',
+      ),
+    );
+    // Create Block renders every template file with Mustache.
+    expect(helper).not.toContain('{{');
   });
 
   test('pins the local migration CLI and uses the shared toolchain', () => {
@@ -104,7 +123,9 @@ describe('wp-typia as an external create-block template', () => {
     expect(scripts.preview).toBe(
       'npm run build && npx --yes @wp-playground/cli@3.1.68 server --auto-mount --login',
     );
-    expect(scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+    expect(scripts['plugin-zip']).toBe(
+      'npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
+    );
     expect(scripts['preview:share']).toBe(
       'npm run plugin-zip && wp-typia playground',
     );

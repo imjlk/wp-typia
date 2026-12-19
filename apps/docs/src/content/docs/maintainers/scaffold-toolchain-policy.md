@@ -38,7 +38,9 @@ The repository's TypeDoc override stays local to the documentation build.
 
 When updating `@wordpress/scripts`, check the dependency ranges again.
 Version 35 uses the synchronous `npm-packlist` API for `plugin-zip`.
-The scoped `glob` override relies on that API. The published-install smoke
+The scoped `glob` override relies on that API. That API always adds
+`package.json` and `README.md`, which generated ZIP scripts then remove with
+`scripts/trim-plugin-zip.mjs`. The published-install smoke
 compares both generated npm manifests, runs a CSS selector through the
 installed SVG optimizer, and opens the generated plugin ZIP in the
 Playground command.

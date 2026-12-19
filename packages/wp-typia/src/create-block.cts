@@ -57,7 +57,10 @@ const template = {
       // Match the CLI scaffold: build first, then preview or package.
       preview:
         'npm run build && npx --yes @wp-playground/cli@3.1.68 server --auto-mount --login',
-      'plugin-zip': 'npm run build && wp-scripts plugin-zip',
+      // The script removes the package.json and README.md that
+      // wp-scripts plugin-zip always adds.
+      'plugin-zip':
+        'npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
       'preview:share': 'npm run plugin-zip && wp-typia playground',
       start: 'npm run sync && npm run migration:init && wp-scripts start',
       'migration:init': 'wp-typia migrate init --current-migration-version v1',
@@ -87,7 +90,6 @@ const template = {
         ...view,
         customPackageJSON: {
           ...view.customPackageJSON,
-          // wp-scripts plugin-zip always adds package.json and README.md.
           // Ship the built block and the main plugin file, but not the root
           // migration registry because webpack already copies it into build/.
           files: [

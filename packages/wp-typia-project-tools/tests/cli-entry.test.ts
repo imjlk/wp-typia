@@ -1143,8 +1143,11 @@ test('runScaffoldFlow applies the plugin-qa profile to the official workspace te
     'node scripts/integration-smoke/local-smoke.mjs',
   );
   expect(packageJson.scripts['release:zip']).toBe(
-    'npm run sync-rest:package && npm run build && wp-scripts plugin-zip',
+    'npm run sync-rest:package && npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
   );
+  expect(
+    fs.existsSync(path.join(flow.projectDir, 'scripts', 'trim-plugin-zip.mjs')),
+  ).toBe(true);
   expect(packageJson.scripts['release:zip:check']).toBe(
     'npm run sync-rest:package:check && npm run build',
   );
