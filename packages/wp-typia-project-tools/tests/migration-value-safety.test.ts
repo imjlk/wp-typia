@@ -9,8 +9,10 @@ import {
   createMigrationTempRoot,
   createNestedRenameProject,
   createNestedDropProject,
+  createObjectBranchManifestAttribute,
   createRemovalProject,
   createTypeCoercionProject,
+  createUnionManifestAttribute,
   createUnionProject,
   createVersionedMigrationProject,
   entryPath,
@@ -526,9 +528,166 @@ describe('migration value safety', () => {
       expect(rule).toContain(
         "'linkTarget: union-branch-removal (branch url was removed)'",
       );
+
+      // The project keeps helpers from before wp-typia 0.34, which never
+      // call the union transform. Doctor names the file and the fix.
+      const rulePath = path.join(
+        projectDir,
+        'src',
+        'migrations',
+        'rules',
+        'v1-to-v3.ts',
+      );
+      fs.writeFileSync(
+        rulePath,
+        rule
+          .replace(
+            '  // linkTarget: (legacyValue, legacyInput) => {\n',
+            '  linkTarget: (legacyValue) => {\n',
+          )
+          .replace('  //   return legacyValue;\n  // },\n', '    return legacyValue;\n  },\n')
+          .replace(
+            /export const unresolved = \[[\s\S]*?\] as const;/u,
+            'export const unresolved = [] as const;',
+          )
+          .split('\n')
+          .filter(
+            (line) =>
+              !line.includes('TODO MIGRATION') && !/^ {2}\/\/ {3}/u.test(line),
+          )
+          .join('\n'),
+      );
+      const doctor = () => {
+        const result = spawnSync(
+          'node',
+          [entryPath, 'migrate', 'doctor', '--all', '--format', 'json'],
+          { cwd: projectDir, encoding: 'utf8' },
+        );
+        return result.status === 0
+          ? []
+          : (JSON.parse(result.stderr).error.data.report.failures as string[]);
+      };
+      expect(doctor()).toContain(
+        'FAIL Rule helpers v1: src/migrations/helpers.ts does not apply ' +
+          'transforms on object and union attributes, so ' +
+          'transforms["linkTarget"] in src/migrations/rules/v1-to-v3.ts has ' +
+          'no effect: migrate() rebuilds the saved value from its fields. ' +
+          'Helpers from wp-typia 0.34 or later pass the whole value to the ' +
+          'transform. Delete src/migrations/helpers.ts and run ' +
+          '`wp-typia migrate scaffold --from-migration-version v1` to copy ' +
+          'them; your rules are kept. If you changed src/migrations/helpers.ts, ' +
+          'copy the object and union branch of resolveTracked() from a new ' +
+          'scaffold instead.',
+      );
+
+      // Following the advice brings the current helpers and keeps the rule.
+      fs.rmSync(path.join(projectDir, 'src', 'migrations', 'helpers.ts'));
+      runCli(
+        'node',
+        [entryPath, 'migrate', 'scaffold', '--from-migration-version', 'v1'],
+        { cwd: projectDir },
+      );
+      expect(fs.readFileSync(rulePath, 'utf8')).toContain(
+        '  linkTarget: (legacyValue) => {\n',
+      );
+      expect(
+        doctor().filter((failure) => failure.startsWith('FAIL Rule helpers')),
+      ).toEqual([]);
     },
     { timeout: TIMEOUT_MS },
   );
+
+  test('nested arrays and unions name the transform the helpers apply', () => {
+    // The rule is only rendered, so nothing is written to this directory.
+    const projectDir = path.join(tempRoot, 'nested-transform-keys');
+    const settings = createManifestAttribute('object', { required: true });
+    (settings as { ts: Record<string, unknown> }).ts.properties = {
+      linkTarget: createUnionManifestAttribute('kind', {
+        post: createObjectBranchManifestAttribute('kind', 'post', {
+          postId: createManifestAttribute('number', { required: true }),
+        }),
+      }),
+      rows: createManifestAttribute('array', { required: true }),
+    };
+    const manualItem = (itemPath: string) => ({
+      detail: 'branch url was removed',
+      kind: 'union-branch-removal',
+      path: itemPath,
+      status: 'manual' as const,
+    });
+    const rule = renderMigrationRuleFile({
+      block: {
+        blockJsonFile: 'block.json',
+        blockName: 'demo/nested-transforms',
+        key: 'nested-transforms',
+        manifestFile: 'typia.manifest.json',
+        saveFile: 'src/save.tsx',
+        typesFile: 'src/types.ts',
+      },
+      currentAttributes: { settings } as unknown as Parameters<
+        typeof renderMigrationRuleFile
+      >[0]['currentAttributes'],
+      currentTypeName: null,
+      diff: {
+        currentTypeName: null,
+        fromVersion: 'v1',
+        summary: {
+          auto: 0,
+          autoItems: [],
+          manual: 2,
+          manualItems: [
+            manualItem('settings.linkTarget'),
+            manualItem('settings.rows[].link'),
+          ],
+          renameCandidates: [
+            {
+              autoApply: false,
+              currentPath: 'settings.rows[].heading',
+              legacyPath: 'settings.rows[].title',
+              reason: 'compatible field requiring review',
+              score: 0.7,
+            },
+          ],
+          transformSuggestions: [],
+        },
+        toVersion: 'v2',
+      },
+      fromVersion: 'v1',
+      projectDir,
+      rulePath: `${projectDir}/src/migrations/rules/v1-to-v2.ts`,
+      targetVersion: 'v2',
+    });
+
+    // The helpers read an array inside an object as one value at its path.
+    expect(rule).toContain(
+      "  // 'settings.rows': (legacyValue) =>\n" +
+        '  //   Array.isArray(legacyValue)\n' +
+        '  //     ? legacyValue.map((item: Record<string, unknown>) => ({\n' +
+        '  //         ...item,\n' +
+        '  //         heading: item.title,\n',
+    );
+    expect(rule).toContain(
+      "// TODO MIGRATION: map settings.rows[].title to settings.rows[].heading in transforms['settings.rows']",
+    );
+    expect(rule).toContain(
+      'settings.rows[].heading: rename candidate from settings.rows[].title (map it in the settings.rows transform)',
+    );
+    expect(rule).not.toContain("transforms['settings']");
+    // They also apply a transform to a union inside an object.
+    expect(rule).toContain(
+      "  // 'settings.linkTarget': (legacyValue, legacyInput) => {\n" +
+        '  //   // union-branch-removal (branch url was removed): return the\n' +
+        '  //   // saved value in a current branch, or undefined for the default.\n' +
+        '  //   // Needs src/migrations/helpers.ts from wp-typia 0.34 or later.\n' +
+        '  //   return legacyValue;\n' +
+        '  // },\n',
+    );
+    // An item of an array has no path of its own, so it keeps only its TODO.
+    expect(rule).not.toContain("// 'settings.rows[].link'");
+    expect(rule).toContain(
+      '// TODO MIGRATION: settings.rows[].link: union-branch-removal (branch url was removed)',
+    );
+  });
 
   test('array item renames keep the base input and expect nothing', () => {
     const cases = createRenameFixtureCases(
