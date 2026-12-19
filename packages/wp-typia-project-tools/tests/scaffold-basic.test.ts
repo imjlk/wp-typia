@@ -9,7 +9,9 @@ import {
   entryPath,
   linkWorkspaceNodeModules,
   normalizedBlockRuntimePackageVersion,
+  packGeneratedPlugin,
   runCapturedCli,
+  runCli,
   runGeneratedScript,
   typecheckGeneratedProject,
   wpTypiaPackageManifest,
@@ -20,6 +22,10 @@ import { scaffoldProject } from '../src/runtime/index.js';
 import { applyMigrationUiCapability } from '../src/runtime/migration-ui-capability.js';
 import { normalizePackageJson } from '../src/runtime/templates/scaffold-package-manager-files.js';
 import { getPackageVersions } from '../src/runtime/shared/package-versions.js';
+import {
+  PLUGIN_ARCHIVE_HELPER,
+  PLUGIN_ARCHIVE_HELPER_SOURCE,
+} from '../src/runtime/shared/plugin-package.js';
 
 const GENERATED_INTERACTIVITY_TYPECHECK_TIMEOUT_MS = 300_000;
 
@@ -140,7 +146,12 @@ describe('@wp-typia/project-tools scaffold core', () => {
       const { scripts, files } = JSON.parse(fs.readFileSync(file, 'utf8'));
       expect(scripts.preview).toStartWith(`${manager} run build && ${runner} @wp-playground/cli@`);
       expect(scripts.preview).toEndWith(' server --auto-mount --login');
-      expect(scripts['plugin-zip']).toBe(`${manager} run build && wp-scripts plugin-zip`);
+      expect(scripts['plugin-zip']).toBe(
+        `${manager} run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs`,
+      );
+      expect(fs.readFileSync(path.join(dir, PLUGIN_ARCHIVE_HELPER), 'utf8')).toBe(
+        fs.readFileSync(PLUGIN_ARCHIVE_HELPER_SOURCE, 'utf8'),
+      );
       expect(scripts['preview:share']).toBe(
         `${manager} run plugin-zip && ${runner} wp-typia@${getPackageVersions().wpTypiaPackageExactVersion} playground`,
       );
@@ -159,6 +170,61 @@ describe('@wp-typia/project-tools scaffold core', () => {
     await normalizePackageJson(dir, 'npm', true);
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(custom);
   });
+
+  test('plugin-zip ships the allowlisted files without npm metadata', async () => {
+    const slug = 'zip-contents';
+    const targetDir = path.join(tempRoot, slug);
+    await scaffoldProject({
+      projectDir: targetDir,
+      templateId: 'basic',
+      packageManager: 'npm',
+      noInstall: true,
+      answers: {
+        author: 'Test Runner',
+        description: 'Plugin ZIP contents',
+        namespace: 'demo-space',
+        slug,
+        title: 'Zip Contents',
+      },
+    });
+    // Stand in for the build, and add a WordPress readme that the ZIP keeps.
+    for (const file of [
+      'build/block.json',
+      'build/index.js',
+      'build/migrations/versions/v1/block.json',
+      'readme.txt',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
+      fs.writeFileSync(path.join(targetDir, file), 'test');
+    }
+    const details = () =>
+      runCli('unzip', ['-Zl', `${slug}.zip`], { cwd: targetDir })
+        .split(/\r?\n/u)
+        .filter((line) => line.includes(` ${slug}/`));
+    // npm-packlist adds package.json and README.md whatever `files` says.
+    expect(packGeneratedPlugin(targetDir, 'wp-scripts plugin-zip')).toEqual(
+      expect.arrayContaining([`${slug}/package.json`, `${slug}/README.md`]),
+    );
+    const untrimmed = details();
+
+    const { scripts } = JSON.parse(
+      fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'),
+    );
+    const files = packGeneratedPlugin(targetDir, scripts['plugin-zip']);
+    expect(files.sort()).toEqual([
+      `${slug}/build/block.json`,
+      `${slug}/build/index.js`,
+      `${slug}/languages/.gitkeep`,
+      `${slug}/readme.txt`,
+      `${slug}/${slug}.php`,
+    ]);
+    // Every other entry keeps its size, compression, mode and timestamp.
+    expect(details()).toEqual(
+      untrimmed.filter(
+        (line) => !/ \S+\/(?:package\.json|README\.md)$/u.test(line),
+      ),
+    );
+  }, 60_000);
 
   test(
     'scaffoldProject creates an npm-ready basic template',
@@ -201,7 +267,9 @@ describe('@wp-typia/project-tools scaffold core', () => {
       expect(readme).toContain('npm run preview');
       expect(readme).toContain('npm run preview:share');
       expect(readme).toContain('demo-npm.zip');
-      expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+      expect(packageJson.scripts['plugin-zip']).toBe(
+        'npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
+      );
       // webpack copies the root migration registry into build/, so the ZIP
       // allowlist keeps only that copy.
       expect(packageJson.files).toContain('build/!(migrations)');

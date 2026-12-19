@@ -69,6 +69,31 @@ export function typecheckGeneratedProject(targetDir: string) {
   );
 }
 
+/**
+ * Run a generated plugin-zip or release:zip script from its
+ * `wp-scripts plugin-zip` step on. Tests write the build output themselves.
+ *
+ * @returns The entries of the plugin ZIP.
+ */
+export function packGeneratedPlugin(targetDir: string, script: string) {
+  const start = script.indexOf('wp-scripts plugin-zip');
+  if (start < 0) {
+    throw new Error(`No wp-scripts plugin-zip step in "${script}".`);
+  }
+  linkWorkspaceNodeModules(targetDir);
+  const bin = path.join(targetDir, 'node_modules', '.bin');
+  runCli('sh', ['-c', script.slice(start)], {
+    cwd: targetDir,
+    env: { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` },
+  });
+  const { name } = JSON.parse(
+    fs.readFileSync(path.join(targetDir, 'package.json'), 'utf8'),
+  ) as { name: string };
+  return runCli('unzip', ['-Z1', `${name}.zip`], { cwd: targetDir })
+    .trim()
+    .split(/\r?\n/u);
+}
+
 export function buildGeneratedProject(targetDir: string) {
   linkWorkspaceNodeModules(targetDir);
   const result = spawnSync(

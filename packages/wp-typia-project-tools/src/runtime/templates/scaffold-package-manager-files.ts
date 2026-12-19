@@ -17,7 +17,10 @@ import {
 } from '../shared/fs-async.js';
 import { safeJsonParse } from '../shared/json-utils.js';
 import { getPackageVersions } from '../shared/package-versions.js';
-import { pluginArchive } from '../shared/plugin-package.js';
+import {
+  pluginArchive,
+  writePluginArchiveHelper,
+} from '../shared/plugin-package.js';
 import { SHARED_TEMPLATE_ROOT } from './template-registry.js';
 import { applyWordPressToolOverrides } from './wordpress-tool-overrides.js';
 
@@ -152,6 +155,7 @@ export async function normalizePackageJson(
     const pack = `${stage}${build} && ${archive.command}`;
     scripts['plugin-zip'] ??= pack;
     if (scripts['plugin-zip'] === pack) {
+      await writePluginArchiveHelper(targetDir);
       const cli = formatPackageExecCommand(
         packageManagerId,
         `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,

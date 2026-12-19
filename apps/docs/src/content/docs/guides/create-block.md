@@ -67,8 +67,9 @@ Newer template versions also write the `AGENTS.md` and `CLAUDE.md` guidance
 from `wp-typia create` and add `preview`, `plugin-zip` and `preview:share`
 scripts that build first. `npx wp-typia doctor` recognizes the template and
 checks its own layout instead of the CLI scaffold's. The ZIP ships `build/`
-and the main plugin file; `wp-scripts plugin-zip` always adds `package.json`
-and `README.md`.
+and the main plugin file. `wp-scripts plugin-zip` always adds `package.json`
+and `README.md`, so newer template versions remove them with
+`scripts/trim-plugin-zip.mjs`.
 
 1. Run `npm run plugin-zip` after the default setup. Install the ZIP on a test
    site. Insert **Typed Notice**, write a message, choose a wide width and turn

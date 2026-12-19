@@ -25,6 +25,10 @@ import {
 } from './cli-add-workspace-integration-env-source-emitters.js';
 import { executeWorkspaceMutationPlan } from './cli-add-workspace-mutation.js';
 import { pathExists } from '../shared/fs-async.js';
+import {
+  PLUGIN_ARCHIVE_HELPER,
+  writePluginArchiveHelper,
+} from '../shared/plugin-package.js';
 import { resolveWorkspaceProject } from '../workspace/workspace-project.js';
 
 /**
@@ -84,8 +88,15 @@ export async function runAddIntegrationEnvCommand({
   const docsDir = path.join(workspace.projectDir, 'docs', 'integration-env');
   const smokeScriptPath = path.join(smokeDir, `${integrationEnvSlug}.mjs`);
   const docsPath = path.join(docsDir, `${integrationEnvSlug}.md`);
+  const archiveHelperPath = path.join(
+    workspace.projectDir,
+    PLUGIN_ARCHIVE_HELPER,
+  );
   const shouldRemoveSmokeDirOnRollback = !(await pathExists(smokeDir));
   const shouldRemoveDocsDirOnRollback = !(await pathExists(docsDir));
+  // Workspaces created before release:zip ran the helper do not have it yet.
+  const shouldRemoveArchiveHelperOnRollback =
+    withReleaseZip && !(await pathExists(archiveHelperPath));
 
   await executeWorkspaceMutationPlan({
 		filePaths: [
@@ -100,6 +111,7 @@ export async function runAddIntegrationEnvCommand({
 			docsPath,
 			...(shouldRemoveSmokeDirOnRollback ? [smokeDir] : []),
 			...(shouldRemoveDocsDirOnRollback ? [docsDir] : []),
+			...(shouldRemoveArchiveHelperOnRollback ? [archiveHelperPath] : []),
 		],
 		run: async () => {
 			await writeNewScaffoldFile(
@@ -133,6 +145,9 @@ export async function runAddIntegrationEnvCommand({
 					source: buildDockerComposeSource(),
 					warnings,
 				});
+			}
+			if (withReleaseZip) {
+				await writePluginArchiveHelper(workspace.projectDir);
 			}
 
 			await mutateIntegrationEnvPackageJson(workspace.projectDir, (packageJson) =>

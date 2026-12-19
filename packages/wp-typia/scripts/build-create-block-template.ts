@@ -2,6 +2,10 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { getPackageVersions } from '../../wp-typia-project-tools/src/runtime/shared/package-versions.js';
+import {
+  PLUGIN_ARCHIVE_HELPER,
+  PLUGIN_ARCHIVE_HELPER_SOURCE,
+} from '../../wp-typia-project-tools/src/runtime/shared/plugin-package.js';
 import { renderProjectAgentGuidance } from '../../wp-typia-project-tools/src/runtime/templates/scaffold-documents.js';
 import { applyWordPressToolOverrides } from '../../wp-typia-project-tools/src/runtime/templates/wordpress-tool-overrides.js';
 import { packageRoot } from './runtime-build-dependencies';
@@ -95,6 +99,11 @@ export async function buildCreateBlockTemplate(outdir: string) {
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.copyFile(path.join(shared, file + '.mustache'), destination);
   }
+  // The plugin-zip script runs this after wp-scripts plugin-zip.
+  await fs.copyFile(
+    PLUGIN_ARCHIVE_HELPER_SOURCE,
+    path.join(target, 'plugin', PLUGIN_ARCHIVE_HELPER + '.mustache'),
+  );
 
   // create-block cannot run scaffold code after it writes files, so render
   // the CLI scaffold's agent guidance from the template scripts at build time.

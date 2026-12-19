@@ -77,7 +77,12 @@ describe('@wp-typia/project-tools scaffold query-loop', () => {
 			expect(packageJson.devDependencies['@wp-typia/block-runtime']).toBeUndefined();
 			expect(packageJson.scripts.sync).toBeUndefined();
       expect(packageJson.scripts.preview).toContain('server --auto-mount');
-      expect(packageJson.scripts['plugin-zip']).toBe('npm run build && wp-scripts plugin-zip');
+      expect(packageJson.scripts['plugin-zip']).toBe(
+        'npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
+      );
+      expect(
+        fs.existsSync(path.join(targetDir, 'scripts', 'trim-plugin-zip.mjs')),
+      ).toBe(true);
       expect(packageJson.files).toContain('inc/**/*.php');
       expect(packageJson.files).toContain('src/patterns/**/*.php');
       // The query-loop build does not copy the migration registry into build/.

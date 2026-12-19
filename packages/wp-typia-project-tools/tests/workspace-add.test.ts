@@ -7,6 +7,7 @@ import {
   entryPath,
   getCommandErrorMessage,
   linkWorkspaceNodeModules,
+  packGeneratedPlugin,
   parseJsonObjectFromOutput,
   runCapturedCli,
   runCli,
@@ -24,6 +25,7 @@ import {
   runAddPatternCommand,
 } from '../src/runtime/cli-core.js';
 import { scaffoldProject } from '../src/runtime/index.js';
+import { PLUGIN_ARCHIVE_HELPER } from '../src/runtime/shared/plugin-package.js';
 import {
   collectWorkspaceScriptFilePaths,
   migrateHistoricalGeneratedExportNames,
@@ -310,12 +312,7 @@ test('plugin-qa ZIP includes workspace PHP modules and schemas without snapshot 
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, 'test');
   }
-  runCli(path.join(targetDir, 'node_modules/.bin/wp-scripts'), ['plugin-zip'], {
-    cwd: targetDir,
-  });
-  const files = runCli('unzip', ['-Z1', 'release-check.zip'], {
-    cwd: targetDir,
-  }).split(/\r?\n/);
+  const files = packGeneratedPlugin(targetDir, pkg.scripts['release:zip']);
   for (const file of [
     'release-check.php',
     'inc/rest-schema.php',
@@ -326,7 +323,8 @@ test('plugin-qa ZIP includes workspace PHP modules and schemas without snapshot 
   ]) {
     expect(files).toContain(`release-check/${file}`);
   }
-  for (const file of excluded) {
+  // npm-packlist adds the npm manifest and README; release:zip removes them.
+  for (const file of [...excluded, 'package.json', 'README.md']) {
     expect(files).not.toContain(`release-check/${file}`);
   }
 }, GENERATED_PROJECT_BUILD_TIMEOUT_MS);
@@ -2409,7 +2407,7 @@ test('canonical CLI can add an integration environment starter to an official wo
     'npm run smoke:local-smoke',
   );
   expect(packageJson.scripts['release:zip']).toBe(
-    'npm run sync-rest:package && npm run build && wp-scripts plugin-zip',
+    'npm run sync-rest:package && npm run build && wp-scripts plugin-zip && node scripts/trim-plugin-zip.mjs',
   );
   expect(packageJson.scripts['release:zip:check']).toBe(
     'npm run sync-rest:package:check && npm run build',
@@ -2493,6 +2491,8 @@ test.each(['unnamed', 'scoped'])('release ZIP resolves the %s workspace name', a
     delete pkg.name;
   }
   fs.writeFileSync(manifest, JSON.stringify(pkg));
+  // Workspaces created before release:zip trimmed the ZIP lack the helper.
+  fs.rmSync(path.join(targetDir, PLUGIN_ARCHIVE_HELPER));
   linkWorkspaceNodeModules(targetDir);
   runCli('node', [entryPath, 'add', 'integration-env', 'local-smoke', '--release-zip'], {
     cwd: targetDir,
@@ -2500,10 +2500,10 @@ test.each(['unnamed', 'scoped'])('release ZIP resolves the %s workspace name', a
   const updated = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   expect(updated.name).toBe(pkg.name ?? slug);
   expect(updated.files).toContain(slug + '.php');
-  const args = updated.scripts['release:zip'].split('wp-scripts ')[1].split(' ');
-  runCli(path.join(targetDir, 'node_modules/.bin/wp-scripts'), args, { cwd: targetDir });
-  const entries = runCli('unzip', ['-Z1', updated.name + '.zip'], { cwd: targetDir });
-  expect(entries.split(/\r?\n/)).toContain(`${slug}/${slug}.php`);
+  const entries = packGeneratedPlugin(targetDir, updated.scripts['release:zip']);
+  expect(entries).toContain(`${slug}/${slug}.php`);
+  expect(entries).not.toContain(`${slug}/package.json`);
+  expect(entries).not.toContain(`${slug}/README.md`);
 }, 20_000);
 
 test('canonical CLI preserves the wp-env version and custom files list with --release-zip', async () => {

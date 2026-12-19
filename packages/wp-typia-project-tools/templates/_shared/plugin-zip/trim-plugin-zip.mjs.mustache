@@ -1,0 +1,91 @@
+/**
+ * Removes the npm files that `wp-scripts plugin-zip` adds to the plugin ZIP.
+ *
+ * wp-scripts lists files with npm-packlist, which always adds package.json and
+ * README.md, even when the `files` allowlist leaves them out. WordPress needs
+ * neither file. This script removes both from the archive root and copies
+ * every other entry unchanged, so a WordPress readme.txt stays. Pass the same
+ * `--root-folder=<name>` or `--no-root-folder` option as wp-scripts.
+ */
+import { Buffer } from 'node:buffer';
+import fs from 'node:fs';
+
+const { name } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const args = process.argv.slice(2);
+const rootFolder = args.find((arg) => arg.startsWith('--root-folder='));
+let root = `${name}/`;
+if (args.includes('--no-root-folder')) {
+	root = '';
+} else if (rootFolder) {
+	root = `${rootFolder.slice('--root-folder='.length).trim()}/`;
+}
+const npmFiles = ['package.json', 'README.md'];
+const archive = `${name}.zip`;
+const zip = fs.readFileSync(archive);
+
+// The end of central directory record closes the archive, after any comment.
+let end = zip.length - 22;
+while (
+	end >= 0 &&
+	(zip.readUInt32LE(end) !== 0x06054b50 ||
+		end + 22 + zip.readUInt16LE(end + 20) !== zip.length)
+) {
+	end--;
+}
+if (end < 0) {
+	throw new Error(`${archive} is not a ZIP archive.`);
+}
+const count = zip.readUInt16LE(end + 10);
+const directoryOffset = zip.readUInt32LE(end + 16);
+if (count === 0xffff || directoryOffset === 0xffffffff) {
+	throw new Error(`${archive} uses ZIP64, which this script cannot rewrite.`);
+}
+
+const entries = [];
+let at = directoryOffset;
+while (entries.length < count) {
+	if (zip.readUInt32LE(at) !== 0x02014b50) {
+		throw new Error(`${archive} has a damaged central directory.`);
+	}
+	const nameLength = zip.readUInt16LE(at + 28);
+	const size =
+		46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+	entries.push({
+		header: Buffer.from(zip.subarray(at, at + size)),
+		name: zip.toString('utf8', at + 46, at + 46 + nameLength),
+		start: zip.readUInt32LE(at + 42),
+	});
+	at += size;
+}
+
+// Each local record runs to the next record or to the central directory.
+const byStart = [...entries].sort((a, b) => a.start - b.start);
+byStart.forEach((entry, index) => {
+	if (zip.readUInt32LE(entry.start) !== 0x04034b50) {
+		throw new Error(`${archive} has a damaged entry: ${entry.name}`);
+	}
+	entry.end = byStart[index + 1]?.start ?? directoryOffset;
+});
+
+const removed = new Set(npmFiles.map((file) => root + file));
+const kept = entries.filter((entry) => !removed.has(entry.name));
+if (kept.length < entries.length) {
+	const records = [];
+	let offset = 0;
+	for (const entry of kept) {
+		entry.header.writeUInt32LE(offset, 42);
+		records.push(zip.subarray(entry.start, entry.end));
+		offset += entry.end - entry.start;
+	}
+	const directory = Buffer.concat(kept.map((entry) => entry.header));
+	const tail = Buffer.from(zip.subarray(end));
+	tail.writeUInt16LE(kept.length, 8);
+	tail.writeUInt16LE(kept.length, 10);
+	tail.writeUInt32LE(directory.length, 12);
+	tail.writeUInt32LE(offset, 16);
+	fs.writeFileSync(archive, Buffer.concat([...records, directory, tail]));
+	const names = entries
+		.filter((entry) => removed.has(entry.name))
+		.map((entry) => entry.name.slice(root.length));
+	process.stdout.write(`Removed ${names.join(' and ')} from ${archive}.\n`);
+}
