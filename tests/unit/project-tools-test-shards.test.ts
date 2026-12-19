@@ -109,8 +109,9 @@ describe('Project Tools test shard manifest', () => {
       expect(rootManifest.scripts?.[`test:project-tools:${shard}:run`]).toBe(
         `bun scripts/run-project-tools-test-shard.ts ${shard}`,
       );
-      expect(projectToolsJob).toContain(
-        `script: test:project-tools:${shard}:run`,
+      // A whole line, so a commented-out matrix entry does not count.
+      expect(projectToolsJob).toMatch(
+        new RegExp(`^ +script: test:project-tools:${shard}:run$`, 'mu'),
       );
     }
   });
