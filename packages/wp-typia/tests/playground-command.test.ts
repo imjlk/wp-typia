@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -21,6 +22,7 @@ import {
   createPlaygroundPreview,
   dispatchPlaygroundCommand,
 } from '../src/commands/playground';
+import { MAX_PLUGIN_ZIP_PATH } from '../src/commands/playground-archive';
 import { entryPath, runCapturedCommand } from './cli-package-test-helpers';
 
 const folders: string[] = [];
@@ -80,9 +82,19 @@ test('a scoped package reads the ZIP that wp-scripts writes in its @scope folder
   expect(await createPlaygroundPreview(dir, { pluginZip: '@studio/banner.zip' }))
     .toMatchObject({ pluginZip: '@studio/banner.zip', bundle: preview.bundle });
 
-  // An older banner.zip in the project folder does not hide the new archive.
+  // With banner.zip in the project folder too, the newer file is read, as
+  // package_zip reports the one the script just wrote. A tie keeps @studio.
+  const scoped = path.join(dir, '@studio', 'banner.zip');
+  const older = new Date(2000, 0, 1);
   writeFileSync(path.join(dir, 'banner.zip'), 'stale');
+  utimesSync(path.join(dir, 'banner.zip'), older, older);
   expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: '@studio/banner.zip' });
+  utimesSync(scoped, older, older);
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: '@studio/banner.zip' });
+  writeFileSync(path.join(dir, 'banner.zip'), bytes);
+  writeFileSync(scoped, 'stale');
+  utimesSync(scoped, older, older);
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
   // Without the @studio archive, banner.zip is still read, as in earlier releases.
   writeFileSync(path.join(dir, 'banner.zip'), bytes);
   rmSync(path.join(dir, '@studio'), { recursive: true });
@@ -94,6 +106,28 @@ test('a scoped package reads the ZIP that wp-scripts writes in its @scope folder
   mkdirSync(path.join(dir, '@studio'));
   await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, '@studio', 'banner.zip'));
   await expect(createPlaygroundPreview(dir, {})).rejects.toThrow('named banner.zip');
+});
+
+test('a ZIP path may be as long as the longest npm package name', async () => {
+  const { dir, bytes } = await plugin();
+  // npm allows 214 characters in a package name, scope included.
+  const scope = '@' + 'a'.repeat(102);
+  const name = scope + '/' + 'b'.repeat(214 - scope.length - 1);
+  expect((name + '.zip').length).toBe(MAX_PLUGIN_ZIP_PATH);
+  mkdirSync(path.join(dir, scope));
+  writeFileSync(path.join(dir, name + '.zip'), bytes);
+  writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }));
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: name + '.zip' });
+  expect(await createPlaygroundPreview(dir, { pluginZip: name + '.zip' }))
+    .toMatchObject({ pluginZip: name + '.zip' });
+  // One character more is refused, even though the file exists.
+  const longest = 'c'.repeat(214) + '.zip';
+  writeFileSync(path.join(dir, longest), bytes);
+  writeFileSync(path.join(dir, 'c' + longest), bytes);
+  expect(await createPlaygroundPreview(dir, { pluginZip: longest }))
+    .toMatchObject({ pluginZip: longest });
+  await expect(createPlaygroundPreview(dir, { pluginZip: 'c' + longest }))
+    .rejects.toThrow('Choose a plugin ZIP filename');
 });
 
 function fragment(url: string) {

@@ -559,8 +559,8 @@ wp-typia playground --plugin-url https://example.com/banner.zip --block studio/p
 
 For a scoped package such as `@studio/banner`, `wp-scripts plugin-zip` writes
 `@studio/banner.zip` inside an `@studio` folder, and the CLI reads that file.
-If it is missing, the CLI reads `banner.zip` instead. The Blueprint bundle is
-always written to the project folder.
+A `banner.zip` in the project folder also works. If both exist, the CLI reads
+the newer one. The Blueprint bundle is always written to the project folder.
 
 ## `templates`
 

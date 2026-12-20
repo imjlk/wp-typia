@@ -223,10 +223,12 @@ test('project script output is isolated from JSON-RPC and exposes code and lint 
   expect(fs.readFileSync(path.join(root, 'fixture.zip'), 'utf8')).toBe('fixture');
 }, { timeout });
 
-test('package_zip and preview_url find the ZIP that wp-scripts writes for a scoped package', async () => {
+// A project whose plugin-zip script copies a valid plugin ZIP to each path
+// given to pack(), as the script under test would write it.
+async function zipProject(name: string) {
   const root = workspace();
   writeJson(path.join(root, 'package.json'), {
-    name: '@demo/fixture',
+    name,
     packageManager: 'bun@1.4.5',
     scripts: { 'plugin-zip': 'node pack.cjs' },
   });
@@ -235,17 +237,25 @@ test('package_zip and preview_url find the ZIP that wp-scripts writes for a scop
     ['fixture/fixture.php', '<?php /* Plugin Name: Fixture */'],
     ['fixture/build/block.json', '{"name":"demo/fixture"}'],
   ]) {
-    await writer.add(file, new Uint8ArrayReader(new TextEncoder().encode(text)), {
-      useWebWorkers: false,
-    });
+    await writer.add(
+      file,
+      new Uint8ArrayReader(new TextEncoder().encode(text)),
+      { useWebWorkers: false },
+    );
   }
   fs.writeFileSync(path.join(root, 'plugin.bin'), await writer.close());
-  // Copy the archive to the path that the script under test would write.
-  const pack = (file: string) => fs.writeFileSync(path.join(root, 'pack.cjs'), [
+  const pack = (...files: string[]) => fs.writeFileSync(path.join(root, 'pack.cjs'), [
     'const fs = require("node:fs");',
-    `fs.mkdirSync(require("node:path").dirname(${JSON.stringify(file)}), { recursive: true });`,
-    `fs.copyFileSync("plugin.bin", ${JSON.stringify(file)});`,
+    ...files.flatMap((file) => [
+      `fs.mkdirSync(require("node:path").dirname(${JSON.stringify(file)}), { recursive: true });`,
+      `fs.copyFileSync("plugin.bin", ${JSON.stringify(file)});`,
+    ]),
   ].join('\n'));
+  return { root, pack };
+}
+
+test('package_zip and preview_url find the ZIP that wp-scripts writes for a scoped package', async () => {
+  const { root, pack } = await zipProject('@demo/fixture');
   // wp-scripts plugin-zip writes `${name}.zip`, inside the @demo folder here.
   pack('@demo/fixture.zip');
   const { call } = await session(root);
@@ -263,18 +273,90 @@ test('package_zip and preview_url find the ZIP that wp-scripts writes for a scop
   const stale = await call('package_zip', {}, false);
   expect(stale.detailLines.join(' ')).toContain('did not refresh @demo/fixture.zip');
   // A script that writes fixture.zip in the project folder, which earlier
-  // releases expected, still passes.
+  // releases expected, still passes. The older @demo/fixture.zip stays, and
+  // preview_url reads the newer fixture.zip that package_zip reported.
   pack('fixture.zip');
   expect((await call('package_zip')).pluginZip).toBe('fixture.zip');
+  expect((await call('preview_url')).pluginZip).toBe('fixture.zip');
+  // When a script writes both, the preview reads the one package_zip reports.
+  pack('@demo/fixture.zip', 'fixture.zip');
+  const both = (await call('package_zip')).pluginZip;
+  expect((await call('preview_url')).pluginZip).toBe(both);
+}, { timeout });
 
-  // A linked @demo folder stops the tool before the script runs.
+test('package_zip skips an archive path that does not hold a regular file', async () => {
+  const { root, pack } = await zipProject('@demo/fixture');
   const outside = workspace();
-  fs.rmSync(path.join(root, '@demo'), { recursive: true });
+  const { call } = await session(root);
+  // A linked @demo folder does not block a script that writes fixture.zip.
   fs.symlinkSync(outside, path.join(root, '@demo'), 'junction');
+  pack('fixture.zip');
+  expect((await call('package_zip')).pluginZip).toBe('fixture.zip');
+  expect((await call('preview_url')).pluginZip).toBe('fixture.zip');
+  // An archive written through that link is never reported.
   pack('@demo/fixture.zip');
   const linked = await call('package_zip', {}, false);
+  expect(linked.detailLines.join(' ')).toContain('@demo/fixture.zip is not a regular file');
   expect(linked.detailLines.join(' ')).toContain('without symbolic links');
-  expect(fs.readdirSync(outside)).toEqual([]);
+  // A folder named fixture.zip does not block a script that writes
+  // @demo/fixture.zip either.
+  fs.unlinkSync(path.join(root, '@demo'));
+  fs.rmSync(path.join(root, 'fixture.zip'));
+  fs.mkdirSync(path.join(root, 'fixture.zip'));
+  expect((await call('package_zip')).pluginZip).toBe('@demo/fixture.zip');
+  expect((await call('preview_url')).pluginZip).toBe('@demo/fixture.zip');
+  // With neither path usable, the tool stops before the script runs.
+  fs.rmSync(path.join(root, '@demo'), { recursive: true });
+  fs.symlinkSync(outside, path.join(root, '@demo'), 'junction');
+  fs.writeFileSync(path.join(root, 'pack.cjs'), 'require("node:fs").writeFileSync("ran", "");');
+  const blocked = await call('package_zip', {}, false);
+  expect(blocked.detailLines.join(' ')).toContain('without symbolic links');
+  expect(fs.existsSync(path.join(root, 'ran'))).toBe(false);
+  // An unscoped package has one path, so a linked ZIP still stops the script.
+  writeJson(path.join(root, 'package.json'), {
+    name: 'fixture',
+    packageManager: 'bun@1.4.5',
+    scripts: { 'plugin-zip': 'node pack.cjs' },
+  });
+  fs.rmSync(path.join(root, 'fixture.zip'), { recursive: true });
+  fs.writeFileSync(path.join(outside, 'kept'), 'kept');
+  fs.symlinkSync(path.join(outside, 'kept'), path.join(root, 'fixture.zip'));
+  pack('fixture.zip');
+  const single = await call('package_zip', {}, false);
+  expect(single.detailLines.join(' ')).toContain('fixture.zip is not a regular file');
+  expect(fs.readFileSync(path.join(outside, 'kept'), 'utf8')).toBe('kept');
+}, { timeout });
+
+test('package_zip reports only ZIP paths that preview_url accepts', async () => {
+  // npm allows 214 characters in a package name, scope included, so this
+  // 103-character scope is valid.
+  const name = '@' + 'a'.repeat(102) + '/fixture';
+  const { root, pack } = await zipProject(name);
+  pack(name + '.zip');
+  const { call, client } = await session(root);
+  expect((await call('package_zip')).pluginZip).toBe(name + '.zip');
+  expect(await call('preview_url')).toMatchObject({
+    pluginZip: name + '.zip', block: 'demo/fixture',
+  });
+  expect((await call('preview_url', { pluginZip: name + '.zip' })).pluginZip)
+    .toBe(name + '.zip');
+  // The schema takes the longest path the tools accept, and no longer one.
+  const { tools } = await client.listTools();
+  const schema = tools.find((item) => item.name === 'preview_url')?.inputSchema;
+  expect(schema?.properties?.pluginZip).toMatchObject({ maxLength: 218 });
+  const longest = 'a'.repeat(214) + '.zip';
+  const missing = await call('preview_url', { pluginZip: longest }, false);
+  expect(missing.message).toContain('Run the plugin-zip script first');
+  const tooLong = await call('preview_url', { pluginZip: 'a' + longest }, false);
+  expect(tooLong.detailLines.join(' ')).toContain('pluginZip');
+  // A name longer than npm allows has no ZIP path to report.
+  writeJson(path.join(root, 'package.json'), {
+    name: 'a'.repeat(215),
+    packageManager: 'bun@1.4.5',
+    scripts: { 'plugin-zip': 'node pack.cjs' },
+  });
+  const unnamed = await call('package_zip', {}, false);
+  expect(unnamed.detailLines.join(' ')).toContain('valid npm name');
 }, { timeout });
 
 test('clients can request progress and cancel a build without blocking the next tool', async () => {

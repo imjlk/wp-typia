@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createPlaygroundPreview } from '../commands/playground';
+import { MAX_PLUGIN_ZIP_PATH } from '../commands/playground-archive';
 import { propose, create } from './create';
 import { project, tool } from './definition';
 import { runCli, runScript } from './process';
@@ -68,8 +69,8 @@ export const tools = [
       block: z.string().max(180).optional(),
       blueprintUrl: z.string().max(4096).optional(),
       pluginUrl: z.string().max(4096).optional(),
-      // Fits @scope/name.zip, which package_zip reports for a scoped package.
-      pluginZip: z.string().max(208).optional(),
+      // Fits every path package_zip reports, such as @scope/name.zip.
+      pluginZip: z.string().max(MAX_PLUGIN_ZIP_PATH).optional(),
       embed: z.boolean().default(false),
     }),
     ({ project, ...options }, { root }) => {
