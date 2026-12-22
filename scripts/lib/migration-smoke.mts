@@ -161,7 +161,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function assertMigrationPins(manifest: unknown, specifier: string): void {
+export function assertMigrationPins(
+  manifest: unknown,
+  specifier: string,
+): void {
   if (!isRecord(manifest) || !isRecord(manifest.scripts)) {
     throw new Error('Expected package.json to contain a scripts object.');
   }
@@ -387,7 +390,11 @@ export function assertAlignmentUpgrade(
   const remaining: unknown[] = [];
   const additions: unknown[] = [];
   for (const item of after.cases as unknown[]) {
-    if (isRecord(item) && isRecord(item.input) && item.input.alignment === 'justify') {
+    if (
+      isRecord(item) &&
+      isRecord(item.input) &&
+      item.input.alignment === 'justify'
+    ) {
       assert.ok(isRecord(item.expected), 'Check saved justify');
       additions.push(item.expected.alignment);
     } else {
@@ -514,7 +521,10 @@ export function exerciseReviewedAlignment(
   );
 }
 
-export function assertUnfilledMigrationMaps(output: string, slug: string): void {
+export function assertUnfilledMigrationMaps(
+  output: string,
+  slug: string,
+): void {
   const actual = output.split(/\r?\n/u)
     .filter((line) => line.includes('[wordpress/migration-conversions]'))
     .map((line) => line.split('[wordpress/migration-conversions]')[1]!.trim())
@@ -529,7 +539,11 @@ export function assertUnfilledMigrationMaps(output: string, slug: string): void 
   );
 }
 
-export function exercisePublishedMigration(cwd: string, slug: string, textDomain = slug): void {
+export function exercisePublishedMigration(
+  cwd: string,
+  slug: string,
+  textDomain = slug,
+): void {
   editPublishedBlock(cwd);
   reviewPublishedMigration(cwd, slug);
   exerciseReviewedAlignment(cwd, slug, textDomain);

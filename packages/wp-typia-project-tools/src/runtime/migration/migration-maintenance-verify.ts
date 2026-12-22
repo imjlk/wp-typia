@@ -424,14 +424,17 @@ export function doctorProjectMigrations(
       // Editing save.tsx or supports can be intentional while the generated
       // registry is still valid. Keep the normal artifact checks authoritative.
       renderLine(`WARN Initial snapshot: ${initialAdvice}`);
-      refresh = 'Follow the initial snapshot guidance above, then run migration doctor again.';
+      refresh =
+        'Follow the initial snapshot guidance above, then run migration doctor again.';
     } else if (targetVersions.length === 0) {
-      refresh = 'Restore the generated files from the matching release or regenerate them from the original source.';
+      refresh =
+        'Restore the generated files from the matching release or regenerate them from the original source.';
     }
   } catch (error) {
     initialAdvice = error instanceof Error ? error.message : String(error);
     recordCheck('fail', 'Initial snapshot', initialAdvice);
-    refresh = 'Repair the snapshot inputs first, then run migration doctor again.';
+    refresh =
+      'Repair the snapshot inputs first, then run migration doctor again.';
   }
 
   try {

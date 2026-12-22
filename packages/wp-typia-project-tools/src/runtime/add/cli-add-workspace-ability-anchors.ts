@@ -380,7 +380,10 @@ export async function ensureAbilityBuildScriptAnchors(
 			);
 		}
 
-		nextSource = nextSource.replace(sharedEntriesPattern, (fullMatch, sharedEntries) => {
+		nextSource = nextSource.replace(sharedEntriesPattern, (
+      fullMatch,
+      sharedEntries,
+    ) => {
 			const missingAbilityEntries = [
 				"'src/abilities/index.ts'",
 				"'src/abilities/index.js'",

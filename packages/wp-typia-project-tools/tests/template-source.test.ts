@@ -70,7 +70,10 @@ describe('@wp-typia/project-tools template sources', () => {
     };
   }
 
-  function restoreEnvValue(name: string, previousValue: string | undefined): void {
+  function restoreEnvValue(
+    name: string,
+    previousValue: string | undefined,
+  ): void {
     if (previousValue === undefined) {
       delete process.env[name];
     } else {

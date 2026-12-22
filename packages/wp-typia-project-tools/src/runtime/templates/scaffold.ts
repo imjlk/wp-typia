@@ -350,7 +350,10 @@ function assertCreateProfileTemplateCompatibility({
     return;
   }
 
-  if (profile === 'plugin-qa' && templateId !== OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE) {
+  if (
+    profile === 'plugin-qa' &&
+    templateId !== OFFICIAL_WORKSPACE_TEMPLATE_PACKAGE
+  ) {
     throw new Error(
       '`--profile plugin-qa` currently supports only the official workspace template. Use `--template workspace` or add QA files later with `wp-typia add integration-env <name> --wp-env --release-zip`.',
     );

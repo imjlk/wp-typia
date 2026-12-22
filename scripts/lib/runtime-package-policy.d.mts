@@ -18,8 +18,14 @@ export declare function bumpVersion(
 	version: string,
 	releaseType: 'patch' | 'minor' | 'major',
 ): string;
-export declare function renderPolicySpec(rangePolicy: string, version: string): string;
-export declare function isPolicySpec(rangePolicy: string, spec: string): boolean;
+export declare function renderPolicySpec(
+  rangePolicy: string,
+  version: string,
+): string;
+export declare function isPolicySpec(
+  rangePolicy: string,
+  spec: string,
+): boolean;
 export declare function specAllowsVersion(
 	spec: string,
 	version: string,

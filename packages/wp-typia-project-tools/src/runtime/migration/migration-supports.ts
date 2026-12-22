@@ -37,7 +37,8 @@ function editorAlignment(file: string) {
     const list = statement.declarationList;
     if (!(list.flags & ts.NodeFlags.Const)) continue;
     for (const declaration of list.declarations) {
-      if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer)
+        continue;
       const value = unwrapStaticExpression(declaration.initializer);
       constants.set(declaration.name.text, value);
       if (
@@ -79,7 +80,8 @@ export function inspectBlockSupports(
   const align = editorAlignment(path.join(projectDir, entry));
   const current = block.currentBlockJson.supports;
   const active = isPlainObject(current) ? { ...current } : {};
-  const overridden = align !== undefined && !isDeepStrictEqual(active.align, align);
+  const overridden = align !== undefined &&
+    !isDeepStrictEqual(active.align, align);
   if (overridden) {
     active.align = align;
     renderLine(

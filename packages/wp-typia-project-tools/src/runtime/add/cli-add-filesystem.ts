@@ -16,7 +16,8 @@ import type {
  * @returns Absolute path to `<packageBase>.php` in the workspace root.
  */
 export function getWorkspaceBootstrapPath(workspace: WorkspaceProject): string {
-  const workspaceBaseName = workspace.packageName.split('/').pop() ?? workspace.packageName;
+  const workspaceBaseName = workspace.packageName.split('/').pop() ??
+    workspace.packageName;
   return path.join(workspace.projectDir, `${workspaceBaseName}.php`);
 }
 
@@ -37,7 +38,9 @@ export async function patchFile(
 /**
  * Read a file when it exists and otherwise return `null`.
  */
-export async function readOptionalFile(filePath: string): Promise<string | null> {
+export async function readOptionalFile(
+  filePath: string,
+): Promise<string | null> {
   return readOptionalUtf8File(filePath);
 }
 
@@ -84,7 +87,9 @@ export async function snapshotWorkspaceFiles(
 /**
  * Undo a partially applied workspace mutation from a captured snapshot.
  */
-export async function rollbackWorkspaceMutation(snapshot: WorkspaceMutationSnapshot): Promise<void> {
+export async function rollbackWorkspaceMutation(
+  snapshot: WorkspaceMutationSnapshot,
+): Promise<void> {
   for (const targetPath of snapshot.targetPaths) {
     await fsp.rm(targetPath, { force: true, recursive: true });
   }

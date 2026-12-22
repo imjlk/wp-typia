@@ -121,7 +121,9 @@ async function startMockAdapterServer( {
   routeTable: readonly RestAdapterRouteLike[];
 } ): Promise< RestAdapterConformanceServer > {
   const server = http.createServer( ( request, response ) => {
-		void Promise.resolve( handleRequest( request, response ) ).catch( ( error ) => {
+		void Promise.resolve( handleRequest( request, response ) ).catch( (
+      error,
+    ) => {
 			response.writeHead( 500, {
 				'content-type': 'application/json; charset=utf-8',
 			} );

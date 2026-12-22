@@ -947,13 +947,17 @@ function createSyncExecutionError(
   if (result.error) {
     const rawMessage = result.error.message.replace(/[.\s]+$/u, '');
     const message = sanitizeSyncOutputLine(rawMessage, projectRoots);
-    commandDetail = `\`${plannedCommand.displayCommand}\` failed to start: ${message}.`;
+    commandDetail =
+      `\`${plannedCommand.displayCommand}\` failed to start: ${message}.`;
   } else if (result.status !== null) {
-    commandDetail = `\`${plannedCommand.displayCommand}\` failed with exit code ${result.status}.`;
+    commandDetail =
+      `\`${plannedCommand.displayCommand}\` failed with exit code ${result.status}.`;
   } else if (result.signal) {
-    commandDetail = `\`${plannedCommand.displayCommand}\` was terminated by signal ${result.signal}.`;
+    commandDetail =
+      `\`${plannedCommand.displayCommand}\` was terminated by signal ${result.signal}.`;
   } else {
-    commandDetail = `\`${plannedCommand.displayCommand}\` failed before reporting an exit code.`;
+    commandDetail =
+      `\`${plannedCommand.displayCommand}\` failed before reporting an exit code.`;
   }
   let processData: Record<string, number | string> = {};
   if (result.error) {

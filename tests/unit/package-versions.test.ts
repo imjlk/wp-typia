@@ -138,15 +138,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^2.3.4',
 			projectToolsPackageVersion: '^4.5.6',
 			restPackageVersion: '^3.4.5',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.0.0',
 			wpTypiaPackageVersion: '^0.0.0',
 		});
@@ -178,15 +178,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^2.3.4',
 			projectToolsPackageVersion: '^4.5.6',
 			restPackageVersion: '^3.4.5',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.0.0',
 			wpTypiaPackageVersion: '^0.0.0',
 		});
@@ -214,7 +214,7 @@ describe('package version helpers', () => {
 		});
 
 		expect(module.getPackageVersions().ttscLintPackageVersion).toBe(
-			'0.40.1',
+			'0.41.2',
 		);
 	});
 
@@ -252,15 +252,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^0.3.0',
 			projectToolsPackageVersion: '^0.8.0',
 			restPackageVersion: '~0.4.0',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.8.0',
 			wpTypiaPackageVersion: '^0.8.0',
 		});
@@ -283,11 +283,11 @@ describe('package version helpers', () => {
 		});
 
 		const versions = module.getPackageVersions();
-		expect(versions.ttscLintPackageVersion).toBe('0.40.1');
-		expect(versions.ttscPackageVersion).toBe('^0.40.1');
-		expect(versions.ttscUnpluginPackageVersion).toBe('^0.40.1');
-		expect(versions.typescriptPackageVersion).toBe('^7.0.2');
-		expect(versions.typiaPackageVersion).toBe('15.6.0');
+		expect(versions.ttscLintPackageVersion).toBe('0.41.2');
+		expect(versions.ttscPackageVersion).toBe('^0.41.2');
+		expect(versions.ttscUnpluginPackageVersion).toBe('^0.41.2');
+		expect(versions.typescriptPackageVersion).toBe('^7.1.2');
+		expect(versions.typiaPackageVersion).toBe('15.7.0');
 	});
 
 	test('prefers the installed wp-typia manifest when it differs from the create package version', async () => {
@@ -339,15 +339,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^0.2.0',
 			projectToolsPackageVersion: '^0.11.0',
 			restPackageVersion: '^0.3.1',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.0.0',
 			wpTypiaPackageVersion: '^0.0.0',
 		});
@@ -371,15 +371,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^0.0.0',
 			projectToolsPackageVersion: '^0.0.0',
 			restPackageVersion: '^0.0.0',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.0.0',
 			wpTypiaPackageVersion: '^0.0.0',
 		});
@@ -424,15 +424,15 @@ describe('package version helpers', () => {
 			blockTypesPackageVersion: '^2.3.4',
 			projectToolsPackageVersion: '^11.22.33',
 			restPackageVersion: '^30.40.50',
-			ttscLintPackageVersion: '0.40.1',
-			ttscLintPluginWpPackageVersion: '^0.9.0',
-			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0',
-			ttscPackageVersion: '^0.40.1',
-			tsxPackageVersion: '^0.40.1',
-			typiaPackageVersion: '15.6.0',
-			ttscUnpluginPackageVersion: '^0.40.1',
-			typiaUnpluginPackageVersion: '^0.40.1',
-			typescriptPackageVersion: '^7.0.2',
+			ttscLintPackageVersion: '0.41.2',
+			ttscLintPluginWpPackageVersion: '^0.9.2',
+			ttscLintPluginWpTtscPeerRange: '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0',
+			ttscPackageVersion: '^0.41.2',
+			tsxPackageVersion: '^0.41.2',
+			typiaPackageVersion: '15.7.0',
+			ttscUnpluginPackageVersion: '^0.41.2',
+			typiaUnpluginPackageVersion: '^0.41.2',
+			typescriptPackageVersion: '^7.1.2',
 			wpTypiaPackageExactVersion: '0.0.0',
 			wpTypiaPackageVersion: '^0.0.0',
 		});

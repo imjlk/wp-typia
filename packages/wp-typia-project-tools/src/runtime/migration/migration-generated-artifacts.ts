@@ -151,7 +151,9 @@ function renderConversionChecks(
       return [
         name,
         Object.fromEntries(
-          conversionChecks.map(({ currentPath, kind, requiredMembers, safety }) => [
+          conversionChecks.map((
+            { currentPath, kind, requiredMembers, safety },
+          ) => [
             currentPath,
             { kind, requiredMembers: requiredMembers?.map(String), safety },
           ]),

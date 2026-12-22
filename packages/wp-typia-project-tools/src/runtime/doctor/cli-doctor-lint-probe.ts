@@ -24,7 +24,11 @@ const probe = [
   '',
 ].join('\n');
 
-function result(status: 'fail' | 'pass', code: string, detail: string): DoctorCheck {
+function result(
+  status: 'fail' | 'pass',
+  code: string,
+  detail: string,
+): DoctorCheck {
   return {
     scope: 'workspace',
     label: 'WordPress lint probe',
@@ -105,7 +109,11 @@ function execute(root: string): DoctorCheck {
       }).bin?.ttsc
     : undefined;
   const launcher = bin && path.resolve(pkg, bin);
-  if (!launcher || !launcher.startsWith(pkg + path.sep) || !fs.existsSync(launcher)) {
+  if (
+    !launcher ||
+    !launcher.startsWith(pkg + path.sep) ||
+    !fs.existsSync(launcher)
+  ) {
     return result(
       'fail',
       'compiler',

@@ -119,7 +119,8 @@ describe('Gunshi public CLI surfaces', () => {
     const studio = path.join(home, '.studio');
     const file = (base: string) => path.join(base, 'skills/wp-typia/SKILL.md');
     try {
-      for (const dir of [claude, studio, cwd]) fs.mkdirSync(dir, { recursive: true });
+      for (const dir of [claude, studio, cwd])
+        fs.mkdirSync(dir, { recursive: true });
       const env = {
         CLAUDE_CONFIG_DIR: claude,
         CODEX_HOME: path.join(home, '.codex'),

@@ -13,7 +13,10 @@ import type {
   MigrationFuzzPlan,
 } from './migration-types.js';
 
-function isBlockedPath(pathLabel: string, blockedPaths: readonly string[]): boolean {
+function isBlockedPath(
+  pathLabel: string,
+  blockedPaths: readonly string[],
+): boolean {
   return blockedPaths.some(
     (blockedPath) => pathLabel === blockedPath || pathLabel.startsWith(`${blockedPath}.`),
   );
@@ -30,7 +33,9 @@ export function createMigrationFuzzPlan(
 	activeConversions: MigrationConversionPlan[] = [],
 ): MigrationFuzzPlan {
   const legacyLeafMap = new Map(
-		flattenManifestLeafAttributes(legacyManifest.attributes ?? {}).map((descriptor) => [
+		flattenManifestLeafAttributes(legacyManifest.attributes ?? {}).map((
+      descriptor,
+    ) => [
 			descriptor.currentPath,
 			descriptor,
 		] as const),

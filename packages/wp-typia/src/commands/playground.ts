@@ -21,7 +21,13 @@ export type PlaygroundOptions = {
 
 function hosted(input: string) {
   const url = URL.canParse(input) ? new URL(input) : null;
-  if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash) {
+  if (
+    !url ||
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hash
+  ) {
     return invalidPreview(
       'Use a public HTTPS URL without credentials or a fragment.',
     );
@@ -39,7 +45,8 @@ function pluginBlueprint(source: PluginResource, block?: string) {
   if (block !== undefined && !blockName.test(block)) {
     return invalidPreview('Use a block name like studio/banner.');
   }
-  const landingPage = '/wp-admin/post-new.php' + (block ? '?wp-typia-preview=1' : '');
+  const landingPage = '/wp-admin/post-new.php' +
+    (block ? '?wp-typia-preview=1' : '');
   // Playground derives its extraction directory from the URL's last segment.
   // A base64 payload can exceed the filename limit even for a small archive.
   const embedded = source.resource === 'url' && source.url.startsWith('data:');
@@ -79,10 +86,18 @@ function previewLink(blueprint: object) {
   return playground + '#' + fragment;
 }
 
-export async function createPlaygroundPreview(cwd: string, options: PlaygroundOptions) {
+export async function createPlaygroundPreview(
+  cwd: string,
+  options: PlaygroundOptions,
+) {
   const { block, blueprintUrl, pluginUrl, pluginZip, embed } = options;
   if (blueprintUrl !== undefined) {
-    if (block !== undefined || pluginUrl !== undefined || pluginZip !== undefined || embed) {
+    if (
+      block !== undefined ||
+      pluginUrl !== undefined ||
+      pluginZip !== undefined ||
+      embed
+    ) {
       invalidPreview('Use --blueprint-url on its own.');
     }
     const url = new URL(playground);
@@ -113,7 +128,8 @@ export async function createPlaygroundPreview(cwd: string, options: PlaygroundOp
     if (archive.bytes.length > 64 * 1024) {
       invalidPreview('ZIP exceeds 64 KiB. Omit --embed to create a bundle.');
     }
-    const url = 'data:application/zip;base64,' + archive.bytes.toString('base64');
+    const url = 'data:application/zip;base64,' +
+      archive.bytes.toString('base64');
     return {
       ...metadata,
       mode: 'embedded',

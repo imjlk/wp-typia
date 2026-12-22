@@ -74,7 +74,9 @@ export function createBlockJsonAttribute(
  * @returns A manifest attribute record with Typia, TypeScript, and WordPress metadata.
  * @category Schema
  */
-export function createManifestAttribute(node: AttributeNode): ManifestAttribute {
+export function createManifestAttribute(
+  node: AttributeNode,
+): ManifestAttribute {
   return {
 		typia: {
 			constraints: { ...node.constraints },
@@ -220,7 +222,10 @@ export function validateWordPressExtractionAttribute(
  * @returns A JSON-compatible example value for docs, previews, or generated artifacts.
  * @category Schema
  */
-export function createExampleValue(node: AttributeNode, key: string): JsonValue {
+export function createExampleValue(
+  node: AttributeNode,
+  key: string,
+): JsonValue {
   if (node.defaultValue !== undefined) {
     return cloneJsonValue(node.defaultValue);
   }
@@ -307,7 +312,8 @@ function fitStringExampleToConstraints(
 		constraints.minLength !== null &&
 		characters.length < constraints.minLength
 	) {
-    return characters.join('') + 'x'.repeat(constraints.minLength - characters.length);
+    return characters.join('') +
+      'x'.repeat(constraints.minLength - characters.length);
   }
 
   return characters.join('');

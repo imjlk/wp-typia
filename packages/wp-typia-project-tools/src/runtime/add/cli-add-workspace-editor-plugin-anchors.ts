@@ -229,7 +229,9 @@ export async function ensureEditorPluginWebpackAnchors(
  * @param projectDir Workspace root directory to inspect.
  * @returns A promise for the registry path to read or write.
  */
-export async function resolveEditorPluginRegistryPath(projectDir: string): Promise<string> {
+export async function resolveEditorPluginRegistryPath(
+  projectDir: string,
+): Promise<string> {
   const editorPluginsDir = path.join(projectDir, 'src', 'editor-plugins');
   for (const candidatePath of [
     path.join(editorPluginsDir, 'index.ts'),

@@ -41,7 +41,10 @@ function buildWorkspaceConstName(prefix: string, slug: string): string {
   return `workspace${prefix}${toCollisionSafePascalCase(slug)}`;
 }
 
-function buildBlockStyleConfigEntry(blockSlug: string, styleSlug: string): string {
+function buildBlockStyleConfigEntry(
+  blockSlug: string,
+  styleSlug: string,
+): string {
   return [
 		'\t{',
 		`\t\tblock: ${quoteTsString(blockSlug)},`,
@@ -128,7 +131,9 @@ export function registerWorkspaceBlockStyles() {
 `;
 }
 
-async function ensureBlockStyleRegistrationHook(blockIndexPath: string): Promise<void> {
+async function ensureBlockStyleRegistrationHook(
+  blockIndexPath: string,
+): Promise<void> {
   await ensureWorkspaceEntrypointCall({
     blockIndexPath,
     callLine: BLOCK_STYLES_CALL_LINE,

@@ -21,7 +21,9 @@ export async function pathExists(filePath: string): Promise<boolean> {
  * @param filePath Absolute or relative file path to read.
  * @returns The UTF-8 source, or `null` when the file is missing.
  */
-export async function readOptionalUtf8File(filePath: string): Promise<string | null> {
+export async function readOptionalUtf8File(
+  filePath: string,
+): Promise<string | null> {
   try {
     return await fsp.readFile(filePath, 'utf8');
   } catch (error) {

@@ -45,7 +45,9 @@ export interface WorkspaceDoctorChecksOptions {
   wordpressVersionCheck?: boolean;
 }
 
-function formatWorkspaceInventorySummary(inventory: WorkspaceInventory): string {
+function formatWorkspaceInventorySummary(
+  inventory: WorkspaceInventory,
+): string {
   return [
 		`${inventory.blocks.length} block(s)`,
 		`${inventory.variations.length} variation(s)`,

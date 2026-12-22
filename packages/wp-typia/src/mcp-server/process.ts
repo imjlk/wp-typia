@@ -84,12 +84,14 @@ function capture() {
     append(chunk: string) {
       const space = max - head.length;
       head += chunk.slice(0, space);
-      if (chunk.length > space) tail = (tail + chunk.slice(space)).slice(-end - 1);
+      if (chunk.length > space)
+        tail = (tail + chunk.slice(space)).slice(-end - 1);
     },
     value() {
       // Retain one extra character to detect a cut just after a newline.
       // Only complete rows on either side can identify a file or diagnostic.
-      if (tail.length <= end) return stripVTControlCharacters(head + tail).trim();
+      if (tail.length <= end)
+        return stripVTControlCharacters(head + tail).trim();
       const start = tail.indexOf('\n');
       return stripVTControlCharacters(
         head.slice(0, head.lastIndexOf('\n') + 1) + '[output clipped]\n' +
@@ -294,7 +296,8 @@ export async function runScript(
   const irregular = archives.find((_, index) => after[index] === null);
   if (irregular) irregularArchive(irregular);
   const stale = archives.find((_, index) => after[index]);
-  if (!stale) invalidInput('The plugin-zip script did not produce ' + archives[0] + '.');
+  if (!stale)
+    invalidInput('The plugin-zip script did not produce ' + archives[0] + '.');
   return invalidInput(
     'The plugin-zip script did not refresh ' + stale + '. Check the script before sharing this file.',
   );

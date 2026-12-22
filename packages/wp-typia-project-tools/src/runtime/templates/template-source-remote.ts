@@ -123,7 +123,9 @@ export function getDefaultCategory(sourceDir: string): string {
  * @param sourceDir Block source directory that may contain a block.json file.
  * @returns The declared block category, or "widgets" when detection fails.
  */
-export async function getDefaultCategoryAsync(sourceDir: string): Promise<string> {
+export async function getDefaultCategoryAsync(
+  sourceDir: string,
+): Promise<string> {
   try {
     const blockJson = await readRemoteBlockJsonAsync(sourceDir);
     return getDefaultCategoryFromBlockJson(blockJson);

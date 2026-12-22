@@ -34,7 +34,8 @@ export function toDataViewsQueryArgs<
   view: DataViewsView<TItem>,
   ...args: DataViewsQueryAdapterArguments<TItem, TQuery>
 ): Partial<TQuery> {
-  const options = (args[0] ?? {}) as DataViewsQueryAdapterRuntimeOptions<TItem, TQuery>;
+  const options = (args[0] ??
+    {}) as DataViewsQueryAdapterRuntimeOptions<TItem, TQuery>;
   const context = args[1] ?? { fields: [] };
   const query: Record<string, unknown> = {};
   const mapContext: DataViewsQueryAdapterMapContext<TItem> = {

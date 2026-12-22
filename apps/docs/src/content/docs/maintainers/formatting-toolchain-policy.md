@@ -7,13 +7,13 @@ allowing each package to assemble a different lint stack.
 
 ## Current baseline
 
-- the repository root owns TypeScript `7.0.2`
+- the repository root owns TypeScript `7.1.2`
 - the repository root owns `ttsc`, `@ttsc/lint`, and `@ttsc/unplugin` at
-  `0.40.1`
+  `0.41.2`
 - the repository, generated projects and retrofit plans pin typia to
-  `15.6.0` where they use it. A typia minor can raise the ttsc peer
+  `15.7.0` where they use it. A typia minor can raise the ttsc peer
   requirement, so check a clean npm install when changing this version.
-- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.9.0`
+- packaged project tools fall back to `@wp-typia/ttsc-lint-plugin-wp` `^0.9.2`
 - the repository root owns ESLint `10.16.0` for repo JavaScript and Prettier
   `3.10.1` for selected non-TypeScript files
 - `bun run typecheck` is the root TypeScript, lint, unused, and format gate
@@ -108,15 +108,15 @@ generated-project jobs. Large Go build caches are runner-local and are not
 uploaded for every matrix entry.
 
 The WordPress preparation fixture loads both `typia/lib/transform` and
-`@ttsc/lint` with the WordPress contributor. ttsc 0.40 links them into
+`@ttsc/lint` with the WordPress contributor. ttsc 0.41 links them into
 a combined native plugin. Preparing only the lint plugin would start a
 cold Go build inside the first generated block test on each runner.
 
-`ttsc` 0.40.1 resolves its launcher and native TypeScript compiler from the
+`ttsc` 0.41.2 resolves its launcher and native TypeScript compiler from the
 project that owns the lint config. CI therefore exercises normal project
 resolution and does not inject `TTSC_TSGO_BINARY`; environment overrides would
 hide regressions in the same resolution path generated projects use. Contributor
-parity runs against ttsc 0.23.0, 0.30.4, 0.38.1, 0.40.0 and 0.40.1. A local run
+parity runs against ttsc 0.23.0, 0.30.4, 0.38.1, 0.40.0, 0.40.1 and 0.41.2. A local run
 defaults to the installed release.
 
 Generated smoke coverage is intentionally representative rather than a full
@@ -126,11 +126,11 @@ boundary, and workspace add workflow at least once.
 
 ## Compatibility patches
 
-The root Bun workspace patches `@ttsc/lint@0.40.1`. The formatter skips the
+The root Bun workspace patches `@ttsc/lint@0.41.2`. The formatter skips the
 declaration-list lookup for mapped and `infer` type parameters. Explicit Buffer
 annotations let executable lint configs compile with Node 24 typings in the
 TypeScript source, distributed loader, and embedded TypeScript sidecar. Typia
-15.6 forwards compiler CLI arguments through its native backend.
+15.7 forwards compiler CLI arguments through its native backend.
 
 The root workspace also patches `@wordpress/env@12.2.0`. Its WordPress and
 CLI Dockerfiles copy Composer from the official `composer/composer:2.11.3-bin`
@@ -148,7 +148,7 @@ patch for `typedoc@0.28.20` uses minimatch 11's public partial-match API to
 discover nested entry points. Directory traversal follows the pattern prefix
 even for negated file patterns.
 
-Registry `@ttsc/lint@0.40.1` still reports a trailing-comma rule panic on
+Registry `@ttsc/lint@0.41.2` still reports a trailing-comma rule panic on
 mapped types. Generated and retrofitted projects pin that version and run
 `scripts/apply-ttsc-lint-compat.mjs` from `postinstall`. The helper verifies the
 package version and expected source/runtime/sidecar files, applies the same narrow

@@ -54,6 +54,7 @@ const previousHelperVersions = [
   '0.30.4',
   '0.38.1',
   '0.40.0',
+  '0.40.1',
 ] as const;
 
 function getPreviousTtscLintCompatSource(
@@ -624,41 +625,41 @@ describe('wp-typia init', () => {
 					action: 'update',
 					currentValue: '0.22.0',
 					name: '@ttsc/lint',
-					requiredValue: '0.40.1',
+					requiredValue: '0.41.2',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: '@ttsc/unplugin',
-					requiredValue: '^0.40.1',
+					requiredValue: '^0.41.2',
 				},
 				{
 					action: 'update',
 					currentValue: '^0.22.0',
 					name: 'ttsc',
-					requiredValue: '^0.40.1',
+					requiredValue: '^0.41.2',
 				},
 				{
 					action: 'update',
 					currentValue: '^6.0.2',
 					name: 'typescript',
-					requiredValue: '^7.0.2',
+					requiredValue: '^7.1.2',
 				},
 				{
 					action: 'update',
 					currentValue: '^12.2.0',
 					name: 'typia',
-					requiredValue: '15.6.0',
+					requiredValue: '15.7.0',
 				},
 			]),
 		);
 		expect(applied.status).toBe('applied');
 		expect(packageJson.devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.1',
-			'@ttsc/unplugin': '^0.40.1',
-			ttsc: '^0.40.1',
-			typescript: '^7.0.2',
-			typia: '15.6.0',
+			'@ttsc/lint': '0.41.2',
+			'@ttsc/unplugin': '^0.41.2',
+			ttsc: '^0.41.2',
+			typescript: '^7.1.2',
+			typia: '15.7.0',
 		});
 	});
 
@@ -4480,11 +4481,11 @@ let exports;
 		expect(read()).toEqual(pkg);
 		await applyInitPlan(projectDir);
 		expect(read().devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.1',
-			'@ttsc/unplugin': '^0.40.1',
+			'@ttsc/lint': '0.41.2',
+			'@ttsc/unplugin': '^0.41.2',
 			'@wp-typia/block-runtime': getPackageVersions().blockRuntimePackageVersion,
-			ttsc: '^0.40.1',
-			typia: '15.6.0',
+			ttsc: '^0.41.2',
+			typia: '15.7.0',
 		});
 		expect(read().scripts).toEqual(pkg.scripts);
 		expect(fs.readFileSync(hook, 'utf8')).toBe(getTtscLintCompatSource());
@@ -4974,9 +4975,9 @@ let exports;
 		expect(read()).toEqual(pkg);
 		await applyInitPlan(projectDir);
 		expect(read().devDependencies).toMatchObject({
-			'@ttsc/lint': '0.40.1',
-			'@ttsc/unplugin': '^0.40.1',
-			ttsc: '^0.40.1',
+			'@ttsc/lint': '0.41.2',
+			'@ttsc/unplugin': '^0.41.2',
+			ttsc: '^0.41.2',
 		});
 		expect(fs.readFileSync(hook, 'utf8')).toBe(getTtscLintCompatSource());
 		expect(hasTtscLintCompatPlanChanges(getInitPlan(projectDir))).toBe(false);
@@ -5270,10 +5271,10 @@ let exports;
 			expect(plan.notes.join('\n')).not.toContain('Generic type references');
 			await applyInitPlan(projectDir);
 			expect(JSON.parse(read('package.json')).devDependencies).toMatchObject({
-				'@ttsc/lint': '0.40.1',
-				'@ttsc/unplugin': '^0.40.1',
-				ttsc: '^0.40.1',
-				typia: '15.6.0',
+				'@ttsc/lint': '0.41.2',
+				'@ttsc/unplugin': '^0.41.2',
+				ttsc: '^0.41.2',
+				typia: '15.7.0',
 			});
 			expect(read(hook)).toBe(getTtscLintCompatSource());
 			expect(originals.map(read)).toEqual(before);

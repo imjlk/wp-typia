@@ -752,7 +752,9 @@ describe('migration value safety', () => {
         diff, readJson(oldFile), block,
         {
           transforms: [],
-          renameMap: Object.entries(renameMap).map(([currentPath, legacyPath]) => ({
+          renameMap: Object.entries(renameMap).map((
+            [currentPath, legacyPath],
+          ) => ({
             currentPath, legacyPath,
           })),
         },
@@ -1066,7 +1068,10 @@ describe('migration value safety', () => {
       'export const transforms: TransformMap = {};',
       'export const unresolved = [] as const;',
     ].join('\n'));
-    for (const [version, legacyPath] of [['v1', 'isVisible'], ['v2', 'show']] as const) {
+    for (
+      const [version, legacyPath] of
+      [['v1', 'isVisible'], ['v2', 'show']] as const
+    ) {
       const direct = diff(version);
       expect(direct.renameCandidates).toEqual([
         expect.objectContaining({ autoApply: true, legacyPath, currentPath: 'visible' }),

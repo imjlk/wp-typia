@@ -355,7 +355,9 @@ register_block_bindings_source(
 ${supportedAttributesHook}`;
 }
 
-function buildTsPostMetaPreviewValue(field: BindingPostMetaSource['fields'][number]): string {
+function buildTsPostMetaPreviewValue(
+  field: BindingPostMetaSource['fields'][number],
+): string {
   switch (field.schemaType) {
     case 'array':
       return '[]';

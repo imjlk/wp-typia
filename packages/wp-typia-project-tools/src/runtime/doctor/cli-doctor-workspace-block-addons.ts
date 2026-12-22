@@ -80,7 +80,10 @@ function checkWorkspacePatternBootstrap(
   );
 }
 
-function checkVariationEntrypoint(projectDir: string, blockSlug: string): DoctorCheck {
+function checkVariationEntrypoint(
+  projectDir: string,
+  blockSlug: string,
+): DoctorCheck {
   const entryPath = path.join(
     projectDir,
     'src',
@@ -113,7 +116,10 @@ function checkVariationEntrypoint(projectDir: string, blockSlug: string): Doctor
   );
 }
 
-function checkBlockStyleEntrypoint(projectDir: string, blockSlug: string): DoctorCheck {
+function checkBlockStyleEntrypoint(
+  projectDir: string,
+  blockSlug: string,
+): DoctorCheck {
   const entryPath = path.join(
     projectDir,
     'src',

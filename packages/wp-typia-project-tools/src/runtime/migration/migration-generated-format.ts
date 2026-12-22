@@ -194,7 +194,11 @@ function hasRepeatedKey(node: ts.Node): boolean {
   if (ts.isObjectLiteralExpression(node)) {
     const keys = new Set<string>();
     for (const property of node.properties) {
-      if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.name)) return true;
+      if (
+        !ts.isPropertyAssignment(property) ||
+        !ts.isStringLiteral(property.name)
+      )
+        return true;
       const key = property.name.text;
       if (keys.has(key)) return true;
       keys.add(key);

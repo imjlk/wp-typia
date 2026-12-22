@@ -60,7 +60,9 @@ export function legacyManifestImports(state: MigrationProjectState) {
     const statement = findManifestImport(module, 'rawCurrentManifest');
     if (!statement || statement.attributes) continue;
     const end = statement.moduleSpecifier.end;
-    const after = before.slice(0, end) + " with { type: 'json' }" + before.slice(end);
+    const after = before.slice(0, end) +
+      " with { type: 'json' }" +
+      before.slice(end);
     changes.push({ after, before, file });
   }
   return changes;
@@ -201,7 +203,10 @@ export function previewMigrationUpgrades(
           `Invalid JSON in ${path.relative(projectDir, fixture)}.`,
         );
       }
-      if (!Array.isArray(document?.cases) || document.cases.some((item) => !item?.name)) {
+      if (
+        !Array.isArray(document?.cases) ||
+        document.cases.some((item) => !item?.name)
+      ) {
         throw new Error(
           `Expected named cases in ${path.relative(projectDir, fixture)}.`,
         );

@@ -97,7 +97,9 @@ function annotateDoctorChecks(
   }));
 }
 
-function resolveDoctorExitPolicy(options: DoctorSummaryOptions): DoctorExitPolicy {
+function resolveDoctorExitPolicy(
+  options: DoctorSummaryOptions,
+): DoctorExitPolicy {
   return options.exitPolicy ?? DEFAULT_DOCTOR_EXIT_POLICY;
 }
 

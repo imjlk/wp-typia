@@ -639,7 +639,9 @@ describe('@wp-typia/rest', () => {
 	});
 
 	test('createQueryDecoder and createHeadersDecoder accept explicit validation decoders', () => {
-		const decodeQuery = createQueryDecoder<{ page: number; search?: string }>((input: string | URLSearchParams) => {
+		const decodeQuery = createQueryDecoder<{ page: number; search?: string }>((
+      input: string | URLSearchParams,
+    ) => {
 			const params = typeof input === 'string' ? new URLSearchParams(input) : input;
 			const page = Number(params.get('page') ?? '0');
 			const search = params.get('search') ?? undefined;
@@ -647,7 +649,9 @@ describe('@wp-typia/rest', () => {
 				? success({ page, ...(search ? { search } : {}) })
 				: failure<{ page: number; search?: string }>('{ page: number }', '$.page');
 		});
-		const decodeHeaders = createHeadersDecoder<{ authorization: string }>((headers: Record<string, string | string[] | undefined>) =>
+		const decodeHeaders = createHeadersDecoder<{ authorization: string }>((
+      headers: Record<string, string | string[] | undefined>,
+    ) =>
 			typeof headers.authorization === 'string'
 				? success({ authorization: headers.authorization })
 				: failure<{ authorization: string }>('{ authorization: string }', '$.authorization'),

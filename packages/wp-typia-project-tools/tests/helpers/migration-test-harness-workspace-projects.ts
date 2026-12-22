@@ -24,7 +24,10 @@ export type PromptSelectionCall = {
   }>;
 };
 
-export function createStubPrompt(selectedValue: string | undefined, calls: PromptSelectionCall[]): ReadlinePrompt {
+export function createStubPrompt(
+  selectedValue: string | undefined,
+  calls: PromptSelectionCall[],
+): ReadlinePrompt {
   return {
 		close(): void {
 			// Tests inject a no-op prompt and manage their own lifecycle.
@@ -270,7 +273,9 @@ export function createRetrofitMultiBlockProject(projectDir: string) {
   });
 }
 
-export function createRetrofitMultiBlockProjectWithBrokenCandidate(projectDir: string) {
+export function createRetrofitMultiBlockProjectWithBrokenCandidate(
+  projectDir: string,
+) {
   createRetrofitMultiBlockProject(projectDir);
   writeFile(
     path.join(projectDir, 'src', 'blocks', 'broken-item', 'save.tsx'),
@@ -286,7 +291,9 @@ export function createRetrofitMultiBlockProjectWithBrokenCandidate(projectDir: s
   );
 }
 
-export function createSingleBlockProjectWithBrokenMultiBlockCandidate(projectDir: string) {
+export function createSingleBlockProjectWithBrokenMultiBlockCandidate(
+  projectDir: string,
+) {
   createCurrentSingleBlockScaffoldProject(projectDir);
   writeFile(
     path.join(projectDir, 'src', 'blocks', 'broken-item', 'save.tsx'),

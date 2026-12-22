@@ -520,8 +520,10 @@ export function buildBuiltInCodeArtifacts({
       if (!fields) return files;
       const { edit, save } = specSources(fields, variables);
       return files.map((file) => {
-        if (file.relativePath === 'src/edit.tsx') return { ...file, source: edit };
-        if (file.relativePath === 'src/save.tsx') return { ...file, source: save };
+        if (file.relativePath === 'src/edit.tsx')
+          return { ...file, source: edit };
+        if (file.relativePath === 'src/save.tsx')
+          return { ...file, source: save };
         return file;
       });
     }

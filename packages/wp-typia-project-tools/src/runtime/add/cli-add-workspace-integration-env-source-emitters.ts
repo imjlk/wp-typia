@@ -192,7 +192,9 @@ process.stdout.write("wp-typia integration smoke passed: ${integrationEnvSlug}\\
  * @param service Selected optional local service starter.
  * @returns Source for entries appended to `.env.example`.
  */
-export function buildEnvExampleSource(service: IntegrationEnvServiceId): string {
+export function buildEnvExampleSource(
+  service: IntegrationEnvServiceId,
+): string {
   return [
 		'# wp-typia integration smoke settings',
 		'WP_TYPIA_SMOKE_BASE_URL=http://localhost:8888',

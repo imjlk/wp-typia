@@ -29,7 +29,10 @@ export const typeChangeFixture = {
  * The old schemas both accept "justify". Give the two direct edges different
  * answers so the editor test can detect a default or the wrong deprecation.
  */
-export function reviewDynamicAlignment(projectDir: string, rulesDir: string): void {
+export function reviewDynamicAlignment(
+  projectDir: string,
+  rulesDir: string,
+): void {
   for (const [version, from, alignment] of [
     ['v1', 'isVisible', 'center'],
     ['v2', 'show', 'right'],

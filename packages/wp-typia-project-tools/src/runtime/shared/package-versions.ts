@@ -54,15 +54,15 @@ const DEFAULT_EXACT_VERSION = '0.0.0';
  * to packages installed by the target project: `wp-typia init --apply` must
  * upgrade a legacy project rather than preserve its pre-TS7 toolchain.
  */
-const DEFAULT_TTSC_PACKAGE_VERSION = '^0.40.1';
-const DEFAULT_TTSC_LINT_PACKAGE_VERSION = '0.40.1';
-// 0.9.0 adds the migration project rule used by the generated config.
-const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '^0.9.0';
-const DEFAULT_TTSC_LINT_PLUGIN_WP_TTSC_PEER_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
-const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.40.1';
-const DEFAULT_TYPESCRIPT_PACKAGE_VERSION = '^7.0.2';
+const DEFAULT_TTSC_PACKAGE_VERSION = '^0.41.2';
+const DEFAULT_TTSC_LINT_PACKAGE_VERSION = '0.41.2';
+// 0.9.2 adds the ttsc 0.41.x peer range for the generated typia 15.7 lane.
+const DEFAULT_TTSC_LINT_PLUGIN_WP_PACKAGE_VERSION = '^0.9.2';
+const DEFAULT_TTSC_LINT_PLUGIN_WP_TTSC_PEER_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0';
+const DEFAULT_TTSC_UNPLUGIN_PACKAGE_VERSION = '^0.41.2';
+const DEFAULT_TYPESCRIPT_PACKAGE_VERSION = '^7.1.2';
 // A typia minor can require a newer ttsc native driver. Keep this pair tested.
-const DEFAULT_TYPIA_PACKAGE_VERSION = '15.6.0';
+const DEFAULT_TYPIA_PACKAGE_VERSION = '15.7.0';
 /**
  * `@types/node` range for retrofit scripts, the same one the built-in
  * templates use.

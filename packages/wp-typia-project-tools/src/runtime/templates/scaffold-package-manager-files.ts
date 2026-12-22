@@ -128,7 +128,11 @@ export async function normalizePackageJson(
   }
 
   const scripts = packageJson.scripts;
-  if (firstPartyTemplate && scripts?.build && typeof packageJson.name === 'string') {
+  if (
+    firstPartyTemplate &&
+    scripts?.build &&
+    typeof packageJson.name === 'string'
+  ) {
     // Keep the root registry unless the project's webpack build copies it into
     // build/. Query-loop and workspace scaffolds do not copy it.
     const webpackConfigPath = path.join(targetDir, 'webpack.config.js');
@@ -161,7 +165,8 @@ export async function normalizePackageJson(
         `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,
         'playground',
       );
-      scripts['preview:share'] ??= formatRunScript(packageManagerId, 'plugin-zip') + ' && ' + cli;
+      scripts['preview:share'] ??=
+        formatRunScript(packageManagerId, 'plugin-zip') + ' && ' + cli;
     }
     packageJson.files ??= archive.files;
   }

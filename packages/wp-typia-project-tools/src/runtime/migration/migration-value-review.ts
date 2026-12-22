@@ -20,7 +20,9 @@ import type {
 type Decisions = Pick<RuleMetadata, 'renameMap' | 'transforms'>;
 
 function containsPath(parent: string, path: string) {
-  return path === parent || path.startsWith(parent + '.') || path.startsWith(parent + '[].');
+  return path === parent ||
+    path.startsWith(parent + '.') ||
+    path.startsWith(parent + '[].');
 }
 
 /**
@@ -182,7 +184,10 @@ export function reviewSavedValues(
   scalarTargets: ReadonlyMap<string, unknown>,
 ): string[] {
   const problems: string[] = [];
-  if (fixture.fromVersion !== diff.fromVersion || fixture.toVersion !== diff.toVersion) {
+  if (
+    fixture.fromVersion !== diff.fromVersion ||
+    fixture.toVersion !== diff.toVersion
+  ) {
     problems.push(
       `Expected fixture versions ${diff.fromVersion} -> ${diff.toVersion}.`,
     );

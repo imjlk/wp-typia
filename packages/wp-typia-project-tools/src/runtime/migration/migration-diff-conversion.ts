@@ -111,8 +111,12 @@ export function acceptsManifestValue(
         const ratio = value / constraints.multipleOf;
         if (Math.abs(ratio - Math.round(ratio)) > 1e-9) return false;
       }
-      const bounds = constraints.typeTag && INTEGER_BOUNDS.get(constraints.typeTag);
-      return !bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1]);
+      const bounds = constraints.typeTag &&
+        INTEGER_BOUNDS.get(constraints.typeTag);
+      return !bounds ||
+        (Number.isInteger(value) &&
+        value >= bounds[0] &&
+        value <= bounds[1]);
     }
     case 'boolean':
       return typeof value === 'boolean';
@@ -141,7 +145,9 @@ function isNumber(value: unknown): value is number {
  * digit-only regex can still accept empty text, leading zeroes and integers
  * that round in JavaScript. Fifteen decimal digits always fit a safe integer.
  */
-function isCanonicalIntegerPattern(pattern: string | null | undefined): boolean {
+function isCanonicalIntegerPattern(
+  pattern: string | null | undefined,
+): boolean {
   if (!pattern) return false;
   const digits = pattern.replace(/\\d/gu, '[0-9]');
   if (digits === '^[0-9]$') return true;
@@ -237,7 +243,8 @@ export function classifyConversion(
     const requiredMembers = legacyEnum.filter(
       (member) => !acceptsManifestValue(current, member),
     );
-    if (requiredMembers.length === 0 && requestedKind !== 'valueMap') return null;
+    if (requiredMembers.length === 0 && requestedKind !== 'valueMap')
+      return null;
     return plan(
       'valueMap',
       requiredMembers.length
@@ -358,7 +365,8 @@ export function getConversionAttribute(
       ['constructor', 'prototype', '__proto__'].includes(key) ||
       !Object.prototype.hasOwnProperty.call(fields, key)) return null;
     attribute = fields[key] ?? null;
-    fields = attribute?.ts.kind === 'object' ? (attribute.ts.properties ?? null) : null;
+    fields =
+      attribute?.ts.kind === 'object' ? (attribute.ts.properties ?? null) : null;
   }
   return attribute;
 }
@@ -426,7 +434,9 @@ function sampleNumbers(attribute: ManifestAttribute): number[] {
   );
 }
 
-export function sampleConversionScalars(attribute: ManifestAttribute): JsonPrimitive[] {
+export function sampleConversionScalars(
+  attribute: ManifestAttribute,
+): JsonPrimitive[] {
   const enumValues = (attribute.wp.enum ?? []).filter(
     (member): member is JsonPrimitive =>
       member === null || typeof member !== 'object',

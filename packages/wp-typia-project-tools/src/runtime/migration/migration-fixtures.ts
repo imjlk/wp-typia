@@ -155,7 +155,8 @@ export function readFixtureDecisions(
   conversions.push(...conversionCoverage(
     rule.text, manifest, block.currentManifest, metadata, base.input,
   ));
-  if (rule.unresolved || !entries.length) return { reviewed, metadata, conversions };
+  if (rule.unresolved || !entries.length)
+    return { reviewed, metadata, conversions };
   const legacy = manifest.attributes ?? {};
   const current = block.currentManifest.attributes ?? {};
   const auto = new Set(diff.summary.renameCandidates
@@ -498,9 +499,14 @@ function acceptsScalar(
   if (typeof value === 'number') {
     const bounds = c.typeTag && INTEGER_BOUNDS.get(c.typeTag);
     return Number.isFinite(value) &&
-      (!bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1])) &&
+      (!bounds ||
+        (Number.isInteger(value) &&
+        value >= bounds[0] &&
+        value <= bounds[1])) &&
       value >= (c.minimum ?? -Infinity) && value <= (c.maximum ?? Infinity) &&
-      value > (c.exclusiveMinimum ?? -Infinity) && value < (c.exclusiveMaximum ?? Infinity) &&
+      value > (c.exclusiveMinimum ??
+        -Infinity) && value < (c.exclusiveMaximum ??
+        Infinity) &&
       (!c.multipleOf || Number.isInteger(value / c.multipleOf));
   }
   return typeof value === 'boolean';

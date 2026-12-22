@@ -28,7 +28,10 @@ import {
 } from './migration-utils.js';
 
 /** The generated migration:init script keeps its v1 argument after v2 ships. */
-export function existingMigrationProject(projectDir: string, renderLine: RenderLine) {
+export function existingMigrationProject(
+  projectDir: string,
+  renderLine: RenderLine,
+) {
   const { configFile, snapshotDir } = getProjectPaths(projectDir);
   if (fs.existsSync(configFile)) {
     const state = loadMigrationProject(projectDir, { allowSyncTypes: false });
@@ -124,7 +127,9 @@ export function matchesCurrentSnapshot(state: MigrationProjectState) {
 }
 
 /** Give the author both paths. A single snapshot does not prove v1 is unpublished. */
-export function initialSnapshotAdvice(state: MigrationProjectState): string | undefined {
+export function initialSnapshotAdvice(
+  state: MigrationProjectState,
+): string | undefined {
   const { config, projectDir, blocks } = state;
   if (
     config.currentMigrationVersion !== 'v1' || blocks.length === 0 ||
@@ -181,7 +186,10 @@ export function assertSnapshotHistory(state: MigrationProjectState) {
 }
 
 /** Read all block inputs before writing the first block in a multi-block snapshot. */
-export function assertSnapshotSources(projectDir: string, blocks: MigrationBlockConfig[]) {
+export function assertSnapshotSources(
+  projectDir: string,
+  blocks: MigrationBlockConfig[],
+) {
   for (const block of blocks) {
     assertSnapshotFiles(
       projectDir,
@@ -202,7 +210,11 @@ function assertSnapshotFiles(
   let file = metadataFile;
   try {
     const metadata = readJson(file);
-    if (!isPlainObject(metadata) || typeof metadata.name !== 'string' || !metadata.name) {
+    if (
+      !isPlainObject(metadata) ||
+      typeof metadata.name !== 'string' ||
+      !metadata.name
+    ) {
       throw new Error('Expected a block name.');
     }
     file = manifestFile;

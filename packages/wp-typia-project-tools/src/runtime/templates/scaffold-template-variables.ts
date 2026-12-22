@@ -123,7 +123,8 @@ export function getTemplateVariables(
     `${slug}-item`,
   );
   const compoundInnerBlocksPreset =
-    answers.compoundInnerBlocksPreset ?? DEFAULT_COMPOUND_INNER_BLOCKS_PRESET_ID;
+    answers.compoundInnerBlocksPreset ??
+      DEFAULT_COMPOUND_INNER_BLOCKS_PRESET_ID;
   const compoundInnerBlocksPresetDefinition =
     getCompoundInnerBlocksPresetDefinition(compoundInnerBlocksPreset);
   const compoundPersistenceEnabled =

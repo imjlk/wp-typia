@@ -139,7 +139,9 @@ export const TEMPLATE_REGISTRY = Object.freeze<TemplateDefinition[]>([
 
 export const TEMPLATE_IDS = [...BUILTIN_TEMPLATE_IDS] as BuiltInTemplateId[];
 
-export function isBuiltInTemplateId(templateId: string): templateId is BuiltInTemplateId {
+export function isBuiltInTemplateId(
+  templateId: string,
+): templateId is BuiltInTemplateId {
   return (BUILTIN_TEMPLATE_IDS as readonly string[]).includes(templateId);
 }
 

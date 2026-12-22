@@ -308,7 +308,9 @@ export class WordPressPage {
     return previewPage;
   }
 
-  async getBlockAttributes(blockType: string = EXAMPLE_BLOCK.name): Promise<Record<string, unknown> | null> {
+  async getBlockAttributes(
+    blockType: string = EXAMPLE_BLOCK.name,
+  ): Promise<Record<string, unknown> | null> {
     return this.page.evaluate((type) => {
       const wp = (window as any).wp;
       if (!wp?.data) {
@@ -333,7 +335,9 @@ export class WordPressPage {
     });
   }
 
-  private async waitForEditorReady(timeout = WORDPRESS_EDITOR_READY_TIMEOUT_MS) {
+  private async waitForEditorReady(
+    timeout = WORDPRESS_EDITOR_READY_TIMEOUT_MS,
+  ) {
     const waitForTitleInput = async () => {
       await this.getEditorCanvas().getByRole('textbox', { name: 'Add title' }).waitFor(
         {

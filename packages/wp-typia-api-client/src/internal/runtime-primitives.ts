@@ -55,7 +55,9 @@ export interface RawValidationError {
  * @returns `true` when the value uses the default object prototype or no prototype.
  * @category Utilities
  */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(
+  value: unknown,
+): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }

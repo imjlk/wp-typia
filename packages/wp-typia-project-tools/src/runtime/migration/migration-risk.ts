@@ -57,7 +57,9 @@ export function createEmptyMigrationRiskSummary(): MigrationRiskSummary {
  * @returns A comma-separated string with per-bucket counts, including
  *   `removal` (attribute drops) distinguished from `additive`.
  */
-export function formatMigrationRiskSummary(summary: MigrationRiskSummary): string {
+export function formatMigrationRiskSummary(
+  summary: MigrationRiskSummary,
+): string {
   return `additive=${summary.additive.count}, removal=${summary.removal.count}, rename=${summary.rename.count}, semanticTransform=${summary.semanticTransform.count}, unionBreaking=${summary.unionBreaking.count}`;
 }
 
@@ -73,7 +75,9 @@ export function formatMigrationRiskSummary(summary: MigrationRiskSummary): strin
  * @param diff Migration diff whose summary items are classified.
  * @returns A risk summary with deduplicated items per bucket.
  */
-export function createMigrationRiskSummary(diff: MigrationDiff): MigrationRiskSummary {
+export function createMigrationRiskSummary(
+  diff: MigrationDiff,
+): MigrationRiskSummary {
   const additiveKinds = new Set([
     'add-default',
     'add-optional',

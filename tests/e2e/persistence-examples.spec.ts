@@ -30,7 +30,9 @@ function createRequestId(): string {
     : `req-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
 }
 
-async function getCounterContext(previewPage: Awaited<ReturnType<WordPressPage['previewPost']>>): Promise<CounterContext> {
+async function getCounterContext(
+  previewPage: Awaited<ReturnType<WordPressPage['previewPost']>>,
+): Promise<CounterContext> {
   return previewPage.evaluate(() => {
     const interactiveRoot = document.querySelector('[data-wp-interactive="persistenceExamplesCounter"]');
     if (!(interactiveRoot instanceof HTMLElement)) {
@@ -50,7 +52,9 @@ async function getCounterContext(previewPage: Awaited<ReturnType<WordPressPage['
     if (typeof context.postId !== 'number' || context.postId <= 0) {
       throw new Error('Missing counter post id.');
     }
-    if (typeof context.resourceKey !== 'string' || context.resourceKey.length === 0) {
+    if (
+      typeof context.resourceKey !== 'string' || context.resourceKey.length === 0
+    ) {
       throw new Error('Missing counter resource key.');
     }
     return {
@@ -76,7 +80,9 @@ async function readCounterBootstrap(
   });
 }
 
-async function getLikeContext(previewPage: Awaited<ReturnType<WordPressPage['previewPost']>>): Promise<LikeContext> {
+async function getLikeContext(
+  previewPage: Awaited<ReturnType<WordPressPage['previewPost']>>,
+): Promise<LikeContext> {
   return previewPage.evaluate(() => {
     const interactiveRoot = document.querySelector('[data-wp-interactive="persistenceExamplesLikeButton"]');
     if (!(interactiveRoot instanceof HTMLElement)) {
@@ -96,7 +102,9 @@ async function getLikeContext(previewPage: Awaited<ReturnType<WordPressPage['pre
     if (typeof context.postId !== 'number' || context.postId <= 0) {
       throw new Error('Missing like-button post id.');
     }
-    if (typeof context.resourceKey !== 'string' || context.resourceKey.length === 0) {
+    if (
+      typeof context.resourceKey !== 'string' || context.resourceKey.length === 0
+    ) {
       throw new Error('Missing like-button resource key.');
     }
 
@@ -165,7 +173,10 @@ function restPath(url: URL) {
 
 // Start listening before the preview navigates. The first requests can
 // leave the new page before previewPost() returns.
-function trackStartupReads(editor: WordPressPage, resource: 'counter' | 'likes') {
+function trackStartupReads(
+  editor: WordPressPage,
+  resource: 'counter' | 'likes',
+) {
   const context = editor.page.context();
   const resourcePath = '/persistence-examples/v1/' + resource;
   const reads: string[] = [];
@@ -332,7 +343,9 @@ test.describe('Persistence examples', () => {
     const holdRead = new Promise<void>((resolve) => {
       resumeRead = resolve;
     });
-    await page.route((url) => restPath(url).endsWith(counterPath), async (route) => {
+    await page.route((url) => restPath(url).endsWith(counterPath), async (
+      route,
+    ) => {
       if (route.request().method() === 'GET') await holdRead;
       await route.continue();
     });
@@ -365,7 +378,9 @@ test.describe('Persistence examples', () => {
     const postId = await wpPage.getCurrentPostId();
     let requests = 0;
     const bootstrapPath = '/persistence-examples/v1/counter/bootstrap';
-    await page.route((url) => restPath(url).endsWith(bootstrapPath), async (route) => {
+    await page.route((url) => restPath(url).endsWith(bootstrapPath), async (
+      route,
+    ) => {
       requests += 1;
       if (requests === 1) {
         const response = await route.fetch();

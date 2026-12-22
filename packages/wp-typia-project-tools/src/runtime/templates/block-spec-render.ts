@@ -100,8 +100,10 @@ function renderControl(field: BlockSpecField, domain: string) {
     lines.push('            type="' + field.control + '"');
   }
   if (field.type === 'number') {
-    if (field.minimum !== undefined) lines.push('            min={' + field.minimum + '}');
-    if (field.maximum !== undefined) lines.push('            max={' + field.maximum + '}');
+    if (field.minimum !== undefined)
+      lines.push('            min={' + field.minimum + '}');
+    if (field.maximum !== undefined)
+      lines.push('            max={' + field.maximum + '}');
   }
   if (field.type === 'string' && field.maxLength !== undefined &&
       ['textarea', 'text', 'url'].includes(field.control)) {

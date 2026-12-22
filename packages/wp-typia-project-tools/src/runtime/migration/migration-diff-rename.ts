@@ -160,7 +160,10 @@ export function createRenameCandidates({
   );
 }
 
-export function passesNameSimilarityRule(legacyPath: string, currentPath: string): boolean {
+export function passesNameSimilarityRule(
+  legacyPath: string,
+  currentPath: string,
+): boolean {
   return scoreRenameSimilarity(legacyPath, currentPath) >= 0.6;
 }
 
@@ -169,7 +172,10 @@ export function passesNameSimilarityRule(legacyPath: string, currentPath: string
  * fields, but only similar leaf names are applied without review: two
  * unrelated top-level strings share a parent too.
  */
-function passesLeafNameSimilarityRule(legacyPath: string, currentPath: string): boolean {
+function passesLeafNameSimilarityRule(
+  legacyPath: string,
+  currentPath: string,
+): boolean {
   return passesNameSimilarityRule(
     getLeafName(legacyPath),
     getLeafName(currentPath),
@@ -189,7 +195,11 @@ function isRenameCandidateShapeCompatible(
 		newAttribute: ManifestAttribute,
 	) => boolean,
 ): boolean {
-  if (!oldAttribute || !newAttribute || oldAttribute.ts.kind !== newAttribute.ts.kind) {
+  if (
+    !oldAttribute ||
+    !newAttribute ||
+    oldAttribute.ts.kind !== newAttribute.ts.kind
+  ) {
     return false;
   }
 
@@ -260,7 +270,11 @@ export function hasStricterConstraints(
 ): boolean {
   const oldEnum = oldAttribute.wp.enum;
   const nextEnum = newAttribute.wp.enum;
-  if (nextEnum && (!oldEnum || !oldEnum.every((value) => nextEnum.includes(value)))) {
+  if (
+    nextEnum &&
+    (!oldEnum ||
+    !oldEnum.every((value) => nextEnum.includes(value)))
+  ) {
     return true;
   }
   const old = oldAttribute.typia.constraints;
@@ -294,7 +308,10 @@ export function hasStricterConstraints(
   );
 }
 
-function scoreRenameSimilarity(legacyPath: string, currentPath: string): number {
+function scoreRenameSimilarity(
+  legacyPath: string,
+  currentPath: string,
+): number {
   const legacy = normalizeFieldName(legacyPath);
   const current = normalizeFieldName(currentPath);
 
@@ -315,7 +332,9 @@ function scoreRenameSimilarity(legacyPath: string, currentPath: string): number 
   if (
 		legacyTokens.length > 0 &&
 		currentTokens.length > 0 &&
-		legacyTokens[legacyTokens.length - 1] === currentTokens[currentTokens.length - 1]
+		legacyTokens[legacyTokens.length -
+      1] === currentTokens[currentTokens.length -
+      1]
 	) {
     return Math.max(jaccard, 0.6);
   }

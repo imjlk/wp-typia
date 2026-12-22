@@ -47,7 +47,9 @@ import {
  * Return the authored `example.innerBlocks` of an existing `block.json` when it
  * is an array, or `undefined` when there is nothing to preserve.
  */
-function readAuthoredExampleInnerBlocks(example: unknown): unknown[] | undefined {
+function readAuthoredExampleInnerBlocks(
+  example: unknown,
+): unknown[] | undefined {
   if (
     typeof example !== 'object' ||
     example === null ||

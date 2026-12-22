@@ -120,7 +120,10 @@ async function ensureCollectionImport(filePath: string): Promise<void> {
   });
 }
 
-async function copyTempDirectory(sourceDir: string, targetDir: string): Promise<void> {
+async function copyTempDirectory(
+  sourceDir: string,
+  targetDir: string,
+): Promise<void> {
   await fsp.mkdir(path.dirname(targetDir), { recursive: true });
   await fsp.cp(sourceDir, targetDir, { recursive: true });
 }
@@ -184,7 +187,9 @@ async function renderWorkspacePersistenceServerModule(
   await copyInterpolatedDirectory(templateDir, targetDir, variables);
 }
 
-async function hasInstalledWorkspaceDependencies(projectDir: string): Promise<boolean> {
+async function hasInstalledWorkspaceDependencies(
+  projectDir: string,
+): Promise<boolean> {
   for (const marker of WORKSPACE_INSTALL_MARKERS) {
     if (await pathExists(path.join(projectDir, marker))) {
       return true;
@@ -770,7 +775,9 @@ export async function runAddBlockCommand({
 			snapshotDirs:
 				migrationConfig === null
 					? []
-					: buildMigrationBlocks(resolvedTemplateId, result.variables).map((block) =>
+					: buildMigrationBlocks(resolvedTemplateId, result.variables).map((
+            block,
+          ) =>
 						path.join(
 							workspace.projectDir,
 							...migrationConfig.snapshotDir.split('/'),

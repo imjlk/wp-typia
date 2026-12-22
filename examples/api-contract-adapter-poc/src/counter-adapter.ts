@@ -302,7 +302,9 @@ export async function startCounterAdapterServer(
   const routeTable = getCounterAdapterRouteTable();
   const counts = new Map<string, number>();
   const server = http.createServer((request, response) => {
-		void dispatchCounterRequest(request, response, counts, routeTable).catch((error) => {
+		void dispatchCounterRequest(request, response, counts, routeTable).catch((
+      error,
+    ) => {
 			sendJson(response, 500, {
 				message:
 					error instanceof Error

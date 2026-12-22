@@ -44,11 +44,13 @@ export async function executeMigrateCommand({
   const warnings: string[] = [];
   const notes: string[] = [];
   const collectDiagnostic = (line: string) => {
-    if (jsonRelease && line.startsWith('Released migration version ')) summary = line;
+    if (jsonRelease && line.startsWith('Released migration version '))
+      summary = line;
     if (line.startsWith('FAIL ')) failures.push(line);
     if (line.startsWith('WARN ')) warnings.push(line);
     if (line.startsWith('NOTE ')) notes.push(line);
-    if (jsonVerify && !/^(PASS|FAIL|WARN|NOTE) /.test(line)) verification.push(line);
+    if (jsonVerify && !/^(PASS|FAIL|WARN|NOTE) /.test(line))
+      verification.push(line);
   };
   try {
     const {

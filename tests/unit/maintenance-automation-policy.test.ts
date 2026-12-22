@@ -75,7 +75,12 @@ test('wp-env keeps the same Composer pin in the generated WordPress and CLI Dock
 
 test('wp-env retries with missing images only on hosted Linux and preserves the startup result', () => {
   const start = path.resolve(import.meta.dir, '../../scripts/start-wp-env-for-ci.sh');
-  function run(environment: string, first: number, second: number, cacheComposer = true) {
+  function run(
+    environment: string,
+    first: number,
+    second: number,
+    cacheComposer = true,
+  ) {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-typia-env-retry-'));
     tempDirs.push(cwd);
     const stub = (name: string, source: string) => fs.writeFileSync(

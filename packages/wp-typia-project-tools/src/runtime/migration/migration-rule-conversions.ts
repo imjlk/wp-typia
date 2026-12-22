@@ -82,7 +82,8 @@ export function readRuleConversions(source: string): RuleConversions | null {
   try {
     const declaration = declarations[0]!;
     if (file.parseDiagnostics?.length || declarations.length !== 1 ||
-      !(declaration.parent.flags & ts.NodeFlags.Const) || !declaration.initializer) {
+      !(declaration.parent.flags &
+        ts.NodeFlags.Const) || !declaration.initializer) {
       throw new Error(
         'Expected one valid export const conversions declaration',
       );
@@ -249,7 +250,10 @@ export function inspectRuleConversions({
   const approved = isPlainObject(fixture.approvedLossy)
     ? fixture.approvedLossy
     : {};
-  if (fixture.approvedLossy !== undefined && !isPlainObject(fixture.approvedLossy)) {
+  if (
+    fixture.approvedLossy !== undefined &&
+    !isPlainObject(fixture.approvedLossy)
+  ) {
     problems.push('approvedLossy must map conversion paths to reasons.');
   }
   const lossyPaths = new Set<string>();
@@ -316,7 +320,10 @@ export function inspectRuleConversions({
       }
     }
     for (const [key, value] of Object.entries(entry.map)) {
-      if (members.length > 0 && !members.some((member) => String(member) === key)) {
+      if (
+        members.length > 0 &&
+        !members.some((member) => String(member) === key)
+      ) {
         problems.push(
           `${label}.map[${JSON.stringify(key)}] is not a saved ${legacyPath} value.`,
         );

@@ -32,7 +32,8 @@ const SECRET_STORAGE_VALUES = new Set(['option', 'secrets-api']);
 function readOptionalSecretPreserveOnEmptyFlag(
   flags: Record<string, unknown>,
 ): boolean | undefined {
-  const value = flags['secret-preserve-on-empty'] ?? flags.secretPreserveOnEmpty;
+  const value = flags['secret-preserve-on-empty'] ??
+    flags.secretPreserveOnEmpty;
   if (value === undefined || value === null) {
     return undefined;
   }

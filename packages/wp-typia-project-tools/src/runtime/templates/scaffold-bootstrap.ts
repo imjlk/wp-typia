@@ -53,7 +53,9 @@ export async function ensureScaffoldDirectory(
   }
 }
 
-function readGeneratedPackageJson(projectDir: string): GeneratedPackageJson | null {
+function readGeneratedPackageJson(
+  projectDir: string,
+): GeneratedPackageJson | null {
   const packageJsonPath = path.join(projectDir, 'package.json');
   if (!fs.existsSync(packageJsonPath)) {
     return null;

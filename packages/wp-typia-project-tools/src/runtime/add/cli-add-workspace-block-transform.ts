@@ -173,7 +173,9 @@ export function applyWorkspaceBlockTransforms(settings: BlockSettingsWithTransfo
 `;
 }
 
-async function ensureBlockTransformRegistrationHook(blockIndexPath: string): Promise<void> {
+async function ensureBlockTransformRegistrationHook(
+  blockIndexPath: string,
+): Promise<void> {
   await ensureWorkspaceRegistrationSettingsCall({
     blockIndexPath,
     callLine: BLOCK_TRANSFORMS_CALL_LINE,

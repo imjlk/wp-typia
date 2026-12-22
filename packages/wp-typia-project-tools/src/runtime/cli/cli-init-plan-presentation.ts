@@ -169,7 +169,8 @@ export function buildRetrofitPlanSummary(options: {
   scaffoldedBy?: RetrofitInitPlan['detectedLayout']['scaffoldedBy'];
 }): string {
   if (options.scaffoldedBy === 'query-loop') {
-    if (options.status === 'already-initialized') return 'Query Loop lint is current.';
+    if (options.status === 'already-initialized')
+      return 'Query Loop lint is current.';
     return options.commandMode === 'apply'
       ? 'Updated WordPress lint for the Query Loop variation.'
       : 'Preview WordPress lint updates for the Query Loop variation.';

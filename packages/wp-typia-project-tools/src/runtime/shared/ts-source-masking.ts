@@ -141,7 +141,10 @@ export function hasExecutablePattern(source: string, pattern: RegExp): boolean {
 /**
  * Tests for a pattern after hiding comments while leaving literals intact.
  */
-export function hasUncommentedPattern(source: string, pattern: RegExp): boolean {
+export function hasUncommentedPattern(
+  source: string,
+  pattern: RegExp,
+): boolean {
   return testPattern(maskTypeScriptComments(source), pattern);
 }
 

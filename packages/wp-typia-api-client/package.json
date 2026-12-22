@@ -60,10 +60,10 @@
     "npm": ">=10.0.0"
   },
   "dependencies": {
-    "@typia/interface": "^15.6.0"
+    "@typia/interface": "^15.7.0"
   },
   "devDependencies": {
-    "ttsc": "^0.40.0",
-    "typescript": "^7.0.2"
+    "ttsc": "^0.41.2",
+    "typescript": "^7.1.2"
   }
 }

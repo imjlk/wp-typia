@@ -33,7 +33,9 @@ export async function resolveAbilityRegistryPath(
   return path.join(abilitiesDir, 'index.ts');
 }
 
-async function readAbilityRegistrySlugs(registryPath: string): Promise<string[]> {
+async function readAbilityRegistrySlugs(
+  registryPath: string,
+): Promise<string[]> {
   const source = await readOptionalUtf8File(registryPath);
   if (source === null) {
     return [];

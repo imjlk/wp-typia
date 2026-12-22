@@ -47,7 +47,10 @@ function accepts(
   const attrs = metadata.attributes;
   return Object.entries(fields).every(([name, value]) => {
     if (!schema.has(name)) return true;
-    if (!isPlainObject(attrs) || !Object.prototype.hasOwnProperty.call(attrs, name)) return false;
+    if (
+      !isPlainObject(attrs) || !Object.prototype.hasOwnProperty.call(attrs, name)
+    )
+      return false;
     const type = storedType(metadata, manifest, name);
     return !type || typeof value === type;
   });

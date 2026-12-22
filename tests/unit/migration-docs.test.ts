@@ -84,7 +84,10 @@ test('site links resolve Markdown files against the source document and keep anc
   expect(link({ url: '../reference/cli.md#init' }).url).toBe('/wp-typia/reference/cli/#init');
   expect(link({ url: './migrations.md' }).url).toBe('/wp-typia/guides/migrations/');
   expect(definition({ url: '../index.md?lang=en#reference' }).url).toBe('/wp-typia/?lang=en#reference');
-  for (const url of ['https://example.org/guide.md', '../../external.md', './image.png', '#intro']) {
+  for (
+    const url of
+    ['https://example.org/guide.md', '../../external.md', './image.png', '#intro']
+  ) {
     expect(link({ url })).toBeUndefined();
   }
   expect(plugin({ fileURL: new URL('api/readme.md', docs) })).toBeUndefined();

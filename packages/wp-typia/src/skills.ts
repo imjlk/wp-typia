@@ -472,7 +472,8 @@ function skillTargetLooksGenerated(
       return skillFileMatches(targetDir, content);
     }
     if (!stat.isDirectory() || (
-      !skillFileMatches(targetDir, content) && !hasGeneratedSkillMarker(targetDir)
+      !skillFileMatches(targetDir, content) &&
+        !hasGeneratedSkillMarker(targetDir)
     )) {
       return false;
     }
@@ -636,7 +637,10 @@ export async function syncSkills(
     path.join(canonicalDir, SKILL_FILE),
     path.join(canonicalDir, GENERATED_SKILL_MARKER),
   ].some((file) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink());
-  if (linked || !canReplaceSkillTarget(canonicalDir, content, Boolean(options.force))) {
+  if (
+    linked ||
+    !canReplaceSkillTarget(canonicalDir, content, Boolean(options.force))
+  ) {
     return {
       agents: [
         {

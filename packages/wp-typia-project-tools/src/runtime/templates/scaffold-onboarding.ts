@@ -34,7 +34,9 @@ const INITIAL_COMMIT_COMMANDS = [
   'git commit -m "Initial scaffold"',
 ] as const;
 
-function getDoctorVerificationCommand(packageManager: PackageManagerId): string {
+function getDoctorVerificationCommand(
+  packageManager: PackageManagerId,
+): string {
   return formatPackageExecCommand(
     packageManager,
     `wp-typia@${getPackageVersions().wpTypiaPackageExactVersion}`,
@@ -46,7 +48,9 @@ function templateHasPersistenceSync(
 	templateId: string,
 	{ compoundPersistenceEnabled = false }: SyncOnboardingOptions = {},
 ): boolean {
-  return templateId === 'persistence' || (templateId === 'compound' && compoundPersistenceEnabled);
+  return templateId === 'persistence' ||
+    (templateId === 'compound' &&
+    compoundPersistenceEnabled);
 }
 
 /**

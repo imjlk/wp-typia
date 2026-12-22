@@ -425,6 +425,36 @@ Rebuild with a clean output folder. Check the plugin ZIP for the active
 check that the ZIP still includes `typia-migration-registry.php`. Keep
 `src/migrations/versions` in source control.
 
+### Update a typia 15.6 / ttsc 0.40 project to typia 15.7 and ttsc 0.41
+
+New and retrofitted projects now pair `typia@15.7.0` with `ttsc@^0.41.2`,
+`@ttsc/unplugin@^0.41.2`, `@ttsc/lint@0.41.2`, `@wp-typia/ttsc-lint-plugin-wp@^0.9.2`,
+and `typescript@^7.1.2`.
+
+1. Preview the upgrade without writing files:
+
+   ```bash
+   npx wp-typia init
+   ```
+
+2. Apply the toolchain update:
+
+   ```bash
+   npx wp-typia init --apply
+   ```
+
+   `wp-typia init --apply` recognizes unmodified `0.40.1` install hooks
+   (`scripts/apply-ttsc-lint-compat.mjs`), updates them to target `@ttsc/lint@0.41.2`,
+   and stops if you customized the file.
+
+3. Reinstall dependencies and verify:
+
+   ```bash
+   npm install
+   npm run check
+   npm run build
+   ```
+
 ### Update a 0.30.0 project to ttsc 0.40
 
 The old `^15.5.0` range now includes typia 15.6, which requires ttsc
@@ -591,7 +621,7 @@ build excludes `migrations/versions/`. The preview leaves those two files
 alone. Follow the [review and verification steps](apps/docs/src/content/docs/guides/migrations.md#upgrade-older-rules-and-fixtures)
 before starting another block version.
 
-### Node.js 24, TypeScript 7, typia 15, and ttsc 0.40
+### Node.js 24, TypeScript 7, typia 15, and ttsc 0.41
 
 Published packages and newly generated projects now require Node.js 24 or
 newer. Upgrade local development, CI, and deployment runtimes before updating
@@ -602,7 +632,7 @@ Generated TypeScript workflows now use `ttsc` and `ttsx`:
 - replace direct `tsc`, `tspc`, and `ts-patch` build or typecheck commands with
   `ttsc`
 - replace transform-dependent `tsx` commands with `ttsx`
-- upgrade `typia` to 15.6 and use matching `ttsc` and `@ttsc/unplugin` 0.40 for Webpack
+- upgrade `typia` to 15.7 and use matching `ttsc` and `@ttsc/unplugin` 0.41 for Webpack
 - remove `@typia/unplugin`, `ts-patch`, and other superseded transformer wiring
 
 Typia has counted Unicode code points since 14.x for `MinLength` and `MaxLength`. Generated
@@ -617,7 +647,7 @@ migrates standard `webpack.config.*` imports to `@ttsc/unplugin/webpack` on
 supported retrofit layouts. Unsupported layouts and project-owned lint configs
 stop the write. See
 [Retrofitting an Existing Project](https://imjlk.github.io/wp-typia/guides/retrofit-init/).
-New and retrofitted projects pin `@ttsc/lint@0.40.1` and run the generated
+New and retrofitted projects pin `@ttsc/lint@0.41.2` and run the generated
 `scripts/apply-ttsc-lint-compat.mjs` install hook until an unpatched upstream
 release passes the mapped/`infer` formatter regression. The hook affects only
 the development compiler plugin; it is not a WordPress runtime dependency.
@@ -708,5 +738,5 @@ When upgrading maintainers or generated project docs, verify:
 3. Runtime helper imports use `@wp-typia/block-runtime/*`.
 4. Removed package shells are not suggested for new installs.
 5. Local, CI, and deployment runtimes use Node.js 24 or newer.
-6. Generated TypeScript commands use `ttsc`/`ttsx` 0.40 with typia 15.
+6. Generated TypeScript commands use `ttsc`/`ttsx` 0.41 with typia 15.
 7. Release/process changes still match [`CONTRIBUTING.md`](./CONTRIBUTING.md).

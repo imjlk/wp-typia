@@ -150,7 +150,11 @@ export function acceptsValue(
 ): boolean {
   const constraints = attribute.typia.constraints;
   const enumValues = attribute.wp.enum;
-  if (enumValues && enumValues.length > 0 && !enumValues.includes(value as Scalar)) {
+  if (
+    enumValues &&
+    enumValues.length > 0 &&
+    !enumValues.includes(value as Scalar)
+  ) {
     return false;
   }
   switch (attribute.ts.kind) {
@@ -159,10 +163,16 @@ export function acceptsValue(
         return false;
       }
       const length = Array.from(value).length;
-      if (typeof constraints.minLength === 'number' && length < constraints.minLength) {
+      if (
+        typeof constraints.minLength === 'number' &&
+        length < constraints.minLength
+      ) {
         return false;
       }
-      if (typeof constraints.maxLength === 'number' && length > constraints.maxLength) {
+      if (
+        typeof constraints.maxLength === 'number' &&
+        length > constraints.maxLength
+      ) {
         return false;
       }
       if (constraints.pattern) {
@@ -194,14 +204,21 @@ export function acceptsValue(
       if (typeof exclusiveMaximum === 'number' && value >= exclusiveMaximum) {
         return false;
       }
-      if (typeof constraints.multipleOf === 'number' && constraints.multipleOf > 0) {
+      if (
+        typeof constraints.multipleOf === 'number' &&
+        constraints.multipleOf > 0
+      ) {
         const ratio = value / constraints.multipleOf;
         if (Math.abs(ratio - Math.round(ratio)) > 1e-9) {
           return false;
         }
       }
-      const bounds = constraints.typeTag && INTEGER_BOUNDS.get(constraints.typeTag);
-      return !bounds || (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1]);
+      const bounds =
+        constraints.typeTag && INTEGER_BOUNDS.get(constraints.typeTag);
+      return (
+        !bounds ||
+        (Number.isInteger(value) && value >= bounds[0] && value <= bounds[1])
+      );
     }
     case 'boolean':
       return typeof value === 'boolean';
@@ -209,10 +226,16 @@ export function acceptsValue(
       if (!Array.isArray(value)) {
         return false;
       }
-      if (typeof constraints.minItems === 'number' && value.length < constraints.minItems) {
+      if (
+        typeof constraints.minItems === 'number' &&
+        value.length < constraints.minItems
+      ) {
         return false;
       }
-      if (typeof constraints.maxItems === 'number' && value.length > constraints.maxItems) {
+      if (
+        typeof constraints.maxItems === 'number' &&
+        value.length > constraints.maxItems
+      ) {
         return false;
       }
       const items = attribute.ts.items;

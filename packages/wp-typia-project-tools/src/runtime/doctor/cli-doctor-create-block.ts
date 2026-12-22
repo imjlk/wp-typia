@@ -55,12 +55,16 @@ export async function readCreateBlockSyncConfigs(
     ['sync', 'scripts/sync-project.ts'],
     ['sync-types', 'scripts/sync-types-to-block-json.ts'],
   ]) {
-    if (!packageJson.scripts?.[name] || !fs.existsSync(path.join(projectDir, helper))) {
+    if (
+      !packageJson.scripts?.[name] ||
+      !fs.existsSync(path.join(projectDir, helper))
+    ) {
       throw new Error(`Expected the ${name} script and ${helper}.`);
     }
   }
   const { blocks } = await readWorkspaceInventoryAsync(projectDir);
-  const targets = discoverCreateBlockProjectLayout(projectDir)?.blockTargets ?? [];
+  const targets = discoverCreateBlockProjectLayout(projectDir)?.blockTargets ??
+    [];
   const missing = blocks.find(
     (entry) => !targets.some((target) => target.typesFile === entry.typesFile),
   );

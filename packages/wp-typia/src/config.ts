@@ -199,7 +199,9 @@ async function readJsonFile(filePath: string): Promise<unknown | undefined> {
   }
 }
 
-async function readWpTypiaConfigFile(filePath: string): Promise<WpTypiaUserConfig | null> {
+async function readWpTypiaConfigFile(
+  filePath: string,
+): Promise<WpTypiaUserConfig | null> {
   const parsed = await readJsonFile(filePath);
   return parsed === undefined
     ? null
@@ -231,7 +233,9 @@ export async function loadWpTypiaUserConfigFromSource(
   return config ?? {};
 }
 
-export async function loadWpTypiaUserConfig(cwd: string): Promise<WpTypiaUserConfig> {
+export async function loadWpTypiaUserConfig(
+  cwd: string,
+): Promise<WpTypiaUserConfig> {
   let merged: JsonRecord = {};
 
   for (const source of WP_TYPIA_CONFIG_SOURCES) {
@@ -255,7 +259,9 @@ export async function loadWpTypiaUserConfig(cwd: string): Promise<WpTypiaUserCon
   return merged as WpTypiaUserConfig;
 }
 
-export function getCreateDefaults(config: WpTypiaUserConfig): NonNullable<WpTypiaUserConfig['create']> {
+export function getCreateDefaults(
+  config: WpTypiaUserConfig,
+): NonNullable<WpTypiaUserConfig['create']> {
   return config.create ?? {};
 }
 
@@ -265,7 +271,9 @@ export function getAddBlockDefaults(
   return config.add?.block ?? {};
 }
 
-export function getMcpSchemaSources(config: WpTypiaUserConfig): WpTypiaSchemaSource[] {
+export function getMcpSchemaSources(
+  config: WpTypiaUserConfig,
+): WpTypiaSchemaSource[] {
   return config.mcp?.schemaSources ?? [];
 }
 

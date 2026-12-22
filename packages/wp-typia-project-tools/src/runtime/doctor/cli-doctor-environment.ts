@@ -41,7 +41,10 @@ function readCommandVersion(command: string, args: string[] = [
   }
 }
 
-function compareMajorVersion(actualVersion: string, minimumMajor: number): boolean {
+function compareMajorVersion(
+  actualVersion: string,
+  minimumMajor: number,
+): boolean {
   const parsed = Number.parseInt(
     actualVersion.replace(/^v/, '').split('.')[0] ?? '',
     10,
@@ -60,10 +63,18 @@ function optionalBunManager(cwd: string): PackageManagerId | null {
 
   try {
     const pkg = readJsonFileSync(path.join(dir, 'package.json'));
-    if (!isPlainObject(pkg) || (isPlainObject(pkg.engines) && pkg.engines.bun !== undefined)) {
+    if (
+      !isPlainObject(pkg) ||
+      (isPlainObject(pkg.engines) &&
+      pkg.engines.bun !== undefined)
+    ) {
       return null;
     }
-    if (pkg.packageManager !== undefined && typeof pkg.packageManager !== 'string') return null;
+    if (
+      pkg.packageManager !== undefined &&
+      typeof pkg.packageManager !== 'string'
+    )
+      return null;
     const manager = pkg.packageManager === undefined
       ? detectPackageManagerFromLockfiles(dir)
       : parsePackageManagerField(pkg.packageManager);
@@ -189,7 +200,9 @@ function getTemplateDoctorChecks(): DoctorCheck[] {
  * @param cwd Working directory validated for writability.
  * @returns Ordered environment check rows ready for CLI rendering.
  */
-export async function getEnvironmentDoctorChecks(cwd: string): Promise<DoctorCheck[]> {
+export async function getEnvironmentDoctorChecks(
+  cwd: string,
+): Promise<DoctorCheck[]> {
   const bun = checkBun(cwd);
   const nodeVersion = readCommandVersion('node');
   const gitVersion = readCommandVersion('git');

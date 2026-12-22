@@ -121,7 +121,10 @@ function readWorkspaceBuildLockOwner(
   };
 }
 
-function waitForWorkspaceBuildLockRelease(lockPath: string, staleAfterMs: number) {
+function waitForWorkspaceBuildLockRelease(
+  lockPath: string,
+  staleAfterMs: number,
+) {
   for (;;) {
     try {
       const stats = fs.statSync(lockPath);
@@ -192,7 +195,9 @@ function acquireWorkspaceBuildLock(packagePath: string) {
   }
 }
 
-export function resolveWorkspaceDependencyPath(packageName: string): string | null {
+export function resolveWorkspaceDependencyPath(
+  packageName: string,
+): string | null {
   const directPath = path.join(workspaceNodeModulesPath, packageName);
   if (fs.existsSync(directPath)) {
     return fs.realpathSync(directPath);

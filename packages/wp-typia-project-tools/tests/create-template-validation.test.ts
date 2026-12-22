@@ -13,7 +13,9 @@ import {
   TEMPLATE_IDS,
 } from '../src/runtime/template-registry.js';
 
-function catchTemplateValidationError(templateId: string): CliDiagnosticCodeError {
+function catchTemplateValidationError(
+  templateId: string,
+): CliDiagnosticCodeError {
   try {
     validateExplicitCreateTemplateId(templateId);
   } catch (error) {

@@ -93,7 +93,9 @@ export function findCliTemplateMetadata(
  * @returns Stable public metadata for the requested template.
  * @throws {Error} When the id does not match a registered template or alias.
  */
-export function getCliTemplateMetadata(templateId: string): CliTemplateMetadata {
+export function getCliTemplateMetadata(
+  templateId: string,
+): CliTemplateMetadata {
   return toCliTemplateMetadata(getTemplateById(templateId));
 }
 
@@ -255,7 +257,9 @@ function getTemplateIdentityLines(template: TemplateDefinition): string[] {
   ];
 }
 
-function getTemplateLogicalLayerSummaries(template: TemplateDefinition): string[] {
+function getTemplateLogicalLayerSummaries(
+  template: TemplateDefinition,
+): string[] {
   if (!isBuiltInTemplateId(template.id)) {
     return ['workspace package scaffold'];
   }

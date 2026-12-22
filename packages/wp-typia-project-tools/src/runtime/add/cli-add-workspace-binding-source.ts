@@ -257,7 +257,10 @@ function insertBindingAttributeTypeMember(
 	schemaType = 'string',
 ): string {
   let closeBracePosition = declaration.end - 1;
-  while (closeBracePosition > declaration.pos && source[closeBracePosition] !== '}') {
+  while (
+    closeBracePosition > declaration.pos &&
+    source[closeBracePosition] !== '}'
+  ) {
     closeBracePosition -= 1;
   }
   if (source[closeBracePosition] !== '}') {

@@ -16,13 +16,15 @@ export function generateMigrationReport(
 	scanResults: BlockScanResult[],
 ): string {
   let report = `# ${ migrationConfig.blockName } Migration Report\n\n`;
-  report += `- Current migration version: ${ migrationRegistry.currentMigrationVersion }\n`;
+  report +=
+    `- Current migration version: ${ migrationRegistry.currentMigrationVersion }\n`;
   report += `- Supported deprecated entries: ${ deprecated.length }\n`;
   report += `- Scan results needing attention: ${ scanResults.length }\n\n`;
 
   for ( const entry of scanResults ) {
     report += `## ${ entry.postTitle } (#${ entry.postId })\n`;
-    report += `- Migration version: ${ entry.analysis.currentMigrationVersion } -> ${ entry.analysis.targetMigrationVersion }\n`;
+    report +=
+      `- Migration version: ${ entry.analysis.currentMigrationVersion } -> ${ entry.analysis.targetMigrationVersion }\n`;
     report += `- Confidence: ${ entry.analysis.confidence }\n`;
     report += `- Risk summary: ${ formatRiskSummary(
 			entry.analysis.riskSummary,

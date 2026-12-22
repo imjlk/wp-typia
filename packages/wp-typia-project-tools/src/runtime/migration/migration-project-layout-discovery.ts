@@ -102,7 +102,10 @@ function collectSingleBlockCandidates(
   );
 }
 
-function hasSingleBlockLayoutFiles(projectDir: string, blockJsonFile: string): boolean {
+function hasSingleBlockLayoutFiles(
+  projectDir: string,
+  blockJsonFile: string,
+): boolean {
   return [blockJsonFile, ROOT_SAVE_FILE, ROOT_TYPES_FILE].every(
     (relativePath) => fs.existsSync(path.join(projectDir, relativePath)),
   );
@@ -166,7 +169,10 @@ export function createImplicitLegacyBlock(
   };
 }
 
-function createMalformedMultiBlockTargetError(directory: string, reason: string): Error {
+function createMalformedMultiBlockTargetError(
+  directory: string,
+  reason: string,
+): Error {
   return new Error(
 		'Unable to auto-detect a supported migration retrofit layout. ' +
 			`Detected ${path.join('src', 'blocks', directory, 'block.json')} but ${reason}. ` +
@@ -174,7 +180,10 @@ function createMalformedMultiBlockTargetError(directory: string, reason: string)
 	);
 }
 
-function getRequiredProjectFiles(projectDir: string, blocks?: MigrationBlockConfig[]): string[] {
+function getRequiredProjectFiles(
+  projectDir: string,
+  blocks?: MigrationBlockConfig[],
+): string[] {
   if (Array.isArray(blocks) && blocks.length > 0) {
     return [
       'package.json',
@@ -274,7 +283,10 @@ function createBlockTarget(
   };
 }
 
-function discoverSingleBlockTarget(projectDir: string, preferredBlockName?: string): MigrationBlockConfig {
+function discoverSingleBlockTarget(
+  projectDir: string,
+  preferredBlockName?: string,
+): MigrationBlockConfig {
   const candidates = collectSingleBlockCandidates(projectDir);
   if (candidates.length === 0) {
     throw new Error(SINGLE_BLOCK_LAYOUT_NOT_FOUND);
@@ -340,7 +352,9 @@ function discoverSingleBlockTarget(projectDir: string, preferredBlockName?: stri
   throw new Error(SINGLE_BLOCK_LAYOUT_NOT_FOUND);
 }
 
-function discoverMigrationLayout(projectDir: string): DiscoveredMigrationLayout | null {
+function discoverMigrationLayout(
+  projectDir: string,
+): DiscoveredMigrationLayout | null {
   const blocksRoot = path.join(projectDir, 'src', 'blocks');
   let firstMultiBlockError: Error | null = null;
   if (fs.existsSync(blocksRoot) && fs.statSync(blocksRoot).isDirectory()) {
@@ -410,7 +424,10 @@ function discoverMigrationLayout(projectDir: string): DiscoveredMigrationLayout 
       mode: 'single',
     };
   } catch (error) {
-    if (error instanceof Error && error.message === SINGLE_BLOCK_LAYOUT_NOT_FOUND) {
+    if (
+      error instanceof Error &&
+      error.message === SINGLE_BLOCK_LAYOUT_NOT_FOUND
+    ) {
       if (firstMultiBlockError) {
         throw firstMultiBlockError;
       }
@@ -432,7 +449,9 @@ function discoverMigrationLayout(projectDir: string): DiscoveredMigrationLayout 
  * @returns The discovered migration layout.
  * @throws Error When no supported layout can be inferred.
  */
-export function discoverMigrationInitLayout(projectDir: string): DiscoveredMigrationLayout {
+export function discoverMigrationInitLayout(
+  projectDir: string,
+): DiscoveredMigrationLayout {
   const discoveredLayout = discoverMigrationLayout(projectDir);
   if (discoveredLayout) {
     return discoveredLayout;
@@ -474,7 +493,9 @@ export function resolveMigrationBlocks(
 		});
   }
 
-  return [createImplicitLegacyBlock(projectDir, config.blockName)].map((block) => {
+  return [createImplicitLegacyBlock(projectDir, config.blockName)].map((
+    block,
+  ) => {
 		const blockJsonPath = path.join(projectDir, block.blockJsonFile);
 		const manifestPath = path.join(projectDir, block.manifestFile);
 		return {

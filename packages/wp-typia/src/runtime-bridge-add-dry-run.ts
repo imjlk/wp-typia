@@ -19,7 +19,10 @@ const SKIPPED_COMPARE_ROOT_ENTRIES = new Set([
   'node_modules',
 ]);
 
-async function copyWorkspaceProject(sourceDir: string, targetDir: string): Promise<void> {
+async function copyWorkspaceProject(
+  sourceDir: string,
+  targetDir: string,
+): Promise<void> {
   await fsp.cp(sourceDir, targetDir, {
     filter: (sourcePath) => {
       const relativePath = path.relative(sourceDir, sourcePath);
@@ -99,7 +102,10 @@ export function ensureWorkspaceInstallMarker({
 	);
 }
 
-function ensureWorkspaceInstallMarkers(sourceDir: string, targetDir: string): void {
+function ensureWorkspaceInstallMarkers(
+  sourceDir: string,
+  targetDir: string,
+): void {
   const sourceNodeModules = path.join(sourceDir, 'node_modules');
   if (fs.existsSync(sourceNodeModules)) {
     fs.symlinkSync(
@@ -120,7 +126,9 @@ function ensureWorkspaceInstallMarkers(sourceDir: string, targetDir: string): vo
   }
 }
 
-async function listWorkspaceFiles(rootDir: string): Promise<Map<string, Buffer>> {
+async function listWorkspaceFiles(
+  rootDir: string,
+): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
 
   async function visit(currentDir: string): Promise<void> {

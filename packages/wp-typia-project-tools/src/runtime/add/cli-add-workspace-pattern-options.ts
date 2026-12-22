@@ -101,7 +101,9 @@ function resolvePatternScope(scope: string | undefined): PatternCatalogScope {
  * @returns Normalized role slug, or undefined when the input is empty.
  * @throws When the normalized role does not match the shared section-role pattern.
  */
-function normalizePatternSectionRole(value: string | undefined): string | undefined {
+function normalizePatternSectionRole(
+  value: string | undefined,
+): string | undefined {
   if (value === undefined || value.trim() === '') {
     return undefined;
   }
@@ -114,7 +116,9 @@ function normalizePatternSectionRole(value: string | undefined): string | undefi
   return sectionRole;
 }
 
-function normalizePatternTags(tags: readonly string[] | string | undefined): string[] {
+function normalizePatternTags(
+  tags: readonly string[] | string | undefined,
+): string[] {
   const rawTags =
 		typeof tags === 'string'
       ? tags.split(',')
@@ -136,7 +140,9 @@ function normalizePatternTags(tags: readonly string[] | string | undefined): str
   return [...new Set(normalizedTags)].sort();
 }
 
-function normalizePatternThumbnailUrl(value: string | undefined): string | undefined {
+function normalizePatternThumbnailUrl(
+  value: string | undefined,
+): string | undefined {
   if (value === undefined || value.trim() === '') {
     return undefined;
   }

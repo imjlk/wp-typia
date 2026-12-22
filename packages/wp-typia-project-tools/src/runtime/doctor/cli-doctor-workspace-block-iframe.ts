@@ -221,7 +221,11 @@ function isGlobalDomAccessCandidate(
   }
 
   const precedingCharacter = index > 0 ? source[index - 1] : '';
-  if (precedingCharacter === '.' || precedingCharacter === "'" || precedingCharacter === '"') {
+  if (
+    precedingCharacter === '.' ||
+    precedingCharacter === "'" ||
+    precedingCharacter === '"'
+  ) {
     return false;
   }
 

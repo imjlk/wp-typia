@@ -600,7 +600,10 @@ function captureSnapshot(
     quiet,
   });
   if (!skipConfigUpdate) {
-    if (compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) > 0) {
+    if (
+      compareMigrationVersionLabels(migrationVersion, state.config.currentMigrationVersion) >
+      0
+    ) {
       assertSnapshotHistory(state);
       if (state.blocks.length === 0) recordEmptyWorkspace(state);
     }
@@ -714,7 +717,10 @@ function collectProjectDiffs(
 }
 
 /** Build a read-only schema report without exposing project files or running sync. */
-export function reviewProjectMigrations(projectDir: string, options: DiffLikeOptions) {
+export function reviewProjectMigrations(
+  projectDir: string,
+  options: DiffLikeOptions,
+) {
   const diffs = collectProjectDiffs(projectDir, options, false);
   return {
     blocks: diffs.map(({ block, diff }) => ({

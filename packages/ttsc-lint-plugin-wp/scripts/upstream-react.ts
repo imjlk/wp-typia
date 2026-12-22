@@ -121,7 +121,10 @@ function deprecations(root: string) {
   const rows = new Map<string, string>();
   function value(node: ts.Expression): string {
     if (ts.isStringLiteral(node)) return node.text;
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.PlusToken
+    ) {
       return value(node.left) + value(node.right);
     }
     assert.ok(ts.isTemplateExpression(node));
@@ -131,7 +134,8 @@ function deprecations(root: string) {
     }).join('');
   }
   for (const fn of source.statements) {
-    if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'getDeprecated') continue;
+    if (!ts.isFunctionDeclaration(fn) || fn.name?.text !== 'getDeprecated')
+      continue;
     for (const statement of fn.body?.statements ?? []) {
       if (!ts.isExpressionStatement(statement)) continue;
       const assignment = statement.expression;

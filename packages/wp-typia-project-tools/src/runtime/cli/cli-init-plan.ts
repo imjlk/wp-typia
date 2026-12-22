@@ -466,17 +466,21 @@ function buildWordPressLintConfigFilePlans(
   for (const file of Object.keys(files)) {
     let reason = purpose;
     if (file.startsWith('lint.wp-')) {
-      reason = 'Resolve the WordPress preset file patterns from the project root.';
+      reason =
+        'Resolve the WordPress preset file patterns from the project root.';
     } else if (file.endsWith('/interactivity.ts')) {
-      reason = 'Remove stable module functions from the generated useTrackElement effect dependencies.';
+      reason =
+        'Remove stable module functions from the generated useTrackElement effect dependencies.';
     } else if (
       file === 'src/migrations/helpers.ts' ||
       file.endsWith('/query-extension.ts') ||
       file.endsWith('/validators.ts')
     ) {
-      reason = 'Document the parameter on an unchanged generated function for WordPress JSDoc lint.';
+      reason =
+        'Document the parameter on an unchanged generated function for WordPress JSDoc lint.';
     } else if (file.startsWith('src/')) {
-      reason = 'Convert unchanged generated method signatures to function properties for TypeScript lint.';
+      reason =
+        'Convert unchanged generated method signatures to function properties for TypeScript lint.';
     }
     plans.push({
       action: currentPath === file || file.startsWith('src/') ? 'update' : 'add',
@@ -772,7 +776,8 @@ export function getInitPlan(
       : null;
   const queryLoop = queryDomain !== null;
   const hasExistingSurface =
-    queryLoop || hasExistingWpTypiaProjectSurface(resolvedProjectDir, packageJson);
+    queryLoop ||
+      hasExistingWpTypiaProjectSurface(resolvedProjectDir, packageJson);
   const existingLintConfigPath = findTtscLintConfigPath(resolvedProjectDir);
   const dependencyChanges = buildDependencyChanges(packageJson, {
     queryLoop,

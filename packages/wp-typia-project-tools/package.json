@@ -181,13 +181,13 @@
     "npm-package-arg": "^13.0.2",
     "semver": "^7.8.6",
     "tar": "^8.0.2",
-    "typia": "15.6.0",
+    "typia": "15.7.0",
     "yaml": "^2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "react": "^19.3.1",
-    "ttsc": "^0.40.1",
-    "typescript": "^7.0.2"
+    "ttsc": "^0.41.2",
+    "typescript": "^7.1.2"
   }
 }

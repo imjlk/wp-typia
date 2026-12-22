@@ -67,11 +67,11 @@ export declare const FORMATTING_TOOLCHAIN_POLICY: Readonly<{
   rootPolicyValidateScript: 'node scripts/validate-formatting-toolchain-policy.mjs';
   rootTtscLintCompatCheckScript: 'node scripts/sync-generated-ttsc-lint-compat.mjs';
   rootTtscLintCompatSyncScript: 'node scripts/sync-generated-ttsc-lint-compat.mjs --write';
-  ttscLintVersion: '0.40.1';
-  ttscVersion: '0.40.1';
-  typiaVersion: '15.6.0';
+  ttscLintVersion: '0.41.2';
+  ttscVersion: '0.41.2';
+  typiaVersion: '15.7.0';
   compatibilityPatches: Readonly<{
-    '@ttsc/lint@0.40.1': 'patches/@ttsc%2Flint@0.40.1.patch';
+    '@ttsc/lint@0.41.2': 'patches/@ttsc%2Flint@0.41.2.patch';
     '@wordpress/env@12.2.0': 'patches/@wordpress%2Fenv@12.2.0.patch';
     'typedoc@0.28.20': 'patches/typedoc@0.28.20.patch';
   }>;

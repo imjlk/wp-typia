@@ -143,7 +143,7 @@ describe('ttsc compatibility patches', () => {
     const projectDir = createTtscFixture('wp-typia-ttsc-typia-patch-');
     writeJson(path.join(projectDir, 'package.json'), {
       dependencies: {
-        typia: '15.6.0',
+        typia: '15.7.0',
       },
       private: true,
       type: 'module',
@@ -213,11 +213,13 @@ export function acceptsImplicitAny(value) {
     expect(strictResult.output).toContain("implicitly has an 'any' type");
   }, TTSC_PROCESS_TIMEOUT_MS);
 
-  test.each(['ts', 'mjs'])('formats mapped and infer types with a %s config without a lint host panic', (extension) => {
+  test.each(['ts', 'mjs'])('formats mapped and infer types with a %s config without a lint host panic', (
+    extension,
+  ) => {
     const projectDir = createTtscFixture('wp-typia-ttsc-lint-patch-');
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.40.1',
+        '@ttsc/lint': '0.41.2',
       },
       private: true,
       type: 'module',
@@ -354,9 +356,9 @@ export type Inferred<Value> =
     );
     writeJson(path.join(projectDir, 'package.json'), {
       devDependencies: {
-        '@ttsc/lint': '0.40.1',
-        ttsc: '0.40.1',
-        typescript: '7.0.2',
+        '@ttsc/lint': '0.41.2',
+        ttsc: '0.41.2',
+        typescript: '7.1.2',
       },
       private: true,
       type: 'module',

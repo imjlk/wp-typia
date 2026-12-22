@@ -31,7 +31,10 @@ function createRuntimeRepo() {
     recursive: true,
   });
 
-  const writePackage = (packageDir: string, manifest: Record<string, unknown>) => {
+  const writePackage = (
+    packageDir: string,
+    manifest: Record<string, unknown>,
+  ) => {
     const absolutePackageDir = path.join(repoRoot, packageDir);
     fs.mkdirSync(absolutePackageDir, { recursive: true });
     fs.writeFileSync(

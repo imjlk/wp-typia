@@ -154,7 +154,11 @@ function validatePayload(
     const value = payload[attributeName];
 
     if (value === undefined) {
-      if (attribute.ts.required && !attribute.typia.hasDefault && !attribute.wp.hasDefault) {
+      if (
+        attribute.ts.required &&
+        !attribute.typia.hasDefault &&
+        !attribute.wp.hasDefault
+      ) {
         errors.push(`${attributeName} is required`);
       }
       continue;
@@ -192,13 +196,19 @@ function validatePayload(
     }
 
     if (typeof value === 'string') {
-      if (attribute.typia.constraints.minLength !== null && Array.from(value).length < attribute.typia.constraints.minLength) {
+      if (
+        attribute.typia.constraints.minLength !== null &&
+        Array.from(value).length < attribute.typia.constraints.minLength
+      ) {
         errors.push(
           `${attributeName} must be at least ${attribute.typia.constraints.minLength} characters`,
         );
       }
 
-      if (attribute.typia.constraints.maxLength !== null && Array.from(value).length > attribute.typia.constraints.maxLength) {
+      if (
+        attribute.typia.constraints.maxLength !== null &&
+        Array.from(value).length > attribute.typia.constraints.maxLength
+      ) {
         errors.push(
           `${attributeName} must be at most ${attribute.typia.constraints.maxLength} characters`,
         );
@@ -224,25 +234,37 @@ function validatePayload(
     }
 
     if (typeof value === 'number') {
-      if (attribute.typia.constraints.minimum !== null && value < attribute.typia.constraints.minimum) {
+      if (
+        attribute.typia.constraints.minimum !== null &&
+        value < attribute.typia.constraints.minimum
+      ) {
         errors.push(
           `${attributeName} must be >= ${attribute.typia.constraints.minimum}`,
         );
       }
 
-      if (attribute.typia.constraints.maximum !== null && value > attribute.typia.constraints.maximum) {
+      if (
+        attribute.typia.constraints.maximum !== null &&
+        value > attribute.typia.constraints.maximum
+      ) {
         errors.push(
           `${attributeName} must be <= ${attribute.typia.constraints.maximum}`,
         );
       }
 
-      if (attribute.typia.constraints.exclusiveMinimum !== null && value <= attribute.typia.constraints.exclusiveMinimum) {
+      if (
+        attribute.typia.constraints.exclusiveMinimum !== null &&
+        value <= attribute.typia.constraints.exclusiveMinimum
+      ) {
         errors.push(
           `${attributeName} must be > ${attribute.typia.constraints.exclusiveMinimum}`,
         );
       }
 
-      if (attribute.typia.constraints.exclusiveMaximum !== null && value >= attribute.typia.constraints.exclusiveMaximum) {
+      if (
+        attribute.typia.constraints.exclusiveMaximum !== null &&
+        value >= attribute.typia.constraints.exclusiveMaximum
+      ) {
         errors.push(
           `${attributeName} must be < ${attribute.typia.constraints.exclusiveMaximum}`,
         );
@@ -271,13 +293,19 @@ function validatePayload(
     }
 
     if (Array.isArray(value)) {
-      if (attribute.typia.constraints.minItems !== null && value.length < attribute.typia.constraints.minItems) {
+      if (
+        attribute.typia.constraints.minItems !== null &&
+        value.length < attribute.typia.constraints.minItems
+      ) {
         errors.push(
           `${attributeName} must have at least ${attribute.typia.constraints.minItems} items`,
         );
       }
 
-      if (attribute.typia.constraints.maxItems !== null && value.length > attribute.typia.constraints.maxItems) {
+      if (
+        attribute.typia.constraints.maxItems !== null &&
+        value.length > attribute.typia.constraints.maxItems
+      ) {
         errors.push(
           `${attributeName} must have at most ${attribute.typia.constraints.maxItems} items`,
         );

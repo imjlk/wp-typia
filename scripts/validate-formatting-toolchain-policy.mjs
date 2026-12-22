@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from '@typescript/typescript6';
 
-const TTSC_LINT_VERSION = '0.40.1';
-const TYPIA_VERSION = '15.6.0';
+const TTSC_LINT_VERSION = '0.41.2';
+const TYPIA_VERSION = '15.7.0';
 const TTSC_LINT_FORMAT = Object.freeze({
   severity: 'error',
   printWidth: 80,
@@ -164,7 +164,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   rootTtscLintCompatSyncScript:
     'node scripts/sync-generated-ttsc-lint-compat.mjs --write',
   ttscLintVersion: TTSC_LINT_VERSION,
-  ttscVersion: '0.40.1',
+  ttscVersion: '0.41.2',
   typiaVersion: TYPIA_VERSION,
   compatibilityPatches: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]: `patches/@ttsc%2Flint@${TTSC_LINT_VERSION}.patch`,
@@ -173,7 +173,7 @@ export const FORMATTING_TOOLCHAIN_POLICY = Object.freeze({
   }),
   compatibilityPatchSha256: Object.freeze({
     [`@ttsc/lint@${TTSC_LINT_VERSION}`]:
-      'bc2bcf56048b8ed4cb0e7d08f29b844eb0453c5b2c42d20f446702cc080f6c7d',
+      'be724e8c5f228f4e583080441164aa7fab3dfb4246453cfe5fc1b4ec4774f024',
     '@wordpress/env@12.2.0':
       'c171e1b6e092cd554ecb5cc1eee657c69993225394072df09a3d3a0d91c59d52',
     'typedoc@0.28.20':

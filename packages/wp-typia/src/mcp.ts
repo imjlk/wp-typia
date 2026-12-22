@@ -110,7 +110,8 @@ function isTool(value: unknown): value is MCPTool {
   return (
     isObject(value) &&
     typeof value.name === 'string' &&
-    (value.description === undefined || typeof value.description === 'string') &&
+    (value.description === undefined ||
+      typeof value.description === 'string') &&
     (value.inputSchema === undefined || isToolInputSchema(value.inputSchema))
   );
 }

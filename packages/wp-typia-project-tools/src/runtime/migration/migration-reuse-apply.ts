@@ -134,7 +134,8 @@ export function planRuleUpdate(
     text,
   );
   for (const item of entries) {
-    if (!parsed[item.kind].has(item.target)) throw new Error('Cannot insert ' + item.target);
+    if (!parsed[item.kind].has(item.target))
+      throw new Error('Cannot insert ' + item.target);
     if (item.kind === 'conversions' && parsed.holes.get(item.target)?.size) {
       throw new Error('Unfilled conversion left for ' + item.target);
     }
@@ -144,7 +145,8 @@ export function planRuleUpdate(
       'Review the new edge fixture with migrate upgrade-rules --all. Approvals are not copied.',
     );
   }
-  if (parsed.unresolved) preview.notes.push('Review the remaining TODOs and unresolved entries.');
+  if (parsed.unresolved)
+    preview.notes.push('Review the remaining TODOs and unresolved entries.');
   return { file, before: direct.text, after: text, entries };
 }
 
@@ -185,10 +187,16 @@ function reserveRule(root: string, { file, after }: RuleUpdate): string {
 
 // Editors do not share the CLI lock. Validate the file we actually moved,
 // then install the new rule only if no other writer has reclaimed its name.
-function publishRule(root: string, { file, before, after }: RuleUpdate, lock: string) {
+function publishRule(
+  root: string,
+  { file, before, after }: RuleUpdate,
+  lock: string,
+) {
   const original = file + '.' + randomUUID() + '.original';
   const changed = 'Rule changed. Preview again: ' + path.relative(root, file);
-  const retained = changed + '. Review the original at ' + path.relative(root, original);
+  const retained = changed +
+    '. Review the original at ' +
+    path.relative(root, original);
   checkRuleFile(root, file);
   fs.renameSync(file, original);
   try {
@@ -205,7 +213,10 @@ function publishRule(root: string, { file, before, after }: RuleUpdate, lock: st
     fs.unlinkSync(original);
     throw error;
   }
-  if (fs.readFileSync(original, 'utf8') !== before || fs.readFileSync(file, 'utf8') !== after) {
+  if (
+    fs.readFileSync(original, 'utf8') !== before ||
+    fs.readFileSync(file, 'utf8') !== after
+  ) {
     throw new Error(retained);
   }
   fs.unlinkSync(original);
@@ -216,7 +227,8 @@ export function writeRuleUpdates(root: string, updates: RuleUpdate[]) {
   try {
     for (const update of updates) {
       const { file, before } = update;
-      if (locks.has(file)) throw new Error('Rule selected twice: ' + path.relative(root, file));
+      if (locks.has(file))
+        throw new Error('Rule selected twice: ' + path.relative(root, file));
       locks.set(file, reserveRule(root, update));
       if (fs.readFileSync(file, 'utf8') !== before) {
         throw new Error(
@@ -228,7 +240,8 @@ export function writeRuleUpdates(root: string, updates: RuleUpdate[]) {
       publishRule(root, update, locks.get(update.file)!);
       for (const item of update.entries) {
         item.status = 'applied';
-        item.reason = 'Copied into the current direct rule. Verify the saved values.';
+        item.reason =
+          'Copied into the current direct rule. Verify the saved values.';
       }
     }
   } finally {

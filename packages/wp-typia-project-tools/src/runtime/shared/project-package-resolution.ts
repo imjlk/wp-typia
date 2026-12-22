@@ -15,7 +15,9 @@ interface PackageManifestShape {
   workspaces?: unknown;
 }
 
-function readPackageManifest(packageJsonPath: string): PackageManifestShape | null {
+function readPackageManifest(
+  packageJsonPath: string,
+): PackageManifestShape | null {
   try {
     return JSON.parse(
       fs.readFileSync(packageJsonPath, 'utf8'),

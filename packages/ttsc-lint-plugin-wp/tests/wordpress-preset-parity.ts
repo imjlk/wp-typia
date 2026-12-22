@@ -151,7 +151,10 @@ async function verifyCoverage(reference: ESLint) {
     );
     const effective: Record<string, unknown> = {};
     for (const entry of preset.entries) {
-      if (!entry.files || entry.files.some((pattern) => new Bun.Glob(pattern).match(file))) {
+      if (
+        !entry.files ||
+        entry.files.some((pattern) => new Bun.Glob(pattern).match(file))
+      ) {
         Object.assign(effective, entry.rules);
       }
     }

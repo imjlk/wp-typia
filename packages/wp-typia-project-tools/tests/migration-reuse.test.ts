@@ -851,7 +851,8 @@ test.each(['before', 'after'])(
       file.endsWith('.original'),
     );
     expect(saved).toHaveLength(when === 'after' ? 1 : 0);
-    if (when === 'after') expect(fs.readFileSync(path.join(dir, saved[0]), 'utf8')).toBe(direct);
+    if (when === 'after')
+      expect(fs.readFileSync(path.join(dir, saved[0]), 'utf8')).toBe(direct);
   },
 );
 

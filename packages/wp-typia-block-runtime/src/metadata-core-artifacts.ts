@@ -131,7 +131,9 @@ export function normalizeSyncBlockMetadataFailure(
   };
 }
 
-function normalizeGeneratedArtifactContentForComparison(content: string): string {
+function normalizeGeneratedArtifactContentForComparison(
+  content: string,
+): string {
   return content.replace(/\r\n?/g, '\n');
 }
 

@@ -96,7 +96,10 @@ const LOCKFILES: Record<PackageManagerId, string[]> = {
   yarn: ['yarn.lock'],
 };
 
-export async function ensureDirectory(targetDir: string, allowExisting = false): Promise<void> {
+export async function ensureDirectory(
+  targetDir: string,
+  allowExisting = false,
+): Promise<void> {
   await fsp.mkdir(targetDir, { recursive: true });
 
   if (allowExisting) {
@@ -342,7 +345,10 @@ export async function replaceTextRecursively(
     });
 
   async function visit(currentPath: string): Promise<void> {
-    if (['AGENTS.md', 'CLAUDE.md'].includes(path.relative(targetDir, currentPath))) return;
+    if (
+      ['AGENTS.md', 'CLAUDE.md'].includes(path.relative(targetDir, currentPath))
+    )
+      return;
     const stats = await fsp.stat(currentPath);
     if (stats.isDirectory()) {
       const entries = await fsp.readdir(currentPath);

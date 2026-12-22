@@ -97,7 +97,9 @@ ${itemRoutes.join(',\n')}
   return registrations.join('\n\n');
 }
 
-function normalizeGlobalPhpClassName(classReference: string): string | undefined {
+function normalizeGlobalPhpClassName(
+  classReference: string,
+): string | undefined {
   const normalized = classReference.startsWith('\\')
     ? classReference.slice(1)
     : classReference;

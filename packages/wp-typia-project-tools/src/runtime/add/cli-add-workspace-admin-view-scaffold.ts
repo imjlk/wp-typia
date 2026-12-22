@@ -341,7 +341,9 @@ async function ensureAdminViewWebpackAnchors(
   });
 }
 
-async function resolveAdminViewRegistryPath(projectDir: string): Promise<string> {
+async function resolveAdminViewRegistryPath(
+  projectDir: string,
+): Promise<string> {
   const adminViewsDir = path.join(projectDir, 'src', 'admin-views');
   for (const candidatePath of [
     path.join(adminViewsDir, 'index.ts'),
@@ -354,7 +356,9 @@ async function resolveAdminViewRegistryPath(projectDir: string): Promise<string>
   return path.join(adminViewsDir, 'index.ts');
 }
 
-async function readAdminViewRegistrySlugs(registryPath: string): Promise<string[]> {
+async function readAdminViewRegistrySlugs(
+  registryPath: string,
+): Promise<string[]> {
   const source = await readOptionalUtf8File(registryPath);
   if (source === null) {
     return [];

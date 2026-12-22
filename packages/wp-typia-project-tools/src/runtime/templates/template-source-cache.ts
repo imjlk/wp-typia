@@ -242,7 +242,9 @@ async function isPrivateCacheDirectory(directory: string): Promise<boolean> {
   }
 }
 
-async function ensurePrivateCacheDirectory(directory: string): Promise<boolean> {
+async function ensurePrivateCacheDirectory(
+  directory: string,
+): Promise<boolean> {
   try {
     await fsp.mkdir(directory, {
       mode: PRIVATE_CACHE_DIRECTORY_MODE,

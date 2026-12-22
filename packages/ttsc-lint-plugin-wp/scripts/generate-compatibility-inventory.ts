@@ -24,7 +24,7 @@ import {
 } from './upstream-wordpress.js';
 
 const TTSC_BASELINE = '0.23.0';
-const TTSC_SUPPORTED_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0';
+const TTSC_SUPPORTED_RANGE = '>=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0';
 const IMPLEMENTED_RULES = new Map<string, string>();
 const registerImplementedRule = (name: string): void => {
   IMPLEMENTED_RULES.set(`@wordpress/${name}`, `wordpress/${name}`);

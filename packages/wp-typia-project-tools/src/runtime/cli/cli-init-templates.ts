@@ -565,7 +565,10 @@ export function generatedQueryLoopDomain(projectDir: string): string | null {
     const runtime = path.join(projectDir, 'inc/query-runtime.php');
     const extension = path.join(projectDir, 'src/query-extension.ts');
     for (const file of [entry, runtime, extension]) {
-      if (hasUnsafeExistingParent(projectDir, file) || !fs.lstatSync(file).isFile()) {
+      if (
+        hasUnsafeExistingParent(projectDir, file) ||
+        !fs.lstatSync(file).isFile()
+      ) {
         return null;
       }
     }
@@ -637,6 +640,7 @@ const PREVIOUS_TTSC_LINT_HELPERS = new Set([
   '5cdceab1095c66b8e861e38d931fa7848c5addb69d700caf1dc4e0d51285861a', // 0.30.4
   '88d65280786e9cf88add5e75fa3ea0876e9643b983732e5f3f2378b2c6e31c33', // 0.38.1
   '0f98989a934c43b0085c76d9bfc595c78d92b25cb1bd162f3859bec24f4f477d', // 0.40.0
+  'd5bcbd933d1a97ebaacb54c2c08b1917fc529a44b2af4987115692b8febbbbee', // 0.40.1
 ]);
 
 export interface TtscLintCompatFileState {

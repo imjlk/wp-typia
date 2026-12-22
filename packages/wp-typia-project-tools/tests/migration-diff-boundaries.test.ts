@@ -88,8 +88,11 @@ test('migration rules use a record fallback when sourceType is missing', () => {
   expect(source).not.toContain('import type { null }');
   expect(source).not.toContain('import type { Record<string, unknown> }');
   expect(source).toContain(
-    'export function migrate(input: Record<string, unknown>): ' +
-      'Record<string, unknown>',
+    [
+      'export function migrate(',
+      '  input: Record<string, unknown>,',
+      '): Record<string, unknown> {',
+    ].join('\n'),
   );
 });
 

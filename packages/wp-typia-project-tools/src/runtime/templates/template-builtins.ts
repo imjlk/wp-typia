@@ -138,7 +138,9 @@ export function getBuiltInSharedTemplateLayerDir(layerId: string): string {
   return layerDir;
 }
 
-export function getBuiltInTemplateOverlayDir(templateId: BuiltInTemplateId): string {
+export function getBuiltInTemplateOverlayDir(
+  templateId: BuiltInTemplateId,
+): string {
   return getTemplateById(templateId).templateDir;
 }
 

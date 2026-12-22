@@ -134,7 +134,9 @@ export function findExecutableCallRange(
   return undefined;
 }
 
-function findBlockRegistrationCallRange(source: string): SourceRange | undefined {
+function findBlockRegistrationCallRange(
+  source: string,
+): SourceRange | undefined {
   return (
 		findExecutableCallRange(source, 'registerScaffoldBlockType') ??
 		findExecutableCallRange(source, 'registerBlockType')

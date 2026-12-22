@@ -13,7 +13,11 @@ import { toValidatorAccessExpression } from '../src/metadata-core-endpoint-clien
 
 const importModule = (specifier: string) => import(specifier);
 
-function writeMockPackage(projectRoot: string, packageName: string, version: string) {
+function writeMockPackage(
+  projectRoot: string,
+  packageName: string,
+  version: string,
+) {
   const packageDir = resolve(
     projectRoot,
     'node_modules',
@@ -310,7 +314,9 @@ describe('@wp-typia/block-runtime', () => {
 		);
 	});
 
-	test.each(['33.0.0', '35.0.0'])('Typia/Webpack compatibility preflight accepts WordPress Scripts %s', async (scriptsVersion) => {
+	test.each(['33.0.0', '35.0.0'])('Typia/Webpack compatibility preflight accepts WordPress Scripts %s', async (
+    scriptsVersion,
+  ) => {
 		const blocksModule = await import('@wp-typia/block-runtime/blocks');
 		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-ok-'));
 

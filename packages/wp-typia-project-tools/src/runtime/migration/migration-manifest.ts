@@ -60,7 +60,9 @@ export function flattenManifestAttribute(
 
   if (attribute.ts.kind === 'union' && attribute.ts.union) {
     const unionMetadata = attribute.ts.union;
-    return Object.entries(attribute.ts.union.branches ?? {}).flatMap(([branchKey, branchAttribute]) =>
+    return Object.entries(attribute.ts.union.branches ?? {}).flatMap((
+      [branchKey, branchAttribute],
+    ) =>
 			Object.entries(branchAttribute.ts.properties ?? {})
 				.filter(([key]) => key !== unionMetadata.discriminator)
 				.flatMap(([key, property]) =>
@@ -145,11 +147,15 @@ export function getAttributeByCurrentPath(
   return attribute;
 }
 
-export function hasManifestDefault(attribute: ManifestAttribute | undefined | null): boolean {
+export function hasManifestDefault(
+  attribute: ManifestAttribute | undefined | null,
+): boolean {
   return attribute?.typia?.hasDefault === true;
 }
 
-export function getManifestDefaultValue(attribute: ManifestAttribute | undefined | null) {
+export function getManifestDefaultValue(
+  attribute: ManifestAttribute | undefined | null,
+) {
   return attribute?.typia?.defaultValue ?? null;
 }
 
@@ -174,7 +180,9 @@ export function summarizeManifest(manifest: ManifestDocument): ManifestSummary {
   };
 }
 
-export function summarizeUnionBranches(manifestSummary: ManifestSummary): UnionBranchSummary[] {
+export function summarizeUnionBranches(
+  manifestSummary: ManifestSummary,
+): UnionBranchSummary[] {
   if (!manifestSummary?.attributes) {
     return [];
   }
@@ -192,7 +200,9 @@ export function summarizeUnionBranches(manifestSummary: ManifestSummary): UnionB
  * Whether a saved block can leave an attribute out: it is optional and has no
  * default value.
  */
-export function isOmittableManifestAttribute(attribute: ManifestAttribute): boolean {
+export function isOmittableManifestAttribute(
+  attribute: ManifestAttribute,
+): boolean {
   return (
     attribute.ts.required === false &&
     attribute.typia?.hasDefault !== true &&
@@ -200,12 +210,16 @@ export function isOmittableManifestAttribute(attribute: ManifestAttribute): bool
   );
 }
 
-export function defaultValueForManifestAttribute(attribute: ManifestAttribute): ManifestDefaultValue | null {
+export function defaultValueForManifestAttribute(
+  attribute: ManifestAttribute,
+): ManifestDefaultValue | null {
   return valueForManifestAttribute(attribute, 'default');
 }
 
 /** Sample a legacy input without inventing defaults for the expected output. */
-export function fixtureInputForManifestAttribute(attribute: ManifestAttribute): JsonValue {
+export function fixtureInputForManifestAttribute(
+  attribute: ManifestAttribute,
+): JsonValue {
   return valueForManifestAttribute(attribute, 'fixture') ?? null;
 }
 

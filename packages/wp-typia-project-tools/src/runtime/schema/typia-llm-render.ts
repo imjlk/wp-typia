@@ -216,7 +216,9 @@ function renderMethodJsDoc(method: TypiaLlmEndpointMethodDescriptor): string {
   return lines.join('\n');
 }
 
-function renderMethodSignature(method: TypiaLlmEndpointMethodDescriptor): string {
+function renderMethodSignature(
+  method: TypiaLlmEndpointMethodDescriptor,
+): string {
   const inputSignature =
     method.inputTypeName === null ? '' : `input: ${method.inputTypeName}`;
   const methodName =
