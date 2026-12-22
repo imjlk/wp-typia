@@ -373,6 +373,86 @@ describe('@wp-typia/block-runtime', () => {
 		}
 	});
 
+	test('Typia 15.7 pairs ttsc and @ttsc/unplugin 0.41 with TypeScript 7.1', async () => {
+		const { assertTypiaWebpackCompatibility } = await import('@wp-typia/block-runtime/blocks');
+		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-157-'));
+		const install = (versions: Record<string, string>) => {
+			for (const [name, version] of Object.entries(versions)) {
+				writeMockPackage(projectRoot, name, version);
+			}
+		};
+		try {
+			writeFileSync(resolve(projectRoot, 'package.json'), '{}');
+			install({
+				'@ttsc/unplugin': '0.40.1',
+				'@wordpress/scripts': '30.27.0',
+				ttsc: '0.40.1',
+				typescript: '7.0.2',
+				typia: '15.6.0',
+				webpack: '5.105.4',
+			});
+			// The working typia 15.6 combination stays green.
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).resolves.toMatchObject({
+				typia: '15.6.0',
+				ttsc: '0.40.1',
+			});
+
+			// typia 15.7 with ttsc 0.40 leaves the typia 15.7 peer floor unmet.
+			install({ typia: '15.7.0' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/Unmet requirements: typia 15\.7\.0 requires ttsc >=0\.41\.0 .*ttsc=0\.40\.1 is installed\./su,
+			);
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/@ttsc\/unplugin=0\.40\.1 is installed/u,
+			);
+
+			// The matching 0.41 pair is accepted with TypeScript 7.1.2.
+			install({
+				'@ttsc/unplugin': '0.41.2',
+				ttsc: '0.41.2',
+				typescript: '7.1.2',
+			});
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).resolves.toMatchObject({
+				'@ttsc/unplugin': '0.41.2',
+				ttsc: '0.41.2',
+				typescript: '7.1.2',
+				typia: '15.7.0',
+			});
+			install({ typia: '15.7.4' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).resolves.toMatchObject({
+				typia: '15.7.4',
+			});
+
+			// ttsc 0.41 requires TypeScript >=7.1.0.
+			install({ typia: '15.7.0', typescript: '7.0.2' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/ttsc 0\.41\.x requires typescript >=7\.1\.0, but typescript=7\.0\.2 is installed/u,
+			);
+			install({ typescript: '7.1.0' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).resolves.toMatchObject({
+				typescript: '7.1.0',
+			});
+
+			// A mismatched compiler/plugin pair is rejected in either direction.
+			install({ typescript: '7.1.2', '@ttsc/unplugin': '0.40.3' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/typia 15\.7\.0 is supported with @ttsc\/unplugin 0\.41\.x, but @ttsc\/unplugin=0\.40\.3 is installed/u,
+			);
+			install({ '@ttsc/unplugin': '0.41.2', ttsc: '0.40.3' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/typia 15\.7\.0 requires ttsc >=0\.41\.0 .*ttsc=0\.40\.3 is installed/su,
+			);
+
+			// typia 15.6 keeps its 0.40 pair instead of moving to 0.41.
+			install({ typia: '15.6.0', ttsc: '0.41.2' });
+			await expect(assertTypiaWebpackCompatibility({ projectRoot })).rejects.toThrow(
+				/typia 15\.6\.0 requires ttsc >=0\.40\.0 and is supported with ttsc 0\.40\.x/u,
+			);
+		} finally {
+			rmSync(projectRoot, { force: true, recursive: true });
+		}
+	});
+
 	test('Typia/Webpack compatibility preflight retains the patch-compatible 0.23 matrix', async () => {
 		const blocksModule = await import('@wp-typia/block-runtime/blocks');
 		const projectRoot = mkdtempSync(resolve(tmpdir(), 'wp-typia-compat-023-'));
