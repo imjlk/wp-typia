@@ -84,7 +84,7 @@ describe('wp-typia as an external create-block template', () => {
     const { npmDependencies: deps, npmDevDependencies: dev } = defaults;
     expect(dev).toContain(`wp-typia@${manifest.version}`);
     expect(dev).toContain(`ttsc@${manifest.devDependencies.ttsc}`);
-    expect(dev).toContain('@wp-typia/ttsc-lint-plugin-wp@^0.9.0');
+    expect(dev).toContain('@wp-typia/ttsc-lint-plugin-wp@^0.9.2');
     const lint = fs.readFileSync(
       path.join(template.pluginTemplatesPath, 'lint.config.mts.mustache'), 'utf8',
     );
