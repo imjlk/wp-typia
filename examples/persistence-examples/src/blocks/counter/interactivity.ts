@@ -158,7 +158,9 @@ const { actions, state } = store( 'persistenceExamplesCounter', {
 					const canWrite =
 						result.data.canWrite === true &&
 						clientState.writeToken.length > 0;
-					if ( canWrite && hasExpiredPublicWriteToken( clientState.writeExpiry ) ) {
+					if (
+            canWrite && hasExpiredPublicWriteToken( clientState.writeExpiry )
+          ) {
 						context.canWrite = false;
 						throw new Error(
 							'Write access expired before the counter was ready.',

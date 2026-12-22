@@ -29,7 +29,9 @@ export const propose = tool(
     const attributes = Object.entries(examples).map(([name, value]) => {
       const base = { name, type: typeof value, default: value };
       if (typeof value !== 'string') return base;
-      if (!hasBackground && /color$/i.test(name) && /^#[a-f0-9]{6}$/i.test(value)) {
+      if (
+        !hasBackground && /color$/i.test(name) && /^#[a-f0-9]{6}$/i.test(value)
+      ) {
         hasBackground = true;
         return { ...base, control: 'color' };
       }
@@ -39,8 +41,10 @@ export const propose = tool(
         const linkText = typeof label === 'string' && !multiline(label) ? key : undefined;
         return { ...base, control: 'url', linkText };
       }
-      if (name === 'title' || name === 'headline') return { ...base, heading: true };
-      if (name === 'description' || multiline(value)) return { ...base, control: 'textarea' };
+      if (name === 'title' || name === 'headline')
+        return { ...base, heading: true };
+      if (name === 'description' || multiline(value))
+        return { ...base, control: 'textarea' };
       return base;
     });
     return {
@@ -61,7 +65,10 @@ export const create = tool(
     install: z.boolean().default(false),
     dryRun: z.boolean().default(false),
   }),
-  async ({ spec, withMigrationUi, packageManager, install, dryRun }, { root, signal }) => {
+  async (
+    { spec, withMigrationUi, packageManager, install, dryRun },
+    { root, signal },
+  ) => {
     const input = parseBlockSpec(spec);
     const destination = path.join(root, spec.slug);
     if (fs.lstatSync(destination, { throwIfNoEntry: false })) {

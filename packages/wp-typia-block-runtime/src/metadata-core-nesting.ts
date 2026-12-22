@@ -1047,7 +1047,9 @@ function validateParsedPatternBlocksAgainstNesting(
     const blockPath = formatBlockPatternPath(blockPathSegments);
     const childRule = nesting[block.blockName];
 
-    if (!isKnownOrAllowedExternalBlockName(knownBlockNameContext, block.blockName)) {
+    if (
+      !isKnownOrAllowedExternalBlockName(knownBlockNameContext, block.blockName)
+    ) {
       addBlockPatternDiagnostic(issues, {
         blockName: block.blockName,
         blockPath,

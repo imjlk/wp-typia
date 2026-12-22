@@ -43,7 +43,11 @@ function loadGeneratedPhpHelper(): Promise<GeneratedPhpHelper> {
 	) as Promise<GeneratedPhpHelper>;
 }
 
-function writeFixtureFile(rootDir: string, relativePath: string, source: string) {
+function writeFixtureFile(
+  rootDir: string,
+  relativePath: string,
+  source: string,
+) {
   const filePath = join(rootDir, relativePath);
   fs.mkdirSync(dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, source, 'utf8');
@@ -62,7 +66,7 @@ function addGeneratedLintBoundary(
 ): GeneratedPackageFixture {
   packageJson.devDependencies = {
     ...packageJson.devDependencies,
-    '@ttsc/lint': '0.40.1',
+    '@ttsc/lint': '0.41.2',
     '@types/react': '^18.3.32',
     '@types/react-dom': '^18.3.7',
     react: '^18.3.1',
@@ -219,7 +223,7 @@ test('reference example copies pin and apply the standalone lint repair', async 
     join(projectDir, 'package.json'),
     `${JSON.stringify(
       {
-        devDependencies: { '@ttsc/lint': '^0.40.1' },
+        devDependencies: { '@ttsc/lint': '^0.41.2' },
         scripts: {
           postinstall:
             'echo node scripts/apply-ttsc-lint-compat.mjs || true',

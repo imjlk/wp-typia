@@ -46,7 +46,9 @@ function hasNonEmptyString(value: unknown): value is string {
  * @returns The parsed workspace package manifest.
  * @throws {Error} When the manifest cannot be parsed.
  */
-export function parseWorkspacePackageJson(projectDirOrManifestPath: string): WorkspacePackageJson {
+export function parseWorkspacePackageJson(
+  projectDirOrManifestPath: string,
+): WorkspacePackageJson {
   const packageJsonPath =
 		path.basename(projectDirOrManifestPath) === 'package.json'
       ? projectDirOrManifestPath
@@ -57,7 +59,9 @@ export function parseWorkspacePackageJson(projectDirOrManifestPath: string): Wor
   });
 }
 
-function getWorkspaceMetadataIssues(packageJson: WorkspacePackageJson): string[] {
+function getWorkspaceMetadataIssues(
+  packageJson: WorkspacePackageJson,
+): string[] {
   if (!packageJson.wpTypia) {
     return [];
   }
@@ -94,7 +98,9 @@ function getWorkspaceMetadataIssues(packageJson: WorkspacePackageJson): string[]
  * invalid workspace candidate is discovered.
  * @throws {Error} When a discovered `package.json` cannot be parsed.
  */
-export function getInvalidWorkspaceProjectReason(startDir: string): string | null {
+export function getInvalidWorkspaceProjectReason(
+  startDir: string,
+): string | null {
   let currentDir = path.resolve(startDir);
 
   while (true) {
@@ -138,7 +144,9 @@ export function parseWorkspacePackageManagerId(
  * `WORKSPACE_TEMPLATE_PACKAGE` workspace is found.
  * @throws {Error} When a discovered `package.json` cannot be parsed.
  */
-export function tryResolveWorkspaceProject(startDir: string): WorkspaceProject | null {
+export function tryResolveWorkspaceProject(
+  startDir: string,
+): WorkspaceProject | null {
   let currentDir = path.resolve(startDir);
 
   while (true) {

@@ -27,7 +27,10 @@ import {
   normalizeTemplateLookupId,
 } from './template-registry.js';
 
-function migrationChecks(packageManager: PackageManagerId, scripts?: Record<string, string>) {
+function migrationChecks(
+  packageManager: PackageManagerId,
+  scripts?: Record<string, string>,
+) {
   const checks = [
     ['migration:doctor', '--strict'],
     ['migration:verify', '--deprecations --strict'],
@@ -172,7 +175,9 @@ function formatReadmeTemplateIdentity(templateId: string): string {
   );
 }
 
-function getPackageManagerInstallGuidance(packageManager: PackageManagerId): string {
+function getPackageManagerInstallGuidance(
+  packageManager: PackageManagerId,
+): string {
   if (packageManager !== 'npm') {
     return '';
   }
@@ -396,7 +401,10 @@ Thumbs.db
  * @param existingContent Existing file contents preserved after unique generated lines.
  * @returns The merged text block with a trailing newline.
  */
-export function mergeTextLines(primaryContent: string, existingContent: string): string {
+export function mergeTextLines(
+  primaryContent: string,
+  existingContent: string,
+): string {
   const normalizedPrimary = primaryContent.replace(/\r\n/g, '\n').trimEnd();
   const normalizedExisting = existingContent.replace(/\r\n/g, '\n').trimEnd();
   const mergedLines: string[] = [];

@@ -113,7 +113,11 @@ function updatePackageManifest(
   );
 }
 
-function bumpPackageVersion(repoRoot: string, packageDir: string, version: string) {
+function bumpPackageVersion(
+  repoRoot: string,
+  packageDir: string,
+  version: string,
+) {
   updatePackageManifest(repoRoot, packageDir, (manifest) => {
     manifest.version = version;
   });

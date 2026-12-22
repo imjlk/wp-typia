@@ -34,7 +34,11 @@ afterEach(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function call(name: string, args: Record<string, unknown> = {}, ok = true) {
+async function call(
+  name: string,
+  args: Record<string, unknown> = {},
+  ok = true,
+) {
   const result = await client.callTool({ name, arguments: args });
   expect(result.isError).toBe(!ok);
   return result.structuredContent;

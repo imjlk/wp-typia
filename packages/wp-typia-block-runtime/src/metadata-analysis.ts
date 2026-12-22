@@ -150,7 +150,9 @@ function isProjectLocalSourceFile(
   return !path.relative(projectRoot, filePath).startsWith('..');
 }
 
-function collectSourceFileModuleSpecifiers(sourceFile: ts.SourceFile): string[] {
+function collectSourceFileModuleSpecifiers(
+  sourceFile: ts.SourceFile,
+): string[] {
   const moduleSpecifiers: string[] = [];
 
   for (const statement of sourceFile.statements) {

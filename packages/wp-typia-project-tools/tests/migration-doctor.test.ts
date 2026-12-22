@@ -199,12 +199,17 @@ describe('wp-typia migrate doctor', () => {
     const cwd = path.join(tempRoot, 'strict-missing-map');
     createRenameCandidateProject(cwd);
     const lines: string[] = [];
-    const options = { strict: true, fromMigrationVersion: 'v1', renderLine: (line: string) => lines.push(line) };
+    const options = { strict: true, fromMigrationVersion: 'v1', renderLine: (
+      line: string,
+    ) => lines.push(line) };
     scaffoldProjectMigrations(cwd, options);
     doctorProjectMigrations(cwd, options);
     const file = path.join(cwd, 'src/migrations/rules/v1-to-v3.ts');
     const source = fs.readFileSync(file, 'utf8');
-    for (const body of ["// content: 'headline',", "unknown: 'headline',", '...legacyMapping,']) {
+    for (
+      const body of
+      ["// content: 'headline',", "unknown: 'headline',", '...legacyMapping,']
+    ) {
       lines.length = 0;
       fs.writeFileSync(file, source.replace(/export const renameMap: RenameMap = \{[\s\S]*?\};/u,
         'export const renameMap: RenameMap = {\n' + body + '\n};'));

@@ -304,7 +304,8 @@ function fillIconSizeMap(
   const rulePath = rulePathOf(projectDir);
   let source = fs.readFileSync(rulePath, 'utf8');
   for (const [member, value] of Object.entries(values)) {
-    source = source.replace(`      ${member}: null,`, `      ${member}: ${value},`);
+    source =
+      source.replace(`      ${member}: null,`, `      ${member}: ${value},`);
   }
   fs.writeFileSync(rulePath, source);
 }
@@ -511,7 +512,9 @@ export const conversions: ConversionMap = {
     expect(problems.join(' ')).toContain('Saved iconSize "medium"');
   });
 
-  test.each([true, false])('emits a renamed enum check without a conversion runtime (transforms export %s)', (withTransforms) => {
+  test.each([true, false])('emits a renamed enum check without a conversion runtime (transforms export %s)', (
+    withTransforms,
+  ) => {
     const cwd = path.join(tempRoot, 'renamed-enum-' + String(withTransforms));
     createNoticeCalloutProject(cwd);
     const root = path.join(cwd, 'src/migrations');
@@ -1203,7 +1206,9 @@ describe('saved value regressions', () => {
         iconSize: old, display,
       },
     };
-    const check = (entries: NonNullable<ReturnType<typeof readRuleConversions>>['entries']) =>
+    const check = (
+      entries: NonNullable<ReturnType<typeof readRuleConversions>>['entries'],
+    ) =>
       inspectRuleConversions({
         block: { ...block, currentManifest: {
           ...current, attributes: { ...current.attributes, iconSize: wider, display },
@@ -1277,7 +1282,8 @@ describe('saved value regressions', () => {
           : order === 'first' ? { count, unit } : { unit, count };
         snapshot.attributes.settings = settings;
         writeJson(file, snapshot);
-        if (version === 'v2') writeJson(path.join(dir, 'typia.manifest.json'), snapshot);
+        if (version === 'v2')
+          writeJson(path.join(dir, 'typia.manifest.json'), snapshot);
       }
       const { summary } = createMigrationDiff(loadMigrationProject(dir), 'v1', 'v2');
       return {

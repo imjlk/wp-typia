@@ -2,7 +2,10 @@ import path from 'node:path';
 
 import type { MigrationProjectState } from './migration-types.js';
 
-export function normalizeImportPath(relativePath: string, stripExtension = false): string {
+export function normalizeImportPath(
+  relativePath: string,
+  stripExtension = false,
+): string {
   let nextPath = relativePath.replace(/\\/g, '/');
   if (!nextPath.startsWith('.')) {
     nextPath = `./${nextPath}`;

@@ -4,7 +4,9 @@
  * @param phpPrefix Plugin-scoped PHP function prefix.
  * @returns PHP source for `inc/rest-schema.php`.
  */
-export function buildWorkspaceRestSchemaHelperPhpSource(phpPrefix: string): string {
+export function buildWorkspaceRestSchemaHelperPhpSource(
+  phpPrefix: string,
+): string {
   return `<?php
 if ( ! defined( 'ABSPATH' ) ) {
 \treturn;

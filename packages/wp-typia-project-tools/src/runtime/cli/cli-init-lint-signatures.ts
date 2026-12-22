@@ -117,7 +117,10 @@ export function upgradeGeneratedLintSource(
         const name = item.declarationList.declarations[0]?.name.getText(ast);
         attributes = name?.match(/^is([A-Za-z_$][\w$]*Attributes)$/u)?.[1];
         if (!attributes) continue;
-      } else if (!ts.isFunctionDeclaration(item) || item.name?.text !== helper.name) {
+      } else if (
+        !ts.isFunctionDeclaration(item) ||
+        item.name?.text !== helper.name
+      ) {
         continue;
       }
       const start = item.getStart(ast, true);
@@ -130,7 +133,10 @@ export function upgradeGeneratedLintSource(
         if (parts.length !== 4) continue;
         normalized = parts.join('BlockAttributes');
       }
-      if (createHash('sha256').update(normalized).digest('hex') !== helper.digest) {
+      if (
+        createHash('sha256').update(normalized).digest('hex') !==
+        helper.digest
+      ) {
         continue;
       }
       if (helper.line === null) {
@@ -142,11 +148,16 @@ export function upgradeGeneratedLintSource(
       } else {
         const newline = original.includes('\r\n') ? '\r\n' : '\n';
         const end = start + original.indexOf(' */');
-        next = next.slice(0, end) + ' *' + newline + ' * ' + helper.line + newline + next.slice(end);
+        next =
+          next.slice(0, end) + ' *' + newline + ' * ' + helper.line + newline + next.slice(end);
       }
       continue;
     }
-    if (!known || (!ts.isInterfaceDeclaration(item) && !ts.isTypeAliasDeclaration(item))) {
+    if (
+      !known ||
+      (!ts.isInterfaceDeclaration(item) &&
+      !ts.isTypeAliasDeclaration(item))
+    ) {
       continue;
     }
     const expected = known.get(item.name.text);

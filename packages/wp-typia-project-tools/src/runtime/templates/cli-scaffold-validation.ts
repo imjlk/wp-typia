@@ -94,7 +94,9 @@ function templateSupportsPersistenceFlags(templateId: string): boolean {
   return templateId === 'persistence' || templateId === 'compound';
 }
 
-function templateSupportsCompoundInnerBlocksPreset(templateId: string): boolean {
+function templateSupportsCompoundInnerBlocksPreset(
+  templateId: string,
+): boolean {
   return templateId === 'compound';
 }
 

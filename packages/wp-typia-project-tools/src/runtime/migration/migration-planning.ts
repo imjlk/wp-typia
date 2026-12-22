@@ -255,7 +255,9 @@ export function collectFixtureTargets(
 	);
 }
 
-function groupEntriesByBlock(entries: ReturnType<typeof discoverMigrationEntries>): Record<string, typeof entries> {
+function groupEntriesByBlock(
+  entries: ReturnType<typeof discoverMigrationEntries>,
+): Record<string, typeof entries> {
   return entries.reduce<Record<string, typeof entries>>(
     (accumulator, entry) => {
       if (!accumulator[entry.block.key]) {

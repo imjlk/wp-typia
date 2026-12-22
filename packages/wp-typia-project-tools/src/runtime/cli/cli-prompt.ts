@@ -15,8 +15,16 @@ interface PromptOption<T extends string> {
  */
 export interface ReadlinePrompt {
   close(): void;
-  select<T extends string>(message: string, options: PromptOption<T>[], defaultValue?: number): Promise<T>;
-  text(message: string, defaultValue: string, validate?: ValidateInput): Promise<string>;
+  select<T extends string>(
+    message: string,
+    options: PromptOption<T>[],
+    defaultValue?: number,
+  ): Promise<T>;
+  text(
+    message: string,
+    defaultValue: string,
+    validate?: ValidateInput,
+  ): Promise<string>;
 }
 
 /**
@@ -54,7 +62,9 @@ export interface ReadlineQuestionAdapter {
  * @param output Optional line printers for prompt and validation output.
  * @returns A prompt adapter that reads from stdin and writes to stdout.
  */
-export function createReadlinePrompt(output: ReadlinePromptOutput = {}): ReadlinePrompt {
+export function createReadlinePrompt(
+  output: ReadlinePromptOutput = {},
+): ReadlinePrompt {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -83,7 +93,11 @@ export function createReadlinePromptWithInterface(
     });
 
   return {
-		async text(message: string, defaultValue: string, validate?: ValidateInput): Promise<string> {
+		async text(
+      message: string,
+      defaultValue: string,
+      validate?: ValidateInput,
+    ): Promise<string> {
 			while (true) {
 				const value = normalizePromptAnswer(
 					await askQuestion(formatTextPrompt(message, defaultValue)),

@@ -95,7 +95,10 @@ test('all migration scripts used by the smoke must pin the exact CLI version', (
     );
   }
   for (const key of names) {
-    for (const invalid of [null, undefined, [], 10, 'npx wp-typia@1.2.30 migrate']) {
+    for (
+      const invalid of
+      [null, undefined, [], 10, 'npx wp-typia@1.2.30 migrate']
+    ) {
       const manifest = { scripts: { ...scripts, [key]: invalid } };
       expect(() => assertMigrationPins(manifest, version)).toThrow(
         `Expected ${key} to pin ${version}`,
@@ -185,7 +188,8 @@ test('the release smoke requires a decision, checks the conversion and restores 
     const root = path.join(cwd, 'src/migrations');
     const rule = path.join(root, 'rules/demo/v1-to-v2.ts');
     const fixture = path.join(root, 'fixtures/demo/v1-to-v2.json');
-    for (const file of [rule, fixture]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    for (const file of [rule, fixture])
+      fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(path.join(root, 'config.ts'), 'v2');
     fs.writeFileSync(rule, exampleRule);
     const original = { fromVersion: 'v1', toVersion: 'v2', cases: exampleCases };
@@ -252,7 +256,9 @@ test('the smoke checks both renames and rejects the old placeholder and a consta
     expect(() => assertPublishedFixtures({ ...fixture, ...change })).toThrow();
   }
   for (const missing of cases) {
-    expect(() => assertPublishedFixtures({ ...fixture, cases: cases.filter((item) => item !== missing) })).toThrow();
+    expect(() => assertPublishedFixtures({ ...fixture, cases: cases.filter((
+      item,
+    ) => item !== missing) })).toThrow();
   }
   for (const invalid of [
     { input: { schemaVersion: 'legacy:schemaVersion' } },

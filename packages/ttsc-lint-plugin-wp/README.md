@@ -14,7 +14,7 @@ wp-typia, Typia or WordPress.
 ## Install
 
 ```sh
-npm install --save-dev @wp-typia/ttsc-lint-plugin-wp @ttsc/lint@0.40.1 ttsc@0.40.1 typescript
+npm install --save-dev @wp-typia/ttsc-lint-plugin-wp @ttsc/lint@0.41.2 ttsc@0.41.2 typescript
 ```
 
 Create all three files in the project root. Keep your text domain and local

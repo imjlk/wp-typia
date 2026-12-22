@@ -100,7 +100,10 @@ export async function executeCreateCommand({
       loadCliTemplatesRuntime(),
     ]);
     const shouldPrompt =
-      !fromSpec && (interactive ?? (!Boolean(flags.yes) && isInteractiveTerminal()));
+      !fromSpec &&
+        (interactive ??
+        (!Boolean(flags.yes) &&
+        isInteractiveTerminal()));
     activePrompt = shouldPrompt
       ? (prompt ?? createReadlinePrompt())
       : undefined;

@@ -66,7 +66,8 @@ export function renderMigrationRegistryFile(
 		currentManifestWrapperCandidates.find((candidate) =>
       fs.existsSync(path.join(state.projectDir, candidate)),
     ) ?? null;
-  const currentManifestSourceFile = currentManifestWrapperFile ?? block.manifestFile;
+  const currentManifestSourceFile = currentManifestWrapperFile ??
+    block.manifestFile;
   const currentManifestImport = normalizeImportPath(
     path.relative(
       generatedDir,
@@ -143,7 +144,9 @@ export default migrationRegistry;
 `;
 }
 
-function getBlockJsonAttributeNames(blockJson: Record<string, unknown>): string[] {
+function getBlockJsonAttributeNames(
+  blockJson: Record<string, unknown>,
+): string[] {
   const attributes = blockJson.attributes;
   return attributes !== null &&
     typeof attributes === 'object' &&

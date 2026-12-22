@@ -209,7 +209,9 @@ export function sanitizeSnapshotBlockJson(blockJson: JsonObject): JsonObject {
 export function runProjectScriptIfPresent(
   projectDir: string,
   scriptName: string,
-  { quiet = false, renderLine }: { quiet?: boolean; renderLine?: (line: string) => void } = {},
+  { quiet = false, renderLine }: { quiet?: boolean; renderLine?: (
+    line: string,
+  ) => void } = {},
 ): void {
   const packageJson = readJson<{
     packageManager?: string;

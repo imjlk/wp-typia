@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** Only activate the fixtures mounted by this build, even with a reused wp-env home. */
-export function requiredMigrationPlugins(root: string, required: boolean): string[] {
+export function requiredMigrationPlugins(
+  root: string,
+  required: boolean,
+): string[] {
   if (!required) return [];
 
   const file = path.join(root, '.wp-env.test.override.json');

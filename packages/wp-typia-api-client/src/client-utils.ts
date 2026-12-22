@@ -2,7 +2,9 @@ import { isPlainObject } from './runtime-primitives.js';
 
 export type QueryScalar = boolean | number | string;
 
-export async function parseResponsePayload(response: Response): Promise<unknown> {
+export async function parseResponsePayload(
+  response: Response,
+): Promise<unknown> {
   if (response.status === 204) {
     return undefined;
   }

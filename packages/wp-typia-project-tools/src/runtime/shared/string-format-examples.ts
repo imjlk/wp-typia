@@ -12,6 +12,8 @@ const examples = new Map([
   ['uuid', '00000000-0000-4000-8000-000000000000'],
 ]);
 
-export function stringFormatExample(format?: string | null): string | undefined {
+export function stringFormatExample(
+  format?: string | null,
+): string | undefined {
   return format ? examples.get(format) : undefined;
 }

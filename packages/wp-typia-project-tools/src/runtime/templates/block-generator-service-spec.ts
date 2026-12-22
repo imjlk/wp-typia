@@ -237,7 +237,8 @@ export function createBuiltInBlockSpec({
     textDomain: answers.textDomain,
   });
   const resolvedDataStorageMode = dataStorageMode ?? answers.dataStorageMode;
-  const resolvedPersistencePolicy = persistencePolicy ?? answers.persistencePolicy;
+  const resolvedPersistencePolicy = persistencePolicy ??
+    answers.persistencePolicy;
   const parsedAlternateRenderTargets =
 		parseAlternateRenderTargets(alternateRenderTargets);
   const innerBlocksPreset =
@@ -294,7 +295,9 @@ export function createBuiltInBlockSpec({
 	};
 }
 
-export function buildTemplateVariablesFromBlockSpec(spec: BlockSpec): ScaffoldTemplateVariables {
+export function buildTemplateVariablesFromBlockSpec(
+  spec: BlockSpec,
+): ScaffoldTemplateVariables {
   const {
 		apiClientPackageVersion,
 		blockRuntimePackageVersion,

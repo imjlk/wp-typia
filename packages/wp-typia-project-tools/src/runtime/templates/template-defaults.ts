@@ -80,7 +80,9 @@ export function isRemovedBuiltInTemplateId(
  * @returns A user-facing error string in the form
  * `Built-in template "<id>" was removed. Use --template persistence --persistence-policy <policy> instead.`
  */
-export function getRemovedBuiltInTemplateMessage(templateId: RemovedBuiltInTemplateId): string {
+export function getRemovedBuiltInTemplateMessage(
+  templateId: RemovedBuiltInTemplateId,
+): string {
   return `Built-in template "${templateId}" was removed. Use --template persistence --persistence-policy ${
 		templateId === 'data' ? 'public' : 'authenticated'
 	} instead.`;

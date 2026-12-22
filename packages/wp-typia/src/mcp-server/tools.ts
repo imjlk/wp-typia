@@ -110,7 +110,10 @@ export const tools = [
     'Generate missing rules and fixtures for a reviewed transition. Omit fromMigrationVersion to refresh all current edges.',
     'run',
     z.strictObject({ project, fromMigrationVersion: version.optional(), toMigrationVersion: target }),
-    ({ project, fromMigrationVersion, toMigrationVersion }, { root, signal }) => {
+    (
+      { project, fromMigrationVersion, toMigrationVersion },
+      { root, signal },
+    ) => {
       if (!fromMigrationVersion && toMigrationVersion !== 'current') {
         invalidInput('Choose a source version before requesting a specific target.');
       }

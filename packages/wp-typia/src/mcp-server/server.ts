@@ -8,7 +8,10 @@ import { RunFailure } from './process';
 import { tools } from './tools';
 import { trustedRoot } from './workspace';
 
-function result(payload: Record<string, unknown>, isError = false): CallToolResult {
+function result(
+  payload: Record<string, unknown>,
+  isError = false,
+): CallToolResult {
   return {
     content: [{ type: 'text', text: JSON.stringify(payload) }],
     structuredContent: payload,
@@ -42,11 +45,15 @@ export async function createMcpServer(folder: string) {
   // Clients can send concurrent requests. Keep reads, edits, sync and package
   // builds ordered so no call observes a partially written project.
   let pending = Promise.resolve();
-  server.setRequestHandler(CallToolRequestSchema, ({ params }, { signal, sendNotification }) => {
+  server.setRequestHandler(CallToolRequestSchema, (
+    { params },
+    { signal, sendNotification },
+  ) => {
     const selected = tools.find(
       ({ definition }) => definition.name === params.name,
     );
-    if (!selected) throw new McpError(ErrorCode.InvalidParams, 'Unknown wp-typia tool.');
+    if (!selected)
+      throw new McpError(ErrorCode.InvalidParams, 'Unknown wp-typia tool.');
     // A cold compiler build can take longer than a client's default timeout.
     // Report elapsed seconds without inventing a completion percentage.
     const progressToken = params._meta?.progressToken;

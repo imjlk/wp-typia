@@ -157,7 +157,10 @@ function getCoreVariationRootDir(projectDir: string): string {
   );
 }
 
-function getCoreVariationBlockDir(projectDir: string, targetBlockName: string): string {
+function getCoreVariationBlockDir(
+  projectDir: string,
+  targetBlockName: string,
+): string {
   const [namespace, blockSlug] = targetBlockName.split('/');
   return path.join(
     getCoreVariationRootDir(projectDir),
@@ -181,7 +184,10 @@ function getCoreVariationIndexPath(projectDir: string): string {
   return path.join(getCoreVariationRootDir(projectDir), 'index.ts');
 }
 
-function buildCoreVariationIdentifier(targetBlockName: string, variationSlug: string): string {
+function buildCoreVariationIdentifier(
+  targetBlockName: string,
+  variationSlug: string,
+): string {
   return toKebabCase(`${targetBlockName}-${variationSlug}`)
 		.split('-')
 		.filter(Boolean)
@@ -337,7 +343,9 @@ function assertCoreVariationDoesNotExist(
   }
 }
 
-function assertCoreVariationSlugIsNotRegistryIndex(variationSlug: string): void {
+function assertCoreVariationSlugIsNotRegistryIndex(
+  variationSlug: string,
+): void {
   if (variationSlug === 'index') {
     throw new Error(
       'Core variation name must not normalize to `index`. Choose a different name so the variation module can be registered.',

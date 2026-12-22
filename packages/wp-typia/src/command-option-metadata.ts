@@ -317,7 +317,10 @@ function walkArgvOptions(
         continue;
       }
       if (booleanOptionNames.has(rawName)) {
-        if (inlineValue !== undefined && options.parser.bareFlagNames?.has(rawName)) {
+        if (
+          inlineValue !== undefined &&
+          options.parser.bareFlagNames?.has(rawName)
+        ) {
           throw createCliDiagnosticCodeError(
             CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,
             `Use --${rawName} without a value or omit the flag to disable it.`,

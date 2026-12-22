@@ -159,7 +159,10 @@ test(
         "require('node:fs').writeFileSync('ran-sync', 'yes');",
       );
       fs.unlinkSync(path.join(cwd, 'typia.manifest.json'));
-      for (const tool of ['migration-diff', 'migration-plan', 'migration-scaffold']) {
+      for (
+        const tool of
+        ['migration-diff', 'migration-plan', 'migration-scaffold']
+      ) {
         const output = call(cwd, tool, '--from-migration-version', 'v1');
         expect(output.status).toBe(1);
         const { error } = JSON.parse(output.stderr || output.stdout);

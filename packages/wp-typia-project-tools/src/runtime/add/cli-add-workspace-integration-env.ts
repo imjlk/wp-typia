@@ -150,7 +150,9 @@ export async function runAddIntegrationEnvCommand({
 				await writePluginArchiveHelper(workspace.projectDir);
 			}
 
-			await mutateIntegrationEnvPackageJson(workspace.projectDir, (packageJson) =>
+			await mutateIntegrationEnvPackageJson(workspace.projectDir, (
+        packageJson,
+      ) =>
 				addIntegrationEnvPackageJsonEntries({
 					integrationEnvSlug,
 					packageManager: workspace.packageManager,

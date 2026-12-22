@@ -136,7 +136,11 @@ const REST_ROUTE_UNSUPPORTED_CAPTURE_PATTERN =
  * @returns The validated slug.
  * @throws {Error} When the slug is empty or contains unsupported characters.
  */
-export function assertValidGeneratedSlug(label: string, slug: string, usage: string): string {
+export function assertValidGeneratedSlug(
+  label: string,
+  slug: string,
+  usage: string,
+): string {
   if (!slug) {
     throw new Error(`${label} is required. Use \`${usage}\`.`);
   }
@@ -506,7 +510,9 @@ export function isGeneratedRestResourceRoutePatternCompatible(
 
   return (
 		!hasUnsupportedCapture &&
-		(!hasRegexGroup || (namedCaptures.length === 1 && namedCaptures[0] === 'id'))
+		(!hasRegexGroup ||
+      (namedCaptures.length === 1 &&
+      namedCaptures[0] === 'id'))
 	);
 }
 
@@ -582,7 +588,9 @@ export function resolveGeneratedRestResourceRoutePattern(
  * @returns The canonical hooked block position id.
  * @throws {Error} When the position is not supported.
  */
-export function assertValidHookedBlockPosition(position: string): HookedBlockPositionId {
+export function assertValidHookedBlockPosition(
+  position: string,
+): HookedBlockPositionId {
   if ((HOOKED_BLOCK_POSITION_IDS as readonly string[]).includes(position)) {
     return position as HookedBlockPositionId;
   }
@@ -599,7 +607,10 @@ export function assertValidHookedBlockPosition(position: string): HookedBlockPos
  * @param slug Generated artifact slug to append.
  * @returns Snake-case PHP prefix for generated identifiers.
  */
-export function buildWorkspacePhpPrefix(workspacePhpPrefix: string, slug: string): string {
+export function buildWorkspacePhpPrefix(
+  workspacePhpPrefix: string,
+  slug: string,
+): string {
   return toSnakeCase(`${workspacePhpPrefix}_${slug}`);
 }
 
@@ -609,7 +620,9 @@ export function buildWorkspacePhpPrefix(workspacePhpPrefix: string, slug: string
  * @param value Candidate template id from CLI input.
  * @returns True when the value is an `AddBlockTemplateId`.
  */
-export function isAddBlockTemplateId(value: string): value is AddBlockTemplateId {
+export function isAddBlockTemplateId(
+  value: string,
+): value is AddBlockTemplateId {
   return (ADD_BLOCK_TEMPLATE_IDS as readonly string[]).includes(value);
 }
 
@@ -653,7 +666,9 @@ export function assertValidHookAnchor(anchorBlockName: string): string {
  * @returns The canonical editor plugin slot id.
  * @throws {Error} When the slot is not supported by the workspace scaffold.
  */
-export function assertValidEditorPluginSlot(slot = 'sidebar'): EditorPluginSlotId {
+export function assertValidEditorPluginSlot(
+  slot = 'sidebar',
+): EditorPluginSlotId {
   const alias = resolveEditorPluginSlotAlias(slot);
   if (alias) {
     return alias;

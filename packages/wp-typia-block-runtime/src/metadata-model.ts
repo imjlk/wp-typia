@@ -214,7 +214,10 @@ export function getWordPressKind(node: AttributeNode): WordPressAttributeKind {
  * @returns A new attribute node initialized with default metadata for the requested kind.
  * @category Schema
  */
-export function baseNode(kind: AttributeKind, pathLabel: string): AttributeNode {
+export function baseNode(
+  kind: AttributeKind,
+  pathLabel: string,
+): AttributeNode {
   return {
     constraints: defaultAttributeConstraints(),
     enumValues: null,

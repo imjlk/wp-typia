@@ -204,14 +204,19 @@ function formatTags(tags: readonly string[]): string {
   return tags.length > 0 ? tags.join(', ') : 'no tags';
 }
 
-function collectPatternTagTokens(tags: readonly string[] | undefined): string[] {
+function collectPatternTagTokens(
+  tags: readonly string[] | undefined,
+): string[] {
   return (tags ?? [])
     .flatMap((tag) => tag.split(','))
     .map((tag) => tag.trim())
     .filter((tag) => tag.length > 0);
 }
 
-function valuesMatch(left: readonly string[], right: readonly string[]): boolean {
+function valuesMatch(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
   return (
     left.length === right.length &&
     left.every((value, index) => value === right[index])

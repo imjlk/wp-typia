@@ -15,7 +15,10 @@ export function normalizeRelativePath(value: string): string {
   return value.replace(/\\/g, '/');
 }
 
-export function ensureRelativePath(projectDir: string, filePath: string): string {
+export function ensureRelativePath(
+  projectDir: string,
+  filePath: string,
+): string {
   return normalizeRelativePath(path.relative(projectDir, filePath));
 }
 
@@ -107,7 +110,9 @@ function stripCommentsAndStrings(source: string): string {
   return result;
 }
 
-function findMigrationConfigBodyRange(source: string): { end: number; start: number } | null {
+function findMigrationConfigBodyRange(
+  source: string,
+): { end: number; start: number } | null {
   const sanitizedSource = stripCommentsAndStrings(source);
   const configAssignment = /\bmigrationConfig\s*=\s*\{/u.exec(sanitizedSource);
   if (!configAssignment) {
@@ -177,7 +182,10 @@ function createTopLevelConfigView(source: string): string | null {
   return view;
 }
 
-function findTopLevelConfigPropertyValueStart(source: string, key: string): { bodySource: string; start: number } | null {
+function findTopLevelConfigPropertyValueStart(
+  source: string,
+  key: string,
+): { bodySource: string; start: number } | null {
   const range = findMigrationConfigBodyRange(source);
   if (!range) {
     return null;
@@ -243,7 +251,10 @@ function readQuotedString(source: string, startIndex: number): string | null {
   return null;
 }
 
-function readStringArrayLiteral(source: string, startIndex: number): string[] | null {
+function readStringArrayLiteral(
+  source: string,
+  startIndex: number,
+): string[] | null {
   if (source[startIndex] !== '[') {
     return null;
   }
@@ -286,7 +297,10 @@ function readStringArrayLiteral(source: string, startIndex: number): string[] | 
   return null;
 }
 
-function readArrayLiteralBody(source: string, startIndex: number): string | null {
+function readArrayLiteralBody(
+  source: string,
+  startIndex: number,
+): string | null {
   if (source[startIndex] !== '[') {
     return null;
   }
@@ -367,7 +381,9 @@ function extractObjectLiteralBodies(source: string): string[] {
   return results;
 }
 
-export function createLegacyMigrationWorkspaceResetError(reason: string): Error {
+export function createLegacyMigrationWorkspaceResetError(
+  reason: string,
+): Error {
   return new Error(
     `Detected a legacy semver-based migration workspace. ${formatLegacyMigrationWorkspaceResetGuidance(reason)}`,
   );
@@ -388,7 +404,9 @@ function parseMigrationBlocks(source: string): MigrationBlockConfig[] {
 			const manifestFile = matchConfigValue(body, 'manifestFile');
 			const saveFile = matchConfigValue(body, 'saveFile');
 			const typesFile = matchConfigValue(body, 'typesFile');
-			if (!key || !blockName || !blockJsonFile || !manifestFile || !saveFile || !typesFile) {
+			if (
+        !key || !blockName || !blockJsonFile || !manifestFile || !saveFile || !typesFile
+      ) {
 				return null;
 			}
 			return {
@@ -416,7 +434,10 @@ function matchRootConfigValue(source: string, key: string): string | null {
   return readQuotedString(match.bodySource, match.start);
 }
 
-function matchRootConfigStringArrayValue(source: string, key: string): string[] | null {
+function matchRootConfigStringArrayValue(
+  source: string,
+  key: string,
+): string[] | null {
   const match = findTopLevelConfigPropertyValueStart(source, key);
   if (!match) {
     return null;
@@ -457,7 +478,11 @@ export function parseMigrationConfig(source: string): MigrationConfig {
       'Unable to parse migration config. Regenerate with `wp-typia migrate init --current-migration-version v1`.',
     );
   }
-  if (blocksArrayBody !== null && blocks.length === 0 && blocksArrayBody.trim().length > 0) {
+  if (
+    blocksArrayBody !== null &&
+    blocks.length === 0 &&
+    blocksArrayBody.trim().length > 0
+  ) {
     throw new Error(
       'Migration config defines `blocks`, but the array entries could not be parsed. Regenerate the config or fix the malformed block targets in `src/migrations/config.ts`.',
     );

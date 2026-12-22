@@ -142,7 +142,10 @@ export function toValidatorAccessExpression(
     : `apiValidators[${toJavaScriptStringLiteral(propertyName)}]`;
 }
 
-export function toModuleImportPath(fromFile: string, targetFile: string): string {
+export function toModuleImportPath(
+  fromFile: string,
+  targetFile: string,
+): string {
   let relativePath = path.relative(path.dirname(fromFile), targetFile).replace(
     /\\/g,
     '/',
@@ -211,7 +214,10 @@ const RESERVED_CLIENT_IDENTIFIERS = new Set([
   'yield',
 ]);
 
-export function assertValidClientIdentifier(value: string, label: string): void {
+export function assertValidClientIdentifier(
+  value: string,
+  label: string,
+): void {
   if (!/^[$A-Z_][0-9A-Z_$]*$/iu.test(value)) {
     throw new Error(
       `Generated endpoint client ${label} "${value}" is not a valid JavaScript identifier.`,

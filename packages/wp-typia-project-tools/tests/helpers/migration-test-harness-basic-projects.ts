@@ -147,7 +147,9 @@ export function createMalformedPreferredSingleBlockProject(projectDir: string) {
   });
 }
 
-export function createLegacyConfiguredMixedSingleBlockProject(projectDir: string) {
+export function createLegacyConfiguredMixedSingleBlockProject(
+  projectDir: string,
+) {
   createMixedSingleBlockProject(projectDir);
   writeFile(
     path.join(projectDir, 'src', 'migrations', 'config.ts'),
@@ -155,7 +157,9 @@ export function createLegacyConfiguredMixedSingleBlockProject(projectDir: string
   );
 }
 
-export function createLegacyConfiguredSameNameMixedSingleBlockProject(projectDir: string) {
+export function createLegacyConfiguredSameNameMixedSingleBlockProject(
+  projectDir: string,
+) {
   createSameNameMixedSingleBlockProject(projectDir);
   writeFile(
     path.join(projectDir, 'src', 'migrations', 'config.ts'),
@@ -163,7 +167,9 @@ export function createLegacyConfiguredSameNameMixedSingleBlockProject(projectDir
   );
 }
 
-export function createLegacyConfiguredCurrentPreferredSameNameMixedSingleBlockProject(projectDir: string) {
+export function createLegacyConfiguredCurrentPreferredSameNameMixedSingleBlockProject(
+  projectDir: string,
+) {
   createCurrentSingleBlockScaffoldProject(projectDir);
   writeJson(path.join(projectDir, 'block.json'), {
     apiVersion: 3,
@@ -301,7 +307,11 @@ export function createVersionedMigrationProject(projectDir: string) {
   fs.symlinkSync(repoTtsxPath, path.join(localBinDir, 'ttsx'));
 }
 
-export function addLegacyVersion(projectDir: string, version: string, sourceVersion = 'v1') {
+export function addLegacyVersion(
+  projectDir: string,
+  version: string,
+  sourceVersion = 'v1',
+) {
   const configPath = path.join(projectDir, 'src', 'migrations', 'config.ts');
   const sourceSnapshotRoot = path.join(
     projectDir,

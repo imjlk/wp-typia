@@ -436,7 +436,10 @@ export async function assertNoSymlinks(sourceDir: string): Promise<void> {
   await checkTemplateTree(sourceDir);
 }
 
-async function checkTemplateTree(sourceDir: string, deferredDir?: string): Promise<void> {
+async function checkTemplateTree(
+  sourceDir: string,
+  deferredDir?: string,
+): Promise<void> {
   const stats = await fsp.lstat(sourceDir);
   if (stats.isSymbolicLink()) {
     throw new Error(
@@ -513,7 +516,9 @@ function runGitTemplateCommand(
   return result;
 }
 
-function getGitHubTemplateRepositoryUrl(locator: GitHubTemplateLocator): string {
+function getGitHubTemplateRepositoryUrl(
+  locator: GitHubTemplateLocator,
+): string {
   return `https://github.com/${locator.owner}/${locator.repo}.git`;
 }
 

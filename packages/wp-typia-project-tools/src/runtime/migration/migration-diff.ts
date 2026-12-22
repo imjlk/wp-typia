@@ -348,7 +348,11 @@ function isParentRetainedAsPrimitive(
   );
 }
 
-function removeOutcomeByPath(items: DiffOutcome[], pathLabel: string, kind: string): void {
+function removeOutcomeByPath(
+  items: DiffOutcome[],
+  pathLabel: string,
+  kind: string,
+): void {
   const index = items.findIndex(
     (item) => item.path === pathLabel && item.kind === kind,
   );
@@ -682,10 +686,18 @@ function compareUnionAttribute(
   return autoOutcome(attributePath, 'copy', 'compatible discriminated union');
 }
 
-function autoOutcome(pathLabel: string, kind: string, detail: string): DiffOutcome {
+function autoOutcome(
+  pathLabel: string,
+  kind: string,
+  detail: string,
+): DiffOutcome {
   return { detail, kind, path: pathLabel, status: 'auto' };
 }
 
-function manualOutcome(pathLabel: string, kind: string, detail: string): DiffOutcome {
+function manualOutcome(
+  pathLabel: string,
+  kind: string,
+  detail: string,
+): DiffOutcome {
   return { detail, kind, path: pathLabel, status: 'manual' };
 }

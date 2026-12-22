@@ -71,7 +71,9 @@ function looksLikeExplicitCreateExternalTemplateLocator(
 	);
 }
 
-function findMistypedBuiltInTemplateSuggestion(templateId: string): string | null {
+function findMistypedBuiltInTemplateSuggestion(
+  templateId: string,
+): string | null {
   const normalizedTemplateId = templateId.trim().toLowerCase();
   if (
 		normalizedTemplateId.length === 0 ||

@@ -145,7 +145,11 @@ function parseEndpointPathTemplateParts(
   while (index < end) {
     if (endpointPath.startsWith('(?:', index)) {
       const groupEnd = findRegexGroupEnd(endpointPath, index);
-      if (groupEnd !== null && groupEnd <= end && endpointPath[groupEnd] === '?') {
+      if (
+        groupEnd !== null &&
+        groupEnd <= end &&
+        endpointPath[groupEnd] === '?'
+      ) {
         parts.push({
           kind: 'optionalGroup',
           parts: parseEndpointPathTemplateParts(

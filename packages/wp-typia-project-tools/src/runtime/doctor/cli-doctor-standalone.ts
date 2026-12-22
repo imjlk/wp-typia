@@ -454,7 +454,10 @@ export function tryResolveStandaloneScaffoldProject(
         currentDir,
         packageJson,
       );
-      if (adoptedCreateBlock || isStandaloneScaffoldCandidate(currentDir, packageJson)) {
+      if (
+        adoptedCreateBlock ||
+        isStandaloneScaffoldCandidate(currentDir, packageJson)
+      ) {
         const createBlockTemplate =
           !adoptedCreateBlock &&
           isCreateBlockTemplateProject(currentDir, packageJson);
@@ -526,7 +529,9 @@ function hasUnsupportedSyncOptionSyntax(
   );
 }
 
-function getCanonicalSyncImportBindings(sourceFile: ts.SourceFile): Set<string> {
+function getCanonicalSyncImportBindings(
+  sourceFile: ts.SourceFile,
+): Set<string> {
   const bindings = new Set<string>();
   for (const statement of sourceFile.statements) {
     if (
@@ -3223,7 +3228,10 @@ function getPackageMetadataCheck(
   const sync = project.packageJson.scripts?.sync;
   const usesLauncher = typeof sync === 'string' &&
     shellScriptInvokesCommand(sync, launcher, false);
-  if (usesLauncher && !fs.existsSync(path.join(project.projectDir, 'scripts/tsconfig.sync.json'))) {
+  if (
+    usesLauncher &&
+    !fs.existsSync(path.join(project.projectDir, 'scripts/tsconfig.sync.json'))
+  ) {
     issues.push('The sync script requires scripts/tsconfig.sync.json');
   }
   const scriptRequirements = [
@@ -3830,7 +3838,8 @@ function getMissingCreateBlockEntries(projectDir: string): string[] {
     });
     if (block.render === 'file:./render.php') {
       entries.delete('save');
-      if (!hasSource('render.php')) missing.push(path.join('src', 'render.php'));
+      if (!hasSource('render.php'))
+        missing.push(path.join('src', 'render.php'));
     }
     const scripts = [block.viewScript, block.viewScriptModule].flat();
     for (const name of ['view', 'interactivity']) {
@@ -4208,7 +4217,8 @@ async function getAdoptedCreateBlockChecks(
   ];
   let configs;
   try {
-    configs = await readCreateBlockSyncConfigs(project.projectDir, project.packageJson);
+    configs =
+      await readCreateBlockSyncConfigs(project.projectDir, project.packageJson);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     checks.push(

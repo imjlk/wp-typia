@@ -96,8 +96,14 @@ describe('@wp-typia/project-tools scaffold CLI flow', () => {
     ok: false;
   };
 
-  function parseStructuredCliFailure(output: string): StructuredCliFailurePayload {
-    for (let startIndex = output.indexOf('{'); startIndex !== -1; startIndex = output.indexOf('{', startIndex + 1)) {
+  function parseStructuredCliFailure(
+    output: string,
+  ): StructuredCliFailurePayload {
+    for (
+      let startIndex = output.indexOf('{');
+      startIndex !== -1;
+      startIndex = output.indexOf('{', startIndex + 1)
+    ) {
       let depth = 0;
       let escaped = false;
       let inString = false;
@@ -164,7 +170,9 @@ describe('@wp-typia/project-tools scaffold CLI flow', () => {
     return parseStructuredCliFailure(output);
   }
 
-  function catchDiagnosticCodeError(callback: () => unknown): Error & { code?: string } {
+  function catchDiagnosticCodeError(
+    callback: () => unknown,
+  ): Error & { code?: string } {
     try {
       callback();
     } catch (error) {

@@ -112,7 +112,10 @@ function findPhpLineBoundary(
   };
 }
 
-function parsePhpHeredocStart(source: string, index: number): PhpHeredocStart | null {
+function parsePhpHeredocStart(
+  source: string,
+  index: number,
+): PhpHeredocStart | null {
   if (!source.startsWith('<<<', index)) {
     return null;
   }
@@ -1009,7 +1012,10 @@ export function hasPhpFunctionCallWithStringArguments(
   return false;
 }
 
-function isPhpAssignmentOperatorAt(source: string, index: number | null): boolean {
+function isPhpAssignmentOperatorAt(
+  source: string,
+  index: number | null,
+): boolean {
   if (index === null || source[index] !== '=') {
     return false;
   }

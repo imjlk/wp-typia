@@ -2475,7 +2475,9 @@ test('canonical CLI can add an integration environment starter to an official wo
   ).toContain('release:zip');
 });
 
-test.each(['unnamed', 'scoped'])('release ZIP resolves the %s workspace name', async (kind) => {
+test.each(['unnamed', 'scoped'])('release ZIP resolves the %s workspace name', async (
+  kind,
+) => {
   const slug = 'release-' + kind;
   const targetDir = path.join(tempRoot, slug);
   await scaffoldOfficialWorkspace(targetDir, {

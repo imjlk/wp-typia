@@ -350,7 +350,9 @@ describe('wp-typia add command bridge', () => {
     const plan =
       await ADD_KIND_REGISTRY['binding-source'].prepareExecution({
         addRuntime: ({
-          runAddBindingSourceCommand: async (options: Record<string, unknown>) => {
+          runAddBindingSourceCommand: async (
+            options: Record<string, unknown>,
+          ) => {
             capturedOptions.push(options);
 
             return {

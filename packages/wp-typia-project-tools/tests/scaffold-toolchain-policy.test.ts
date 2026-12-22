@@ -148,7 +148,10 @@ describe('@wp-typia/project-tools scaffold toolchain policy', () => {
       } else {
         expect(fs.existsSync(generatedPatch)).toBe(false);
       }
-      for (const [selector, children] of Object.entries(workspaceManifest.overrides)) {
+      for (
+        const [selector, children] of
+        Object.entries(workspaceManifest.overrides)
+      ) {
         // TypeDoc is used only to build this repository's documentation.
         if (selector.startsWith('typedoc@')) continue;
 

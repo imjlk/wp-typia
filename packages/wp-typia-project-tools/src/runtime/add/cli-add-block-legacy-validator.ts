@@ -89,7 +89,9 @@ function importDeclarationConflictsWithEndpointManifest(
   );
 }
 
-function statementConflictsWithEndpointManifest(statement: ts.Statement): boolean {
+function statementConflictsWithEndpointManifest(
+  statement: ts.Statement,
+): boolean {
   if (ts.isImportDeclaration(statement)) {
     return importDeclarationConflictsWithEndpointManifest(statement);
   }
@@ -417,7 +419,9 @@ function shouldRefreshCompoundValidatorToolkit(source: string | null): boolean {
 	);
 }
 
-function isLegacyCompoundValidatorSource(source: string | null): source is string {
+function isLegacyCompoundValidatorSource(
+  source: string | null,
+): source is string {
   return (
 		typeof source === 'string' &&
 		LEGACY_VALIDATOR_TOOLKIT_IMPORT_PATTERN.test(source) &&

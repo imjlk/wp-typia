@@ -133,7 +133,10 @@ function isBinaryTemplateFile(filePath: string): boolean {
   return BINARY_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
-function resolveRenderedPath(targetDir: string, destinationName: string): string {
+function resolveRenderedPath(
+  targetDir: string,
+  destinationName: string,
+): string {
   const resolvedTargetDir = path.resolve(targetDir);
   const resolvedDestinationPath = path.resolve(
     resolvedTargetDir,

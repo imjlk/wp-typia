@@ -81,7 +81,11 @@ function resolveSchemaType(schema: JsonRecord): string {
   return 'unknown';
 }
 
-function resolveFallbackValue(name: string, schema: JsonRecord, schemaType: string): string {
+function resolveFallbackValue(
+  name: string,
+  schema: JsonRecord,
+  schemaType: string,
+): string {
   const enumValue = Array.isArray(schema.enum)
     ? schema.enum.find((entry) => typeof entry === 'string')
     : undefined;

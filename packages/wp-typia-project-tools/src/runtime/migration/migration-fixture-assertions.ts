@@ -133,7 +133,12 @@ export function inspectFixtureAssertions(
       const decision = conversionSource ? undefined : ruleInputs.get(target);
       // Do not propose a generated default or a guess about another source
       // when the author chose a specific legacy value for this field.
-      if (decision && (example.name === 'default' || decision.source !== source || decision.kind !== kind)) {
+      if (
+        decision &&
+        (example.name === 'default' ||
+        decision.source !== source ||
+        decision.kind !== kind)
+      ) {
         continue;
       }
       pending.delete(target);

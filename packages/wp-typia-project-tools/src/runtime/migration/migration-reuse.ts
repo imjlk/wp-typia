@@ -97,7 +97,10 @@ function readContract(
   const metadata = readJson<Record<string, unknown>>(
     getSnapshotBlockJsonPath(projectDir, block, version),
   );
-  if (metadata?.name !== block.blockName || !isPlainObject(manifest?.attributes)) {
+  if (
+    metadata?.name !== block.blockName ||
+    !isPlainObject(manifest?.attributes)
+  ) {
     throw new Error(`Check the ${version} snapshot for ${block.blockName}.`);
   }
   return { manifest, metadata };
@@ -112,7 +115,12 @@ function describePath(contract: Contract, key: string) {
   let field: ManifestAttribute = attrs[root];
   for (const part of rest) {
     const properties = field?.ts?.properties;
-    if (field?.ts?.kind !== 'object' || !properties || !Object.prototype.hasOwnProperty.call(properties, part)) return;
+    if (
+      field?.ts?.kind !== 'object' ||
+      !properties ||
+      !Object.prototype.hasOwnProperty.call(properties, part)
+    )
+      return;
     field = properties[part];
   }
   if (!field?.ts?.kind || !field.typia || !field.wp) return;
@@ -162,8 +170,10 @@ function compareTable(
     return review('Decide and approve any loss separately on the new edge.');
   }
   if (old.kind !== 'valueMap') {
-    if (direct) return { ...base, status: 'existing', reason: 'Already in the new rule.' };
-    if (context.direct) return review('The current rule has no matching conversion.');
+    if (direct)
+      return { ...base, status: 'existing', reason: 'Already in the new rule.' };
+    if (context.direct)
+      return review('The current rule has no matching conversion.');
     return {
       ...base,
       status: 'automatic',
@@ -204,7 +214,9 @@ function compareTable(
         'Check the saved integer and its mapped value for precision loss.',
       );
     }
-    if ((typeof mapped !== 'string' && typeof mapped !== 'number' && typeof mapped !== 'boolean') ||
+    if ((typeof mapped !== 'string' &&
+      typeof mapped !== 'number' &&
+      typeof mapped !== 'boolean') ||
       !acceptsManifestValue(legacy, member) || !acceptsManifestValue(current, mapped)) {
       return review(
         `Review the earlier mapping for ${JSON.stringify(member)}.`,
@@ -240,7 +252,11 @@ function compareTable(
   };
 }
 
-function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): Decision {
+function classify(
+  kind: DecisionKind,
+  field: RuleEntry,
+  context: Comparison,
+): Decision {
   const { earlier, direct, automatic, legacy, previous, current } = context;
   const target = field.key;
   const source = earlier.renameMap.get(target)?.value ?? target;
@@ -256,12 +272,18 @@ function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): De
     !name || ['constructor', 'prototype', '__proto__'].includes(name))) {
     return review('Inspect this field path manually.');
   }
-  if (kind === 'transforms' && (earlier.shadowedConverters || direct?.shadowedConverters)) {
+  if (
+    kind === 'transforms' &&
+    (earlier.shadowedConverters ||
+    direct?.shadowedConverters)
+  ) {
     return review('A rule shadows a standard conversion function.');
   }
   for (const rule of [earlier, direct]) {
     if (!rule) continue;
-    if ([...rule.transforms.keys(), ...rule.renameMap.keys(), ...rule.conversions.keys()].some((key) =>
+    if ([...rule.transforms.keys(), ...rule.renameMap.keys(), ...rule.conversions.keys()].some((
+      key,
+    ) =>
       key !== target && overlaps(key, target))) {
       return review('A rule maps a containing or nested field.');
     }
@@ -271,12 +293,16 @@ function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): De
     }
   }
   const origin = describePath(legacy, source);
-  if (!origin) return review('No single source field in the original snapshot.');
+  if (!origin)
+    return review('No single source field in the original snapshot.');
   const before = describePath(previous, target);
   const after = describePath(current, target);
-  if (!before || !after) return review('Target missing or no longer a single field.');
-  if (!isDeepStrictEqual(before, after)) return review('Target type, constraints, default or storage changed.');
-  if (source !== target && describePath(current, source)) return review('The legacy field also exists in the new target.');
+  if (!before || !after)
+    return review('Target missing or no longer a single field.');
+  if (!isDeepStrictEqual(before, after))
+    return review('Target type, constraints, default or storage changed.');
+  if (source !== target && describePath(current, source))
+    return review('The legacy field also exists in the new target.');
   // Without a transform, a rename must carry the saved value unchanged.
   if (kind === 'renameMap' && !earlier.transforms.has(target) &&
     context.earlierConversions[target]?.kind !== 'valueMap' &&
@@ -286,9 +312,11 @@ function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): De
     return review('A plain rename would change the value contract.');
   }
 
-  if (field.needsReview) return review('Inspect the earlier entry and its dependencies before copying.');
+  if (field.needsReview)
+    return review('Inspect the earlier entry and its dependencies before copying.');
   const mapping = direct?.renameMap.get(target)?.value ?? automatic.get(target);
-  if (mapping !== undefined && mapping !== source) return review('The new rule maps a different source.');
+  if (mapping !== undefined && mapping !== source)
+    return review('The new rule maps a different source.');
   const renames = [...automatic];
   if (renames.some(
     ([key]) => key.startsWith(target + '.') || target.startsWith(key + '.'),
@@ -303,7 +331,8 @@ function classify(kind: DecisionKind, field: RuleEntry, context: Comparison): De
     return review('The new rule already has a different transform.');
   }
   if (kind === 'conversions') {
-    if (transform) return review('A transform overrides the table on the new rule.');
+    if (transform)
+      return review('A transform overrides the table on the new rule.');
     return compareTable(base, origin.field, after.field, context);
   }
   if (direct?.[kind].has(target)) {
@@ -367,11 +396,13 @@ function checkRecordedMaps(
     }
     for (const decision of tables) {
       const table = examples.find((item) => item.target === decision.target);
-      if (!table) throw new Error('Check the saved input for ' + decision.target);
+      if (!table)
+        throw new Error('Check the saved input for ' + decision.target);
       const problems = inspectConversionCoverage(fixture.cases, [table]).review;
       if (problems.length) {
         decision.status = 'review';
-        decision.reason = `Review the ${fromVersion} to ${version} fixture. ${problems.join(' ')}`;
+        decision.reason =
+          `Review the ${fromVersion} to ${version} fixture. ${problems.join(' ')}`;
         delete decision.values;
       }
     }
@@ -443,7 +474,8 @@ function previewRule(
         state.config.currentMigrationVersion,
       );
       for (const candidate of diff.summary.renameCandidates) {
-        if (candidate.autoApply) automatic.set(candidate.currentPath, candidate.legacyPath);
+        if (candidate.autoApply)
+          automatic.set(candidate.currentPath, candidate.legacyPath);
       }
     }
     const priorConversions = readRuleConversions(earlier.text);
@@ -466,7 +498,8 @@ function previewRule(
     };
     for (const kind of ['renameMap', 'transforms', 'conversions'] as const) {
       for (const entry of earlier[kind].values()) {
-        if (kind === 'conversions' && earlier.transforms.has(entry.key)) continue;
+        if (kind === 'conversions' && earlier.transforms.has(entry.key))
+          continue;
         preview.decisions.push(classify(kind, entry, context));
       }
     }
@@ -501,8 +534,10 @@ function previewRule(
         'Review remaining TODOs and unresolved entries in the new rule.',
       );
     }
-    if (earlier.innerBlocks) preview.notes.push('Review migrateInnerBlocks() separately.');
-    if (!preview.decisions.length) preview.notes.push('No active renameMap, transforms or conversions entries.');
+    if (earlier.innerBlocks)
+      preview.notes.push('Review migrateInnerBlocks() separately.');
+    if (!preview.decisions.length)
+      preview.notes.push('No active renameMap, transforms or conversions entries.');
   } catch (error) {
     preview.decisions = [];
     preview.notes.push(
@@ -545,7 +580,8 @@ export function previewMigrationReuse(
   const previews: RulePreview[] = [];
   const updates: RuleUpdate[] | undefined = flags.apply ? [] : undefined;
   for (const from of resolveLegacyVersions(state, flags)) {
-    if (!previous || compareMigrationVersionLabels(from, previous) >= 0) continue;
+    if (!previous || compareMigrationVersionLabels(from, previous) >= 0)
+      continue;
     for (const block of state.blocks) {
       if (isSnapshotOptionalForBlockVersion(state, block, from)) continue;
       previews.push(previewRule(state, block, from, previous, target, updates));
@@ -555,7 +591,8 @@ export function previewMigrationReuse(
   renderLine(
     `Direct migration decisions for ${target} using the synced project files`,
   );
-  if (!previews.length) renderLine('No earlier direct rules to compare for this selection.');
+  if (!previews.length)
+    renderLine('No earlier direct rules to compare for this selection.');
   for (const preview of previews) {
     renderLine(`${preview.block}  ${preview.fromVersion} -> ${target}`);
     renderLine(`  Earlier: ${preview.previousRule}`);

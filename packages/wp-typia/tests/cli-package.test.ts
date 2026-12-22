@@ -1004,7 +1004,10 @@ process.exit(0);
       return { status: result.status, bun: payload.checks.find((row) => row.label === 'Bun') };
     };
     try {
-      for (const [cmd, version] of [['node', 'v24.0.0'], ['git', 'git version 2.43.0']] as const) {
+      for (
+        const [cmd, version] of
+        [['node', 'v24.0.0'], ['git', 'git version 2.43.0']] as const
+      ) {
         fs.writeFileSync(path.join(bin, cmd), `#!/bin/sh\necho "${version}"\n`, { mode: 0o755 });
       }
       const manifest = path.join(root, 'package.json');

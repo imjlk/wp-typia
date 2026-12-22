@@ -6,7 +6,10 @@ import { readJson } from './migration-utils.js';
 
 const EMPTY_WORKSPACE = 'empty-workspace.json';
 
-export function wasEmptyWorkspace(state: MigrationProjectState, version: string) {
+export function wasEmptyWorkspace(
+  state: MigrationProjectState,
+  version: string,
+) {
   const dir = path.join(state.paths.snapshotDir, version);
   const file = path.join(dir, EMPTY_WORKSPACE);
   if (!fs.existsSync(file)) return false;

@@ -6,7 +6,7 @@
  "version": "29.0.0"
 },
 "namespace": "wordpress",
-"ttscRange": ">=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0",
+"ttscRange": ">=0.23.0 <0.31.0 || ^0.38.1 || ^0.40.0 || ^0.41.0",
 "wordpressRules": [
 {"kind":"contributor","source":"@wordpress/components-no-missing-40px-size-prop","target":"wordpress/components-no-missing-40px-size-prop"},
 {"kind":"contributor","source":"@wordpress/components-no-unsafe-button-disabled","target":"wordpress/components-no-unsafe-button-disabled"},

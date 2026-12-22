@@ -26,7 +26,9 @@ function getThrownMessage(callback: () => void): string {
   throw new Error('Expected callback to throw.');
 }
 
-async function getRejectedMessage(callback: () => Promise<void>): Promise<string> {
+async function getRejectedMessage(
+  callback: () => Promise<void>,
+): Promise<string> {
   try {
     await callback();
   } catch (error) {

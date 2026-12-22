@@ -620,7 +620,9 @@ function renderConversionLines(
     }
     const members = conversion.requiredMembers ?? [];
     const kind = getAttributeKind(currentAttributes, conversion.currentPath);
-    const valueType = CONVERSION_VALUE_TYPES[kind ?? ''] ?? 'string | number | boolean | null';
+    const valueType = CONVERSION_VALUE_TYPES[kind ??
+      ''] ??
+      'string | number | boolean | null';
     lines.push(`  ${key}: {`);
     lines.push("    kind: 'valueMap',");
     lines.push('    map: {');

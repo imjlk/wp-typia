@@ -683,7 +683,9 @@ test.each([
   '_shared/compound/persistence',
   '_shared/persistence/core',
   '../../create-workspace-template',
-])('sync launcher config in %s passes the generated format check', async (root) => {
+])('sync launcher config in %s passes the generated format check', async (
+  root,
+) => {
   const source = fs.readFileSync(
     path.join(templatesRoot, root, 'scripts', 'tsconfig.sync.json.mustache'),
     'utf8',

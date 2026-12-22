@@ -53,7 +53,9 @@ export function defineDataViews<TItem extends object>(
       view,
       ...([args[0], { fields }] as DataViewsQueryAdapterArguments<TItem, TQuery>),
     );
-  const toFormConfig = (options?: DataFormConfigOptions<TItem>): DataFormConfig<TItem> =>
+  const toFormConfig = (
+    options?: DataFormConfigOptions<TItem>,
+  ): DataFormConfig<TItem> =>
     createDataFormConfig(fields, options);
 
   return {

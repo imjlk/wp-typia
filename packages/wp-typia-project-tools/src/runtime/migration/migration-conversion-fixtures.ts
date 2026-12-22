@@ -129,7 +129,10 @@ function savedInput(
   }
   setValueAtPath(input, source, value);
   const root = segments[0]!;
-  if (segments.length > 1 && !completeObject(legacy.attributes![root]!, input[root])) {
+  if (
+    segments.length > 1 &&
+    !completeObject(legacy.attributes![root]!, input[root])
+  ) {
     return undefined;
   }
   return input;
@@ -188,7 +191,8 @@ export function conversionCoverage(
     const choices: Array<{ value: JsonValue; result: JsonValue }> = [];
     const addCase = (value: JsonValue, result: JsonValue, suffix = '') => {
       const input = savedInput(base, legacy, source, value);
-      if (input) cases.push({ expected: { [target]: result }, input, name: name + suffix });
+      if (input)
+        cases.push({ expected: { [target]: result }, input, name: name + suffix });
     };
     for (const value of candidates) {
       const result = expectedFor(value);
@@ -222,7 +226,8 @@ export function conversionCoverage(
 // An expected parent object also asserts the values of its descendants.
 function readExpected(expected: unknown, target: string): unknown {
   if (!isPlainObject(expected)) return undefined;
-  if (Object.prototype.hasOwnProperty.call(expected, target)) return expected[target];
+  if (Object.prototype.hasOwnProperty.call(expected, target))
+    return expected[target];
   for (const [key, value] of Object.entries(expected)) {
     if (target.startsWith(key + '.') && isPlainObject(value)) {
       return getValueAtPath(value, target.slice(key.length + 1));
@@ -265,7 +270,8 @@ export function inspectConversionCoverage(
     }
     for (const example of cases) {
       const saved = getValueAtPath(example.input, source);
-      if (observations.some(({ value }) => isDeepStrictEqual(value, saved))) continue;
+      if (observations.some(({ value }) => isDeepStrictEqual(value, saved)))
+        continue;
       const name = names.has(example.name)
         ? example.name + ':expected'
         : example.name;

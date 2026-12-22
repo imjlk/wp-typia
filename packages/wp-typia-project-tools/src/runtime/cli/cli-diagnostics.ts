@@ -151,7 +151,9 @@ function parseCliColumns(value: string | undefined): number | null {
     : null;
 }
 
-function resolveCliWrapColumns(streamColumns: number | undefined): number | null {
+function resolveCliWrapColumns(
+  streamColumns: number | undefined,
+): number | null {
   return parseCliColumns(process.env.COLUMNS) ??
 		(typeof streamColumns === 'number' && streamColumns >= MIN_CLI_WRAP_COLUMNS
       ? streamColumns
@@ -255,7 +257,9 @@ function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
-function normalizeDetailLines(detailLines: Array<string | null | undefined>): string[] {
+function normalizeDetailLines(
+  detailLines: Array<string | null | undefined>,
+): string[] {
   return detailLines
 		.flatMap((detailLine) =>
 			typeof detailLine === 'string' ? detailLine.split('\n') : [],
@@ -288,7 +292,9 @@ export class CliDiagnosticError extends Error {
 /**
  * Narrow an unknown error to the shared CLI diagnostic error shape.
  */
-export function isCliDiagnosticError(error: unknown): error is CliDiagnosticError {
+export function isCliDiagnosticError(
+  error: unknown,
+): error is CliDiagnosticError {
   if (error instanceof CliDiagnosticError) {
     return true;
   }
@@ -446,7 +452,9 @@ export function createCliCommandError(options: {
   }
 
   const summary =
-		options.summary ?? DEFAULT_CLI_FAILURE_SUMMARIES[options.command] ?? 'Command failed.';
+		options.summary ??
+      DEFAULT_CLI_FAILURE_SUMMARIES[options.command] ??
+      'Command failed.';
   const detailLines = normalizeDetailLines(
     options.detailLines ?? [options.error === undefined ? undefined : getErrorMessage(options.error)],
   );
@@ -595,7 +603,9 @@ export function formatDoctorSummaryLine(
  * Build detail lines for doctor failures so the non-interactive formatter can
  * restate the failed checks after the streaming rows.
  */
-export function getDoctorFailureDetailLines(checks: readonly DoctorCheckLike[]): string[] {
+export function getDoctorFailureDetailLines(
+  checks: readonly DoctorCheckLike[],
+): string[] {
   return getFailingDoctorChecks(checks).map(
     (check) => `${check.label}: ${check.detail}`,
   );

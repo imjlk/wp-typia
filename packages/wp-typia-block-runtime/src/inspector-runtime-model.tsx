@@ -82,7 +82,9 @@ export function toSelectOptions(
   }));
 }
 
-function createValidationResult<T extends object>(value: T): ValidationResult<T> {
+function createValidationResult<T extends object>(
+  value: T,
+): ValidationResult<T> {
   return {
     data: value,
     errors: [],

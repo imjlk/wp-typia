@@ -382,7 +382,8 @@ function getExistingDependencyVersion(
 	packageJson: ProjectPackageJson | null,
 	name: string,
 ): string | undefined {
-  return packageJson?.devDependencies?.[name] ?? packageJson?.dependencies?.[name];
+  return packageJson?.devDependencies?.[name] ??
+    packageJson?.dependencies?.[name];
 }
 
 export function hasObsoleteTypiaUnpluginDependency(
@@ -1180,7 +1181,8 @@ export function hasExistingWpTypiaProjectSurface(
 ): boolean {
   const scripts = packageJson?.scripts ?? {};
   const hasSyncSurface =
-		typeof scripts.sync === 'string' || typeof scripts['sync-types'] === 'string';
+		typeof scripts.sync === 'string' ||
+      typeof scripts['sync-types'] === 'string';
   const hasHelperFiles = [
 		path.join('scripts', 'sync-project.ts'),
 		path.join('scripts', 'sync-types-to-block-json.ts'),

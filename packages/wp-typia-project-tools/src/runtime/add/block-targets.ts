@@ -25,7 +25,11 @@ export interface WorkspaceBlockTargetDiagnostics {
   empty: () => string;
   emptySegment: (input: string) => string;
   invalidFormat: (input: string) => string;
-  namespaceMismatch: (input: string, actualNamespace: string, expectedNamespace: string) => string;
+  namespaceMismatch: (
+    input: string,
+    actualNamespace: string,
+    expectedNamespace: string,
+  ) => string;
 }
 
 function resolveFullBlockNameDiagnostics(

@@ -166,7 +166,9 @@ function addDiscriminatorToObjectBranch(
   return schema;
 }
 
-function manifestUnionToJsonSchema(union: ManifestUnionMetadata): JsonSchemaObject {
+function manifestUnionToJsonSchema(
+  union: ManifestUnionMetadata,
+): JsonSchemaObject {
   const oneOf = Object.entries(union.branches).map(([branchKey, branch]) => {
     if (branch.ts.kind !== 'object') {
       throw new Error(
@@ -276,7 +278,9 @@ export function manifestAttributeToJsonSchema(
  * @param doc Manifest-derived attribute document.
  * @returns A draft 2020-12 JSON Schema document for the manifest root object.
  */
-export function manifestToJsonSchema(doc: ManifestDocument): JsonSchemaDocument {
+export function manifestToJsonSchema(
+  doc: ManifestDocument,
+): JsonSchemaDocument {
   const attributes = doc.attributes ?? {};
   return {
 		$schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -295,7 +299,9 @@ export function manifestToJsonSchema(doc: ManifestDocument): JsonSchemaDocument 
 	};
 }
 
-function projectSchemaDocumentForRest(schema: JsonSchemaDocument): JsonSchemaDocument {
+function projectSchemaDocumentForRest(
+  schema: JsonSchemaDocument,
+): JsonSchemaDocument {
   return projectSchemaObjectForRest(schema, '#') as JsonSchemaDocument;
 }
 
@@ -341,7 +347,9 @@ function createOpenApiSchemaRef(schemaName: string): OpenApiSchemaReference {
   };
 }
 
-function formatEndpointDescription(endpoint: EndpointOpenApiEndpointDefinition): string {
+function formatEndpointDescription(
+  endpoint: EndpointOpenApiEndpointDefinition,
+): string {
   return `${endpoint.operationId} (${endpoint.method} ${endpoint.path})`;
 }
 

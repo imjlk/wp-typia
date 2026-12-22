@@ -57,7 +57,9 @@ type RestResourceEndpointDefinition = Parameters<
 	typeof defineEndpointManifest
 >[0]['endpoints'][number];
 
-function resolveManualRestContractWordPressAuth(auth: ManualRestContractAuthId) {
+function resolveManualRestContractWordPressAuth(
+  auth: ManualRestContractAuthId,
+) {
   if (auth === 'authenticated') {
     return {
       mechanism: 'rest-nonce' as const,

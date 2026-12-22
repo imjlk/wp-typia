@@ -24,7 +24,9 @@ export function isJsonValue(value: unknown): boolean {
   return false;
 }
 
-export function isNullableBoolean(value: unknown): value is boolean | null | undefined {
+export function isNullableBoolean(
+  value: unknown,
+): value is boolean | null | undefined {
   return value === undefined || value === null || typeof value === 'boolean';
 }
 
@@ -40,7 +42,9 @@ export function isNullableJsonValue(value: unknown): boolean {
   return value === undefined || isJsonValue(value);
 }
 
-export function isNullableString(value: unknown): value is string | null | undefined {
+export function isNullableString(
+  value: unknown,
+): value is string | null | undefined {
   return value === undefined || value === null || typeof value === 'string';
 }
 

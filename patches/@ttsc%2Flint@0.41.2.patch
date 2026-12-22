@@ -1,44 +1,6 @@
---- a/src/createTtscPlugin.ts
-+++ b/src/createTtscPlugin.ts
-@@ -1041,7 +1041,7 @@
-   const entries: Buffer[] = [];
-   if (process.platform === "win32") {
-     for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
--      let target = Buffer.alloc(0);
-+      let target: Buffer = Buffer.alloc(0);
-       if (entry.isSymbolicLink()) {
-         try {
-           target = Buffer.from(
-@@ -1059,7 +1059,7 @@
-       encoding: "buffer",
-       withFileTypes: true,
-     })) {
--      let target = Buffer.alloc(0);
-+      let target: Buffer = Buffer.alloc(0);
-       if (entry.isSymbolicLink()) {
-         try {
-           target = fs.readlinkSync(
-@@ -2751,7 +2751,7 @@
-   const entries: Buffer[] = [];
-   if (process.platform === "win32") {
-     for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
--      let target = Buffer.alloc(0);
-+      let target: Buffer = Buffer.alloc(0);
-       if (entry.isSymbolicLink()) {
-         try {
-           target = Buffer.from(
-@@ -2771,7 +2771,7 @@
-       encoding: "buffer",
-       withFileTypes: true,
-     })) {
--      let target = Buffer.alloc(0);
-+      let target: Buffer = Buffer.alloc(0);
-       if (entry.isSymbolicLink()) {
-         try {
-           target = fs.readlinkSync(
 --- a/lib/createTtscPlugin.js
 +++ b/lib/createTtscPlugin.js
-@@ -912,7 +912,7 @@
+@@ -914,7 +914,7 @@ function directoryDigest(location: string): string {
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -47,7 +9,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -930,7 +930,7 @@
+@@ -932,7 +932,7 @@ function directoryDigest(location: string): string {
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -58,7 +20,7 @@
            target = fs.readlinkSync(
 --- a/linthost/config.go
 +++ b/linthost/config.go
-@@ -5035,7 +5035,7 @@
+@@ -5482,7 +5482,7 @@ function directoryDigest(location: string): string {
    const entries: Buffer[] = [];
    if (process.platform === "win32") {
      for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
@@ -67,7 +29,7 @@
        if (entry.isSymbolicLink()) {
          try {
            target = Buffer.from(
-@@ -5053,7 +5053,7 @@
+@@ -5500,7 +5500,7 @@ function directoryDigest(location: string): string {
        encoding: "buffer",
        withFileTypes: true,
      })) {
@@ -78,7 +40,7 @@
            target = fs.readlinkSync(
 --- a/linthost/rules_format_trailing_comma.go
 +++ b/linthost/rules_format_trailing_comma.go
-@@ -238,6 +238,20 @@
+@@ -238,6 +238,20 @@ func (formatTrailingComma) Check(ctx *Context, node *shimast.Node) {
      if node.Parent == nil {
        return
      }
@@ -99,3 +61,41 @@
      list := node.Parent.TypeParameterList()
      if list == nil || len(list.Nodes) == 0 || list.Nodes[len(list.Nodes)-1] != node {
        return
+--- a/src/createTtscPlugin.ts
++++ b/src/createTtscPlugin.ts
+@@ -1045,7 +1045,7 @@ function directoryDigest(location: string): string {
+   const entries: Buffer[] = [];
+   if (process.platform === "win32") {
+     for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
+-      let target = Buffer.alloc(0);
++      let target: Buffer = Buffer.alloc(0);
+       if (entry.isSymbolicLink()) {
+         try {
+           target = Buffer.from(
+@@ -1063,7 +1063,7 @@ function directoryDigest(location: string): string {
+       encoding: "buffer",
+       withFileTypes: true,
+     })) {
+-      let target = Buffer.alloc(0);
++      let target: Buffer = Buffer.alloc(0);
+       if (entry.isSymbolicLink()) {
+         try {
+           target = fs.readlinkSync(
+@@ -2761,7 +2761,7 @@ function configDirectoryDigest(location: string): string {
+   const entries: Buffer[] = [];
+   if (process.platform === "win32") {
+     for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
+-      let target = Buffer.alloc(0);
++      let target: Buffer = Buffer.alloc(0);
+       if (entry.isSymbolicLink()) {
+         try {
+           target = Buffer.from(
+@@ -2781,7 +2781,7 @@ function configDirectoryDigest(location: string): string {
+       encoding: "buffer",
+       withFileTypes: true,
+     })) {
+-      let target = Buffer.alloc(0);
++      let target: Buffer = Buffer.alloc(0);
+       if (entry.isSymbolicLink()) {
+         try {
+           target = fs.readlinkSync(

@@ -36,7 +36,8 @@ export async function buildCreateBlockTemplate(outdir: string) {
     const name = directory.replace(/^wp-typia-/u, '');
     dev['@wp-typia/' + name] = `^${await version(directory)}`;
   }
-  dev['@wp-typia/ttsc-lint-plugin-wp'] = getPackageVersions().ttscLintPluginWpPackageVersion;
+  dev['@wp-typia/ttsc-lint-plugin-wp'] =
+    getPackageVersions().ttscLintPluginWpPackageVersion;
   dev['wp-typia'] = await version('wp-typia');
 
   // Create Block installs from customPackageJSON before any scaffold script runs.

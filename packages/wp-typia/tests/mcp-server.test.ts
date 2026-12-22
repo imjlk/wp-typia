@@ -23,7 +23,8 @@ const timeout = 120_000;
 
 afterEach(async () => {
   for (const client of clients.splice(0)) await client.close();
-  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    fs.rmSync(root, { recursive: true, force: true });
   expect(protocolErrors.splice(0)).toEqual([]);
 });
 
@@ -58,7 +59,8 @@ async function session(root: string, runtime = 'node') {
     success = true,
   ) => {
     const payload = await client.callTool({ name, arguments: args });
-    if (!Array.isArray(payload.content)) throw new Error('No MCP content array.');
+    if (!Array.isArray(payload.content))
+      throw new Error('No MCP content array.');
     const first = payload.content[0];
     if (first.type !== 'text') throw new Error('Expected a JSON text result.');
     const response = JSON.parse(first.text);
@@ -148,7 +150,10 @@ test(
     fs.unlinkSync(path.join(root, 'typia.manifest.json'));
     const { call, client } = await session(root);
     const { tools } = await client.listTools();
-    for (const name of ['migration_diff', 'migration_plan', 'migration_preview_reuse']) {
+    for (
+      const name of
+      ['migration_diff', 'migration_plan', 'migration_preview_reuse']
+    ) {
       expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint).toBe(
         true,
       );

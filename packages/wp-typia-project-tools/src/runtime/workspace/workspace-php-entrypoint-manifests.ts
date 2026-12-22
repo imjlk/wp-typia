@@ -127,7 +127,9 @@ async function readDirectoryEntries(directoryPath: string) {
   }
 }
 
-async function discoverDirectPhpFiles(directoryPath: string): Promise<string[]> {
+async function discoverDirectPhpFiles(
+  directoryPath: string,
+): Promise<string[]> {
   const entries = await readDirectoryEntries(directoryPath);
   if (entries === null) {
     return [];
@@ -155,7 +157,9 @@ async function discoverDirectPhpFiles(directoryPath: string): Promise<string[]> 
   return modulePaths.sort();
 }
 
-async function discoverServerPhpFiles(directoryPath: string): Promise<string[]> {
+async function discoverServerPhpFiles(
+  directoryPath: string,
+): Promise<string[]> {
   const entries = await readDirectoryEntries(directoryPath);
   if (entries === null) {
     return [];
@@ -195,7 +199,9 @@ async function discoverServerPhpFiles(directoryPath: string): Promise<string[]> 
   return modulePaths.sort();
 }
 
-async function discoverNestedPhpFiles(directoryPath: string): Promise<string[]> {
+async function discoverNestedPhpFiles(
+  directoryPath: string,
+): Promise<string[]> {
   const entries = await readDirectoryEntries(directoryPath);
   if (entries === null) {
     return [];

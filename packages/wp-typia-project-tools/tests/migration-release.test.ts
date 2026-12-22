@@ -672,7 +672,10 @@ describe('wp-typia migrate release', () => {
     fs.rmSync(path.join(versions, 'v1/multi-parent'), { recursive: true });
     expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1');
     const record = path.join(versions, 'v1/empty-workspace.json');
-    for (const invalid of ['{', '{"version":"v2","blocks":[]}', '{"version":"v1","blocks":["a"]}']) {
+    for (
+      const invalid of
+      ['{', '{"version":"v2","blocks":[]}', '{"version":"v1","blocks":["a"]}']
+    ) {
       fs.writeFileSync(record, invalid);
       expect(() => snapshotProjectVersion(dir, 'v4')).toThrow('versions/v1');
     }

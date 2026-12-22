@@ -17,7 +17,9 @@ function isJsonSchemaObject(value: unknown): value is JsonSchemaObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function cloneJsonSchemaNode<T extends JsonValue | JsonSchemaObject>(value: T): T {
+function cloneJsonSchemaNode<T extends JsonValue | JsonSchemaObject>(
+  value: T,
+): T {
   if (Array.isArray(value)) {
     return value.map((item) =>
       isJsonSchemaObject(item) || Array.isArray(item)

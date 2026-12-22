@@ -167,7 +167,9 @@ async function executePlannedAddKind<TKey extends AddKindId>(
   );
 }
 
-function contextAllowsInteractivePrompts(flags: Record<string, unknown>): boolean {
+function contextAllowsInteractivePrompts(
+  flags: Record<string, unknown>,
+): boolean {
   return flags.format !== 'json';
 }
 

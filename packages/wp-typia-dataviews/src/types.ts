@@ -179,7 +179,9 @@ export interface DataViewsField<
   readonly filterBy?: DataViewsFieldFilter;
   readonly format?: DataViewsFieldFormat;
   readonly getValue?: (context: DataViewsFieldContext<TItem, TValue>) => TValue;
-  readonly getValueFormatted?: (context: DataViewsFieldContext<TItem, TValue>) => string;
+  readonly getValueFormatted?: (
+    context: DataViewsFieldContext<TItem, TValue>,
+  ) => string;
   readonly header?: string;
   readonly id: DataViewsFieldId<TItem>;
   readonly isValid?: DataViewsFieldValidationRules<TItem, TValue>;
@@ -187,7 +189,9 @@ export interface DataViewsField<
   readonly placeholder?: string;
   readonly readOnly?: boolean;
   readonly render?: (context: DataViewsFieldContext<TItem, TValue>) => unknown;
-  readonly setValue?: (context: DataViewsFieldUpdateContext<TItem, TValue>) => TItem;
+  readonly setValue?: (
+    context: DataViewsFieldUpdateContext<TItem, TValue>,
+  ) => TItem;
   readonly sort?: (
     left: TItem,
     right: TItem,
@@ -618,8 +622,12 @@ export interface DefinedDataViews<TItem extends object> {
   readonly search?: boolean | undefined;
   readonly searchLabel?: string | undefined;
   readonly titleField?: DataViewsFieldId<TItem> | undefined;
-  readonly createConfig: (options: DefineDataViewsConfigOptions<TItem>) => DataViewsConfig<TItem>;
-  readonly toFormConfig: (options?: DataFormConfigOptions<TItem>) => DataFormConfig<TItem>;
+  readonly createConfig: (
+    options: DefineDataViewsConfigOptions<TItem>,
+  ) => DataViewsConfig<TItem>;
+  readonly toFormConfig: (
+    options?: DataFormConfigOptions<TItem>,
+  ) => DataFormConfig<TItem>;
   readonly toQueryArgs: <TQuery extends object = DataViewsQueryArgs>(
     view: DataViewsView<TItem>,
     ...args: DefinedDataViewsQueryAdapterArguments<TItem, TQuery>

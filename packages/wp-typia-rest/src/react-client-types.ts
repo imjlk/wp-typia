@@ -23,7 +23,9 @@ export interface EndpointDataSnapshot {
 }
 
 export type EndpointDataListener = () => void;
-export type EndpointDataUpdater<T> = T | ((current: T | undefined) => T | undefined);
+export type EndpointDataUpdater<T> = T | ((
+  current: T | undefined,
+) => T | undefined);
 export type QueryRefetcher = () => Promise<AnyEndpointValidationResult>;
 
 export interface EndpointDataCacheEntry {

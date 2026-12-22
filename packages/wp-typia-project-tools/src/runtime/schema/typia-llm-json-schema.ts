@@ -8,7 +8,9 @@ import type { JsonSchemaObject } from './schema-core.js';
  * @param value Optional value to clone with the shared JSON clone helper.
  * @returns A cloned value, or undefined when the input is undefined.
  */
-export function cloneJsonValueIfDefined<T>(value: T | undefined): T | undefined {
+export function cloneJsonValueIfDefined<T>(
+  value: T | undefined,
+): T | undefined {
   return value === undefined ? undefined : cloneJsonValue(value);
 }
 

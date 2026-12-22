@@ -209,7 +209,9 @@ async function dispatchBuiltinTool(
   const versionLabel = /^v[1-9]\d*$/u;
   if (
     !versionLabel.test(fromVersion) ||
-    (toVersion !== undefined && toVersion !== 'current' && !versionLabel.test(toVersion))
+    (toVersion !== undefined &&
+      toVersion !== 'current' &&
+      !versionLabel.test(toVersion))
   ) {
     throw createCliCommandError({
       code: CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT,

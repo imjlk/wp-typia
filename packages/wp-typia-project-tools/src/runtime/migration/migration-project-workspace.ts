@@ -161,7 +161,9 @@ function findLegacySemverMigrationArtifacts(projectDir: string): string[] {
  * @returns Nothing.
  * @throws Error When legacy config keys or semver-named migration artifacts are detected.
  */
-export function assertNoLegacySemverMigrationWorkspace(projectDir: string): void {
+export function assertNoLegacySemverMigrationWorkspace(
+  projectDir: string,
+): void {
   const paths = getProjectPaths(projectDir);
   if (fs.existsSync(paths.configFile)) {
     const source = fs.readFileSync(paths.configFile, 'utf8');
@@ -270,7 +272,10 @@ export function loadMigrationProject(
  * @param config Parsed or synthesized migration config to serialize.
  * @returns Nothing.
  */
-export function writeMigrationConfig(projectDir: string, config: MigrationConfig): void {
+export function writeMigrationConfig(
+  projectDir: string,
+  config: MigrationConfig,
+): void {
   const paths = getProjectPaths(projectDir);
   fs.mkdirSync(path.dirname(paths.configFile), { recursive: true });
   const renderedConfig = Array.isArray(config.blocks)

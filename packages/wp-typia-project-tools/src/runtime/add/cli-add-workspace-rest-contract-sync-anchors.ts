@@ -46,7 +46,10 @@ function replaceRequiredContractSyncRestSource(
   return nextSource.replace(anchor, replacement);
 }
 
-function insertStandaloneContractFilter(nextSource: string, syncRestScriptPath: string): string {
+function insertStandaloneContractFilter(
+  nextSource: string,
+  syncRestScriptPath: string,
+): string {
   const lineEnding = detectSourceLineEnding(nextSource);
   if (
     /const\s+standaloneContracts\s*=\s*CONTRACTS\.filter\(\s*isWorkspaceStandaloneContract\s*,?\s*\);/u.test(

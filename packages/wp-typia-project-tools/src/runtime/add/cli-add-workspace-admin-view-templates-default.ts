@@ -18,7 +18,9 @@ import {
  * @param adminViewSlug - Admin-view slug used to derive generated type names.
  * @returns Generated TypeScript source for default admin-view types.
  */
-export function buildDefaultAdminViewTypesSource(adminViewSlug: string): string {
+export function buildDefaultAdminViewTypesSource(
+  adminViewSlug: string,
+): string {
   const pascalName = toPascalCase(adminViewSlug);
   const itemTypeName = `${pascalName}AdminViewItem`;
   const dataSetTypeName = `${pascalName}AdminViewDataSet`;

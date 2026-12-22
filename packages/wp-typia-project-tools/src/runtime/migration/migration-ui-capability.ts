@@ -57,7 +57,11 @@ async function patchFile(
   await fsp.writeFile(filePath, nextSource, 'utf8');
 }
 
-function injectAfter(source: string, needle: string, insertion: string): string {
+function injectAfter(
+  source: string,
+  needle: string,
+  insertion: string,
+): string {
   if (source.includes(insertion)) {
     return source;
   }
@@ -67,7 +71,11 @@ function injectAfter(source: string, needle: string, insertion: string): string 
   return source.replace(needle, `${needle}\n${insertion}`);
 }
 
-function injectBefore(source: string, needle: string, insertion: string): string {
+function injectBefore(
+  source: string,
+  needle: string,
+  insertion: string,
+): string {
   if (source.includes(insertion)) {
     return source;
   }
@@ -77,7 +85,10 @@ function injectBefore(source: string, needle: string, insertion: string): string
   return source.replace(needle, `${insertion}\n${needle}`);
 }
 
-function injectAfterBlockMetadataImport(source: string, insertion: string): string {
+function injectAfterBlockMetadataImport(
+  source: string,
+  insertion: string,
+): string {
   const nextSource = injectAfter(source, BLOCK_METADATA_IMPORT_LINE, insertion);
   if (nextSource !== source) {
     return nextSource;

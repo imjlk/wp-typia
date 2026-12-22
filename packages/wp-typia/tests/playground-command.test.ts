@@ -27,10 +27,14 @@ import { entryPath, runCapturedCommand } from './cli-package-test-helpers';
 
 const folders: string[] = [];
 afterEach(() => {
-  for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of folders.splice(0))
+    rmSync(dir, { recursive: true, force: true });
 });
 
-async function plugin(extra: Record<string, string> = {}, comment?: Uint8Array) {
+async function plugin(
+  extra: Record<string, string> = {},
+  comment?: Uint8Array,
+) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'wp-typia-preview-'));
   folders.push(dir);
   const writer = new ZipWriter(new Uint8ArrayWriter(), { level: 0 });
@@ -191,7 +195,8 @@ test('partial writes leave no bundle and concurrent retries publish just one com
   const [first, second] = await Promise.all([
     createPlaygroundPreview(dir, {}), createPlaygroundPreview(dir, {}),
   ]);
-  if (first.mode !== 'bundle' || second.mode !== 'bundle') throw new Error('Expected bundles');
+  if (first.mode !== 'bundle' || second.mode !== 'bundle')
+    throw new Error('Expected bundles');
   expect(second.bundle).toBe(first.bundle);
   expect(readdirSync(dir).sort()).toEqual([...initial, first.bundle].sort());
   expect(readFileSync(path.join(dir, first.bundle)).subarray(0, 2).toString()).toBe('PK');
@@ -245,11 +250,13 @@ test('only explicit embedding puts the entire plugin in a link and warns the rec
 test('multiple blocks need an explicit selection for insertion', async () => {
   const { dir } = await plugin({ 'banner/build/cards/block.json': '{"name":"studio/cards"}' });
   const empty = await createPlaygroundPreview(dir, { embed: true });
-  if (empty.mode !== 'embedded') throw new Error('Expected the embedded preview');
+  if (empty.mode !== 'embedded')
+    throw new Error('Expected the embedded preview');
   expect(fragment(empty.url).steps.map((step: { step: string }) => step.step))
     .toEqual(['writeFile', 'installPlugin', 'rm']);
   const chosen = await createPlaygroundPreview(dir, { block: 'studio/cards', embed: true });
-  if (chosen.mode !== 'embedded') throw new Error('Expected the embedded preview');
+  if (chosen.mode !== 'embedded')
+    throw new Error('Expected the embedded preview');
   expect(fragment(chosen.url).steps[3].data).toContain("'studio/cards'");
   await expect(createPlaygroundPreview(dir, { block: 'studio/absent' })).rejects.toThrow('studio/cards');
 });

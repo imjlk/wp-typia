@@ -96,7 +96,8 @@ async function topLevelBlock(entry: Entry) {
     new WritableStream<Uint8Array>({
       write(chunk) {
         size += chunk.byteLength;
-        if (size > MAX_METADATA_BYTES) invalidPreview('The packaged block.json exceeds 1 MiB.');
+        if (size > MAX_METADATA_BYTES)
+          invalidPreview('The packaged block.json exceeds 1 MiB.');
         chunks.push(chunk);
       },
     }),
@@ -131,7 +132,10 @@ async function inspectPlugin(bytes: Uint8Array) {
         );
       }
       const file = entry.filename;
-      if (entry.encrypted || /[\\:\x00-\x1f]|^\/|(?:^|\/)\.{1,2}(?:\/|$)/u.test(file)) {
+      if (
+        entry.encrypted ||
+        /[\\:\x00-\x1f]|^\/|(?:^|\/)\.{1,2}(?:\/|$)/u.test(file)
+      ) {
         invalidPreview(
           'Rebuild the plugin ZIP without encrypted files or unsafe paths.',
         );
@@ -144,10 +148,15 @@ async function inspectPlugin(bytes: Uint8Array) {
         if (name) blocks.add(name);
       }
     }
-    if (!php) invalidPreview('The plugin ZIP needs a PHP entry file. Run the plugin-zip script first.');
+    if (!php)
+      invalidPreview('The plugin ZIP needs a PHP entry file. Run the plugin-zip script first.');
     return [...blocks].sort();
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === CLI_DIAGNOSTIC_CODES.INVALID_ARGUMENT
+    ) {
       throw error;
     }
     return invalidPreview(
@@ -197,7 +206,10 @@ export async function writePreviewBundle(
   const id = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
   // Write the bundle beside package.json, even for @scope/name.zip, so the
   // printed command also works in the folder where a reviewer saves it.
-  const file = path.basename(archive.file).slice(0, -4) + '.' + id + '.blueprint.zip';
+  const file = path.basename(archive.file).slice(0, -4) +
+    '.' +
+    id +
+    '.blueprint.zip';
   const output = path.join(cwd, file);
   // A failed write must leave the final name available for a retry. Link
   // the completed file on the same volume so an existing file always wins.
@@ -208,9 +220,18 @@ export async function writePreviewBundle(
     try {
       await fs.link(candidate, output);
     } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+      if (
+        !(error instanceof Error &&
+        'code' in error &&
+        error.code === 'EEXIST')
+      )
+        throw error;
       const info = await fs.lstat(output);
-      if (!info.isFile() || info.size !== bytes.length || !(await fs.readFile(output)).equals(bytes)) {
+      if (
+        !info.isFile() ||
+        info.size !== bytes.length ||
+        !(await fs.readFile(output)).equals(bytes)
+      ) {
         invalidPreview(
           'A different file already exists at ' + file + '. Move it before trying again.',
         );

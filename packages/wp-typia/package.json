@@ -72,7 +72,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "ttsc": "^0.40.1",
-    "typescript": "^7.0.2"
+    "ttsc": "^0.41.2",
+    "typescript": "^7.1.2"
   }
 }

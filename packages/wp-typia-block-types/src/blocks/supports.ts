@@ -295,14 +295,18 @@ export interface DefineSupportsInlineOptions {
   readonly logger?: DiagnosticLogger<WordPressBlockApiCompatibilityDiagnostic>;
   readonly minVersion?: WordPressVersion;
   readonly minWordPress?: WordPressVersion;
-  readonly onDiagnostic?: (diagnostic: WordPressBlockApiCompatibilityDiagnostic) => void;
+  readonly onDiagnostic?: (
+    diagnostic: WordPressBlockApiCompatibilityDiagnostic,
+  ) => void;
   readonly strict?: boolean;
 }
 
 export interface DefineSupportsOptions extends WordPressCompatibilitySettings {
   readonly logger?: DiagnosticLogger<WordPressBlockApiCompatibilityDiagnostic>;
   readonly minWordPress?: WordPressVersion;
-  readonly onDiagnostic?: (diagnostic: WordPressBlockApiCompatibilityDiagnostic) => void;
+  readonly onDiagnostic?: (
+    diagnostic: WordPressBlockApiCompatibilityDiagnostic,
+  ) => void;
 }
 
 export type StripDefineSupportsOptions<TSupports> = Omit<

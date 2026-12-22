@@ -400,7 +400,10 @@ export function createTypeCoercionProject(projectDir: string) {
   fs.symlinkSync(repoTtsxPath, path.join(localBinDir, 'ttsx'));
 }
 
-export function createUnionProject(projectDir: string, { removeBranch = false }: { removeBranch?: boolean } = {}) {
+export function createUnionProject(
+  projectDir: string,
+  { removeBranch = false }: { removeBranch?: boolean } = {},
+) {
   createProjectShell(projectDir);
 
   writeFile(

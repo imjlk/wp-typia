@@ -418,7 +418,8 @@ export async function runSyncBlockMetadata(
 ): Promise<SyncBlockMetadataReport> {
   const strict = executionOptions.strict === true;
   const failOnLossy = strict || executionOptions.failOnLossy === true;
-  const failOnPhpWarnings = strict || executionOptions.failOnPhpWarnings === true;
+  const failOnPhpWarnings = strict ||
+    executionOptions.failOnPhpWarnings === true;
   const resolvedPaths = resolveSyncBlockMetadataPaths(options);
 
   try {
@@ -429,7 +430,10 @@ export async function runSyncBlockMetadata(
     const hasPhpWarnings = result.phpGenerationWarnings.length > 0;
     const hasWarnings = hasLossyWarnings || hasPhpWarnings;
     const warningsAreErrors =
-      (hasLossyWarnings && failOnLossy) || (hasPhpWarnings && failOnPhpWarnings);
+      (hasLossyWarnings &&
+        failOnLossy) ||
+        (hasPhpWarnings &&
+        failOnPhpWarnings);
 
     return {
       attributeNames: result.attributeNames,

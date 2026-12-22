@@ -82,7 +82,8 @@ function ensureWorkspaceInventorySections(source: string): string {
       indentationUnit,
       lineEnding,
     );
-    nextSource = `${nextSource.trimEnd()}${lineEnding}${lineEnding}${formattedSection}${lineEnding}`;
+    nextSource =
+      `${nextSource.trimEnd()}${lineEnding}${lineEnding}${formattedSection}${lineEnding}`;
   };
 
   for (const section of INVENTORY_SECTIONS) {
@@ -100,7 +101,10 @@ function ensureWorkspaceInventorySections(source: string): string {
   return `${nextSource.trimEnd()}${lineEnding}`;
 }
 
-function hasExportedTypeDeclaration(source: string, interfaceName: string): boolean {
+function hasExportedTypeDeclaration(
+  source: string,
+  interfaceName: string,
+): boolean {
   return new RegExp(
 		`export\\s+(?:interface|type)\\s+${escapeRegex(interfaceName)}\\b`,
 		'u',
@@ -295,7 +299,9 @@ const MANUAL_REST_SECRET_STORAGE_FIELD =
  * @param source Existing `scripts/block-config.ts` source.
  * @returns Source with `secretStorage` on each present REST config interface.
  */
-export function ensureManualRestSecretStorageConfigField(source: string): string {
+export function ensureManualRestSecretStorageConfigField(
+  source: string,
+): string {
   let nextSource = source;
   for (const interfaceName of [
     'WorkspaceRestResourceBaseConfig',

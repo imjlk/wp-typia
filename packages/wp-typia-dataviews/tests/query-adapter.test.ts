@@ -183,7 +183,9 @@ describe('DataViews query adapters', () => {
       mapFilter: (filter, context) => {
         const hasField = context.fields.some((field) => field.id === filter.field);
 
-        if (hasField && filter.field === 'status' && filter.operator === 'isAny') {
+        if (
+          hasField && filter.field === 'status' && filter.operator === 'isAny'
+        ) {
           return { status: filter.value as readonly Product['status'][] };
         }
 

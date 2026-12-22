@@ -52,7 +52,9 @@ export interface SafeJsonParseOptions {
   filePath?: string;
 }
 
-function formatJsonParseTarget({ context, filePath }: SafeJsonParseOptions): string {
+function formatJsonParseTarget(
+  { context, filePath }: SafeJsonParseOptions,
+): string {
   const operation = context?.trim() || 'JSON';
   return filePath ? `${operation} at ${filePath}` : operation;
 }

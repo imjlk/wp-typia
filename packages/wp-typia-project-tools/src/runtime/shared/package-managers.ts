@@ -152,11 +152,15 @@ export function inferPackageManagerId(
   const fieldPackageManager =
 		parsePackageManagerField(packageManagerField) ??
 		parsePackageManagerField(readPackageManagerField(projectDir));
-  return fieldPackageManager ?? detectPackageManagerFromLockfiles(projectDir) ?? 'npm';
+  return fieldPackageManager ??
+    detectPackageManagerFromLockfiles(projectDir) ??
+    'npm';
 }
 
 /** Return a lockfile or PnP signal without assuming npm in an unknown project. */
-export function detectPackageManagerFromLockfiles(projectDir: string): PackageManagerId | null {
+export function detectPackageManagerFromLockfiles(
+  projectDir: string,
+): PackageManagerId | null {
   for (const signal of PACKAGE_MANAGER_LOCKFILE_SIGNALS) {
     if (
 			signal.filenames.some((filename) =>
@@ -182,7 +186,11 @@ export function getPackageManagerSelectOptions(): Array<{
   }));
 }
 
-export function formatRunScript(packageManagerId: PackageManagerId, scriptName: string, extraArgs = ''): string {
+export function formatRunScript(
+  packageManagerId: PackageManagerId,
+  scriptName: string,
+  extraArgs = '',
+): string {
   const args = extraArgs.trim();
 
   if (packageManagerId === 'bun') {
@@ -198,7 +206,9 @@ export function formatRunScript(packageManagerId: PackageManagerId, scriptName: 
   return args ? `yarn run ${scriptName} ${args}` : `yarn run ${scriptName}`;
 }
 
-export function formatInstallCommand(packageManagerId: PackageManagerId): string {
+export function formatInstallCommand(
+  packageManagerId: PackageManagerId,
+): string {
   return getPackageManager(packageManagerId).installCommand;
 }
 
@@ -278,7 +288,10 @@ function consumeCommandArguments(content: string, startIndex: number): {
   };
 }
 
-function replaceBunRunCommands(content: string, packageManagerId: PackageManagerId): string {
+function replaceBunRunCommands(
+  content: string,
+  packageManagerId: PackageManagerId,
+): string {
   const marker = 'bun run ';
   let result = '';
   let cursor = 0;
@@ -326,8 +339,14 @@ function replaceBunRunCommands(content: string, packageManagerId: PackageManager
   return result;
 }
 
-function replaceDevDependencyInstalls(content: string, packageManagerId: PackageManagerId): string {
-  return content.replace(/\bbun add -d ([^\s&|;`"'()]+)\b/g, (_, packageName) => {
+function replaceDevDependencyInstalls(
+  content: string,
+  packageManagerId: PackageManagerId,
+): string {
+  return content.replace(/\bbun add -d ([^\s&|;`"'()]+)\b/g, (
+    _,
+    packageName,
+  ) => {
 		if (packageManagerId === 'bun') {
 			return `bun add -d ${packageName}`;
 		}
@@ -336,7 +355,10 @@ function replaceDevDependencyInstalls(content: string, packageManagerId: Package
 	});
 }
 
-export function transformPackageManagerText(content: string, packageManagerId: PackageManagerId): string {
+export function transformPackageManagerText(
+  content: string,
+  packageManagerId: PackageManagerId,
+): string {
   const manager = getPackageManager(packageManagerId);
 
   return replaceDevDependencyInstalls(

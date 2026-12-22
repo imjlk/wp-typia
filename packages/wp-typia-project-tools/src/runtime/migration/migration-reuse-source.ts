@@ -26,7 +26,11 @@ export interface RuleDecisions {
 }
 
 function unwrap(node: ts.Expression): ts.Expression {
-  while (ts.isAsExpression(node) || ts.isParenthesizedExpression(node) || ts.isSatisfiesExpression(node)) {
+  while (
+    ts.isAsExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isSatisfiesExpression(node)
+  ) {
     node = node.expression;
   }
   return node;
@@ -52,7 +56,12 @@ function shadowsConverter(node: ts.Node): boolean {
 // Only move inline conversions. A helper dependency, method call or
 // nested scope needs a separate review even when the property is familiar.
 function isLocalTransform(node: ts.Expression) {
-  if (!ts.isArrowFunction(node) || node.modifiers?.length || node.typeParameters) return false;
+  if (
+    !ts.isArrowFunction(node) ||
+    node.modifiers?.length ||
+    node.typeParameters
+  )
+    return false;
   const names = new Set(['undefined']);
   for (const parameter of node.parameters) {
     if (!ts.isIdentifier(parameter.name) || parameter.initializer ||
@@ -69,7 +78,9 @@ function isLocalTransform(node: ts.Expression) {
       return scalar(value.expression);
     }
     if (ts.isConditionalExpression(value)) {
-      return scalar(value.condition) && scalar(value.whenTrue) && scalar(value.whenFalse);
+      return scalar(value.condition) &&
+        scalar(value.whenTrue) &&
+        scalar(value.whenFalse);
     }
     if (ts.isBinaryExpression(value)) {
       return [
@@ -81,7 +92,8 @@ function isLocalTransform(node: ts.Expression) {
     if (!ts.isCallExpression(value) || value.arguments.length !== 1 ||
       value.typeArguments || !scalar(value.arguments[0])) return false;
     const callee = value.expression;
-    if (ts.isIdentifier(callee)) return ['Number', 'String', 'Boolean'].includes(callee.text);
+    if (ts.isIdentifier(callee))
+      return ['Number', 'String', 'Boolean'].includes(callee.text);
     return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) &&
       callee.expression.text === 'Number' && ['isNaN', 'isFinite'].includes(callee.name.text);
   }
@@ -99,7 +111,10 @@ function isLocalTransform(node: ts.Expression) {
       names.add(decl.name.text);
     }
   }
-  return !!last && ts.isReturnStatement(last) && !!last.expression && scalar(last.expression);
+  return !!last &&
+    ts.isReturnStatement(last) &&
+    !!last.expression &&
+    scalar(last.expression);
 }
 
 function readMap(
@@ -177,18 +192,23 @@ function readRuleExports(file: string, from: string, to: string, text: string) {
     ts.ScriptKind.TS,
   ) as
     ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] };
-  if (source.parseDiagnostics?.length) throw new Error('Invalid TypeScript in migration rule.');
+  if (source.parseDiagnostics?.length)
+    throw new Error('Invalid TypeScript in migration rule.');
   const declarations = new Map<string, ts.Expression>();
   let innerBlocks = false;
   for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name?.text === 'migrateInnerBlocks') {
+    if (
+      ts.isFunctionDeclaration(statement) &&
+      statement.name?.text === 'migrateInnerBlocks'
+    ) {
       innerBlocks = true;
     }
     if (!ts.isVariableStatement(statement) ||
       !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ||
       !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
     for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue;
+      if (!ts.isIdentifier(declaration.name) || !declaration.initializer)
+        continue;
       const key = declaration.name.text;
       if (declarations.has(key)) throw new Error(`Duplicate export ${key}.`);
       declarations.set(key, unwrap(declaration.initializer));

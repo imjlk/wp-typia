@@ -411,7 +411,9 @@ async function eligibleVersions(cwd: string) {
   runCli('node', [entryPath, 'migrate', 'scaffold', '--all'], { cwd });
   const module = path.join(cwd, 'src/migrations/generated/deprecated.ts');
   const { deprecated }: {
-    deprecated: Array<{ isEligible?: (attributes: Record<string, unknown>) => boolean }>;
+    deprecated: Array<{ isEligible?: (
+      attributes: Record<string, unknown>,
+    ) => boolean }>;
   } = await import(module);
   return (attributes: Record<string, unknown>) =>
     deprecated.map((entry) => entry.isEligible?.(attributes) ?? false);

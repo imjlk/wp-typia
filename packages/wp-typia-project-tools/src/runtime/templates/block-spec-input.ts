@@ -95,7 +95,10 @@ function checkField(item: BlockSpecField, fields: readonly BlockSpecField[]) {
   }
   if (item.type !== 'string') return;
   const validLength = (value: string) =>
-    value.length >= (item.minLength ?? 0) && value.length <= (item.maxLength ?? 10_000);
+    value.length >= (item.minLength ??
+      0) &&
+      value.length <= (item.maxLength ??
+      10_000);
   if (!validLength(item.default)) {
     return 'The default must satisfy minLength and maxLength.';
   }
@@ -146,11 +149,13 @@ export const blockSpecSchema = z.strictObject({
     if (names.has(item.name)) issue('Duplicate attribute name.');
     names.add(item.name);
     if (item.control === 'color') {
-      if (background) issue('A block can have only one background color control.');
+      if (background)
+        issue('A block can have only one background color control.');
       background = true;
     }
     if (item.type === 'string' && item.linkText) {
-      if (links.has(item.linkText)) issue('Choose a separate label for each link.');
+      if (links.has(item.linkText))
+        issue('Choose a separate label for each link.');
       links.add(item.linkText);
     }
     const message = checkField(item, attributes);
@@ -174,7 +179,8 @@ export function parseBlockSpec(input: unknown) {
 export async function readBlockSpec(cwd: string, file: string) {
   const source = path.resolve(cwd, file);
   const stat = await fs.stat(source).catch(() => undefined);
-  if (!stat) throw invalidSpec(`Cannot read block spec ${file}. Check the file path and permissions.`);
+  if (!stat)
+    throw invalidSpec(`Cannot read block spec ${file}. Check the file path and permissions.`);
   if (!stat.isFile() || stat.size > 256 * 1024) {
     throw invalidSpec('Pass a JSON file up to 256 KiB to --from-spec.');
   }

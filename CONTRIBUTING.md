@@ -76,7 +76,7 @@ Linting ownership is intentionally split:
 
 Formatting ownership is also explicit:
 
-- the repo root uses TypeScript `7.0.2`, `ttsc`/`@ttsc/lint` `0.40.1`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
+- the repo root uses TypeScript `7.1.2`, `ttsc`/`@ttsc/lint` `0.41.2`, ESLint `10.16.0`, and `@eslint/js` `10.0.1`
 - `ttsc` formats TypeScript/TSX at 80 columns, two spaces, semicolons, single quotes, trailing commas, and LF endings
 - the repo root uses Prettier `3.10.1` for repo-owned non-TypeScript docs, config, workflow, and policy files
 - example apps and built-in scaffold package manifests stay aligned on compatible `ttsc`/`@ttsc/lint` and Prettier ranges when they declare direct formatter dependencies
@@ -176,9 +176,9 @@ same PR.
 
 Generated project Webpack defaults are currently regression-covered against:
 
-- `typia` 15.x, pinned to 15.6.0 for the current compiler
-- TypeScript 7.x with `ttsc` 0.40.x
-- `@ttsc/unplugin` 0.40.x
+- `typia` 15.x, pinned to 15.7.0 for the current compiler
+- TypeScript 7.x with `ttsc` 0.41.x
+- `@ttsc/unplugin` 0.41.x
 - `@wordpress/scripts` 35.x with Webpack 5
 
 Existing projects using typia 15.5 can keep ttsc and the Webpack plugin

@@ -389,7 +389,8 @@ export function getMigrationWorkspaceHintCheck(
 	packageJson: WorkspacePackageJson,
 	snapshot: WorkspacePackageDoctorSnapshot,
 ): DoctorCheck | null {
-  const hasMigrationScript = typeof packageJson.scripts?.['migration:doctor'] === 'string';
+  const hasMigrationScript = typeof packageJson.scripts?.['migration:doctor'] ===
+    'string';
 
   if (!hasMigrationScript && !snapshot.migrationConfigExists) {
     return null;

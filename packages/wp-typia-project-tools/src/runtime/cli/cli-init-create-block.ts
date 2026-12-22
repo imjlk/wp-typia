@@ -152,7 +152,8 @@ export function discoverCreateBlockProjectLayout(
     fs.existsSync(path.join(srcDir, 'block.json')) ||
     // `src/blocks/<slug>/` is the wp-typia multi-block layout. A block whose
     // slug is `blocks` has its own `src/blocks/block.json` instead.
-    (isDirectory(blocksDir) && !fs.existsSync(path.join(blocksDir, 'block.json')))
+    (isDirectory(blocksDir) &&
+      !fs.existsSync(path.join(blocksDir, 'block.json')))
   ) {
     return null;
   }

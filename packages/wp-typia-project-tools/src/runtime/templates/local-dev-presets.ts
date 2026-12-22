@@ -41,7 +41,9 @@ function templateHasPersistenceSync(
 	templateId: string,
 	compoundPersistenceEnabled: boolean,
 ): boolean {
-  return templateId === 'persistence' || (templateId === 'compound' && compoundPersistenceEnabled);
+  return templateId === 'persistence' ||
+    (templateId === 'compound' &&
+    compoundPersistenceEnabled);
 }
 
 function templateSupportsGeneratedSyncWatchers(templateId: string): boolean {
@@ -127,7 +129,10 @@ async function mutatePackageJson(
   );
 }
 
-async function appendGitignoreLines(projectDir: string, lines: string[]): Promise<void> {
+async function appendGitignoreLines(
+  projectDir: string,
+  lines: string[],
+): Promise<void> {
   if (lines.length === 0) {
     return;
   }

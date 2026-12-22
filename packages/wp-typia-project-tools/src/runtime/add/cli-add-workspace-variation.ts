@@ -38,7 +38,10 @@ const VARIATIONS_IMPORT_PATTERN =
 const VARIATIONS_CALL_LINE = 'registerWorkspaceVariations();';
 const VARIATIONS_CALL_PATTERN = /registerWorkspaceVariations\s*\(\s*\)\s*;?/u;
 
-function buildVariationConfigEntry(blockSlug: string, variationSlug: string): string {
+function buildVariationConfigEntry(
+  blockSlug: string,
+  variationSlug: string,
+): string {
   return [
 		'\t{',
 		`\t\tblock: ${quoteTsString(blockSlug)},`,
@@ -110,7 +113,10 @@ async function getVariationConstBindings(
   return bindings;
 }
 
-function buildVariationSource(variationSlug: string, textDomain: string): string {
+function buildVariationSource(
+  variationSlug: string,
+  textDomain: string,
+): string {
   const variationTitle = toTitleCase(variationSlug);
   const variationConstName = buildVariationConstName(variationSlug);
   const titleProperty = buildVariationTranslationProperty(
@@ -166,7 +172,9 @@ export function registerWorkspaceVariations() {
 `;
 }
 
-async function ensureVariationRegistrationHook(blockIndexPath: string): Promise<void> {
+async function ensureVariationRegistrationHook(
+  blockIndexPath: string,
+): Promise<void> {
   await ensureWorkspaceEntrypointCall({
     blockIndexPath,
     callLine: VARIATIONS_CALL_LINE,

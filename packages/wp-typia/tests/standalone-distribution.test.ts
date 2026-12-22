@@ -50,7 +50,11 @@ function extractVersionOutput(output: string): string {
     throw new Error(`Unexpected standalone --version output: ${output}`);
   }
   const parsedData = parsed.data;
-  if (parsed.ok === true && parsedData && parsedData.version === packageManifest.version) {
+  if (
+    parsed.ok === true &&
+    parsedData &&
+    parsedData.version === packageManifest.version
+  ) {
     return `wp-typia ${parsedData.version}`;
   }
 

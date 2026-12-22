@@ -41,7 +41,9 @@ export async function requestWordPressRest(
 			const wpApiSettings = (window as typeof window & {
 				wpApiSettings?: { root?: string };
 			}).wpApiSettings;
-			if (typeof wpApiSettings?.root === 'string' && wpApiSettings.root.length > 0) {
+			if (
+        typeof wpApiSettings?.root === 'string' && wpApiSettings.root.length > 0
+      ) {
 				return wpApiSettings.root;
 			}
 
