@@ -652,6 +652,69 @@ describe('Project Tools CLI coverage', () => {
     });
   });
 
+  test('fails when the targeted rerun exits without a JUnit report', async () => {
+    // The test exits the rerun process before bun writes its report, only
+    // the first time it runs without the hook. Running the files again
+    // would pass and hide that exit.
+    const { log, status } = await runFakeCoverage(
+      'retry-exits',
+      [
+        "import fs from 'node:fs';",
+        "import { expect, test } from 'bun:test';",
+        "test('times out while recording, then exits', async () => {",
+        '  if (process.env.FAKE_CLI_COVERAGE) {',
+        '    await Bun.sleep(300);',
+        '    return;',
+        '  }',
+        "  if (!fs.existsSync('rerun-exited.txt')) {",
+        "    fs.writeFileSync('rerun-exited.txt', 'exited');",
+        '    process.exit(23);',
+        '  }',
+        '  expect(1).toBe(1);',
+        '}, 100);',
+      ].join('\n'),
+    );
+
+    expect(status).toBe(23);
+    expect(log).toContain(
+      'Running this timed-out test again without CLI coverage:',
+    );
+    expect(log).not.toContain('test file again without CLI coverage');
+    expect(log).not.toContain('::warning');
+  });
+
+  test('fails when another test fails in the targeted rerun', async () => {
+    // Both tests are named `shared`. Without the hook, the timed-out one is
+    // skipped, and the other fails only the first time it runs without the
+    // hook. Running the files again would pass and hide that failure.
+    const { log, status } = await runFakeCoverage(
+      'retry-other-fails',
+      [
+        "import fs from 'node:fs';",
+        "import { expect, test } from 'bun:test';",
+        "test.skipIf(!process.env.FAKE_CLI_COVERAGE)('shared', async () => {",
+        '  await Bun.sleep(300);',
+        '}, 100);',
+        "test('shared', () => {",
+        '  if (!process.env.FAKE_CLI_COVERAGE) {',
+        "    if (!fs.existsSync('rerun-failed.txt')) {",
+        "      fs.writeFileSync('rerun-failed.txt', 'failed');",
+        "      throw new Error('fails only in the targeted rerun');",
+        '    }',
+        '  }',
+        '  expect(1).toBe(1);',
+        '});',
+      ].join('\n'),
+    );
+
+    expect(status).not.toBe(0);
+    expect(log).toContain(
+      'Running this timed-out test again without CLI coverage:',
+    );
+    expect(log).not.toContain('test file again without CLI coverage');
+    expect(log).not.toContain('::warning');
+  });
+
   test('records only the Project Tools build from wp-typia CLI processes', () => {
     const { hookPath, root } = createFakeRepository('cli');
     const { outputDirectory, result } = runWithHook(

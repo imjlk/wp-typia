@@ -643,24 +643,26 @@ export async function runTestsWithCliCoverage(
     const unconfirmed = rerunResult
       ? findUnconfirmedTests(rerunResult, selection.keys)
       : [...selection.keys];
-    const failedAgain =
-      rerunResult?.cases.some(
-        (testCase) =>
-          testCase.failed && selection.keys.has(caseKey(testCase)),
-      ) ?? false;
-    if (rerun.status === 0 && unconfirmed.length === 0) {
+    const anyFailed = rerunResult?.cases.some((testCase) => testCase.failed);
+    if (rerunResult === undefined) {
+      // bun writes the report even when the pattern matches no tests, so a
+      // missing report means the rerun did not finish normally, for example
+      // because a test called `process.exit`. Running the files again could
+      // pass and hide that.
+      status = rerun.status || 1;
+    } else if (rerun.status === 0 && unconfirmed.length === 0 && !anyFailed) {
       status = 0;
     } else if (
-      failedAgain ||
-      (rerun.status !== 0 &&
-        rerunResult !== undefined &&
-        unconfirmed.length === 0)
+      anyFailed ||
+      (rerun.status !== 0 && unconfirmed.length === 0)
     ) {
-      // A selected test failed without the hook, or another test that the
-      // pattern selected failed. Running the files again would retry it.
+      // A test failed without the hook, or the rerun failed for another
+      // reason after running every timed-out test. Running the files again
+      // would retry it.
       status = rerun.status || 1;
     } else {
-      // The pattern ran none of the tests, or not every timed-out test.
+      // The report shows that the pattern ran none of the tests, or not
+      // every timed-out test, and nothing failed.
       output.stdout.write(
         '\nThe rerun did not run every timed-out test without CLI coverage.',
       );
