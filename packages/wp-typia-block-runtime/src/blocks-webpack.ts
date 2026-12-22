@@ -263,6 +263,144 @@ function formatInstalledMatrix(
   ].join(', ');
 }
 
+interface ParsedVersion {
+  major: number;
+  minor: number;
+}
+
+function parseVersion(version: string | null): ParsedVersion | null {
+  const match = version ? /^(\d+)\.(\d+)/u.exec(version) : null;
+  return match
+    ? {
+        major: Number.parseInt(match[1], 10),
+        minor: Number.parseInt(match[2], 10),
+      }
+    : null;
+}
+
+interface TypiaWebpackTtscRequirement {
+  /** Minimum TypeScript 7.x minor required by that ttsc minor. */
+  minimumTypeScriptMinor: number;
+  /** Minimum ttsc peer version declared by typia. */
+  ttscPeerFloor: string;
+  ttscMinors: number[];
+}
+
+function getSupportedTtscRequirement(
+  typiaVersion: string | null,
+): TypiaWebpackTtscRequirement {
+  const typia = parseVersion(typiaVersion);
+  if (typia?.major === 15) {
+    // Typia raised its ttsc peer floor in 15.6 (>=0.40.0) and again in
+    // 15.7 (>=0.41.0). ttsc 0.41 in turn requires TypeScript >=7.1.0.
+    if (typia.minor >= 7) {
+      return {
+        minimumTypeScriptMinor: 1,
+        ttscPeerFloor: '0.41.0',
+        ttscMinors: [41],
+      };
+    }
+    if (typia.minor >= 6) {
+      return {
+        minimumTypeScriptMinor: 0,
+        ttscPeerFloor: '0.40.0',
+        ttscMinors: [40],
+      };
+    }
+    return {
+      minimumTypeScriptMinor: 0,
+      ttscPeerFloor: '0.38.0',
+      ttscMinors: [38],
+    };
+  }
+  if (typia?.major === 14) {
+    return {
+      minimumTypeScriptMinor: 0,
+      ttscPeerFloor: '0.23.0',
+      ttscMinors: [23, 26, 30],
+    };
+  }
+  return { minimumTypeScriptMinor: 0, ttscPeerFloor: '', ttscMinors: [] };
+}
+
+function describeTtscRequirement(minors: number[]): string {
+  return minors.map((minor) => '0.' + minor + '.x').join(', ');
+}
+
+function findUnmetRequirements(
+  versionMatrix: TypiaWebpackVersionMatrix,
+  requirement: TypiaWebpackTtscRequirement,
+): string[] {
+  const reasons: string[] = [];
+  const { ttscMinors } = requirement;
+  if (ttscMinors.length === 0) {
+    return reasons;
+  }
+  const matchesRequiredMinor = (version: string | null): boolean =>
+    ttscMinors.some((minor) => matchesMajorMinor(version, 0, minor));
+  const required = describeTtscRequirement(ttscMinors);
+  const ttscMatches = matchesRequiredMinor(versionMatrix.ttsc);
+  const pluginMatches = matchesRequiredMinor(versionMatrix['@ttsc/unplugin']);
+
+  if (!ttscMatches) {
+    reasons.push(
+      'typia ' +
+        versionMatrix.typia +
+        ' requires ttsc >=' +
+        requirement.ttscPeerFloor +
+        ' and is supported with ttsc ' +
+        required +
+        ', but ttsc=' +
+        (versionMatrix.ttsc ?? 'missing') +
+        ' is installed.',
+    );
+  }
+  if (!pluginMatches) {
+    reasons.push(
+      'typia ' +
+        versionMatrix.typia +
+        ' is supported with @ttsc/unplugin ' +
+        required +
+        ', but @ttsc/unplugin=' +
+        (versionMatrix['@ttsc/unplugin'] ?? 'missing') +
+        ' is installed.',
+    );
+  }
+  if (
+    ttscMatches &&
+    pluginMatches &&
+    !ttscMinors.some(
+      (minor) =>
+        matchesMajorMinor(versionMatrix.ttsc, 0, minor) &&
+        matchesMajorMinor(versionMatrix['@ttsc/unplugin'], 0, minor),
+    )
+  ) {
+    reasons.push(
+      'ttsc=' +
+        versionMatrix.ttsc +
+        ' and @ttsc/unplugin=' +
+        versionMatrix['@ttsc/unplugin'] +
+        ' must use the same supported minor.',
+    );
+  }
+
+  const typescript = parseVersion(versionMatrix.typescript);
+  if (
+    requirement.minimumTypeScriptMinor > 0 &&
+    typescript?.major === 7 &&
+    typescript.minor < requirement.minimumTypeScriptMinor
+  ) {
+    reasons.push(
+      'ttsc 0.41.x requires typescript >=7.' +
+        requirement.minimumTypeScriptMinor +
+        '.0, but typescript=' +
+        versionMatrix.typescript +
+        ' is installed.',
+    );
+  }
+  return reasons;
+}
+
 export async function assertTypiaWebpackCompatibility({
   projectRoot = process.cwd(),
 }: {
@@ -270,15 +408,8 @@ export async function assertTypiaWebpackCompatibility({
 } = {}): Promise<TypiaWebpackVersionMatrix> {
   const versionMatrix = await getTypiaWebpackVersionMatrix(projectRoot);
   const typiaMajor = parseMajorVersion(versionMatrix.typia);
-  let supportedTtscMinors: number[] = [];
-  if (typiaMajor === 15) {
-    // Typia 15.6 raised its ttsc peer floor within the same major version.
-    const typiaMinor = Number(versionMatrix.typia?.split('.')[1]);
-    supportedTtscMinors = typiaMinor >= 6 ? [40] : [38];
-  } else if (typiaMajor === 14) {
-    supportedTtscMinors = [23, 26, 30];
-  }
-  const hasSupportedTtscPair = supportedTtscMinors.some(
+  const requirement = getSupportedTtscRequirement(versionMatrix.typia);
+  const hasSupportedTtscPair = requirement.ttscMinors.some(
     (minor) =>
       matchesMajorMinor(versionMatrix.ttsc, 0, minor) &&
       matchesMajorMinor(versionMatrix['@ttsc/unplugin'], 0, minor),
@@ -288,9 +419,13 @@ export async function assertTypiaWebpackCompatibility({
     wpScriptsMajor === 30 ||
     wpScriptsMajor === 33 ||
     (wpScriptsMajor === 35 && typiaMajor === 15);
+  const typescript = parseVersion(versionMatrix.typescript);
+  const hasSupportedTypeScript =
+    typescript?.major === 7 &&
+    typescript.minor >= requirement.minimumTypeScriptMinor;
   const isSupported =
     hasSupportedTtscPair &&
-    parseMajorVersion(versionMatrix.typescript) === 7 &&
+    hasSupportedTypeScript &&
     hasSupportedWpScripts &&
     parseMajorVersion(versionMatrix.webpack) === 5;
 
@@ -298,11 +433,16 @@ export async function assertTypiaWebpackCompatibility({
     return versionMatrix;
   }
 
+  const unmetRequirements = findUnmetRequirements(versionMatrix, requirement);
   throw new Error(
     [
       'Unsupported Typia/Webpack toolchain for generated wp-typia projects.',
-      `Installed versions: ${formatInstalledMatrix(versionMatrix)}.`,
-      'Supported matrix: typia 15.x requires matching ttsc and @ttsc/unplugin versions. Use 0.40.x for typia 15.6 and later in 15.x, or 0.38.x for earlier 15.x releases. For typia 14.x use 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and webpack 5.x are required. Use @wordpress/scripts 30.x or 33.x, or 35.x with typia 15.x.',
+      'Installed versions: ' + formatInstalledMatrix(versionMatrix) + '.',
+      ...(unmetRequirements.length > 0
+        ? ['Unmet requirements: ' + unmetRequirements.join(' ')]
+        : []),
+      'Supported matrix: typia 15.x requires matching ttsc and @ttsc/unplugin versions. Use 0.41.x with TypeScript >=7.1.0 for typia 15.7 and later in 15.x, 0.40.x for typia 15.6, or 0.38.x for earlier 15.x releases. For typia 14.x use 0.23.x, 0.26.x, or 0.30.x. TypeScript 7.x and webpack 5.x are required. Use @wordpress/scripts 30.x or 33.x, or 35.x with typia 15.x.',
+      'For typia 15.7.x, the tested combination is typia 15.7.0 + ttsc/@ttsc/unplugin 0.41.2 + TypeScript 7.1.2. Projects that stay on typia 15.6.x can keep ttsc/@ttsc/unplugin 0.40.x.',
       'Generated project defaults were tested against this matrix.',
     ].join(' '),
   );
