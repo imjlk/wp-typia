@@ -43,6 +43,22 @@ import {
   projectJsonSchemaDocument,
 } from './schema-core.js';
 
+/**
+ * Return the authored `example.innerBlocks` of an existing `block.json` when it
+ * is an array, or `undefined` when there is nothing to preserve.
+ */
+function readAuthoredExampleInnerBlocks(example: unknown): unknown[] | undefined {
+  if (
+    typeof example !== 'object' ||
+    example === null ||
+    Array.isArray(example)
+  ) {
+    return undefined;
+  }
+  const innerBlocks = (example as Record<string, unknown>).innerBlocks;
+  return Array.isArray(innerBlocks) ? innerBlocks : undefined;
+}
+
 export async function syncBlockMetadataArtifacts(
 	options: SyncBlockMetadataOptions,
 	executionOptions: ArtifactSyncExecutionOptions = {},
@@ -89,6 +105,10 @@ export async function syncBlockMetadataArtifacts(
         createBlockJsonAttribute(node, lossyProjectionWarnings),
       ]),
     );
+    const authoredInnerBlocks =
+      options.preserveExampleInnerBlocks === true
+        ? readAuthoredExampleInnerBlocks(blockJson.example)
+        : undefined;
     blockJson.example = {
       attributes: Object.fromEntries(
         Object.entries(rootNode.properties).map(([key, node]) => [
@@ -96,6 +116,9 @@ export async function syncBlockMetadataArtifacts(
           createExampleValue(node, key),
         ]),
       ),
+      ...(authoredInnerBlocks === undefined
+        ? {}
+        : { innerBlocks: authoredInnerBlocks }),
     };
 
     blockJsonArtifact = {
