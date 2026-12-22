@@ -62,6 +62,14 @@ export interface SyncBlockMetadataOptions {
   nesting?: BlockNestingContract;
   openApiFile?: string;
   phpValidatorFile?: string;
+  /**
+   * Keep an authored `example.innerBlocks` array in `block.json` while
+   * regenerating `example.attributes` from the TypeScript interface.
+   *
+   * Applies to both write mode and check mode. Other `example` keys are still
+   * regenerated. Defaults to `false`, which replaces the whole `example`.
+   */
+  preserveExampleInnerBlocks?: boolean;
   projectRoot?: string;
   sourceTypeName: string;
   typesFile: string;

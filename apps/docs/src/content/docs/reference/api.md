@@ -536,6 +536,15 @@ also exposes `runSyncBlockMetadata(...)` alongside the lower-level
 `syncBlockMetadata(...)`, plus `syncEndpointClient(...)` for portable endpoint
 client generation from a manifest-first REST surface.
 
+Container blocks can show sample child blocks in the inserter with an authored
+`example.innerBlocks` array in `block.json`. Pass
+`preserveExampleInnerBlocks: true` in the `syncBlockMetadata(...)` options to
+keep that array while `example.attributes` is regenerated from the TypeScript
+interface. The option applies to write mode and to `{ check: true }` alike, and
+defaults to `false`, which replaces the whole `example` object as before. The
+generated `sync-types` scripts do not set it, so add it to the
+`syncBlockMetadata(...)` call for each block whose preview you maintain by hand.
+
 `metadata-core` remains the public facade for that workflow even though its
 implementation is now split across artifact path handling, client rendering, and
 sync routine helpers. Callers should keep importing the documented subpath
