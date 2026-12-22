@@ -8,9 +8,11 @@ import { pathToFileURL } from 'node:url';
 import {
   alignCliCoverage,
   findUnhandledErrors,
+  findUnconfirmedTests,
   type JunitReport,
   listProjectToolsTestFiles,
   planCoverageRetry,
+  planTimedOutTestSelection,
   readBunTestSummary,
   readJunitReport,
   runTestsWithCliCoverage,
@@ -293,6 +295,7 @@ describe('Project Tools CLI coverage', () => {
     ];
     const files = new Set(['tests/a.test.ts', 'tests/b.test.ts']);
     const timedOut: JunitReport = {
+      cases: [],
       failed: [{ file: 'tests/a.test.ts', name: 'a > slow', timedOut: true }],
       files,
     };
@@ -318,11 +321,12 @@ describe('Project Tools CLI coverage', () => {
         [...timeoutWithError, summary(1, 1)].join('\n'),
         testFiles,
       ),
-    ).toEqual({ files: ['tests/a.test.ts'] });
+    ).toEqual({ files: ['tests/a.test.ts'], tests: [] });
     // Tests time out in two files, and one file prints two errors.
     expect(
       planCoverageRetry(
         {
+          cases: [],
           failed: [
             { file: 'tests/b.test.ts', name: 'b > slow', timedOut: true },
             { file: 'tests/a.test.ts', name: 'a > slow', timedOut: true },
@@ -341,7 +345,10 @@ describe('Project Tools CLI coverage', () => {
         ].join('\n'),
         testFiles,
       ),
-    ).toEqual({ files: ['tests/a.test.ts', 'tests/b.test.ts'] });
+    ).toEqual({
+      files: ['tests/a.test.ts', 'tests/b.test.ts'],
+      tests: [],
+    });
     // A file that does not load has no results and an error.
     expect(
       planCoverageRetry(
@@ -363,7 +370,7 @@ describe('Project Tools CLI coverage', () => {
     });
     expect(
       planCoverageRetry(
-        { failed: [{ name: 'no file', timedOut: true }], files },
+        { cases: [], failed: [{ name: 'no file', timedOut: true }], files },
         [...timeoutWithError, summary(1, 1)].join('\n'),
         testFiles,
       ),
@@ -373,6 +380,7 @@ describe('Project Tools CLI coverage', () => {
     expect(
       planCoverageRetry(
         {
+          cases: [],
           failed: [
             ...timedOut.failed,
             {
@@ -418,7 +426,7 @@ describe('Project Tools CLI coverage', () => {
         'bun test reported an error outside a test case in tests/b.test.ts, where no test timed out.',
     });
     expect(
-      planCoverageRetry({ failed: [], files }, summary(0, 0), testFiles),
+      planCoverageRetry({ cases: [], failed: [], files }, summary(0, 0), testFiles),
     ).toEqual({ reason: 'bun test failed, and no test timed out.' });
   });
 
@@ -427,7 +435,9 @@ describe('Project Tools CLI coverage', () => {
     const root = path.join(tempRoot, name);
     writeFile(
       path.join(root, 'tests', 'cli.test.ts'),
-      `import { expect, test } from 'bun:test';\n${failingTest}\n`,
+      failingTest.startsWith('import ')
+        ? failingTest
+        : `import { expect, test } from 'bun:test';\n${failingTest}\n`,
     );
     writeFile(
       path.join(root, 'tests', 'other.test.ts'),
@@ -474,7 +484,7 @@ describe('Project Tools CLI coverage', () => {
     expect(status).toBe(0);
     expect(log).toContain('# Unhandled error between tests');
     expect(log).toContain(
-      'Running this test file again without CLI coverage: tests/cli.test.ts',
+      'Running this timed-out test again without CLI coverage: tests/cli.test.ts: times out while recording',
     );
     expect(log).toContain(
       '::warning title=Project Tools coverage::This test timed out only while CLI coverage was recorded, so its CLI coverage is incomplete: tests/cli.test.ts: times out while recording',
@@ -489,7 +499,7 @@ describe('Project Tools CLI coverage', () => {
 
     expect(status).not.toBe(0);
     expect(log).toContain(
-      'Running this test file again without CLI coverage: tests/cli.test.ts',
+      'Running this timed-out test again without CLI coverage: tests/cli.test.ts: always times out',
     );
     expect(log).not.toContain('::warning');
   });
@@ -518,6 +528,128 @@ describe('Project Tools CLI coverage', () => {
       'The tests failed, and they cannot run again without CLI coverage. The JUnit report has no results for tests/cli.test.ts.',
     );
     expect(log).not.toContain('again without CLI coverage: tests/');
+  });
+
+  test('runs only the timed-out tests again, not the rest of their files', async () => {
+    // The passing sibling appends a line each time it runs.
+    const { log, status } = await runFakeCoverage(
+      'retry-selected',
+      [
+        "import fs from 'node:fs';",
+        "import { describe, expect, test } from 'bun:test';",
+        "describe('group (a) [x]', () => {",
+        "  test('passes beside the timeout', () => {",
+        "    fs.appendFileSync('sibling-runs.txt', 'ran\\n');",
+        '    expect(1).toBe(1);',
+        '  });',
+        "  test('times out (only) while recording + hook?', async () => {",
+        '    await Bun.sleep(process.env.FAKE_CLI_COVERAGE ? 300 : 0);',
+        '  }, 100);',
+        '});',
+      ].join('\n'),
+    );
+    const runs = fs
+      .readFileSync(
+        path.join(tempRoot, 'retry-selected', 'sibling-runs.txt'),
+        'utf8',
+      )
+      .trim()
+      .split('\n');
+
+    expect(status).toBe(0);
+    expect(log).toContain(
+      'Running this timed-out test again without CLI coverage: tests/cli.test.ts: group (a) [x] > times out (only) while recording + hook?',
+    );
+    expect(runs).toHaveLength(1);
+  });
+
+  test('selects timed-out tests by the name bun matches, and confirms they ran', () => {
+    const xml = (cases: string) =>
+      `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="bun test">\n${cases}\n</testsuites>\n`;
+    const report = readJunitReport(
+      xml(
+        [
+          '  <testsuite name="tests/a.test.ts" file="tests/a.test.ts">',
+          '    <testsuite name="outer" file="tests/a.test.ts" line="2">',
+          '      <testsuite name="inner (x)" file="tests/a.test.ts" line="3">',
+          '        <testcase name="slow + one?" classname="inner (x) &gt; outer" line="4" file="tests/a.test.ts">',
+          '          <failure type="TimeoutError" message="test timed out" />',
+          '        </testcase>',
+          '      </testsuite>',
+          '    </testsuite>',
+          '  </testsuite>',
+          '  <testsuite name="tests/b.test.ts" file="tests/b.test.ts">',
+          '    <testcase name="fast" classname="" line="2" file="tests/b.test.ts" />',
+          '  </testsuite>',
+        ].join('\n'),
+      ),
+    );
+    const timedOut = report.cases.filter((testCase) => testCase.timedOut);
+    expect(timedOut.map((testCase) => testCase.patternName)).toEqual([
+      'outer inner (x) slow + one?',
+    ]);
+    const files = ['tests/a.test.ts'];
+    const selection = planTimedOutTestSelection(report, timedOut, files);
+    expect(selection).toMatchObject({
+      pattern: '^(?:outer inner \\(x\\) slow \\+ one\\?)$',
+    });
+    if ('reason' in selection) {
+      throw new Error(selection.reason);
+    }
+
+    const rerun = (body: string) =>
+      findUnconfirmedTests(
+        readJunitReport(
+          xml(
+            [
+              '  <testsuite name="tests/a.test.ts" file="tests/a.test.ts">',
+              '    <testsuite name="outer" file="tests/a.test.ts" line="2">',
+              '      <testsuite name="inner (x)" file="tests/a.test.ts" line="3">',
+              `        ${body}`,
+              '      </testsuite>',
+              '    </testsuite>',
+              '  </testsuite>',
+            ].join('\n'),
+          ),
+        ),
+        selection.keys,
+      );
+    const testCase =
+      '<testcase name="slow + one?" classname="inner (x) &gt; outer" line="4" file="tests/a.test.ts"';
+    expect(rerun(`${testCase} />`)).toEqual([]);
+    expect(rerun(`${testCase}>\n          <skipped />\n        </testcase>`)).toHaveLength(1);
+    expect(
+      rerun(
+        `${testCase}>\n          <failure type="TimeoutError" message="test timed out" />\n        </testcase>`,
+      ),
+    ).toHaveLength(1);
+    expect(rerun('')).toHaveLength(1);
+
+    // A skipped test with the same name would run again, so the files do.
+    const withSkipped = readJunitReport(
+      xml(
+        [
+          '  <testsuite name="tests/a.test.ts" file="tests/a.test.ts">',
+          '    <testcase name="slow" classname="" line="2" file="tests/a.test.ts">',
+          '      <failure type="TimeoutError" message="test timed out" />',
+          '    </testcase>',
+          '    <testcase name="slow" classname="" line="6" file="tests/a.test.ts">',
+          '      <skipped />',
+          '    </testcase>',
+          '  </testsuite>',
+        ].join('\n'),
+      ),
+    );
+    expect(
+      planTimedOutTestSelection(
+        withSkipped,
+        withSkipped.cases.filter((testCase) => testCase.timedOut),
+        files,
+      ),
+    ).toEqual({
+      reason:
+        'the same name also selects tests/a.test.ts: slow, which did not run or failed for another reason.',
+    });
   });
 
   test('records only the Project Tools build from wp-typia CLI processes', () => {

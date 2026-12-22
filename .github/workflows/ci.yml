@@ -263,6 +263,9 @@ jobs:
     name: Project Tools Coverage
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
+    # The slowest successful run took 2h19m, when near-miss timeouts made four
+    # test files run again. Stop a stuck run well before the 6-hour default.
+    timeout-minutes: 180
     steps:
       - name: Checkout
         uses: actions/checkout@v7
