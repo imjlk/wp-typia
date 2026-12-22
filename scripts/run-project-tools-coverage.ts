@@ -14,8 +14,8 @@ import { pathToFileURL } from 'node:url';
 //
 // Recording makes each CLI process slower, by 1.4 times for the median test
 // and up to 3.7 times in CI, so a test with a tight timeout can time out only
-// because of the hook. When tests time out, their files run again without the
-// hook. The run passes only if they pass there, and a warning names those
+// because of the hook. When tests time out, only those tests run again
+// without the hook, selected with bun's `--test-name-pattern`. The run passes only if they pass there, and a warning names those
 // tests, whose CLI coverage is incomplete. Every other failure fails the run
 // without a second attempt: a test that fails for another reason, flaky or
 // not, a test file that does not load, and an error outside a test case that
@@ -135,10 +135,30 @@ export function listProjectToolsTestFiles(root = packageRoot): string[] {
 }
 
 export interface JunitReport {
+  /** Every test case, in report order. */
+  cases: JunitTestCase[];
   /** Every test file with results, relative to the directory bun ran in. */
   files: Set<string>;
   /** Failed test cases, with their file when the report names it. */
   failed: Array<{ file?: string; name: string; timedOut: boolean }>;
+}
+
+export interface JunitTestCase {
+  file?: string;
+  /** The `line` attribute, which tells apart tests with the same name. */
+  line?: string;
+  /** The test name as bun prints it after its describe blocks. */
+  name: string;
+  /** The failed cases, named as bun prints them: describe blocks, then name. */
+  fullName: string;
+  /**
+   * The name bun's `--test-name-pattern` matches: the describe blocks from
+   * the outermost one, then the test name, joined by spaces.
+   */
+  patternName: string;
+  failed: boolean;
+  skipped: boolean;
+  timedOut: boolean;
 }
 
 /** A test file path as bun prints it and writes it in the JUnit report. */
@@ -182,14 +202,79 @@ const TEST_SUITE = new RegExp(
   String.raw`<testsuite${XML_ATTRIBUTES}\s*\/?>`,
   'gu',
 );
-const TEST_CASE = new RegExp(
-  String.raw`<testcase${XML_ATTRIBUTES}\s*(?:\/>|>([\s\S]*?)<\/testcase>)`,
-  'gu',
-);
 const TEST_FAILURE = new RegExp(
   String.raw`<(?:failure|error)${XML_ATTRIBUTES}\s*\/?>`,
   'gu',
 );
+const JUNIT_ELEMENT = new RegExp(
+  String.raw`<(\/?)(testsuite|testcase)${XML_ATTRIBUTES}\s*(\/?)>`,
+  'gu',
+);
+const TEST_SKIPPED = /<skipped[\s/>]/u;
+
+/**
+ * Every test case of a JUnit report, with the describe blocks around it.
+ *
+ * A `<testsuite>` is a file at the top level and a describe block inside
+ * one. `classname` lists the describe blocks from the innermost one, and
+ * describe names may contain ` > `, so the enclosing elements give the order
+ * that `--test-name-pattern` needs.
+ */
+function readJunitCases(xml: string): JunitTestCase[] {
+  const cases: JunitTestCase[] = [];
+  const describes: string[] = [];
+  let depth = 0;
+  for (const match of xml.matchAll(JUNIT_ELEMENT)) {
+    const [tag, closing = '', element, attributes = '', selfClosing = ''] =
+      match;
+    if (element === 'testsuite') {
+      if (closing) {
+        depth -= 1;
+        if (depth >= 1) {
+          describes.pop();
+        }
+      } else if (!selfClosing) {
+        if (depth >= 1) {
+          describes.push(xmlAttribute(attributes, 'name') ?? '');
+        }
+        depth += 1;
+      }
+      continue;
+    }
+    if (closing) {
+      continue;
+    }
+    let body = '';
+    if (!selfClosing) {
+      const start = match.index + tag.length;
+      const end = xml.indexOf('</testcase>', start);
+      body = xml.slice(start, end === -1 ? undefined : end);
+    }
+    const failureTypes = [...body.matchAll(TEST_FAILURE)].map(
+      ([, failure = '']) => xmlAttribute(failure, 'type'),
+    );
+    const name = xmlAttribute(attributes, 'name') ?? '';
+    cases.push({
+      failed: failureTypes.length > 0,
+      file: xmlAttribute(attributes, 'file'),
+      fullName: [
+        xmlAttribute(attributes, 'classname'),
+        xmlAttribute(attributes, 'name'),
+      ]
+        .filter(Boolean)
+        .join(' > '),
+      line: xmlAttribute(attributes, 'line'),
+      name,
+      patternName: [...describes, name].join(' '),
+      skipped: TEST_SKIPPED.test(body),
+      // bun's type for a test that runs past its timeout.
+      timedOut:
+        failureTypes.length > 0 &&
+        failureTypes.every((type) => type === 'TimeoutError'),
+    });
+  }
+  return cases;
+}
 
 /** Reads the test files and failed test cases of a `bun test --reporter=junit` report. */
 export function readJunitReport(xml: string): JunitReport {
@@ -200,27 +285,15 @@ export function readJunitReport(xml: string): JunitReport {
       files.add(file);
     }
   }
-  const failed: JunitReport['failed'] = [];
-  for (const [, attributes = '', body = ''] of xml.matchAll(TEST_CASE)) {
-    const failureTypes = [...body.matchAll(TEST_FAILURE)].map(
-      ([, failure = '']) => xmlAttribute(failure, 'type'),
-    );
-    if (failureTypes.length === 0) {
-      continue;
-    }
-    failed.push({
-      file: xmlAttribute(attributes, 'file'),
-      name: [
-        xmlAttribute(attributes, 'classname'),
-        xmlAttribute(attributes, 'name'),
-      ]
-        .filter(Boolean)
-        .join(' > '),
-      // bun's type for a test that runs past its timeout.
-      timedOut: failureTypes.every((type) => type === 'TimeoutError'),
-    });
-  }
-  return { files, failed };
+  const cases = readJunitCases(xml);
+  const failed: JunitReport['failed'] = cases
+    .filter((testCase) => testCase.failed)
+    .map(({ file, fullName, timedOut }) => ({
+      file,
+      name: fullName,
+      timedOut,
+    }));
+  return { cases, failed, files };
 }
 
 /** The `N fail` and `N error` counts that end bun test's output. */
@@ -302,7 +375,7 @@ export function planCoverageRetry(
   report: JunitReport,
   output: string,
   testFiles: readonly string[],
-): { files: string[] } | { reason: string } {
+): { files: string[]; tests: JunitTestCase[] } | { reason: string } {
   const summary = readBunTestSummary(output);
   if (!summary) {
     return { reason: 'bun test printed no result summary.' };
@@ -354,7 +427,95 @@ export function planCoverageRetry(
   if (timedOutFiles.size === 0) {
     return { reason: 'bun test failed, and no test timed out.' };
   }
-  return { files: [...timedOutFiles].sort() };
+  return {
+    files: [...timedOutFiles].sort(),
+    tests: report.cases.filter((testCase) => testCase.failed),
+  };
+}
+
+/** A test case in one file, told apart by its line and its name. */
+function caseKey(testCase: JunitTestCase): string {
+  return JSON.stringify([
+    testCase.file && toReportPath(testCase.file),
+    testCase.line,
+    testCase.patternName,
+  ]);
+}
+
+/** The pattern's source for a literal name. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/-]/gu, '\\$&');
+}
+
+/**
+ * Plans to run only the timed-out tests again, or explains why the whole
+ * files run again instead.
+ *
+ * `--test-name-pattern` matches names, not files, so the pattern also runs a
+ * test with the same name in another of these files. The rerun then checks
+ * that every timed-out test ran, so a pattern that misses one cannot pass.
+ */
+export function planTimedOutTestSelection(
+  report: JunitReport,
+  timedOut: readonly JunitTestCase[],
+  files: readonly string[],
+): { keys: Set<string>; pattern: string } | { reason: string } {
+  if (timedOut.length === 0) {
+    return { reason: 'no timed-out test is known.' };
+  }
+  const withoutLine = timedOut.filter((testCase) => !testCase.line);
+  if (withoutLine.length > 0) {
+    return {
+      reason: `the JUnit report has no line for ${listFailedTests(
+        withoutLine.map(({ file, fullName, timedOut }) => ({
+          file,
+          name: fullName,
+          timedOut,
+        })),
+      )}.`,
+    };
+  }
+  const inFiles = new Set(files.map(toReportPath));
+  const names = new Set(timedOut.map((testCase) => testCase.patternName));
+  // A test that runs again must have passed or timed out in the first run.
+  const changed = report.cases.filter(
+    (testCase) =>
+      testCase.file &&
+      inFiles.has(toReportPath(testCase.file)) &&
+      names.has(testCase.patternName) &&
+      (testCase.skipped || (testCase.failed && !testCase.timedOut)),
+  );
+  if (changed.length > 0) {
+    return {
+      reason: `the same name also selects ${listFailedTests(
+        changed.map(({ file, fullName, timedOut }) => ({
+          file,
+          name: fullName,
+          timedOut,
+        })),
+      )}, which did not run or failed for another reason.`,
+    };
+  }
+  return {
+    keys: new Set(timedOut.map(caseKey)),
+    pattern: `^(?:${[...names].sort().map(escapeRegExp).join('|')})$`,
+  };
+}
+
+/**
+ * The timed-out tests that a rerun without the hook did not show passing:
+ * tests it did not run, skipped, or that failed.
+ */
+export function findUnconfirmedTests(
+  rerun: JunitReport,
+  keys: ReadonlySet<string>,
+): string[] {
+  const passed = new Set(
+    rerun.cases
+      .filter((testCase) => !testCase.skipped && !testCase.failed)
+      .map(caseKey),
+  );
+  return [...keys].filter((key) => !passed.has(key));
 }
 
 type OutputStream = Pick<NodeJS.WritableStream, 'write'>;
@@ -403,8 +564,10 @@ export interface CoverageTestRun {
 }
 
 /**
- * Runs the tests with the CLI coverage hook. When tests time out, runs their
- * files again without it, and returns 0 only if they pass there.
+ * Runs the tests with the CLI coverage hook. When tests time out, runs only
+ * those tests again without it, and returns 0 only if they pass there. When
+ * the timed-out tests cannot be selected safely, or the selection does not
+ * run all of them, their whole files run again instead.
  */
 export async function runTestsWithCliCoverage(
   run: CoverageTestRun,
@@ -432,7 +595,7 @@ export async function runTestsWithCliCoverage(
   }
   const report = fs.existsSync(run.junitReport)
     ? readJunitReport(fs.readFileSync(run.junitReport, 'utf8'))
-    : { failed: [], files: new Set<string>() };
+    : { cases: [], failed: [], files: new Set<string>() };
   const plan = planCoverageRetry(report, tests.stderr, run.testFiles);
   if ('reason' in plan) {
     output.stderr.write(
@@ -440,12 +603,74 @@ export async function runTestsWithCliCoverage(
     );
     return tests.status;
   }
-  output.stdout.write(
-    `\nRunning ${plan.files.length === 1 ? 'this test file' : `these ${plan.files.length} test files`} again without CLI coverage: ${plan.files.join(', ')}\n`,
-  );
-  const rerun = await runBunTest(run.cwd, plan.files, run.env, output);
-  if (rerun.status !== 0) {
-    return rerun.status;
+  const rerunReport = `${run.junitReport}.rerun.xml`;
+  const readReport = (file: string): JunitReport | undefined =>
+    fs.existsSync(file)
+      ? readJunitReport(fs.readFileSync(file, 'utf8'))
+      : undefined;
+  const runFilesAgain = async () => {
+    output.stdout.write(
+      `\nRunning ${plan.files.length === 1 ? 'this test file' : `these ${plan.files.length} test files`} again without CLI coverage: ${plan.files.join(', ')}\n`,
+    );
+    return (await runBunTest(run.cwd, plan.files, run.env, output)).status;
+  };
+
+  let status: number;
+  const selection = planTimedOutTestSelection(report, plan.tests, plan.files);
+  if ('reason' in selection) {
+    output.stdout.write(
+      `\nThe timed-out tests cannot be selected individually, because ${selection.reason}`,
+    );
+    status = await runFilesAgain();
+  } else {
+    const count = plan.tests.length;
+    output.stdout.write(
+      `\nRunning ${count === 1 ? 'this timed-out test' : `these ${count} timed-out tests`} again without CLI coverage: ${listFailedTests(report.failed)}\n`,
+    );
+    fs.rmSync(rerunReport, { force: true });
+    const rerun = await runBunTest(
+      run.cwd,
+      [
+        ...plan.files,
+        `--test-name-pattern=${selection.pattern}`,
+        '--reporter=junit',
+        `--reporter-outfile=${rerunReport}`,
+      ],
+      run.env,
+      output,
+    );
+    const rerunResult = readReport(rerunReport);
+    const unconfirmed = rerunResult
+      ? findUnconfirmedTests(rerunResult, selection.keys)
+      : [...selection.keys];
+    const anyFailed = rerunResult?.cases.some((testCase) => testCase.failed);
+    if (rerunResult === undefined) {
+      // bun writes the report even when the pattern matches no tests, so a
+      // missing report means the rerun did not finish normally, for example
+      // because a test called `process.exit`. Running the files again could
+      // pass and hide that.
+      status = rerun.status || 1;
+    } else if (rerun.status === 0 && unconfirmed.length === 0 && !anyFailed) {
+      status = 0;
+    } else if (
+      anyFailed ||
+      (rerun.status !== 0 && unconfirmed.length === 0)
+    ) {
+      // A test failed without the hook, or the rerun failed for another
+      // reason after running every timed-out test. Running the files again
+      // would retry it.
+      status = rerun.status || 1;
+    } else {
+      // The report shows that the pattern ran none of the tests, or not
+      // every timed-out test, and nothing failed.
+      output.stdout.write(
+        '\nThe rerun did not run every timed-out test without CLI coverage.',
+      );
+      status = await runFilesAgain();
+    }
+  }
+  if (status !== 0) {
+    return status;
   }
   const message = `${report.failed.length === 1 ? 'This test' : `These ${report.failed.length} tests`} timed out only while CLI coverage was recorded, so ${report.failed.length === 1 ? 'its' : 'their'} CLI coverage is incomplete: ${listFailedTests(report.failed)}`;
   output.stderr.write(
