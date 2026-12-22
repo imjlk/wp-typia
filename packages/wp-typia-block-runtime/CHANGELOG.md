@@ -1,5 +1,17 @@
 # @wp-typia/block-runtime
 
+## 0.12.0 — 2026-12-22
+
+### Minor changes
+
+- [7ebba8e9](https://github.com/imjlk/wp-typia/commit/7ebba8e950c654c305784f17e811a818734bf6f7) Add `preserveExampleInnerBlocks` to the `syncBlockMetadata(...)` options. When it is `true` and `block.json` already has an `example.innerBlocks` array, metadata sync keeps that authored nested preview and still regenerates `example.attributes` from the TypeScript interface, both when writing and with `{ check: true }`. The default stays `false`, which replaces the whole `example` object as before. — Thanks @imjlk!
+
+### Patch changes
+
+- [a3fda633](https://github.com/imjlk/wp-typia/commit/a3fda6338d1f6029aa2371779a2feead1c1a755c) Fix the Typia/Webpack compatibility preflight for typia 15.7. The guard now accepts typia 15.7.x with matching `ttsc` and `@ttsc/unplugin` 0.41.x and TypeScript >=7.1.0, rejects typia 15.7.x with the 0.40.x pair, and names the unmet compiler, plugin, or TypeScript requirement in the error. — Thanks @imjlk!
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Build and check workspace packages with `typia@15.7.0`, `ttsc@0.41.2`, and `typescript@7.1.2`. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.7
+
 ## 0.11.7 — 2026-12-18
 
 ### Patch changes

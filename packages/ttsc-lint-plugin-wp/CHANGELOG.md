@@ -1,5 +1,11 @@
 # @wp-typia/ttsc-lint-plugin-wp
 
+## 0.9.2 — 2026-12-22
+
+### Patch changes
+
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Support `ttsc` and `@ttsc/lint` 0.41.x alongside TypeScript 7.1.x in the WordPress lint contributor peer dependencies and compatibility inventory while keeping all earlier supported `ttsc` ranges intact. — Thanks @imjlk!
+
 ## 0.9.1 — 2026-12-19
 
 ### Patch changes

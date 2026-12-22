@@ -1,5 +1,14 @@
 # @wp-typia/project-tools
 
+## 0.35.2 — 2026-12-22
+
+### Patch changes
+
+- [30ef17f2](https://github.com/imjlk/wp-typia/commit/30ef17f25b5e6820a994af339fdd3d82e6b18073) The package's shard test scripts, such as `test:scaffold-core`, now include the 48 test files that only `test` ran, so `test:project-tools` runs them as well. The standalone doctor tests have their own `test:standalone-doctor` script. — Thanks @imjlk!
+- [b1733791](https://github.com/imjlk/wp-typia/commit/b17337914c190f1e16af6c11f25cc1e27b62b022) Stop shipping `package.json` and `README.md` in plugin ZIPs. `wp-scripts plugin-zip` lists files with npm-packlist, which always adds both, even when the `files` allowlist leaves them out. The `plugin-zip` script of new plugins and workspaces, the `release:zip` script from `wp-typia add integration-env --release-zip`, and `plugin-zip` in new plugins from `@wordpress/create-block --template wp-typia` now run `scripts/trim-plugin-zip.mjs` next. It removes those two files and copies every other entry unchanged, so a WordPress `readme.txt` stays. Existing projects keep their scripts. To update one, copy `scripts/trim-plugin-zip.mjs` from a new project and add ` && node scripts/trim-plugin-zip.mjs` to the end of `plugin-zip`, with the same `--root-folder` option if `wp-scripts plugin-zip` has one. — Thanks @imjlk!
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Upgrade new and retrofitted projects to `typia@15.7.0`, `ttsc@^0.41.2`, `@ttsc/unplugin@^0.41.2`, `@ttsc/lint@0.41.2`, `@wp-typia/ttsc-lint-plugin-wp@^0.9.2`, and `typescript@^7.1.2`. Preview the upgrade with `wp-typia init` before running `wp-typia init --apply`. The CLI recognizes unmodified `0.40.1` install hooks and preserves customized scripts. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.7, block-runtime (npm)@0.12.0, block-types (npm)@0.5.9, rest (npm)@0.4.7
+
 ## 0.35.1 — 2026-12-19
 
 ### Patch changes

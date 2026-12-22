@@ -1,5 +1,11 @@
 # @wp-typia/dataviews
 
+## 0.2.7 — 2026-12-22
+
+### Patch changes
+
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Build and check workspace packages with `typia@15.7.0`, `ttsc@0.41.2`, and `typescript@7.1.2`. — Thanks @imjlk!
+
 ## 0.2.6 — 2026-12-18
 
 ### Patch changes
