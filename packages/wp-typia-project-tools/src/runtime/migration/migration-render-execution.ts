@@ -323,7 +323,10 @@ console.log(
 \t\t\t);
 \t\t\tsetValueAtPath(sweepInput, sample.legacyPath, cloneJsonValue(value));
 \t\t\tconst migrated = edge.rule.migrate(sweepInput);
-\t\t\tconst label = 'conversion ' + sample.legacyPath + ' = ' + JSON.stringify(value);
+\t\t\tconst label = 'conversion ' +
+\t\t\t\tsample.legacyPath +
+\t\t\t\t' = ' +
+\t\t\t\tJSON.stringify(value);
 \t\t\tassertNoConversionFailures(label);
 \t\t\tassertValidMigration(
 \t\t\t\tedge,
@@ -339,9 +342,14 @@ console.log(
     : '';
   const conversionIterationInput = fuzzesConversions
     ? `
-\t\tfor (const [sampleIndex, sample] of (edge.plan.conversionSamples ?? []).entries()) {
+\t\tfor (
+\t\t\tconst [sampleIndex, sample] of
+\t\t\t(edge.plan.conversionSamples ?? []).entries()
+\t\t) {
 \t\t\tif (sample.values.length > 0) {
-\t\t\t\tconst value = sample.values[(iteration + sampleIndex) % sample.values.length];
+\t\t\t\tconst value = sample.values[(iteration +
+\t\t\t\t\tsampleIndex) %
+\t\t\t\t\tsample.values.length];
 \t\t\t\tsetValueAtPath(legacyInput, sample.legacyPath, cloneJsonValue(value));
 \t\t\t}
 \t\t}`
@@ -444,7 +452,10 @@ function toRecord(value: unknown, label: string): Record<string, unknown> {
 \treturn value as Record<string, unknown>;
 }
 
-function getValueAtPath(input: Record<string, unknown>, pathLabel: string): unknown {
+function getValueAtPath(
+\tinput: Record<string, unknown>,
+\tpathLabel: string,
+): unknown {
 \treturn String(pathLabel)
 \t\t.split('.')
 \t\t.reduce<unknown>(
@@ -453,7 +464,11 @@ function getValueAtPath(input: Record<string, unknown>, pathLabel: string): unkn
 \t\t);
 }
 
-function setValueAtPath(input: Record<string, unknown>, pathLabel: string, value: unknown): void {
+function setValueAtPath(
+\tinput: Record<string, unknown>,
+\tpathLabel: string,
+\tvalue: unknown,
+): void {
 \tconst segments = String(pathLabel).split('.').filter(Boolean);
 \tif (segments.length === 0) {
 \t\treturn;
@@ -480,7 +495,9 @@ function setValueAtPath(input: Record<string, unknown>, pathLabel: string, value
 \ttarget[segments[0]!] = value;
 }
 
-function createDefaultValue(attribute: ManifestAttribute): JsonValue | Record<string, JsonValue> | null {
+function createDefaultValue(
+\tattribute: ManifestAttribute,
+): JsonValue | Record<string, JsonValue> | null {
 \tif (attribute?.typia?.hasDefault) {
 \t\treturn cloneJsonValue(attribute.typia.defaultValue ?? null);
 \t}
@@ -525,7 +542,9 @@ function isOmittableAttribute(attribute: ManifestAttribute): boolean {
 \t);
 }
 
-function createDefaultInput(manifest: ManifestDocument): Record<string, unknown> {
+function createDefaultInput(
+\tmanifest: ManifestDocument,
+): Record<string, unknown> {
 \treturn Object.fromEntries(
 \t\tObject.entries(manifest?.attributes ?? {})
 \t\t\t.filter(([, attribute]) => !isOmittableAttribute(attribute))

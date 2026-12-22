@@ -13,7 +13,10 @@ import {
   isArrayItemPath,
   renderObjectKey,
 } from './migration-utils.js';
-import { quoteTypeScriptString } from '../shared/ts-string-literals.js';
+import {
+  quoteTypeScriptString,
+  TYPESCRIPT_PRINT_WIDTH,
+} from '../shared/ts-string-literals.js';
 import type {
   MigrationDiff,
   MigrationRuleFileInput,
@@ -507,9 +510,17 @@ export function renderMigrationRuleFile({
     lines.push('] as const;');
   }
   lines.push('');
-  lines.push(
-    `export function migrate(input: Record<string, unknown>): ${resolvedCurrentTypeName} {`,
-  );
+  const migrateSignature =
+    `export function migrate(input: Record<string, unknown>): ${resolvedCurrentTypeName} {`;
+  if (migrateSignature.length <= TYPESCRIPT_PRINT_WIDTH) {
+    lines.push(migrateSignature);
+  } else {
+    lines.push(
+      'export function migrate(',
+      '  input: Record<string, unknown>,',
+      `): ${resolvedCurrentTypeName} {`,
+    );
+  }
   lines.push('  return {');
 
   for (const key of Object.keys(currentAttributes)) {
