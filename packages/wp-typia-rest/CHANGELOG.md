@@ -1,5 +1,12 @@
 # @wp-typia/rest
 
+## 0.4.7 — 2026-12-22
+
+### Patch changes
+
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Build and check workspace packages with `typia@15.7.0`, `ttsc@0.41.2`, and `typescript@7.1.2`. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.7
+
 ## 0.4.6 — 2026-12-18
 
 ### Patch changes

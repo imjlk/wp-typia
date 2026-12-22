@@ -1,5 +1,14 @@
 # wp-typia
 
+## 0.34.2 — 2026-12-22
+
+### Patch changes
+
+- [b1733791](https://github.com/imjlk/wp-typia/commit/b17337914c190f1e16af6c11f25cc1e27b62b022) Stop shipping `package.json` and `README.md` in plugin ZIPs. `wp-scripts plugin-zip` lists files with npm-packlist, which always adds both, even when the `files` allowlist leaves them out. The `plugin-zip` script of new plugins and workspaces, the `release:zip` script from `wp-typia add integration-env --release-zip`, and `plugin-zip` in new plugins from `@wordpress/create-block --template wp-typia` now run `scripts/trim-plugin-zip.mjs` next. It removes those two files and copies every other entry unchanged, so a WordPress `readme.txt` stays. Existing projects keep their scripts. To update one, copy `scripts/trim-plugin-zip.mjs` from a new project and add ` && node scripts/trim-plugin-zip.mjs` to the end of `plugin-zip`, with the same `--root-folder` option if `wp-scripts plugin-zip` has one. — Thanks @imjlk!
+- [efdabe3d](https://github.com/imjlk/wp-typia/commit/efdabe3df54f77148d43b3fb55042f38b8839943) Find the plugin ZIP of a project whose package name is scoped. `wp-scripts plugin-zip` writes `${name}.zip`, so a package named `@demo/banner` gets `@demo/banner.zip` inside an `@demo` folder. `wp-typia playground` and the MCP `package_zip` and `preview_url` tools looked for `banner.zip` in the project folder instead: `wp-typia playground` asked for `--plugin-zip`, which then refused the `@demo/banner.zip` path, and `package_zip` reported that the script had produced no ZIP. They now read `@demo/banner.zip`, and `--plugin-zip` and `pluginZip` accept that path. `banner.zip` in the project folder is still used too, and if both exist, the newer one is read. A ZIP inside a linked `@demo` folder is never used, just like a linked ZIP. The Blueprint bundle stays in the project folder, as `banner.<hash>.blueprint.zip`, so its printed command works where a reviewer saves it. Unscoped package names keep the same ZIP name. — Thanks @imjlk!
+- [65fb469e](https://github.com/imjlk/wp-typia/commit/65fb469e92a77a88653ad804eefaac8c7ca37662) Upgrade new and retrofitted projects to `typia@15.7.0`, `ttsc@^0.41.2`, `@ttsc/unplugin@^0.41.2`, `@ttsc/lint@0.41.2`, `@wp-typia/ttsc-lint-plugin-wp@^0.9.2`, and `typescript@^7.1.2`. Preview the upgrade with `wp-typia init` before running `wp-typia init --apply`. The CLI recognizes unmodified `0.40.1` install hooks and preserves customized scripts. — Thanks @imjlk!
+- Updated dependencies: api-client (npm)@0.5.7, project-tools (npm)@0.35.2
+
 ## 0.34.1 — 2026-12-19
 
 ### Patch changes
