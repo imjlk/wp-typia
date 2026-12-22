@@ -8,6 +8,10 @@ import {
   serializeCliDiagnosticError,
 } from '@wp-typia/project-tools/cli-diagnostics';
 import { inferPackageManagerId } from '@wp-typia/project-tools/package-managers';
+import {
+  isPluginZipPath,
+  pluginZipNames,
+} from '../commands/playground-archive';
 import { invalidInput } from './workspace';
 
 type Diagnostic = {
@@ -208,19 +212,36 @@ export function runCli(cwd: string, signal: AbortSignal, args: string[]) {
   });
 }
 
-// A package script can exit successfully without touching an older archive.
-// Compare file identity and timestamps so identical rebuilds are still valid.
-function archiveStamp(cwd: string, filename: string) {
-  if (!/^[a-z0-9][a-z0-9._-]*\.zip$/i.test(filename)) {
-    invalidInput('Name the package before running plugin-zip.');
+// The entry at a path the plugin-zip script may write: its lstat when it is a
+// regular file in the project folder or in a real @scope folder, null when
+// something else is there, such as a symbolic link, and undefined when empty.
+function archiveInfo(cwd: string, filename: string) {
+  const scope = path.dirname(filename);
+  if (scope !== '.') {
+    const folder = fs.lstatSync(path.join(cwd, scope), {
+      throwIfNoEntry: false,
+    });
+    if (!folder) return;
+    if (!folder.isDirectory()) return null;
   }
   const info = fs.lstatSync(path.join(cwd, filename), {
     bigint: true,
     throwIfNoEntry: false,
   });
   if (!info) return;
-  if (!info.isFile()) invalidInput('Choose a regular ZIP file without symbolic links.');
+  return info.isFile() ? info : null;
+}
+
+// A package script can exit successfully without touching an older archive.
+// Compare file identity and timestamps so identical rebuilds are still valid.
+function stamp(info: fs.BigIntStats) {
   return [info.ino, info.size, info.mtimeNs, info.ctimeNs].join('/');
+}
+
+function irregularArchive(filename: string): never {
+  return invalidInput(
+    filename + ' is not a regular file in the project folder. Choose a regular ZIP file without symbolic links.',
+  );
 }
 
 export async function runScript(
@@ -234,25 +255,47 @@ export async function runScript(
   if (typeof pkg.scripts?.[name] !== 'string') {
     invalidInput('This project needs a ' + name + ' script in package.json.');
   }
-  const filename = name === 'plugin-zip'
-    ? String(pkg.name ?? '').split('/').pop() + '.zip'
-    : undefined;
-  const previous = filename && archiveStamp(cwd, filename);
+  const names = name === 'plugin-zip'
+    ? pluginZipNames(String(pkg.name ?? ''))
+    : [];
+  const archives = names.filter(isPluginZipPath);
+  if (names.length && !archives.length) {
+    invalidInput(
+      'Give the package a valid npm name of up to 214 characters before running plugin-zip.',
+    );
+  }
+  // Skip an archive path that holds something other than a regular file, so a
+  // link at one path of a scoped package cannot block the other. Stop before
+  // the script runs only when every path is like that.
+  const before = archives.map((file) => archiveInfo(cwd, file));
+  if (archives.length && before.every((info) => info === null)) {
+    irregularArchive(archives[0]);
+  }
   const result = await execute(cwd, signal, {
     name,
     executable: inferPackageManagerId(cwd),
     args: ['run', name],
     script: true,
   });
-  if (filename) {
-    const current = archiveStamp(cwd, filename);
-    if (!current) invalidInput('The plugin-zip script did not produce ' + filename + '.');
-    if (current === previous) {
-      invalidInput(
-        'The plugin-zip script did not refresh ' + filename + '. Check the script before sharing this file.',
-      );
+  if (!archives.length) return result;
+  // Report the newest regular file the script wrote, which the preview also
+  // reads by default, or else the reason no archive is usable.
+  const after = archives.map((file) => archiveInfo(cwd, file));
+  let fresh: { file: string; mtimeNs: bigint } | undefined;
+  for (const [index, file] of archives.entries()) {
+    const info = after[index];
+    const old = before[index];
+    if (!info || (old && stamp(old) === stamp(info))) continue;
+    if (!fresh || info.mtimeNs > fresh.mtimeNs) {
+      fresh = { file, mtimeNs: info.mtimeNs };
     }
-    return { ...result, pluginZip: filename };
   }
-  return result;
+  if (fresh) return { ...result, pluginZip: fresh.file };
+  const irregular = archives.find((_, index) => after[index] === null);
+  if (irregular) irregularArchive(irregular);
+  const stale = archives.find((_, index) => after[index]);
+  if (!stale) invalidInput('The plugin-zip script did not produce ' + archives[0] + '.');
+  return invalidInput(
+    'The plugin-zip script did not refresh ' + stale + '. Check the script before sharing this file.',
+  );
 }

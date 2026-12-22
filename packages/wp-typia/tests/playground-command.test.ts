@@ -1,11 +1,13 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -20,6 +22,7 @@ import {
   createPlaygroundPreview,
   dispatchPlaygroundCommand,
 } from '../src/commands/playground';
+import { MAX_PLUGIN_ZIP_PATH } from '../src/commands/playground-archive';
 import { entryPath, runCapturedCommand } from './cli-package-test-helpers';
 
 const folders: string[] = [];
@@ -59,6 +62,72 @@ test('a custom archive name is discoverable and accepted in the project folder',
     mode: 'bundle',
     pluginZip,
   });
+});
+
+test('a scoped package reads the ZIP that wp-scripts writes in its @scope folder', async () => {
+  const { dir, bytes } = await plugin();
+  // wp-scripts plugin-zip writes `${name}.zip`, so the package @studio/banner
+  // gets @studio/banner.zip inside an @studio folder.
+  mkdirSync(path.join(dir, '@studio'));
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, '@studio', 'banner.zip'));
+  const preview = await createPlaygroundPreview(dir, {});
+  if (preview.mode !== 'bundle') throw new Error('Expected a local bundle');
+  expect(preview).toMatchObject({ pluginZip: '@studio/banner.zip', block: 'studio/banner' });
+  // The bundle goes beside package.json, so the printed command also works in
+  // the folder where a reviewer saves the file.
+  expect(preview.bundle).toMatch(/^banner\.[a-f0-9]{12}\.blueprint\.zip$/);
+  expect(preview.localCommand).toContain(' --blueprint=./' + preview.bundle + ' ');
+  expect(readdirSync(dir)).toContain(preview.bundle);
+  expect(readdirSync(path.join(dir, '@studio'))).toEqual(['banner.zip']);
+  expect(await createPlaygroundPreview(dir, { pluginZip: '@studio/banner.zip' }))
+    .toMatchObject({ pluginZip: '@studio/banner.zip', bundle: preview.bundle });
+
+  // With banner.zip in the project folder too, the newer file is read, as
+  // package_zip reports the one the script just wrote. A tie keeps @studio.
+  const scoped = path.join(dir, '@studio', 'banner.zip');
+  const older = new Date(2000, 0, 1);
+  writeFileSync(path.join(dir, 'banner.zip'), 'stale');
+  utimesSync(path.join(dir, 'banner.zip'), older, older);
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: '@studio/banner.zip' });
+  utimesSync(scoped, older, older);
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: '@studio/banner.zip' });
+  writeFileSync(path.join(dir, 'banner.zip'), bytes);
+  writeFileSync(scoped, 'stale');
+  utimesSync(scoped, older, older);
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
+  // Without the @studio archive, banner.zip is still read, as in earlier releases.
+  writeFileSync(path.join(dir, 'banner.zip'), bytes);
+  rmSync(path.join(dir, '@studio'), { recursive: true });
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
+
+  // An unscoped name reads only banner.zip in the project folder.
+  writeFileSync(path.join(dir, 'package.json'), '{"name":"banner"}');
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: 'banner.zip' });
+  mkdirSync(path.join(dir, '@studio'));
+  await fs.rename(path.join(dir, 'banner.zip'), path.join(dir, '@studio', 'banner.zip'));
+  await expect(createPlaygroundPreview(dir, {})).rejects.toThrow('named banner.zip');
+});
+
+test('a ZIP path may be as long as the longest npm package name', async () => {
+  const { dir, bytes } = await plugin();
+  // npm allows 214 characters in a package name, scope included.
+  const scope = '@' + 'a'.repeat(102);
+  const name = scope + '/' + 'b'.repeat(214 - scope.length - 1);
+  expect((name + '.zip').length).toBe(MAX_PLUGIN_ZIP_PATH);
+  mkdirSync(path.join(dir, scope));
+  writeFileSync(path.join(dir, name + '.zip'), bytes);
+  writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }));
+  expect(await createPlaygroundPreview(dir, {})).toMatchObject({ pluginZip: name + '.zip' });
+  expect(await createPlaygroundPreview(dir, { pluginZip: name + '.zip' }))
+    .toMatchObject({ pluginZip: name + '.zip' });
+  // One character more is refused, even though the file exists.
+  const longest = 'c'.repeat(214) + '.zip';
+  writeFileSync(path.join(dir, longest), bytes);
+  writeFileSync(path.join(dir, 'c' + longest), bytes);
+  expect(await createPlaygroundPreview(dir, { pluginZip: longest }))
+    .toMatchObject({ pluginZip: longest });
+  await expect(createPlaygroundPreview(dir, { pluginZip: 'c' + longest }))
+    .rejects.toThrow('Choose a plugin ZIP filename');
 });
 
 function fragment(url: string) {
@@ -253,9 +322,16 @@ test('hosted links round-trip the supplied URL without fetching it or reading a 
 
 test('rejects contradictory inputs, unsafe paths, invalid archives and code in block names', async () => {
   const url = 'https://example.invalid/banner.zip';
-  const { dir } = await plugin();
+  const { dir, bytes } = await plugin();
   symlinkSync('banner.zip', path.join(dir, 'alias.zip'));
   writeFileSync(path.join(dir, 'broken.zip'), 'not a plugin');
+  // Each of these folders holds a valid plugin ZIP. Only the @scope folder of
+  // a package may hold the archive, and never through a link.
+  symlinkSync((await plugin()).dir, path.join(dir, '@linked'), 'junction');
+  for (const folder of ['nested', '@studio/nested']) {
+    mkdirSync(path.join(dir, folder), { recursive: true });
+    writeFileSync(path.join(dir, folder, 'banner.zip'), bytes);
+  }
   for (const options of [
     { blueprintUrl: 'file:///private/file' },
     { pluginUrl: 'https://user:pass@example.invalid/file' },
@@ -264,6 +340,10 @@ test('rejects contradictory inputs, unsafe paths, invalid archives and code in b
     { blueprintUrl: url, block: 'studio/banner' },
     { pluginUrl: url, embed: true },
     { pluginZip: '../banner.zip' },
+    { pluginZip: '@linked/banner.zip' },
+    { pluginZip: '@studio/../banner.zip' },
+    { pluginZip: 'nested/banner.zip' },
+    { pluginZip: '@studio/nested/banner.zip' },
     { pluginZip: 'alias.zip' },
     { pluginZip: 'broken.zip' },
     { pluginZip: 'missing.zip' },

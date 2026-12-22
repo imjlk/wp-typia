@@ -21,7 +21,7 @@ export const PLAYGROUND_OPTION_METADATA = {
     type: 'string',
   },
   'plugin-zip': {
-    description: 'Local plugin ZIP in the project folder. Defaults to the package slug.',
+    description: 'Local plugin ZIP in the project folder. Defaults to the package name plus .zip, as wp-scripts plugin-zip writes it.',
     type: 'string',
   },
 } as const satisfies CommandOptionMetadataMap;
