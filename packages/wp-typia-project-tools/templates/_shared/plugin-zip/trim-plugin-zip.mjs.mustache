@@ -3,8 +3,8 @@
  *
  * wp-scripts lists files with npm-packlist, which always adds package.json and
  * README.md, even when the `files` allowlist leaves them out. WordPress needs
- * neither file. This script removes both from the archive root and copies
- * every other entry unchanged, so a WordPress readme.txt stays. Pass the same
+ * neither file. Pass --exclude-languages to also omit the plugin root's
+ * languages/ directory when distributing via language packs. Pass the same
  * `--root-folder=<name>` or `--no-root-folder` option as wp-scripts.
  */
 import { Buffer } from 'node:buffer';
@@ -68,6 +68,14 @@ byStart.forEach((entry, index) => {
 });
 
 const removed = new Set(npmFiles.map((file) => root + file));
+if (args.includes('--exclude-languages')) {
+	const languages = `${root}languages/`;
+	for (const entry of entries) {
+		if (entry.name.startsWith(languages)) {
+			removed.add(entry.name);
+		}
+	}
+}
 const kept = entries.filter((entry) => !removed.has(entry.name));
 if (kept.length < entries.length) {
 	const records = [];
