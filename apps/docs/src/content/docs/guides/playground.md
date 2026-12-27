@@ -89,6 +89,16 @@ keeping migration snapshots, local settings and test data out of the ZIP.
 The command also adds `package.json` and `README.md` whatever the list says.
 New projects remove both afterwards with `scripts/trim-plugin-zip.mjs`.
 
+If WordPress.org will deliver your translations through language packs, run
+`npm run plugin-zip -- --exclude-languages` to leave the root `languages/`
+directory out of the ZIP. The regular command still includes it. Both commands
+write the same ZIP, so keep a copy if you need both versions. The flag leaves
+your source files and other directories alone.
+
+For older projects, copy `scripts/trim-plugin-zip.mjs` from a new scaffold first.
+If you maintain a custom packaging command, pass `--exclude-languages` to the
+helper with the same root folder option as `wp-scripts plugin-zip`.
+
 On a test site, choose **Plugins → Add New Plugin → Upload Plugin**.
 Select the ZIP, install it and activate it. Open the post editor and
 verify that the block appears and loads its assets.

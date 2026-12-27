@@ -226,6 +226,48 @@ describe('@wp-typia/project-tools scaffold core', () => {
     );
   }, 60_000);
 
+  test('plugin-zip can omit only the root language directory for WordPress.org', () => {
+    const targetDir = path.join(tempRoot, 'zip-language-packs');
+    fs.mkdirSync(targetDir, { recursive: true });
+    const catalogs = [
+      'languages/demo-de_DE.mo',
+      'languages/demo-ko_KR.l10n.php',
+      'languages/js/demo-ko_KR-editor.json',
+      'languages/demo.pot',
+      'languages/fr_FR.po',
+    ];
+    const runtime = ['build/languages/index.js', 'languages-extra/data.json', 'readme.txt'];
+    for (const file of [...catalogs, ...runtime]) {
+      const target = path.join(targetDir, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, file);
+    }
+    fs.writeFileSync(
+      path.join(targetDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        version: '1.0.0',
+        devDependencies: { '@wordpress/scripts': '*' },
+        files: [...catalogs, ...runtime],
+      }),
+    );
+    fs.copyFileSync(PLUGIN_ARCHIVE_HELPER_SOURCE, path.join(targetDir, 'trim.mjs'));
+    for (const [flag, root] of [
+      ['', 'demo/'],
+      ['--root-folder=custom', 'custom/'],
+      ['--no-root-folder', ''],
+    ] as const) {
+      const command = `wp-scripts plugin-zip ${flag} && node trim.mjs ${flag}`;
+      const regular = packGeneratedPlugin(targetDir, command);
+      expect(regular.sort()).toEqual([...catalogs, ...runtime].map((file) => root + file).sort());
+      const submission = packGeneratedPlugin(targetDir, command + ' --exclude-languages');
+      expect(submission.sort()).toEqual(runtime.map((file) => root + file).sort());
+    }
+    for (const file of catalogs) {
+      expect(fs.readFileSync(path.join(targetDir, file), 'utf8')).toBe(file);
+    }
+  }, 60_000);
+
   test(
     'scaffoldProject creates an npm-ready basic template',
     async () => {
